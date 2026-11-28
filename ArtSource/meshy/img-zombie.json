@@ -1,0 +1,33 @@
+{
+  "schema_version": "meshy.cli/v1",
+  "command": "text-to-image.create",
+  "ok": true,
+  "result": {
+    "task": null,
+    "submission": {
+      "state": "accepted",
+      "operation_id": "60849050-8041-43d9-9ae8-fdfcff103960",
+      "task_id": "01a2215d-f473-7599-97ce-d5d850450de6",
+      "request_id": null
+    },
+    "downloads": {
+      "state": "not_requested",
+      "files": [],
+      "metadata_path": null
+    },
+    "saved_json": null,
+    "task_id": "01a2215d-f473-7599-97ce-d5d850450de6",
+    "next": {
+      "get": "meshy text-to-image get 01a2215d-f473-7599-97ce-d5d850450de6",
+      "wait": "meshy text-to-image wait 01a2215d-f473-7599-97ce-d5d850450de6",
+      "stream": "meshy text-to-image stream 01a2215d-f473-7599-97ce-d5d850450de6 --format ndjson"
+    }
+  },
+  "error": null,
+  "warnings": [
+    {
+      "code": "pose_aspect_ratio",
+      "message": "nano-banana-pro renders a a-pose image at 3:4, so the image will not be 1:1; the GPT Image models keep the ratio"
+    }
+  ]
+}

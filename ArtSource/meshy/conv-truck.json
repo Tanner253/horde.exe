@@ -1,0 +1,28 @@
+{
+  "schema_version": "meshy.cli/v1",
+  "command": "convert.create",
+  "ok": true,
+  "result": {
+    "task": null,
+    "submission": {
+      "state": "accepted",
+      "operation_id": "4940838d-eae6-49a9-83c8-9dc9f58e89b2",
+      "task_id": "01a22165-1a58-71a4-b940-4dd7810b75d6",
+      "request_id": null
+    },
+    "downloads": {
+      "state": "not_requested",
+      "files": [],
+      "metadata_path": null
+    },
+    "saved_json": null,
+    "task_id": "01a22165-1a58-71a4-b940-4dd7810b75d6",
+    "next": {
+      "get": "meshy convert get 01a22165-1a58-71a4-b940-4dd7810b75d6",
+      "wait": "meshy convert wait 01a22165-1a58-71a4-b940-4dd7810b75d6",
+      "stream": "meshy convert stream 01a22165-1a58-71a4-b940-4dd7810b75d6 --format ndjson"
+    }
+  },
+  "error": null,
+  "warnings": []
+}

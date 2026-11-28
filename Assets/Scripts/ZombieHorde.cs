@@ -9,7 +9,20 @@ namespace Horde
     {
         public const int Max = 3200;
         const int N = MapGrid.N;
-        const int MaxCorpses = 4092, MaxBlood = 3069;
+        const int MaxCorpses = 4092, MaxBlood = 3069, MaxHi = 900, HiPer = 160;
+
+        // Detailed, animated models for whatever is near the camera; the rest use a cheap stand-in.
+        BakedAnimSet set;
+        Mesh[] frames;
+        int frameTotal, walkN, runN, atkN, deathN;
+        Matrix4x4[][] hi;
+        int[] hiCount = new int[0];
+        readonly bool[] attacking = new bool[Max];
+        readonly float[] cX = new float[MaxCorpses], cZ = new float[MaxCorpses], cFace = new float[MaxCorpses], cBirth = new float[MaxCorpses];
+        readonly byte[] cVar = new byte[MaxCorpses];
+        readonly Matrix4x4[] corpseLo = new Matrix4x4[MaxCorpses];
+        readonly Matrix4x4[][] deadFinal = { new Matrix4x4[1023], new Matrix4x4[1023], new Matrix4x4[1023] };
+        readonly int[] deadFinalCount = new int[3];
 
         public int count;
         public int kills;
@@ -54,6 +67,25 @@ namespace Horde
             bloodMat = Mats.Lit(Palette.Blood, 0.75f);
             shadows = ShadowCastingMode.On;
             for (int i = 0; i < head.Length; i++) head[i] = -1;
+
+            set = Resources.Load<BakedAnimSet>("Baked/ZombieSet");
+            if (set != null && (set.walk == null || set.walk.Length == 0 || set.death == null || set.death.Length == 0 || set.materials == null || set.materials.Length < 3)) set = null;
+            if (set != null)
+            {
+                walkN = set.walk.Length;
+                runN = Mathf.Max(1, set.run.Length);
+                atkN = Mathf.Max(1, set.attack.Length);
+                deathN = set.death.Length;
+                frameTotal = walkN + runN + atkN + deathN;
+                frames = new Mesh[frameTotal];
+                for (int f = 0; f < walkN; f++) frames[f] = set.walk[f];
+                for (int f = 0; f < runN; f++) frames[walkN + f] = set.run.Length > 0 ? set.run[f] : set.walk[0];
+                for (int f = 0; f < atkN; f++) frames[walkN + runN + f] = set.attack.Length > 0 ? set.attack[f] : set.walk[0];
+                for (int f = 0; f < deathN; f++) frames[walkN + runN + atkN + f] = set.death[f];
+                hi = new Matrix4x4[frameTotal * 3][];
+                hiCount = new int[frameTotal * 3];
+                for (int b = 0; b < hi.Length; b++) hi[b] = new Matrix4x4[HiPer];
+            }
         }
 
         public bool Spawn(float x, float z, float health, float speed)
@@ -79,12 +111,18 @@ namespace Horde
             px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last];
             variant[i] = variant[last];
+            attacking[i] = attacking[last];
         }
 
         void Kill(int i, bool gore)
         {
             float x = px[i], z = pz[i];
             corpses[corpseHead] = Matrix4x4.TRS(new Vector3(x, 0.13f, z), Quaternion.Euler(Random.value < 0.5f ? -90 : 90, face[i] + Random.Range(-40f, 40f), 0), new Vector3(1, 1, 1));
+            cX[corpseHead] = x;
+            cZ[corpseHead] = z;
+            cFace[corpseHead] = face[i];
+            cBirth[corpseHead] = Time.time;
+            cVar[corpseHead] = variant[i];
             corpseHead = (corpseHead + 1) % MaxCorpses;
             if (corpseCount < MaxCorpses) corpseCount++;
             if (gore && Random.value < 0.7f) AddBlood(x + Random.Range(-0.5f, 0.5f), z + Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.7f));
@@ -213,10 +251,10 @@ namespace Horde
                 // Bite whatever is in reach.
                 Unit prey = game.UnitNear(x, z, 1.25f);
                 float mx = 0, mz = 0;
-                bool attacking = false;
+                bool biting = false;
                 if (prey != null)
                 {
-                    attacking = true;
+                    biting = true;
                     mx = prey.transform.position.x - x;
                     mz = prey.transform.position.z - z;
                     atk[i] -= dt;
@@ -239,7 +277,7 @@ namespace Horde
                             float d2 = mx * mx + mz * mz;
                             if (d2 < 3.4f)
                             {
-                                attacking = true;
+                                biting = true;
                                 atk[i] -= dt;
                                 if (atk[i] <= 0)
                                 {
@@ -260,7 +298,7 @@ namespace Horde
                     mz /= len;
                     float want = Mathf.Atan2(mx, mz) * Mathf.Rad2Deg;
                     face[i] = Mathf.MoveTowardsAngle(face[i], want, 360f * dt);
-                    if (!attacking)
+                    if (!biting)
                     {
                         // Far from any defender the horde covers ground quickly, then slows to a shamble.
                         int far = grid.dist[ci];
@@ -302,6 +340,7 @@ namespace Horde
                 else if (grid.solid[MapGrid.CY(nz) * N + cx] == MapGrid.Open) z = nz;
                 px[i] = x;
                 pz[i] = z;
+                attacking[i] = biting;
             }
 
             groanTimer -= dt;
@@ -318,19 +357,78 @@ namespace Horde
             if (game == null) return;
             float x0 = game.viewMin.x - 3, x1 = game.viewMax.x + 3, z0 = game.viewMin.y - 3, z1 = game.viewMax.y + 3;
             float time = Time.time;
+            Vector3 focus = game.rig.transform.position;
+            bool useHi = set != null && game.rig.distance < 170f;
+            float hiR = Mathf.Lerp(120f, 70f, Mathf.InverseLerp(40f, 170f, game.rig.distance));
+            float hiR2 = hiR * hiR;
+            int hiTotal = 0;
+            float yaw = set != null ? set.yawOffset : 0f;
+            for (int b = 0; b < hiCount.Length; b++) hiCount[b] = 0;
+            deadFinalCount[0] = deadFinalCount[1] = deadFinalCount[2] = 0;
             batchCount[0] = batchCount[1] = batchCount[2] = 0;
             for (int i = 0; i < count; i++)
             {
                 float x = px[i], z = pz[i];
                 if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+                int v = variant[i];
+                if (useHi && hiTotal < MaxHi)
+                {
+                    float dx = x - focus.x, dz = z - focus.z;
+                    if (dx * dx + dz * dz < hiR2)
+                    {
+                        int f, off;
+                        if (attacking[i]) { off = walkN + runN; f = (int)(((phase[i] + time * 1.1f) % 1f) * atkN); }
+                        else if (spd[i] > 3.2f) { off = walkN; f = (int)(((phase[i] + time * 1.5f) % 1f) * runN); }
+                        else { off = 0; f = (int)(((phase[i] + time * spd[i] * 0.42f) % 1f) * walkN); }
+                        int b = v * frameTotal + off + f;
+                        if (hiCount[b] < HiPer)
+                        {
+                            hi[b][hiCount[b]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, face[i] + yaw, 0), Vector3.one);
+                            hiTotal++;
+                            continue;
+                        }
+                    }
+                }
                 float ph = phase[i] + time * spd[i] * 2.6f;
                 float sway = Mathf.Sin(ph) * 7f;
-                int v = variant[i];
                 batch[v][batchCount[v]++] = Matrix4x4.TRS(
                     new Vector3(x, Mathf.Abs(Mathf.Sin(ph)) * 0.05f, z),
                     Quaternion.Euler(4f + Mathf.Sin(ph * 0.5f) * 5f, face[i], sway),
                     new Vector3(1, 0.94f + (phase[i] % 1f) * 0.14f, 1));
             }
+
+            // Corpses: the ones near the camera play the death animation and keep its last frame.
+            int lo = 0;
+            for (int k = 0; k < corpseCount; k++)
+            {
+                float x = cX[k], z = cZ[k];
+                if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+                if (useHi)
+                {
+                    float dx = x - focus.x, dz = z - focus.z;
+                    if (dx * dx + dz * dz < hiR2)
+                    {
+                        int v = cVar[k];
+                        float age = (time - cBirth[k]) / 1.15f;
+                        if (age < 1f)
+                        {
+                            int b = v * frameTotal + walkN + runN + atkN + Mathf.Min(deathN - 1, (int)(age * deathN));
+                            if (hiCount[b] < HiPer)
+                            {
+                                hi[b][hiCount[b]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, cFace[k] + yaw, 0), Vector3.one);
+                                continue;
+                            }
+                        }
+                        else if (deadFinalCount[v] < 1023)
+                        {
+                            deadFinal[v][deadFinalCount[v]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, cFace[k] + yaw, 0), Vector3.one);
+                            continue;
+                        }
+                    }
+                }
+                corpseLo[lo++] = corpses[k];
+            }
+
             var rp = new RenderParams(skinMat) { worldBounds = world, shadowCastingMode = shadows, receiveShadows = true };
             for (int v = 0; v < 3; v++)
             {
@@ -343,12 +441,27 @@ namespace Horde
                     Graphics.RenderMeshInstanced(rp, mesh, 1, batch[v], n, start);
                 }
             }
-            var flat = new RenderParams(corpseMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
-            for (int start = 0; start < corpseCount; start += 1023)
+            if (set != null)
             {
-                int n = Mathf.Min(1023, corpseCount - start);
-                Graphics.RenderMeshInstanced(flat, mesh, 0, corpses, n, start);
-                Graphics.RenderMeshInstanced(flat, mesh, 1, corpses, n, start);
+                for (int b = 0; b < hiCount.Length; b++)
+                {
+                    if (hiCount[b] == 0) continue;
+                    rp.material = set.materials[b / frameTotal];
+                    Graphics.RenderMeshInstanced(rp, frames[b % frameTotal], 0, hi[b], hiCount[b], 0);
+                }
+                for (int v = 0; v < 3; v++)
+                {
+                    if (deadFinalCount[v] == 0) continue;
+                    rp.material = set.materials[v];
+                    Graphics.RenderMeshInstanced(rp, frames[frameTotal - 1], 0, deadFinal[v], deadFinalCount[v], 0);
+                }
+            }
+            var flat = new RenderParams(corpseMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
+            for (int start = 0; start < lo; start += 1023)
+            {
+                int n = Mathf.Min(1023, lo - start);
+                Graphics.RenderMeshInstanced(flat, mesh, 0, corpseLo, n, start);
+                Graphics.RenderMeshInstanced(flat, mesh, 1, corpseLo, n, start);
             }
             flat.material = bloodMat;
             for (int k = 0; k < 3; k++)

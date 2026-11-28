@@ -1,0 +1,28 @@
+{
+  "schema_version": "meshy.cli/v1",
+  "command": "text-to-motion.create",
+  "ok": true,
+  "result": {
+    "task": null,
+    "submission": {
+      "state": "accepted",
+      "operation_id": "ee4d8f30-5f99-421f-a3e8-dfba0502db65",
+      "task_id": "01a22163-fbbf-7585-913b-9e79c800a6e5",
+      "request_id": null
+    },
+    "downloads": {
+      "state": "not_requested",
+      "files": [],
+      "metadata_path": null
+    },
+    "saved_json": null,
+    "task_id": "01a22163-fbbf-7585-913b-9e79c800a6e5",
+    "next": {
+      "get": "meshy text-to-motion get 01a22163-fbbf-7585-913b-9e79c800a6e5",
+      "wait": "meshy text-to-motion wait 01a22163-fbbf-7585-913b-9e79c800a6e5",
+      "stream": "meshy text-to-motion stream 01a22163-fbbf-7585-913b-9e79c800a6e5 --format ndjson"
+    }
+  },
+  "error": null,
+  "warnings": []
+}

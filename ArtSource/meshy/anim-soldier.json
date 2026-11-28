@@ -1,0 +1,28 @@
+{
+  "schema_version": "meshy.cli/v1",
+  "command": "animate.create",
+  "ok": true,
+  "result": {
+    "task": null,
+    "submission": {
+      "state": "accepted",
+      "operation_id": "87b85a66-a145-404f-bc59-ed688d029ff3",
+      "task_id": "01a22164-4d72-7423-be91-78e3af033a66",
+      "request_id": null
+    },
+    "downloads": {
+      "state": "not_requested",
+      "files": [],
+      "metadata_path": null
+    },
+    "saved_json": null,
+    "task_id": "01a22164-4d72-7423-be91-78e3af033a66",
+    "next": {
+      "get": "meshy animate get 01a22164-4d72-7423-be91-78e3af033a66",
+      "wait": "meshy animate wait 01a22164-4d72-7423-be91-78e3af033a66",
+      "stream": "meshy animate stream 01a22164-4d72-7423-be91-78e3af033a66 --format ndjson"
+    }
+  },
+  "error": null,
+  "warnings": []
+}

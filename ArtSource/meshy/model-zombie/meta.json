@@ -1,0 +1,46 @@
+{
+  "resource": "image-to-3d",
+  "task": {
+    "id": "01a22160-d927-72f5-9f4a-c8ff8e014b53",
+    "type": "image-to-3d",
+    "name": "",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795856326000,
+    "started_at": 1795856326008,
+    "finished_at": 1795856376214,
+    "expires_at": 1796115576214,
+    "task_error": null,
+    "model_urls": {
+      "glb": "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/tasks/01a22160-d927-72f5-9f4a-c8ff8e014b53/output/model.glb?Expires=1796115576&Signature=Yq43~hckjGNj~lA1JpQBY9~XBd0cHNcvcDpEAcD1cswnqnXEPt0yUCjF4zSuAb4bl0alwZxiwjGWH8AZGD3LsioJsZaYbgS-ZhCUiQcn9n8TjRBmbTT-1azyNFeExoTBedznfcZ7twFgN57-PRD7ei6FVU6dk1WrI39579DvRDKZCx8ih544MuWse6jUj1jUdOyqJcxCdMGaABe60~i3V3VxVHV5JwC6UJZE7yy1jNdpMj6v~LH0v6p7VextDsSg7IL6FN~PZCJpYCP5vJzmYeJIYWAFC6gXCB-T0ehcKaJ18JDZP9ZyEE4UZDiMpHBo6DuZU5Es2gxZx01ElP303Q__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    },
+    "texture_urls": [
+      {
+        "base_color": "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/tasks/01a22160-d927-72f5-9f4a-c8ff8e014b53/output/texture_0.png?Expires=1796115576&Signature=DRxLmBKA7ig3x2WcE5T5hA2bYBndU-sHnt3LgufWLsqzZJLsD8EYDQsY39xbeb~Hq-A~dCSzx0rksKRSW1cO2~WL3WvDY2Hr0E4Lnb5nnwnBeowP~e7W5sb82ZYTR3TqxR9wVmvKi5OOx0mIToYyiPpvnEpcASCZmxMx9avRZEAKEnbX0ekHmmOWZPPqiaBQvuEqmy34dg8RxgU2-r8PgaRpB7y41YUktOrrbEB-3SRU5N6GUh10UKK5A7bhNjGUlmEDZetB2gb0q04aRQXmw-Rh1W9uBYzUcgnrG~5g3DZ4UEyWvk4wA4P3Rr08siuPExphXeRhrXIg9UN-6RF6Ag__&Key-Pair-Id=K1VGYTHIYLM9UM"
+      }
+    ],
+    "thumbnail_url": "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/tasks/01a22160-d927-72f5-9f4a-c8ff8e014b53/output/preview.png?Expires=1796115576&Signature=JahdfYJcMGwpQAxxOt4VVPtsbF9uKwr11xwsTa-1MOqKs5OQhW16NdDMo4hJykzyAkrHwET3l~yUXYDD5Ilt5p3~FZyzKN5iOTYpctkfzOdQuK1bn0-5gQHTJF7ZydumtYjQTEePe9EVM4AT6W72LjWDK1vS9CbJTNtFy597hWQ2zlLcz7SPlEwq9lCfNe4XGbOvR-161xyoz682FsjA5engsEAo123vJM9n950MAtx-1SICcZFsxUYCt~xAA-PXdVo3VZqAyEENVtgCtaVlY2wGUg3XftEjt85d5RbpGQA0kriqi1NejOLK-KQ1ZKSXgz8By5iRuWKVFvi4m7ZBeg__&Key-Pair-Id=K1VGYTHIYLM9UM",
+    "consumed_credits": 15,
+    "texture_prompt": "",
+    "texture_image_url": "",
+    "text_style_prompt": "",
+    "image_style_url": "",
+    "art_style": "",
+    "object_prompt": "",
+    "style_prompt": "",
+    "negative_prompt": "",
+    "model_url": "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/tasks/01a22160-d927-72f5-9f4a-c8ff8e014b53/output/model.glb?Expires=1796115576&Signature=Yq43~hckjGNj~lA1JpQBY9~XBd0cHNcvcDpEAcD1cswnqnXEPt0yUCjF4zSuAb4bl0alwZxiwjGWH8AZGD3LsioJsZaYbgS-ZhCUiQcn9n8TjRBmbTT-1azyNFeExoTBedznfcZ7twFgN57-PRD7ei6FVU6dk1WrI39579DvRDKZCx8ih544MuWse6jUj1jUdOyqJcxCdMGaABe60~i3V3VxVHV5JwC6UJZE7yy1jNdpMj6v~LH0v6p7VextDsSg7IL6FN~PZCJpYCP5vJzmYeJIYWAFC6gXCB-T0ehcKaJ18JDZP9ZyEE4UZDiMpHBo6DuZU5Es2gxZx01ElP303Q__&Key-Pair-Id=K1VGYTHIYLM9UM"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\model-zombie\\model.glb",
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\model-zombie\\thumbnail.png"
+  ],
+  "skipped": [
+    {
+      "key": "texture.0.base_color",
+      "reason": "embedded_textures"
+    }
+  ],
+  "downloaded_at": "2026-11-28T08:59:38.267Z"
+}

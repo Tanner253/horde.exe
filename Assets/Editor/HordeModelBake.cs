@@ -1,0 +1,301 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace Horde.EditorTools
+{
+    // Turns the Meshy FBX files in Assets/Models into game-ready assets: tinted materials,
+    // per-frame baked zombie meshes for the instanced horde, and soldier / truck prefabs.
+    public static class HordeModelBake
+    {
+        const string Models = "Assets/Models", Baked = "Assets/Resources/Baked", Prefabs = "Assets/Resources/Prefabs", MatDir = "Assets/Resources/Mat";
+        static readonly System.Text.StringBuilder log = new System.Text.StringBuilder();
+
+        [MenuItem("Horde/Bake Models")]
+        public static void BakeMenu() { Debug.Log(Bake()); }
+
+        public static string Bake()
+        {
+            log.Clear();
+            Directory.CreateDirectory(Baked);
+            Directory.CreateDirectory(Prefabs);
+            AssetDatabase.DeleteAsset(Models + "/Textures");
+            Directory.CreateDirectory(Models + "/Textures");
+            AssetDatabase.Refresh();
+            foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { Models }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var imp = (ModelImporter)AssetImporter.GetAtPath(path);
+                bool truck = path.Contains("Truck");
+                imp.animationType = truck ? ModelImporterAnimationType.None : ModelImporterAnimationType.Legacy;
+                imp.importAnimation = !truck;
+                imp.importBlendShapes = false;
+                imp.importCameras = false;
+                imp.importLights = false;
+                imp.isReadable = true;
+                imp.meshCompression = ModelImporterMeshCompression.Off;
+                // One folder per character: every Meshy file names its texture the same way.
+                string texDir = Models + "/Textures/" + Path.GetFileNameWithoutExtension(path).Split((char)64)[0];
+                Directory.CreateDirectory(texDir);
+                imp.ExtractTextures(texDir);
+                imp.SaveAndReimport();
+            }
+            AssetDatabase.Refresh();
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Models + "/Textures" }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+                // Deliberately modest texture sizes: the reference footage is low-fi and chunky.
+                ti.maxTextureSize = 1024;
+                ti.mipmapEnabled = true;
+                ti.anisoLevel = 4;
+                ti.SaveAndReimport();
+            }
+
+            BakeZombie();
+            BuildSoldier();
+            BuildTruck();
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            return log.ToString();
+        }
+
+        static Texture TexFor(string character, GameObject model)
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Models + "/Textures/" + character }))
+                return AssetDatabase.LoadAssetAtPath<Texture2D>(AssetDatabase.GUIDToAssetPath(guid));
+            return MainTexture(model);
+        }
+
+        static Texture MainTexture(GameObject model)
+        {
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            foreach (var m in r.sharedMaterials)
+            {
+                if (m == null) continue;
+                foreach (string prop in new[] { "_BaseMap", "_MainTex" })
+                    if (m.HasProperty(prop) && m.GetTexture(prop) != null) return m.GetTexture(prop);
+            }
+            return null;
+        }
+
+        static Material MakeMat(string name, Texture tex, Color tint)
+        {
+            string path = MatDir + "/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", tint);
+            m.SetFloat("_Smoothness", 0.08f);
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            if (tex == null && name != "Gun") log.AppendLine("WARNING no texture for " + name);
+            return m;
+        }
+
+        static List<AnimationClip> Clips(string path)
+        {
+            return AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToList();
+        }
+
+        // Samples a clip on its own FBX and returns one static mesh per frame.
+        static Mesh[] BakeClip(string fbx, int clipIndex, int frames, bool inPlace, string label, ref float scale, ref float yMin, bool measure)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(fbx);
+            var clips = Clips(fbx);
+            log.AppendLine(label + ": " + fbx + " clips=[" + string.Join(", ", clips.Select(c => c.name + " " + c.length.ToString("0.00") + "s")) + "]");
+            if (src == null || clips.Count <= clipIndex) { log.AppendLine("  MISSING clip " + clipIndex); return new Mesh[0]; }
+            var clip = clips[clipIndex];
+            var go = Object.Instantiate(src);
+            go.transform.position = Vector3.zero;
+            go.transform.rotation = Quaternion.identity;
+            var smr = go.GetComponentInChildren<SkinnedMeshRenderer>();
+            var result = new Mesh[frames];
+            Vector3 firstCentre = Vector3.zero;
+            for (int f = 0; f < frames; f++)
+            {
+                float t = clip.length * (inPlace ? f / (float)frames : f / (float)(frames - 1));
+                clip.SampleAnimation(go, t);
+                var baked = new Mesh();
+                smr.BakeMesh(baked, true);
+                Matrix4x4 m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                var v = baked.vertices;
+                var n = baked.normals;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    v[i] = m.MultiplyPoint3x4(v[i]);
+                    n[i] = m.MultiplyVector(n[i]).normalized;
+                }
+                if (measure && f == 0)
+                {
+                    float lo = float.MaxValue, hi = float.MinValue;
+                    foreach (var p in v) { lo = Mathf.Min(lo, p.y); hi = Mathf.Max(hi, p.y); }
+                    scale = 1.78f / Mathf.Max(0.001f, hi - lo);
+                    yMin = lo;
+                    log.AppendLine("  raw height=" + (hi - lo).ToString("0.000") + " scale=" + scale.ToString("0.000") + " verts=" + v.Length + " bounds=" + baked.bounds.size);
+                }
+                Vector3 centre = Vector3.zero;
+                foreach (var p in v) centre += p;
+                centre /= v.Length;
+                if (f == 0) firstCentre = centre;
+                Vector3 shift = inPlace ? new Vector3(centre.x, 0, centre.z) : new Vector3(firstCentre.x, 0, firstCentre.z);
+                for (int i = 0; i < v.Length; i++)
+                {
+                    Vector3 p = v[i] - shift;
+                    p.y -= yMin;
+                    v[i] = p * scale;
+                }
+                var mesh = new Mesh { name = label + "_" + f };
+                mesh.vertices = v;
+                mesh.normals = n;
+                mesh.uv = baked.uv;
+                mesh.triangles = baked.triangles;
+                mesh.RecalculateBounds();
+                string path = Baked + "/" + label + "_" + f.ToString("00") + ".asset";
+                AssetDatabase.DeleteAsset(path);
+                AssetDatabase.CreateAsset(mesh, path);
+                result[f] = mesh;
+                Object.DestroyImmediate(baked);
+            }
+            Object.DestroyImmediate(go);
+            return result;
+        }
+
+        static void BakeZombie()
+        {
+            float scale = 1f, yMin = 0f;
+            var set = ScriptableObject.CreateInstance<BakedAnimSet>();
+            // Zombie@Actions holds, in order: stagger walk, injured walk, two-fisted lunge, fall-back death.
+            set.walk = BakeClip(Models + "/Zombie@Actions.fbx", 0, 16, true, "ZWalk", ref scale, ref yMin, true);
+            set.run = BakeClip(Models + "/Zombie@Run.fbx", 0, 12, true, "ZRun", ref scale, ref yMin, false);
+            set.attack = BakeClip(Models + "/Zombie@Actions.fbx", 2, 12, true, "ZAttack", ref scale, ref yMin, false);
+            set.death = BakeClip(Models + "/Zombie@Actions.fbx", 3, 14, false, "ZDeath", ref scale, ref yMin, false);
+            var tex = TexFor("Zombie", AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Zombie.fbx"));
+            set.materials = new[]
+            {
+                MakeMat("Zombie0", tex, Color.white),
+                MakeMat("Zombie1", tex, new Color(0.78f, 0.70f, 0.62f)),
+                MakeMat("Zombie2", tex, new Color(0.62f, 0.72f, 0.80f))
+            };
+            AssetDatabase.DeleteAsset(Baked + "/ZombieSet.asset");
+            AssetDatabase.CreateAsset(set, Baked + "/ZombieSet.asset");
+            log.AppendLine("zombie set: walk=" + set.walk.Length + " run=" + set.run.Length + " attack=" + set.attack.Length + " death=" + set.death.Length + " tex=" + AssetDatabase.GetAssetPath(tex));
+        }
+
+        static Transform FindBone(Transform root, params string[] names)
+        {
+            foreach (string n in names)
+                foreach (var t in root.GetComponentsInChildren<Transform>())
+                    if (t.name.ToLowerInvariant().Contains(n)) return t;
+            return null;
+        }
+
+        static void BuildSoldier()
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Soldier.fbx");
+            if (src == null) { log.AppendLine("MISSING Soldier.fbx"); return; }
+            var tex = TexFor("Soldier", src);
+            var mats = new[] { MakeMat("Soldier", tex, new Color(1.5f, 1.5f, 1.45f)), MakeMat("SoldierFlamer", tex, new Color(1.0f, 0.95f, 0.9f)) };
+            var actions = Clips(Models + "/Soldier@Actions.fbx");
+            var run = Clips(Models + "/Soldier@Run.fbx");
+            var fire = Clips(Models + "/Soldier@Fire.fbx");
+            log.AppendLine("soldier clips: actions=[" + string.Join(", ", actions.Select(c => c.name)) + "] run=" + run.Count + " fire=[" + string.Join(", ", fire.Select(c => c.name)) + "]");
+            for (int k = 0; k < 2; k++)
+            {
+                var root = new GameObject(k == 0 ? "Soldier" : "Flamer");
+                var model = (GameObject)Object.Instantiate(src, root.transform);
+                model.name = "Model";
+                var smr = model.GetComponentInChildren<SkinnedMeshRenderer>();
+                smr.sharedMaterial = mats[k];
+                smr.updateWhenOffscreen = true;
+                var b = smr.bounds;
+                float s = 1.82f / Mathf.Max(0.001f, b.size.y);
+                model.transform.localScale = model.transform.localScale * s;
+                model.transform.localPosition = new Vector3(0, -b.min.y * s, 0);
+                if (k == 0) log.AppendLine("soldier raw bounds=" + b.size + " scale=" + s.ToString("0.000") + " bones=" + string.Join(",", smr.bones.Take(14).Select(x => x.name)));
+                var anim = model.GetComponent<Animation>();
+                if (anim == null) anim = model.AddComponent<Animation>();
+                var old = new List<AnimationClip>();
+                foreach (AnimationState st in anim) old.Add(st.clip);
+                foreach (var c in old) anim.RemoveClip(c);
+                if (actions.Count > 0) anim.AddClip(actions[0], "idle");
+                if (actions.Count > 1) anim.AddClip(actions[1], "run");
+                else if (run.Count > 0) anim.AddClip(run[0], "run");
+                if (actions.Count > 2) anim.AddClip(actions[2], "death");
+                if (fire.Count > 0) anim.AddClip(fire[0], "fire");
+                anim.clip = anim.GetClip("idle");
+                anim.playAutomatically = true;
+                anim.cullingType = AnimationCullingType.AlwaysAnimate;
+                var rig = model.AddComponent<SoldierRig>();
+                rig.anim = anim;
+                rig.hips = FindBone(model.transform, "hips", "pelvis", "root");
+                rig.chest = FindBone(model.transform, "spine2", "chest", "spine1", "spine");
+                // Weapon: a simple dark prop held in front of the chest.
+                var mb = new MeshBuilder();
+                if (k == 0)
+                {
+                    mb.Box(new Vector3(0, 0, 0.30f), new Vector3(0.055f, 0.09f, 0.62f));
+                    mb.Box(new Vector3(0, -0.10f, 0.12f), new Vector3(0.045f, 0.16f, 0.07f));
+                    mb.Box(new Vector3(0, -0.03f, -0.12f), new Vector3(0.05f, 0.11f, 0.26f));
+                    mb.Box(new Vector3(0, 0.0f, 0.70f), new Vector3(0.028f, 0.028f, 0.26f));
+                }
+                else
+                {
+                    mb.Box(new Vector3(0, 0, 0.35f), new Vector3(0.07f, 0.09f, 0.75f));
+                    mb.Box(new Vector3(0, 0.0f, 0.85f), new Vector3(0.045f, 0.045f, 0.35f));
+                    mb.Box(new Vector3(-0.12f, 0.05f, -0.48f), new Vector3(0.36f, 0.5f, 0.2f));
+                }
+                var wmesh = mb.Build(k == 0 ? "RifleProp" : "FlamerProp");
+                string wpath = Baked + "/" + wmesh.name + ".asset";
+                AssetDatabase.DeleteAsset(wpath);
+                AssetDatabase.CreateAsset(wmesh, wpath);
+                var w = new GameObject("Weapon");
+                w.transform.SetParent(root.transform, false);
+                w.AddComponent<MeshFilter>().sharedMesh = wmesh;
+                var gun = MakeMat("Gun", null, new Color(0.09f, 0.095f, 0.09f));
+                w.AddComponent<MeshRenderer>().sharedMaterial = gun;
+                rig.weapon = w.transform;
+                PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/" + root.name + ".prefab");
+                Object.DestroyImmediate(root);
+            }
+            log.AppendLine("soldier prefabs written, tex=" + AssetDatabase.GetAssetPath(tex));
+        }
+
+        static void BuildTruck()
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Truck.fbx");
+            if (src == null) { log.AppendLine("MISSING Truck.fbx"); return; }
+            var tex = TexFor("Truck", src);
+            var mat = MakeMat("Truck", tex, Color.white);
+            var root = new GameObject("Truck");
+            var model = (GameObject)Object.Instantiate(src, root.transform);
+            model.name = "Model";
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) r.sharedMaterial = mat;
+            Bounds b = new Bounds();
+            bool first = true;
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                if (first) { b = r.bounds; first = false; }
+                else b.Encapsulate(r.bounds);
+            }
+            bool alongX = b.size.x > b.size.z;
+            float len = Mathf.Max(b.size.x, b.size.z);
+            float s = 5.4f / Mathf.Max(0.001f, len);
+            model.transform.localScale = model.transform.localScale * s;
+            Quaternion turn = alongX ? Quaternion.Euler(0, -90, 0) : Quaternion.identity;
+            model.transform.localRotation = turn * model.transform.localRotation;
+            Vector3 c = turn * (b.center * s);
+            model.transform.localPosition = new Vector3(-c.x, -b.min.y * s, -c.z);
+            log.AppendLine("truck raw bounds=" + b.size + " alongX=" + alongX + " scale=" + s.ToString("0.000") + " tex=" + (tex ? tex.name : "null"));
+            PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/Truck.prefab");
+            Object.DestroyImmediate(root);
+        }
+    }
+}

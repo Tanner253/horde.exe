@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a2215e-5cba-77c9-ab1c-910778210b5f",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795856162281,
+    "started_at": 1795856162289,
+    "finished_at": 1795856193617,
+    "expires_at": 1796115393617,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a2215e-5cba-77c9-ab1c-910778210b5f_0.png?Expires=1796115393&Signature=qPbUXF8vQySmw7XFR61DnmcbFQ5Y1AMUTHpVLW89TgT3uBWFE5bGV5~8JEpcFEwM~Vr9xe5WAEuQuJWi4deSnQNX5QRW8gdYNVpyP4Ivf-8vClI4PkwXgSVPFVBMsYAW4WreCQwWlZmCMP64CgjNK-uGWp-mzltjfP5QlGmT6kdYYoBFZA6WUy8kqJZGw5zXQsrRWPLs5oHpdvVQwMtETNmCHTdaiN50BXEuiwDwf8~W4lK9z0~14Hq1zhKvXSGsk~5ZX8K8P02tasYIfUTos6r9WLfCYviCqswq5HzTRvMXIcm~UnJf9B5EzEQx-rMflZmaxgHqWnlEO~Ubf5SBeA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "Single armored military 4x4 tactical utility truck, original generic design, desert tan paint with dust and scratches, boxy armored cab, four large off-road wheels, roof hatch with a mounted heavy machine gun turret and gun shield, front bull bar, three-quarter front view from slightly above, whole vehicle visible, realistic gritty style, plain light grey studio background, soft even lighting, no people, no text, no logos"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\concept-truck\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T08:56:47.694Z"
+}

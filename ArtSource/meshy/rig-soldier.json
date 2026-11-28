@@ -1,0 +1,28 @@
+{
+  "schema_version": "meshy.cli/v1",
+  "command": "rigging.create",
+  "ok": true,
+  "result": {
+    "task": null,
+    "submission": {
+      "state": "accepted",
+      "operation_id": "8d2f4d71-7f4c-4094-9e5b-0b68ddab26d7",
+      "task_id": "01a22162-50cd-77cc-94d3-99a290352a2e",
+      "request_id": null
+    },
+    "downloads": {
+      "state": "not_requested",
+      "files": [],
+      "metadata_path": null
+    },
+    "saved_json": null,
+    "task_id": "01a22162-50cd-77cc-94d3-99a290352a2e",
+    "next": {
+      "get": "meshy rigging get 01a22162-50cd-77cc-94d3-99a290352a2e",
+      "wait": "meshy rigging wait 01a22162-50cd-77cc-94d3-99a290352a2e",
+      "stream": "meshy rigging stream 01a22162-50cd-77cc-94d3-99a290352a2e --format ndjson"
+    }
+  },
+  "error": null,
+  "warnings": []
+}

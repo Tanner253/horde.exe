@@ -19,6 +19,7 @@ namespace Horde
         List<Vector3> path = new List<Vector3>();
         int pathI;
         Transform body, turret, barRoot, barFill;
+        SoldierRig rig;
         GameObject ring;
         Vector3 muzzleLocal;
         float cd, yaw, aimYaw, flameTick, bobT, barShow;
@@ -33,34 +34,58 @@ namespace Horde
             type = t;
             body = new GameObject("Body").transform;
             body.SetParent(transform, false);
-            var mf = body.gameObject.AddComponent<MeshFilter>();
-            var mr = body.gameObject.AddComponent<MeshRenderer>();
+            string prefabName = t == UnitType.Rifle ? "Prefabs/Soldier" : t == UnitType.Flamer ? "Prefabs/Flamer" : "Prefabs/Truck";
+            var prefab = Resources.Load<GameObject>(prefabName);
+            MeshFilter mf = null;
+            MeshRenderer mr = null;
+            if (prefab != null)
+            {
+                var model = Instantiate(prefab, body);
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localRotation = Quaternion.identity;
+                rig = model.GetComponentInChildren<SoldierRig>();
+            }
+            else
+            {
+                mf = body.gameObject.AddComponent<MeshFilter>();
+                mr = body.gameObject.AddComponent<MeshRenderer>();
+            }
             float height = 1.8f;
             switch (t)
             {
                 case UnitType.Rifle:
                     maxHp = 100; speed = 4.4f; range = 25f; radius = 0.45f;
-                    mf.sharedMesh = game.meshRifle;
-                    mr.sharedMaterials = new[] { Mats.Lit(Palette.Uniform, 0.05f), Mats.Lit(Palette.Gear, 0.2f), Mats.Lit(Palette.Skin, 0.2f) };
-                    muzzleLocal = new Vector3(0.05f, 1.2f, 0.95f);
+                    if (mf != null)
+                    {
+                        mf.sharedMesh = game.meshRifle;
+                        mr.sharedMaterials = new[] { Mats.Lit(Palette.Uniform, 0.05f), Mats.Lit(Palette.Gear, 0.2f), Mats.Lit(Palette.Skin, 0.2f) };
+                    }
+                    muzzleLocal = new Vector3(0.12f, 1.32f, 1.1f);
                     break;
                 case UnitType.Flamer:
                     maxHp = 140; speed = 3.9f; range = 10.5f; radius = 0.45f;
-                    mf.sharedMesh = game.meshFlamer;
-                    mr.sharedMaterials = new[] { Mats.Lit(Palette.Uniform, 0.05f), Mats.Lit(Palette.Gear, 0.2f), Mats.Lit(Palette.Skin, 0.2f) };
-                    muzzleLocal = new Vector3(0.05f, 1.16f, 1.0f);
+                    if (mf != null)
+                    {
+                        mf.sharedMesh = game.meshFlamer;
+                        mr.sharedMaterials = new[] { Mats.Lit(Palette.Uniform, 0.05f), Mats.Lit(Palette.Gear, 0.2f), Mats.Lit(Palette.Skin, 0.2f) };
+                    }
+                    muzzleLocal = new Vector3(0.12f, 1.32f, 1.3f);
                     break;
                 case UnitType.Humvee:
                     maxHp = 750; speed = 8.5f; range = 31f; radius = 2.0f;
                     height = 2.7f;
-                    mf.sharedMesh = game.meshHumvee;
-                    mr.sharedMaterials = new[] { Mats.Lit(Palette.VehicleTan, 0.15f), Mats.Lit(Palette.Gear, 0.3f) };
-                    turret = new GameObject("Turret").transform;
-                    turret.SetParent(transform, false);
-                    turret.localPosition = new Vector3(0, 2.1f, -0.3f);
-                    turret.gameObject.AddComponent<MeshFilter>().sharedMesh = game.meshTurret;
-                    turret.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Gear, 0.3f);
-                    muzzleLocal = new Vector3(0, 0.3f, 1.35f);
+                    if (mf != null)
+                    {
+                        mf.sharedMesh = game.meshHumvee;
+                        mr.sharedMaterials = new[] { Mats.Lit(Palette.VehicleTan, 0.15f), Mats.Lit(Palette.Gear, 0.3f) };
+                        turret = new GameObject("Turret").transform;
+                        turret.SetParent(transform, false);
+                        turret.localPosition = new Vector3(0, 2.1f, -0.3f);
+                        turret.gameObject.AddComponent<MeshFilter>().sharedMesh = game.meshTurret;
+                        turret.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Gear, 0.3f);
+                        muzzleLocal = new Vector3(0, 0.3f, 1.35f);
+                    }
+                    else muzzleLocal = new Vector3(0, 2.75f, 0.2f);
                     break;
             }
             hp = maxHp;
@@ -68,7 +93,7 @@ namespace Horde
             ring = new GameObject("Ring");
             ring.transform.SetParent(transform, false);
             ring.transform.localPosition = new Vector3(0, 0.07f, 0);
-            ring.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(radius + 0.3f, radius + 0.48f);
+            ring.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(radius + 0.28f, radius + 0.36f);
             var rr = ring.AddComponent<MeshRenderer>();
             rr.sharedMaterial = Mats.Unlit(Palette.Accent, 1.6f);
             rr.shadowCastingMode = ShadowCastingMode.Off;
@@ -77,9 +102,9 @@ namespace Horde
             barRoot = new GameObject("Bar").transform;
             barRoot.SetParent(transform, false);
             barRoot.localPosition = new Vector3(0, height + 0.5f, 0);
-            float bw = t == UnitType.Humvee ? 2.4f : 1.1f;
-            MakeBar("Back", Mats.Unlit(Palette.Shadow), new Vector3(bw + 0.08f, 0.2f, 0.02f), 0.01f);
-            barFill = MakeBar("Fill", Mats.Unlit(Palette.Good, 1.3f), new Vector3(bw, 0.12f, 0.02f), 0f);
+            float bw = t == UnitType.Humvee ? 1.8f : 0.7f;
+            MakeBar("Back", Mats.Unlit(Palette.Shadow), new Vector3(bw + 0.06f, 0.12f, 0.02f), 0.01f);
+            barFill = MakeBar("Fill", Mats.Unlit(Palette.Good, 1.3f), new Vector3(bw, 0.07f, 0.02f), 0f);
             barRoot.gameObject.SetActive(false);
             yaw = aimYaw = transform.eulerAngles.y;
         }
@@ -134,8 +159,17 @@ namespace Horde
             {
                 game.fx.Blood(p + Vector3.up);
                 game.horde.AddBlood(p.x, p.z, 1.5f);
-                body.localRotation = Quaternion.Euler(-88, 0, Random.Range(-30f, 30f));
-                body.localPosition = new Vector3(0, 0.16f, 0);
+                if (rig != null)
+                {
+                    rig.lockRoot = false;
+                    rig.Play("death", 0.08f);
+                    if (rig.weapon != null) rig.weapon.gameObject.SetActive(false);
+                }
+                else
+                {
+                    body.localRotation = Quaternion.Euler(-88, 0, Random.Range(-30f, 30f));
+                    body.localPosition = new Vector3(0, 0.16f, 0);
+                }
                 game.sfx.Play(game.sfx.death, p, 0.8f, Random.Range(0.9f, 1.1f));
             }
             game.OnUnitDied(this);
@@ -235,8 +269,12 @@ namespace Horde
                     Vector3 muzzle;
                     if (type == UnitType.Humvee)
                     {
-                        turret.rotation = Quaternion.Euler(0, aimYaw, 0);
-                        muzzle = turret.TransformPoint(muzzleLocal);
+                        if (turret != null)
+                        {
+                            turret.rotation = Quaternion.Euler(0, aimYaw, 0);
+                            muzzle = turret.TransformPoint(muzzleLocal);
+                        }
+                        else muzzle = transform.TransformPoint(muzzleLocal);
                         cd = 0.085f;
                         horde.Damage(t, 22f);
                         game.sfx.Play(game.sfx.mg, p, 0.5f, Random.Range(0.92f, 1.08f), 0.06f);
@@ -259,7 +297,13 @@ namespace Horde
 
             yaw = Mathf.MoveTowardsAngle(yaw, wantYaw, (type == UnitType.Humvee ? 150f : 540f) * dt);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
-            if (type != UnitType.Humvee)
+            if (rig != null)
+            {
+                if (moving) rig.Play("run", 0.12f, speed / 4.2f);
+                else if (firing) rig.Play("fire", 0.1f);
+                else rig.Play("idle", 0.25f);
+            }
+            else if (type != UnitType.Humvee)
             {
                 bobT += dt * (moving ? 11f : 1.6f);
                 body.localPosition = new Vector3(0, moving ? Mathf.Abs(Mathf.Sin(bobT)) * 0.07f : Mathf.Sin(bobT) * 0.012f, 0);
@@ -274,7 +318,7 @@ namespace Horde
                 barRoot.rotation = game.cam.transform.rotation;
                 float f = Mathf.Clamp01(hp / maxHp);
                 Vector3 s = barFill.localScale;
-                float full = type == UnitType.Humvee ? 2.4f : 1.1f;
+                float full = type == UnitType.Humvee ? 1.8f : 0.7f;
                 s.x = full * f;
                 barFill.localScale = s;
                 barFill.localPosition = new Vector3(-(full - s.x) * 0.5f, 0, 0);

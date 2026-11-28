@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a2215e-2c06-7459-a869-36a91aaa7929",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795856150246,
+    "started_at": 1795856150254,
+    "finished_at": 1795856166998,
+    "expires_at": 1796115366998,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a2215e-2c06-7459-a869-36a91aaa7929_0.png?Expires=1796115366&Signature=ds3dEwklPS6ySE3puW0blIyQjeVqVLSGM4yUXJ8-FlPpiIaEFfsM4qGA0ou9YvqGG49WEX457HM~YU1azCQ72Ke1mOnmix0tfDFq4KDzBP8Dmfy~WcOyehz-BoRI5UINFOkFkJCWhIVT~tIdAz4r7B46ZkhpaK61eYL-rjppk8ma1csB03lATM-u63THb01y9pMM-S9Cad0jpxoq19K62d71KjvCvMH3eNKzH3BWE-EoJVoDeqPfgoHhjY9cz7gwvbeS4pkb~4zGrm~KTl0ljNTIWCilivLvqMELzOpqyLQLU7Ks8D-jxkzN3xtTkX2Xc7lflqL2sn6FDsKDLkCOvg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "Full-body game character reference of a single modern infantry soldier, realistic gritty style, olive drab and tan combat uniform, plate carrier vest with pouches, combat helmet, gloves, knee pads, boots, balaclava covering the lower face, empty hands, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no weapon, no flags, no insignia, no text"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\concept-soldier\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T08:56:35.162Z"
+}

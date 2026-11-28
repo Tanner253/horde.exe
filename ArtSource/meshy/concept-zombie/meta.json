@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a2215d-f473-7599-97ce-d5d850450de6",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795856136043,
+    "started_at": 1795856136056,
+    "finished_at": 1795856153583,
+    "expires_at": 1796115353583,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a2215d-f473-7599-97ce-d5d850450de6_0.png?Expires=1796115353&Signature=DilDAmz38j9b1N72OoSSrY1cB-m999wCIlM0oLKCG2Tii8CWJsXhd9GQev4wM0qeHLDLK-gZ38cR1AIPhrIzCxvBR-O5RD2ko95O2kanTcgLMIVVsAdIHNrGjVSx5ZaA2yrkLF35RTbRlJ-g4yFJ3AsqPJBHoF899QAw-c3KaVbGyCX0V2JSf9zpKEqQuXzZCcfEcE46dDS8i~0hRk65Y5LGOiQyFRxhULiooLLFARXWLPGRzfhj-~PeUwgrBIeN~yVA7N5chBqrcVNH6nXXlqsCkSo2GLbgJxXssU93h02iEnH-sH03b0J~zesUNmxprJYelyU2k7075OZDM6WwPQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "Full-body game character reference of a single zombie, realistic gritty style, adult man in torn dirty civilian clothes (ripped grey hoodie, stained jeans, worn sneakers), pale grey-green decayed skin, dried blood stains, gaunt face, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\concept-zombie\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T08:56:27.256Z"
+}
