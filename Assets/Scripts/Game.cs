@@ -21,9 +21,9 @@ namespace Horde
     {
         public const int TotalWaves = 8, PopCap = 60;
         public static int HordeCap = 2600;
-        public const int CostSquad = 120, CostFlamer = 140, CostHumvee = 300, CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostNest = 220;
+        public const int CostSquad = 120, CostFlamer = 140, CostHumvee = 300, CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostNest = 220, CostSecure = 200, CostSnipers = 180, CostFob = 400;
         public const float AirstrikeCooldown = 40f;
-        static readonly int[] WaveSize = { 120, 200, 320, 460, 620, 800, 1000, 1300 };
+        static readonly int[] WaveSize = { 220, 380, 600, 850, 1150, 1500, 1900, 2400 };
 
         public MapGrid grid;
         public CityInfo city;
@@ -41,7 +41,7 @@ namespace Horde
         public Mesh meshRifle, meshFlamer, meshHumvee, meshTurret, meshCube, meshSandbag, meshWire;
 
         public GameState state = GameState.Title;
-        public int supply = 350, wave, toSpawn, lost;
+        public int supply = 500, wave, toSpawn, lost;
         public float waveTimer = 35f, elapsed, airstrikeReady;
         public bool waveActive, cutawayAll;
         public Vector2 viewMin, viewMax;
@@ -51,6 +51,9 @@ namespace Horde
         readonly List<int> flowCells = new List<int>(), flowCosts = new List<int>();
         Transform world;
         System.Random rnd;
+        readonly List<int> breach = new List<int>();
+        float incomeCarry;
+        public float incomeRate;
         float spawnCarry, spawnRate, flowTimer, sinceSpawn, hqAlarm;
         Material sandbagMat, wireMat;
 
@@ -74,7 +77,7 @@ namespace Horde
                 urp.renderScale = 1f;
             }
 
-            HordeCap = Application.platform == RuntimePlatform.WebGLPlayer ? 2600 : 9000;
+            HordeCap = Application.platform == RuntimePlatform.WebGLPlayer ? 2600 : 15000;
             Mats.Load();
             rnd = new System.Random(20261128);
             Random.InitState(1337);
@@ -311,14 +314,15 @@ namespace Horde
             }
             if (!Spend(t == UnitType.Rifle ? CostSquad : t == UnitType.Flamer ? CostFlamer : CostHumvee)) return;
             sfx.Ui(sfx.buy, 0.6f);
-            Vector3 rally = hq.pos + new Vector3(Random.Range(-9f, 9f), 0, 12f + Random.Range(0f, 6f));
+            Vector3 arrive = ArrivalPoint();
+            Vector3 rally = arrive + new Vector3(Random.Range(-7f, 7f), 0, 6f + Random.Range(0f, 6f));
             for (int i = 0; i < n; i++)
             {
-                var u = SpawnUnit(t, hq.pos + new Vector3(-2f + i * 1.3f, 0, 4.2f));
+                var u = SpawnUnit(t, arrive + new Vector3(-2f + i * 1.3f, 0, 0));
                 u.MoveTo(rally + new Vector3((i % 2) * 1.8f, 0, (i / 2) * 1.8f));
                 StartCoroutine(Ease.Tween(0.25f, k => { if (u != null) u.transform.localScale = Vector3.one * k; }, Ease.OutBack));
             }
-            fx.Dust(hq.pos + new Vector3(0, 0.3f, 4.5f), 1.5f, 6, 1.6f, 0.8f);
+            fx.Dust(arrive + new Vector3(0, 0.3f, 0), 1.5f, 6, 1.6f, 0.8f);
         }
 
         public bool CanPlace(StructType t, int cx, int cy)
@@ -410,6 +414,12 @@ namespace Horde
             }
             structures.Remove(s);
             flowTimer = 0;
+            if (s.type == StructType.Fob)
+            {
+                foreach (var b in city.buildings) if (b.fob == s) b.fob = null;
+                fx.Explosion(s.pos + Vector3.up * 2f, 7f);
+                hud.Toast("Forward base overrun");
+            }
             if (s == hq)
             {
                 fx.Explosion(s.pos + Vector3.up * 2f, 9f);
@@ -507,6 +517,187 @@ namespace Horde
             }
         }
 
+        public Building BuildingAny(Vector3 p)
+        {
+            int id = grid.buildingAt[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)];
+            return id < 0 ? null : city.buildings[id];
+        }
+
+        bool UnitWithin(Vector3 p, float range)
+        {
+            for (int i = 0; i < units.Count; i++)
+                if (!units[i].dead && (units[i].transform.position - p).sqrMagnitude < range * range) return true;
+            return false;
+        }
+
+        GameObject Flag(Transform parent, Vector3 local, Color c)
+        {
+            var mb = new MeshBuilder();
+            mb.Box(new Vector3(0, 2f, 0), new Vector3(0.12f, 4f, 0.12f), 0);
+            mb.Box(new Vector3(0.9f, 3.4f, 0), new Vector3(1.7f, 1.0f, 0.06f), 1);
+            var go = new GameObject("Flag");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = local;
+            go.AddComponent<MeshFilter>().sharedMesh = mb.Build("Flag");
+            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { Mats.Lit(Palette.Metal, 0.3f), Mats.Unlit(c, 1.3f) };
+            return go;
+        }
+
+        // Hold a standing building as a supply depot: steady income for as long as it stands.
+        public bool Secure(Building b)
+        {
+            if (state != GameState.Playing || b == null || b.destroyed || b.secured) return false;
+            if (!UnitWithin(b.center, b.Radius + 22f))
+            {
+                sfx.Ui(sfx.deny, 0.5f);
+                hud.Toast("Move troops next to the building first");
+                return false;
+            }
+            if (!Spend(CostSecure)) return false;
+            b.secured = true;
+            Flag(b.go.transform, new Vector3(0, b.height, 0), Palette.Accent);
+            sfx.Ui(sfx.buy, 0.7f);
+            hud.Toast("Building secured: +1.5 supply per second");
+            return true;
+        }
+
+        // Put a sniper team on a roof. Long reach, slow, hits hard; lost if the building falls.
+        public bool PostSnipers(Building b)
+        {
+            if (state != GameState.Playing || b == null || b.destroyed || b.snipers) return false;
+            if (!Spend(CostSnipers)) return false;
+            b.snipers = true;
+            var prefab = Resources.Load<GameObject>("Prefabs/Soldier");
+            Vector3 toHq = (hq.pos - b.center);
+            toHq.y = 0;
+            Vector3 edge = new Vector3(Mathf.Clamp(-toHq.x, -b.width * 0.4f, b.width * 0.4f), b.height + 0.6f, Mathf.Clamp(-toHq.z, -b.depth * 0.4f, b.depth * 0.4f));
+            if (prefab != null)
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    var s = Instantiate(prefab, b.go.transform);
+                    s.transform.localPosition = edge + new Vector3(i * 1.2f - 0.6f, 0, 0);
+                    var rigc = s.GetComponentInChildren<SoldierRig>();
+                    if (rigc != null) rigc.Play("fire", 0f);
+                }
+            }
+            Flag(b.go.transform, new Vector3(b.width * 0.3f, b.height, b.depth * 0.3f), Palette.Good);
+            sfx.Ui(sfx.buy, 0.7f, 1.2f);
+            hud.Toast("Sniper team on the roof");
+            return true;
+        }
+
+        // Turn the rubble of a demolished building into a forward operating base.
+        public bool BuildFob(Building b)
+        {
+            if (state != GameState.Playing || b == null || !b.rubble || b.fob != null) return false;
+            if (!Spend(CostFob)) return false;
+            if (b.go != null) Destroy(b.go);
+            var s = new Structure { type = StructType.Fob, maxHp = 2000, hp = 2000, pos = b.center };
+            for (int y = b.y0; y <= b.y1; y++)
+            for (int x = b.x0; x <= b.x1; x++)
+            {
+                int c = y * MapGrid.N + x;
+                s.cells.Add(c);
+                grid.solid[c] = MapGrid.Built;
+                grid.structAt[c] = s;
+            }
+            var go = new GameObject("FOB");
+            go.transform.SetParent(world, false);
+            go.transform.position = b.center;
+            var pad = new MeshBuilder();
+            pad.Box(new Vector3(0, 0.06f, 0), new Vector3(b.width, 0.12f, b.depth));
+            go.AddComponent<MeshFilter>().sharedMesh = pad.Build("FobPad");
+            go.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Dirt, 0.02f);
+            var tent = Resources.Load<GameObject>("Prefabs/Tent");
+            if (tent != null)
+            {
+                var t = Instantiate(tent, go.transform);
+                float k = Mathf.Min(1f, Mathf.Min(b.width, b.depth) / 12f);
+                t.transform.localScale = Vector3.one * k;
+                if (b.depth > b.width) t.transform.localRotation = Quaternion.Euler(0, 90, 0);
+            }
+            var bags = Resources.Load<GameObject>("Prefabs/Sandbags");
+            if (bags != null)
+            {
+                for (float x = -b.width * 0.5f + 1f; x <= b.width * 0.5f - 1f; x += 2.05f)
+                {
+                    Instantiate(bags, go.transform).transform.localPosition = new Vector3(x, 0, -b.depth * 0.5f + 0.4f);
+                    Instantiate(bags, go.transform).transform.localPosition = new Vector3(x, 0, b.depth * 0.5f - 0.4f);
+                }
+            }
+            Flag(go.transform, new Vector3(-b.width * 0.35f, 0, -b.depth * 0.35f), Palette.Accent);
+            s.go = go;
+            b.fob = s;
+            b.rubble = false;
+            b.go = null;
+            structures.Add(s);
+            flowTimer = 0;
+            fx.Dust(b.center, b.Radius * 0.6f, 14, 4f, 2f);
+            sfx.Ui(sfx.buy, 0.8f, 0.7f);
+            hud.Banner("FORWARD BASE ESTABLISHED", "+2 supply per second. Troops heal here and reinforcements can arrive here.", Palette.Good, 3f);
+            return true;
+        }
+
+        // Where reinforcements arrive: the command post or a forward base, whichever the camera is nearer.
+        Vector3 ArrivalPoint()
+        {
+            Vector3 best = hq.pos + new Vector3(0, 0, 4.2f);
+            float bestD = (hq.pos - rig.transform.position).sqrMagnitude;
+            foreach (var s in structures)
+            {
+                if (s.type != StructType.Fob) continue;
+                float d = (s.pos - rig.transform.position).sqrMagnitude;
+                if (d >= bestD) continue;
+                bestD = d;
+                int c = grid.NearestOpen(MapGrid.CX(s.pos.x), MapGrid.CY(s.pos.z), 20);
+                best = c >= 0 ? MapGrid.Center(c) : s.pos;
+            }
+            return best;
+        }
+
+        bool NearBase(Vector3 p)
+        {
+            if ((p - hq.pos).sqrMagnitude < 18f * 18f) return true;
+            for (int i = 0; i < structures.Count; i++)
+                if (structures[i].type == StructType.Fob && (p - structures[i].pos).sqrMagnitude < 24f * 24f) return true;
+            return false;
+        }
+
+        void TickEconomy(float dt)
+        {
+            float rate = 0;
+            var list = city.buildings;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var b = list[i];
+                if (b.destroyed) continue;
+                if (b.secured) rate += 1.5f;
+                if (!b.snipers) continue;
+                b.sniperCooldown -= dt;
+                if (b.sniperCooldown > 0) continue;
+                int t = horde.FindNearest(b.center.x, b.center.z, 52f, false);
+                if (t < 0) { b.sniperCooldown = 0.4f; continue; }
+                b.sniperCooldown = 0.55f;
+                Vector3 target = new Vector3(horde.px[t], 1.2f, horde.pz[t]);
+                Vector3 from = b.center + new Vector3(0, b.height + 1.6f, 0);
+                horde.Damage(t, 160f);
+                fx.Tracer(from, target);
+                fx.Muzzle(from, 0.5f);
+                if (sfx.heavy != null) sfx.Play(sfx.heavy, b.center, 0.45f, Random.Range(1.0f, 1.15f), 0.2f);
+            }
+            for (int i = 0; i < structures.Count; i++)
+                if (structures[i].type == StructType.Fob) rate += 2f;
+            incomeRate = rate;
+            incomeCarry += rate * dt;
+            if (incomeCarry >= 1f)
+            {
+                int whole = (int)incomeCarry;
+                incomeCarry -= whole;
+                supply += whole;
+            }
+        }
+
         public Building BuildingAt(Vector3 p)
         {
             int id = grid.buildingAt[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)];
@@ -575,6 +766,7 @@ namespace Horde
             }
             Destroy(b.go);
             b.go = CityBuilder.BuildRubble(b, world, rnd);
+            b.rubble = true;
             for (int i = 0; i < 26; i++)
                 fx.Dust(c + new Vector3(Random.Range(-0.7f, 0.7f) * b.width, Random.Range(0f, 4f), Random.Range(-0.7f, 0.7f) * b.depth), 4f, 1, Random.Range(9f, 16f), Random.Range(3f, 6f));
             fx.Scorch(c, b.Radius * 0.7f);
@@ -678,10 +870,11 @@ namespace Horde
                 var u = units[i];
                 if (u.dead) continue;
                 // Troops patch themselves up when they fall back to the command post.
-                if (u.hp < u.maxHp && (u.transform.position - hq.pos).sqrMagnitude < 18f * 18f) u.hp = Mathf.Min(u.maxHp, u.hp + 6f * dt);
+                if (u.hp < u.maxHp && NearBase(u.transform.position)) u.hp = Mathf.Min(u.maxHp, u.hp + 6f * dt);
                 u.Tick(dt);
             }
             TickNests(dt);
+            TickEconomy(dt);
             for (int i = units.Count - 1; i >= 0; i--)
             {
                 if (!units[i].dead) continue;
@@ -770,14 +963,20 @@ namespace Horde
             supply += 5000;
             int placed = 0, tries = 0;
             float health = 26f + target * 2.5f;
+            // Pack the streets around the cordon shoulder to shoulder.
             while (placed < prefill && tries++ < prefill * 20 && horde.count < HordeCap)
             {
                 int x = Random.Range(2, MapGrid.N - 2), y = Random.Range(2, MapGrid.N - 2);
-                if (grid.solid[y * MapGrid.N + x] != MapGrid.Open) continue;
+                int ci = y * MapGrid.N + x;
+                if (grid.solid[ci] != MapGrid.Open || grid.ground[ci] == MapGrid.Lot) continue;
                 Vector3 p = MapGrid.Center(x, y);
-                if ((p - hq.pos).magnitude < 55f) continue;
-                bool brute = Random.value < 0.03f;
-                if (horde.Spawn(p.x + Random.Range(-0.8f, 0.8f), p.z + Random.Range(-0.8f, 0.8f), brute ? health * 16f : health, brute ? 1.7f : Random.Range(1.6f, 2.7f), brute ? 1.65f : 1f)) placed++;
+                float d = (p - hq.pos).magnitude;
+                if (d < 50f || d > 210f) continue;
+                for (int k = 0; k < 6 && placed < prefill; k++)
+                {
+                    bool brute = Random.value < 0.012f;
+                    if (horde.Spawn(p.x + Random.Range(-0.95f, 0.95f), p.z + Random.Range(-0.95f, 0.95f), brute ? health * 16f : health, brute ? 1.7f : Random.Range(1.6f, 2.7f), brute ? 1.65f : 1f)) placed++;
+                }
             }
             hud.Toast("Wave " + target + ": " + horde.count + " hostiles on the map");
         }
@@ -795,8 +994,20 @@ namespace Horde
         {
             wave++;
             waveActive = true;
-            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 1300 + (wave - WaveSize.Length) * 220;
-            spawnRate = toSpawn / (22f + wave * 5f);
+            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 2400 + (wave - WaveSize.Length) * 350;
+            spawnRate = toSpawn / Mathf.Min(70f, 18f + wave * 3f);
+            // Each wave breaks through at a few gates, so it arrives as a dense river.
+            breach.Clear();
+            var all = new List<int>(city.spawnNorth);
+            if (wave >= 2) all.AddRange(city.spawnEast);
+            if (wave >= 4) all.AddRange(city.spawnWest);
+            int roads = Mathf.Clamp(1 + wave / 3, 1, 5);
+            for (int i = 0; i < roads; i++)
+            {
+                int pick = all[Random.Range(0, all.Count)];
+                foreach (int c in all)
+                    if (Mathf.Abs(c % MapGrid.N - pick % MapGrid.N) + Mathf.Abs(c / MapGrid.N - pick / MapGrid.N) < 6) breach.Add(c);
+            }
             spawnCarry = 12f;
             sinceSpawn = 0;
             sfx.Ui(sfx.horn, 0.8f);
@@ -806,10 +1017,7 @@ namespace Horde
 
         void SpawnZombie()
         {
-            List<int> gate = city.spawnNorth;
-            float r = Random.value;
-            if (wave >= 2 && r < 0.3f) gate = city.spawnEast;
-            else if (wave >= 4 && r < 0.55f) gate = city.spawnWest;
+            List<int> gate = breach.Count > 0 ? breach : city.spawnNorth;
             Vector3 p = MapGrid.Center(gate[Random.Range(0, gate.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
             float speed = Random.Range(1.6f, 2.7f);
             if (wave >= 3 && Random.value < Mathf.Min(0.4f, 0.06f + wave * 0.012f)) speed = Random.Range(3.6f, 4.6f);

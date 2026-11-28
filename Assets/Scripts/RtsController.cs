@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace Horde
 {
-    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest }
+    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Snipers, Fob }
 
     // Mouse and keyboard: box selection, move orders, placing defences and aiming support.
     public class RtsController : MonoBehaviour
@@ -61,6 +61,9 @@ namespace Horde
                 case 5: mode = mode == OrderMode.Airstrike ? OrderMode.None : OrderMode.Airstrike; break;
                 case 6: mode = mode == OrderMode.Demolish ? OrderMode.None : OrderMode.Demolish; break;
                 case 7: mode = mode == OrderMode.Nest ? OrderMode.None : OrderMode.Nest; break;
+                case 8: mode = mode == OrderMode.Secure ? OrderMode.None : OrderMode.Secure; break;
+                case 9: mode = mode == OrderMode.Snipers ? OrderMode.None : OrderMode.Snipers; break;
+                case 10: mode = mode == OrderMode.Fob ? OrderMode.None : OrderMode.Fob; break;
             }
             if (mode == OrderMode.None) ghost.gameObject.SetActive(false);
             lastPlacedCell = -1;
@@ -105,13 +108,16 @@ namespace Horde
             if (k.bKey.wasPressedThisFrame) Command(3);
             if (k.nKey.wasPressedThisFrame) Command(4);
             if (k.mKey.wasPressedThisFrame) Command(7);
+            if (k.gKey.wasPressedThisFrame) Command(8);
+            if (k.jKey.wasPressedThisFrame) Command(9);
+            if (k.kKey.wasPressedThisFrame) Command(10);
             if (k.vKey.wasPressedThisFrame) game.rig.ToggleStreet();
             if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
             UpdateGroups(k);
             if (k.qKey.wasPressedThisFrame) Command(5);
             if (k.eKey.wasPressedThisFrame) Command(6);
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
-            if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 7000);
+            if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 13000);
             if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 6f), 80f);
             if (k.fKey.wasPressedThisFrame)
             {
@@ -284,6 +290,32 @@ namespace Horde
                     ghost.localScale = strikeAlongZ ? new Vector3(14f, 0.4f, 50f) : new Vector3(50f, 0.4f, 14f);
                     ghostRenderer.sharedMaterial = ok ? ghostBad : ghostOk;
                     if (click && game.CallAirstrike(gp, strikeAlongZ)) Cancel();
+                    break;
+                }
+                case OrderMode.Secure:
+                case OrderMode.Snipers:
+                case OrderMode.Fob:
+                {
+                    var b = game.BuildingAny(gp);
+                    bool ok = b != null && (mode == OrderMode.Fob ? b.rubble && b.fob == null : !b.destroyed && (mode == OrderMode.Secure ? !b.secured : !b.snipers));
+                    if (b == null)
+                    {
+                        ghost.position = new Vector3(gp.x, 0.3f, gp.z);
+                        ghost.localScale = new Vector3(3f, 0.4f, 3f);
+                    }
+                    else
+                    {
+                        float h = mode == OrderMode.Fob ? 2f : b.height;
+                        ghost.position = b.center + Vector3.up * (h * 0.5f + 0.2f);
+                        ghost.localScale = new Vector3(b.width + 0.8f, h + 0.6f, b.depth + 0.8f);
+                    }
+                    ghostRenderer.sharedMaterial = ok ? ghostOk : ghostBad;
+                    if (click)
+                    {
+                        bool done = ok && (mode == OrderMode.Secure ? game.Secure(b) : mode == OrderMode.Snipers ? game.PostSnipers(b) : game.BuildFob(b));
+                        if (done) Cancel();
+                        else if (!ok) game.sfx.Ui(game.sfx.deny, 0.4f);
+                    }
                     break;
                 }
                 case OrderMode.Demolish:

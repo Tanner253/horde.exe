@@ -7,7 +7,7 @@ namespace Horde
     // a handful of draw calls and no GameObjects. Corpses and blood stay where they fell.
     public class ZombieHorde : MonoBehaviour
     {
-        public const int Max = 12000;
+        public const int Max = 20000;
         const int N = MapGrid.N;
         const int MaxCorpses = 4092, MaxBlood = 3069, MaxHi = 900, HiPer = 160;
 
@@ -31,6 +31,18 @@ namespace Horde
         byte[] variant = new byte[Max];
         float[] size = new float[Max];
         int maxHi = MaxHi;
+        // Distant zombies: simplified model, bucketed by tint and animation frame.
+        Mesh[] loFrames;
+        int walkLoN, atkLoN, loTotal;
+        Matrix4x4[][] loM;
+        int[] loN = new int[0];
+        readonly Matrix4x4[] corpseFar = new Matrix4x4[MaxCorpses];
+
+        void AddLo(int b, Matrix4x4 m)
+        {
+            if (loN[b] == loM[b].Length) System.Array.Resize(ref loM[b], loM[b].Length * 2);
+            loM[b][loN[b]++] = m;
+        }
 
         readonly int[] head = new int[N * N];
         readonly int[] next = new int[Max];
@@ -93,6 +105,18 @@ namespace Horde
                 for (int f = 0; f < runN; f++) frames[walkN + f] = set.run.Length > 0 ? set.run[f] : set.walk[0];
                 for (int f = 0; f < atkN; f++) frames[walkN + runN + f] = set.attack.Length > 0 ? set.attack[f] : set.walk[0];
                 for (int f = 0; f < deathN; f++) frames[walkN + runN + atkN + f] = set.death[f];
+                if (set.walkLo != null && set.walkLo.Length > 0 && set.corpseLo != null)
+                {
+                    walkLoN = set.walkLo.Length;
+                    atkLoN = set.attackLo != null ? set.attackLo.Length : 0;
+                    loTotal = walkLoN + atkLoN;
+                    loFrames = new Mesh[loTotal];
+                    for (int f = 0; f < walkLoN; f++) loFrames[f] = set.walkLo[f];
+                    for (int f = 0; f < atkLoN; f++) loFrames[walkLoN + f] = set.attackLo[f];
+                    loM = new Matrix4x4[loTotal * 3][];
+                    loN = new int[loTotal * 3];
+                    for (int b = 0; b < loM.Length; b++) loM[b] = new Matrix4x4[256];
+                }
                 hi = new Matrix4x4[frameTotal * 3][];
                 hiCount = new int[frameTotal * 3];
                 for (int b = 0; b < hi.Length; b++) hi[b] = new Matrix4x4[HiPer];
@@ -385,8 +409,12 @@ namespace Horde
             float hiR = Mathf.Lerp(120f, 70f, Mathf.InverseLerp(40f, 170f, game.rig.distance));
             float hiR2 = hiR * hiR;
             int hiTotal = 0;
+            // From high up, bulk the stand-ins slightly so the horde reads as one dark mass.
+            float farScale = Mathf.Lerp(1f, 1.45f, Mathf.InverseLerp(90f, 210f, game.rig.distance));
             float yaw = set != null ? set.yawOffset : 0f;
             for (int b = 0; b < hiCount.Length; b++) hiCount[b] = 0;
+            for (int b = 0; b < loN.Length; b++) loN[b] = 0;
+            int loAll = 0, farCorpses = 0;
             deadFinalCount[0] = deadFinalCount[1] = deadFinalCount[2] = 0;
             batchCount[0] = batchCount[1] = batchCount[2] = 0;
             for (int i = 0; i < count; i++)
@@ -412,12 +440,19 @@ namespace Horde
                         }
                     }
                 }
+                if (loFrames != null)
+                {
+                    int lf = attacking[i] && atkLoN > 0 ? walkLoN + (int)(((phase[i] + time * 1.1f) % 1f) * atkLoN) : (int)(((phase[i] + time * spd[i] * 0.42f) % 1f) * walkLoN);
+                    AddLo(v * loTotal + lf, Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, face[i] + yaw, 0), Vector3.one * (size[i] * farScale)));
+                    loAll++;
+                    continue;
+                }
                 float ph = phase[i] + time * spd[i] * 2.6f;
                 float sway = Mathf.Sin(ph) * 7f;
                 batch[v][batchCount[v]++] = Matrix4x4.TRS(
                     new Vector3(x, Mathf.Abs(Mathf.Sin(ph)) * 0.05f, z),
                     Quaternion.Euler(4f + Mathf.Sin(ph * 0.5f) * 5f, face[i], sway),
-                    new Vector3(1, 0.94f + (phase[i] % 1f) * 0.14f, 1) * size[i]);
+                    new Vector3(farScale, 0.94f + (phase[i] % 1f) * 0.14f, farScale) * size[i]);
             }
 
             // Corpses: the ones near the camera play the death animation and keep its last frame.
@@ -449,7 +484,8 @@ namespace Horde
                         }
                     }
                 }
-                corpseLo[lo++] = corpses[k];
+                if (loFrames != null) corpseFar[farCorpses++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, cFace[k] + yaw, 0), Vector3.one);
+                else corpseLo[lo++] = corpses[k];
             }
 
             var rp = new RenderParams(skinMat) { worldBounds = world, shadowCastingMode = shadows, receiveShadows = true };
@@ -463,6 +499,22 @@ namespace Horde
                     rp.material = skinMat;
                     Graphics.RenderMeshInstanced(rp, mesh, 1, batch[v], n, start);
                 }
+            }
+            if (loFrames != null)
+            {
+                // Past a few thousand on screen the shadows cost more than they add.
+                var lp = new RenderParams(set.materials[0]) { worldBounds = world, shadowCastingMode = loAll < 4500 ? shadows : ShadowCastingMode.Off, receiveShadows = true };
+                for (int b = 0; b < loN.Length; b++)
+                {
+                    if (loN[b] == 0) continue;
+                    lp.material = set.materials[b / loTotal];
+                    for (int start = 0; start < loN[b]; start += 1023)
+                        Graphics.RenderMeshInstanced(lp, loFrames[b % loTotal], 0, loM[b], Mathf.Min(1023, loN[b] - start), start);
+                }
+                lp.shadowCastingMode = ShadowCastingMode.Off;
+                lp.material = set.materials[1];
+                for (int start = 0; start < farCorpses; start += 1023)
+                    Graphics.RenderMeshInstanced(lp, set.corpseLo, 0, corpseFar, Mathf.Min(1023, farCorpses - start), start);
             }
             if (set != null)
             {

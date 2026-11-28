@@ -70,6 +70,23 @@ MonoBehaviour:
   - {fileID: 4300000, guid: bb7f011877318ee4c96e94583cb25cd1, type: 2}
   - {fileID: 4300000, guid: 007926cead2f12d47a8f5b78b486434e, type: 2}
   - {fileID: 4300000, guid: c086d8796ba591848b6f3f1c6c829aa1, type: 2}
+  walkLo:
+  - {fileID: 4300000, guid: 86426c326e3f00d4b948576551c6d819, type: 2}
+  - {fileID: 4300000, guid: 3e2ef8935ce7b99428d07fb6647bfdaa, type: 2}
+  - {fileID: 4300000, guid: d4da32339a6acd54db2a44ada5c92bf7, type: 2}
+  - {fileID: 4300000, guid: 5f366378da0d9184791b30fd1d67f210, type: 2}
+  - {fileID: 4300000, guid: 0ed307b24e2ec4143a767ff545af00e7, type: 2}
+  - {fileID: 4300000, guid: dd802ca144157af46a1950e534b80460, type: 2}
+  - {fileID: 4300000, guid: 164b713ab37a9ae4f9d10a6e824850ca, type: 2}
+  - {fileID: 4300000, guid: 78234454b2f767a40becf841bf8d4273, type: 2}
+  attackLo:
+  - {fileID: 4300000, guid: 37ad2e6381f4c19408e6fde87d12f3ed, type: 2}
+  - {fileID: 4300000, guid: 3b75a885707fa5641a12a04d01698867, type: 2}
+  - {fileID: 4300000, guid: 28f2d32ca9195c64792bf77c2dffe9fc, type: 2}
+  - {fileID: 4300000, guid: 8f169dde34a0f2c46b04f1e9e6facfad, type: 2}
+  - {fileID: 4300000, guid: d33f7271c0c5b71489f628679ef39bde, type: 2}
+  - {fileID: 4300000, guid: 3d77bc8712f701b4ebe041868406259f, type: 2}
+  corpseLo: {fileID: 4300000, guid: 182b6b0a6d9083548963fdcbe8abc250, type: 2}
   materials:
   - {fileID: 2100000, guid: 5c823c8964627bc4e950e5f00016f8e1, type: 2}
   - {fileID: 2100000, guid: adcaadd7b3a56334783c9b70521f4ac8, type: 2}

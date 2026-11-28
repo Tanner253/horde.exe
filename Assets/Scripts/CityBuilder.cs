@@ -8,13 +8,15 @@ namespace Horde
         public int id, x0, y0, x1, y1;
         public float height;
         public GameObject go;
-        public bool destroyed;
+        public bool destroyed, secured, snipers, rubble;
+        public float sniperCooldown;
+        public Structure fob;
         public Vector3 center;
         public float width, depth;
         public float Radius { get { return Mathf.Sqrt(width * width + depth * depth) * 0.5f; } }
     }
 
-    public enum StructType { Sandbag, Wire, HQ, Nest }
+    public enum StructType { Sandbag, Wire, HQ, Nest, Fob }
 
     public class Structure
     {

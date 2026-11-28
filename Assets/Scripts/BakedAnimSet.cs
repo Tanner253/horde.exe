@@ -7,6 +7,9 @@ namespace Horde
     public class BakedAnimSet : ScriptableObject
     {
         public Mesh[] walk, run, attack, death;
+        // Simplified copies of the same model for distant zombies.
+        public Mesh[] walkLo, attackLo;
+        public Mesh corpseLo;
         public Material[] materials;
         public float yawOffset;
     }

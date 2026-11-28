@@ -247,6 +247,73 @@ namespace Horde.EditorTools
             return result;
         }
 
+        static int[] clusterOf, loTris;
+        static int clusterCount;
+        static Vector2[] loUv;
+
+        static void BuildClusters(Mesh reference, float cell)
+        {
+            var v = reference.vertices;
+            var uv = reference.uv;
+            var map = new Dictionary<long, int>();
+            clusterOf = new int[v.Length];
+            var uvs = new List<Vector2>();
+            for (int i = 0; i < v.Length; i++)
+            {
+                long kx = Mathf.FloorToInt(v[i].x / cell) + 512, ky = Mathf.FloorToInt(v[i].y / cell) + 512, kz = Mathf.FloorToInt(v[i].z / cell) + 512;
+                long key = (kx << 40) | (ky << 20) | kz;
+                if (!map.TryGetValue(key, out int c))
+                {
+                    c = uvs.Count;
+                    map[key] = c;
+                    uvs.Add(uv[i]);
+                }
+                clusterOf[i] = c;
+            }
+            clusterCount = uvs.Count;
+            loUv = uvs.ToArray();
+            var src = reference.triangles;
+            var tris = new List<int>();
+            var seen = new HashSet<long>();
+            for (int t = 0; t < src.Length; t += 3)
+            {
+                int a = clusterOf[src[t]], b = clusterOf[src[t + 1]], c = clusterOf[src[t + 2]];
+                if (a == b || b == c || a == c) continue;
+                int lo = Mathf.Min(a, Mathf.Min(b, c)), hi = Mathf.Max(a, Mathf.Max(b, c)), mid = a + b + c - lo - hi;
+                long key = ((long)lo << 42) | ((long)mid << 21) | (long)hi;
+                if (!seen.Add(key)) continue;
+                tris.Add(a); tris.Add(b); tris.Add(c);
+            }
+            loTris = tris.ToArray();
+        }
+
+        static Mesh Lo(Mesh src, string name)
+        {
+            var v = src.vertices;
+            var n = src.normals;
+            var pos = new Vector3[clusterCount];
+            var nor = new Vector3[clusterCount];
+            var cnt = new int[clusterCount];
+            for (int i = 0; i < v.Length; i++)
+            {
+                int c = clusterOf[i];
+                pos[c] += v[i];
+                nor[c] += n[i];
+                cnt[c]++;
+            }
+            for (int c = 0; c < clusterCount; c++)
+            {
+                pos[c] /= Mathf.Max(1, cnt[c]);
+                nor[c] = nor[c].sqrMagnitude > 0.0001f ? nor[c].normalized : Vector3.up;
+            }
+            var m = new Mesh { name = name, vertices = pos, normals = nor, uv = loUv, triangles = loTris };
+            m.RecalculateBounds();
+            string path = Baked + "/" + name + ".asset";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
         static void BakeZombie()
         {
             float scale = 1f, yMin = 0f;
@@ -256,6 +323,20 @@ namespace Horde.EditorTools
             set.run = BakeClip(Models + "/Zombie@Run.fbx", 0, 12, true, "ZRun", ref scale, ref yMin, false);
             set.attack = BakeClip(Models + "/Zombie@Actions.fbx", 2, 12, true, "ZAttack", ref scale, ref yMin, false);
             set.death = BakeClip(Models + "/Zombie@Actions.fbx", 3, 14, false, "ZDeath", ref scale, ref yMin, false);
+            // Distant zombies: the same animated model with vertices merged on a coarse grid.
+            if (set.walk.Length > 0 && set.attack.Length > 0 && set.death.Length > 0 && set.walk[0].vertexCount == set.attack[0].vertexCount && set.walk[0].vertexCount == set.death[0].vertexCount)
+            {
+                BuildClusters(set.walk[0], 0.125f);
+                var wl = new List<Mesh>();
+                for (int f = 0; f < set.walk.Length; f += 2) wl.Add(Lo(set.walk[f], "ZWalkLo_" + wl.Count));
+                var al = new List<Mesh>();
+                for (int f = 0; f < set.attack.Length; f += 2) al.Add(Lo(set.attack[f], "ZAttackLo_" + al.Count));
+                set.walkLo = wl.ToArray();
+                set.attackLo = al.ToArray();
+                set.corpseLo = Lo(set.death[set.death.Length - 1], "ZCorpseLo");
+                log.AppendLine("zombie lo: tris=" + loTris.Length / 3 + " verts=" + clusterCount + " (from " + set.walk[0].triangles.Length / 3 + " tris)");
+            }
+            else log.AppendLine("WARNING zombie lo skipped: vertex counts differ");
             var tex = TexFor("Zombie", AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Zombie.fbx"));
             set.materials = new[]
             {
