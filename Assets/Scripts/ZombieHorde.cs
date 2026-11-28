@@ -135,6 +135,7 @@ namespace Horde
             if (corpseCount < MaxCorpses) corpseCount++;
             if (gore && Random.value < 0.7f) AddBlood(x + Random.Range(-0.5f, 0.5f), z + Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.7f));
             if (gore) game.fx.Blood(new Vector3(x, 1.1f, z));
+            game.sfx.ZombieDie(new Vector3(x, 0, z));
             kills++;
             game.OnZombieKilled(x, z);
             Remove(i);
@@ -270,6 +271,7 @@ namespace Horde
                     {
                         atk[i] = 0.75f + Random.value * 0.35f;
                         prey.Damage(9f);
+                        game.sfx.ZombieAttack(new Vector3(x, 0, z));
                     }
                 }
                 else

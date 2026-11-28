@@ -70,6 +70,7 @@ namespace Horde
             var m = new Material(decal);
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", c);
+            m.SetFloat("_Smoothness", 0.1f);
             m.enableInstancing = true;
             return m;
         }

@@ -11,7 +11,8 @@ namespace Horde
         public static float Master = 0.8f;
 
         public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy;
-        AudioClip[] groans;
+        AudioClip[] groans, dies, attacks, crackle;
+        public AudioClip heavy, stone;
         AudioClip flameLoop, ambientLoop;
         public float flameHeat;
 
@@ -190,7 +191,19 @@ namespace Horde
             flameLoop = Bake("flame", Noise(1.4f, 0.22f, 0), true);
             ambientLoop = Bake("ambient", Ambient(8f), true);
 
-            for (int i = 0; i < 16; i++) pool.Add(NewSource("Sfx" + i));
+            // Recorded sounds replace the synthesised ones wherever a file exists.
+            shot = Load("shot_ar", shot);
+            mg = Load("shot_ak", mg);
+            beep = Load("c4_beep", beep);
+            place = Load("thud", place);
+            heavy = Load("shot_barrett", null);
+            stone = Load("break_stone", null);
+            groans = LoadSet(new[] { "z_groan", "z_groan_2", "z_groan_3", "z_groan_4", "z_growl", "z_growl_2", "z_growl_3", "z_growl_4" }, groans);
+            dies = LoadSet(new[] { "z_die", "z_die_2", "z_die_3", "z_die_4" }, null);
+            attacks = LoadSet(new[] { "z_attack", "z_attack_2", "z_attack_3", "z_attack_4" }, null);
+            crackle = LoadSet(new[] { "fire_crack", "fire_crack_2", "fire_crack_3", "fire_crack_4" }, null);
+
+            for (int i = 0; i < 28; i++) pool.Add(NewSource("Sfx" + i));
             ambient = NewSource("Ambient");
             ambient.clip = ambientLoop;
             ambient.loop = true;
@@ -201,6 +214,46 @@ namespace Horde
             flame.loop = true;
             flame.volume = 0;
             flame.Play();
+        }
+
+        static AudioClip Load(string name, AudioClip fallback)
+        {
+            var c = Resources.Load<AudioClip>("Audio/" + name);
+            return c != null ? c : fallback;
+        }
+
+        static AudioClip[] LoadSet(string[] names, AudioClip[] fallback)
+        {
+            var list = new List<AudioClip>();
+            foreach (string n in names)
+            {
+                var c = Resources.Load<AudioClip>("Audio/" + n);
+                if (c != null) list.Add(c);
+            }
+            return list.Count > 0 ? list.ToArray() : fallback;
+        }
+
+        float lastDie, lastAttack, lastCrackle;
+
+        public void ZombieDie(Vector3 pos)
+        {
+            if (dies == null || Time.unscaledTime - lastDie < 0.12f) return;
+            lastDie = Time.unscaledTime;
+            Play(dies[Random.Range(0, dies.Length)], pos, 0.45f, Random.Range(0.85f, 1.15f));
+        }
+
+        public void ZombieAttack(Vector3 pos)
+        {
+            if (attacks == null || Time.unscaledTime - lastAttack < 0.25f) return;
+            lastAttack = Time.unscaledTime;
+            Play(attacks[Random.Range(0, attacks.Length)], pos, 0.5f, Random.Range(0.85f, 1.15f));
+        }
+
+        public void Crackle(Vector3 pos)
+        {
+            if (crackle == null || Time.unscaledTime - lastCrackle < 0.2f) return;
+            lastCrackle = Time.unscaledTime;
+            Play(crackle[Random.Range(0, crackle.Length)], pos, 0.6f, Random.Range(0.8f, 1.2f));
         }
 
         AudioSource NewSource(string n)

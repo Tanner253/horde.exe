@@ -17,7 +17,9 @@ namespace Horde
         Vector2 dragStart;
         bool dragging, strikeAlongZ;
         int lastPlacedCell = -1;
-        float lastClickTime;
+        float lastClickTime, lastGroupTime;
+        int lastGroup = -1;
+        readonly List<Unit>[] groups = new List<Unit>[9];
         Transform ghost;
         MeshRenderer ghostRenderer;
         Material ghostOk, ghostBad;
@@ -96,11 +98,14 @@ namespace Horde
             }
             if (game.state != GameState.Playing) return;
 
-            if (k.digit1Key.wasPressedThisFrame) Command(0);
-            if (k.digit2Key.wasPressedThisFrame) Command(1);
-            if (k.digit3Key.wasPressedThisFrame) Command(2);
-            if (k.digit4Key.wasPressedThisFrame) Command(3);
-            if (k.digit5Key.wasPressedThisFrame) Command(4);
+            if (k.zKey.wasPressedThisFrame) Command(0);
+            if (k.xKey.wasPressedThisFrame) Command(1);
+            if (k.cKey.wasPressedThisFrame) Command(2);
+            if (k.bKey.wasPressedThisFrame) Command(3);
+            if (k.nKey.wasPressedThisFrame) Command(4);
+            if (k.vKey.wasPressedThisFrame) game.rig.ToggleStreet();
+            if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
+            UpdateGroups(k);
             if (k.qKey.wasPressedThisFrame) Command(5);
             if (k.eKey.wasPressedThisFrame) Command(6);
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
@@ -175,6 +180,35 @@ namespace Horde
 
             if (m.rightButton.wasPressedThisFrame && !overUi && hasGround && selected.Count > 0)
                 MoveSelected(gp);
+        }
+
+        // Ctrl+1..9 stores the selection, 1..9 recalls it, a double tap jumps the camera to it.
+        void UpdateGroups(Keyboard k)
+        {
+            var keys = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key };
+            for (int i = 0; i < 9; i++)
+            {
+                if (!keys[i].wasPressedThisFrame) continue;
+                if (k.ctrlKey.isPressed)
+                {
+                    groups[i] = new List<Unit>(selected);
+                    game.hud.Toast("Group " + (i + 1) + " set");
+                    continue;
+                }
+                if (groups[i] == null) continue;
+                groups[i].RemoveAll(u => u == null || u.dead);
+                if (groups[i].Count == 0) continue;
+                ClearSelection();
+                foreach (var u in groups[i]) Select(u, true);
+                if (lastGroup == i && Time.unscaledTime - lastGroupTime < 0.35f)
+                {
+                    Vector3 c = Vector3.zero;
+                    foreach (var u in groups[i]) c += u.transform.position;
+                    game.rig.MoveTo(c / groups[i].Count);
+                }
+                lastGroup = i;
+                lastGroupTime = Time.unscaledTime;
+            }
         }
 
         void MoveSelected(Vector3 dest)

@@ -21,7 +21,8 @@ namespace Horde
         float shownSupply, shownHq = 1f, toastT, refresh;
         Coroutine bannerCo;
 
-        static readonly string[] CmdKey = { "1", "2", "3", "4", "5", "Q", "E" };
+        static readonly string[] CmdKey = { "Z", "X", "C", "B", "N", "Q", "E" };
+        TextMeshProUGUI selText;
         static readonly string[] CmdName = { "RIFLE SQUAD", "FLAMETHROWER", "GUN TRUCK", "SANDBAGS", "RAZOR WIRE", "AIRSTRIKE", "DEMOLITION" };
         static readonly int[] CmdCost = { Game.CostSquad, Game.CostFlamer, Game.CostHumvee, Game.CostSandbag, Game.CostWire, Game.CostAirstrike, Game.CostDemolish };
 
@@ -151,12 +152,28 @@ namespace Horde
             var bar = Box(right, "HqBack", Palette.A(Palette.Shadow, 0.9f), new Vector2(0, 0), new Vector2(0, 0), new Vector2(18, 14), new Vector2(304, 16), false);
             hqFill = Box(bar, "HqFill", Palette.Good, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(2, 0), new Vector2(300, 12), false);
 
-            float w = 168, gap = 10, total = 7 * w + 6 * gap;
-            var barRoot = Box(hudRoot, "Commands", Color.clear, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 22), new Vector2(total, 92), false);
+            // Bottom console: minimap, selection read-out, command card.
+            var console = Box(hudRoot, "Console", Palette.A(Palette.UiPanel, 0.92f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 196));
+            console.anchorMin = new Vector2(0, 0);
+            console.anchorMax = new Vector2(1, 0);
+            console.sizeDelta = new Vector2(0, 196);
+            var rim = Box(console, "Rim", Palette.Accent, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(0, 2), false);
+            rim.anchorMin = new Vector2(0, 1);
+            rim.anchorMax = new Vector2(1, 1);
+            rim.sizeDelta = new Vector2(0, 2);
+            var mapFrame = Box(console, "MapFrame", Palette.A(Palette.Shadow, 1f), new Vector2(0, 0), new Vector2(0, 0), new Vector2(12, 10), new Vector2(178, 178));
+            var mapBox = Box(mapFrame, "Minimap", Color.clear, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(172, 172));
+            var raw = mapBox.gameObject.AddComponent<RawImage>();
+            mapBox.gameObject.AddComponent<Minimap>().Init(game, raw);
+            selText = Label(console, "", 22, Palette.UiText, TextAlignmentOptions.TopLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(214, -18), new Vector2(700, 160), 3f, false);
+            selText.enableAutoSizing = false;
+            selText.lineSpacing = 18;
+            float w = 150, gap = 8;
+            var barRoot = Box(console, "Commands", Color.clear, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 12), new Vector2(4 * w + 3 * gap, 172), false);
             for (int i = 0; i < 7; i++)
             {
                 int idx = i;
-                var rt = Box(barRoot, CmdName[i], panel, new Vector2(0, 0), new Vector2(0, 0), new Vector2(i * (w + gap) + (i >= 5 ? 14 : i >= 3 ? 7 : 0) - 7, 0), new Vector2(w, 92));
+                var rt = Box(barRoot, CmdName[i], panel, new Vector2(0, 0), new Vector2(0, 0), new Vector2((i % 4) * (w + gap), (1 - i / 4) * 90), new Vector2(w, 82));
                 cmdBg[i] = rt.GetComponent<Image>();
                 cmdGroup[i] = rt.gameObject.AddComponent<CanvasGroup>();
                 var b = rt.gameObject.AddComponent<Button>();
@@ -173,8 +190,8 @@ namespace Horde
                 cmdCost[i] = Label(rt, CmdCost[i].ToString(), 18, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(w - 8, 24), 3f, false);
             }
 
-            hintText = Label(hudRoot, "", 20, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 126), new Vector2(1300, 28), 3f);
-            toastText = Label(hudRoot, "", 26, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 166), new Vector2(1200, 36), 6f);
+            hintText = Label(hudRoot, "", 20, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 212), new Vector2(1300, 28), 3f);
+            toastText = Label(hudRoot, "", 26, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 250), new Vector2(1200, 36), 6f);
 
             bannerRoot = Box(hudRoot, "Banner", Color.clear, new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 160), false);
             bannerTitle = Label(bannerRoot, "", 78, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(1400, 96), 14f);
@@ -202,13 +219,15 @@ namespace Horde
         void BuildTitle()
         {
             titleRoot = Stretch(canvasRect, "Title", Palette.A(Palette.Shadow, 0.45f), true);
-            titleRoot.gameObject.AddComponent<Button>().onClick.AddListener(() => game.StartRun());
+            MakeButton(titleRoot, "PLAY  ENDLESS", new Vector2(0.5f, 0.36f), Vector2.zero, new Vector2(420, 72), () => game.StartRun(), 30);
+            if (Application.platform != RuntimePlatform.WebGLPlayer)
+                MakeButton(titleRoot, "QUIT", new Vector2(0.5f, 0.36f), new Vector2(0, -90), new Vector2(420, 56), () => Application.Quit(), 24);
             Label(titleRoot, "HORDE.EXE", 170, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500, 200), 18f);
-            Label(titleRoot, "HOLD THE CORDON. EIGHT WAVES. NO RELIEF.", 26, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.49f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500, 40), 12f);
-            promptText = Label(titleRoot, "CLICK OR PRESS ENTER TO DEPLOY", 24, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.25f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 36), 14f);
+            Label(titleRoot, "HOLD THE CORDON. ENDLESS SIEGE. NO RELIEF.", 26, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.49f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500, 40), 12f);
+            promptText = Label(titleRoot, "OR PRESS ENTER", 20, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.19f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 36), 14f);
             Label(titleRoot,
-                "DRAG  select      RIGHT-CLICK  move      WASD  pan      WHEEL  zoom      F  select all      H  command post\n" +
-                "1-3  reinforce      4-5  build defences      Q  airstrike   (R rotates)      E  demolish a building      SPACE  call the wave early      ESC  pause",
+                "DRAG  select     RIGHT-CLICK  move     WASD  pan     WHEEL  zoom     [ ]  rotate     V  street view     T  cut away buildings     F  select all     H  command post\n" +
+                "Z X C  reinforce     B N  build defences     Q  airstrike (R rotates)     E  demolish     CTRL+1-9  set group     1-9  recall     SPACE  call the wave     ESC  pause",
                 17, Palette.UiDim, TextAlignmentOptions.Center, new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600, 80), 3f, false);
         }
 
@@ -271,7 +290,7 @@ namespace Horde
             endTitle.text = won ? "CORDON HELD" : "CORDON LOST";
             endTitle.color = won ? Palette.Accent : Palette.Danger;
             int m = (int)(game.elapsed / 60), sec = (int)(game.elapsed % 60);
-            endStats.text = "HOSTILES DOWN   " + game.horde.kills + "\nWAVES SURVIVED   " + (won ? game.wave : Mathf.Max(0, game.wave - 1)) + " / " + Game.TotalWaves +
+            endStats.text = "HOSTILES DOWN   " + game.horde.kills + "\nWAVES SURVIVED   " + Mathf.Max(0, game.wave - 1) +
                             "\nTROOPS LOST   " + game.lost + "\nTIME   " + m + ":" + sec.ToString("00");
             OnStateChanged();
             flash.color = Palette.A(won ? Palette.Accent : Palette.Danger, 0.6f);
@@ -349,7 +368,7 @@ namespace Horde
             killsText.text = "KILLS " + game.horde.kills;
             if (game.waveActive)
             {
-                waveText.text = "WAVE " + game.wave + " / " + Game.TotalWaves;
+                waveText.text = "WAVE " + game.wave;
                 waveSub.text = (game.horde.count + game.toSpawn) + " HOSTILES REMAINING";
                 waveSub.color = Palette.Danger;
             }
@@ -360,6 +379,26 @@ namespace Horde
                 waveSub.color = Palette.UiDim;
             }
 
+            // Selection read-out: counts by type and overall condition.
+            var sel = game.ctrl.selected;
+            if (sel.Count == 0) selText.text = "<color=#8B8878>NO SELECTION</color>\nDrag a box over your troops, or press F to select everyone.";
+            else
+            {
+                int r = 0, fl = 0, tr = 0;
+                float hp = 0, max = 0;
+                foreach (var u in sel)
+                {
+                    if (u == null) continue;
+                    if (u.type == UnitType.Rifle) r++; else if (u.type == UnitType.Flamer) fl++; else tr++;
+                    hp += Mathf.Max(0, u.hp);
+                    max += u.maxHp;
+                }
+                string t = "<color=#E8B84A>" + sel.Count + " SELECTED</color>   CONDITION " + Mathf.RoundToInt(100f * hp / Mathf.Max(1f, max)) + "%\n";
+                if (r > 0) t += r + " RIFLEMEN     ";
+                if (fl > 0) t += fl + " FLAMETHROWERS     ";
+                if (tr > 0) t += tr + " GUN TRUCKS";
+                selText.text = t + "\n<color=#8B8878>Right-click to move.  Ctrl+number stores this group.</color>";
+            }
             var mode = game.ctrl.mode;
             for (int i = 0; i < 7; i++)
             {
@@ -376,7 +415,7 @@ namespace Horde
                 case OrderMode.Wire: hintText.text = "CLICK OR DRAG TO LAY RAZOR WIRE.  IT SLOWS AND CUTS WHATEVER WALKS THROUGH.  RIGHT-CLICK TO STOP."; break;
                 case OrderMode.Airstrike: hintText.text = "CLICK TO CALL THE STRIKE.  [R] ROTATES IT.  KEEP YOUR OWN TROOPS CLEAR."; break;
                 case OrderMode.Demolish: hintText.text = "CLICK A BUILDING TO BRING IT DOWN ON EVERYTHING AROUND IT."; break;
-                default: hintText.text = game.ctrl.selected.Count > 0 ? game.ctrl.selected.Count + " SELECTED.  RIGHT-CLICK TO MOVE." : ""; break;
+                default: hintText.text = ""; break;
             }
         }
     }

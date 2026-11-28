@@ -219,6 +219,7 @@ namespace Horde
             Scorch(p, radius * 0.9f);
             game.rig.Shake(Mathf.Clamp(radius * 0.12f, 0.2f, 1.2f), p);
             game.sfx.Play(game.sfx.explosion, p, 1f, Random.Range(0.85f, 1.1f), 0.08f);
+            if (game.sfx.heavy != null) game.sfx.Play(game.sfx.heavy, p, 0.8f, Random.Range(0.45f, 0.6f), 0.08f);
         }
 
         public void Ping(Vector3 p)

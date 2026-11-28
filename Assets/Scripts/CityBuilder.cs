@@ -31,14 +31,23 @@ namespace Horde
         public readonly List<Building> buildings = new List<Building>();
         public readonly List<int> spawnNorth = new List<int>(), spawnEast = new List<int>(), spawnWest = new List<int>();
         public readonly List<Vector3> lamps = new List<Vector3>();
-        public int hqX = 60, hqY = 30;
+        public int hqX = 90, hqY = 30;
     }
 
     // Lays out the district: a road grid, blocks of buildings split by alleys, two open parks in
     // the south where the cordon is held, parked cars, street lamps, and one painted ground texture.
     public static class CityBuilder
     {
-        static readonly int[][] Blocks = { new[] { 0, 11 }, new[] { 18, 41 }, new[] { 48, 71 }, new[] { 78, 101 }, new[] { 108, 131 }, new[] { 138, 149 } };
+        static readonly int[][] Blocks = MakeBlocks();
+
+        // Roads every 30 cells; full blocks between them and half-depth blocks along the map edge.
+        static int[][] MakeBlocks()
+        {
+            var list = new List<int[]> { new[] { 0, 11 } };
+            for (int s = 18; s + 23 < MapGrid.N - 12; s += 30) list.Add(new[] { s, s + 23 });
+            list.Add(new[] { MapGrid.N - 12, MapGrid.N - 1 });
+            return list.ToArray();
+        }
 
         static Texture2D[] photoFacades;
         static readonly Color[] FacadeTints = { Color.white, new Color(0.84f, 0.84f, 0.86f), new Color(1f, 0.95f, 0.9f), new Color(0.9f, 0.93f, 0.97f) };
@@ -46,7 +55,7 @@ namespace Horde
         public static int RoadLocal(int c) { return ((c - 12) % 30 + 30) % 30; }
         public static bool IsRoad(int c) { return RoadLocal(c) < 6; }
 
-        static bool IsPark(int bx, int by) { return by == 1 && (bx == 2 || bx == 3); }
+        static bool IsPark(int bx, int by) { return by == 1 && (bx == 3 || bx == 4); }
 
         public static CityInfo Build(MapGrid grid, Transform root, System.Random rnd)
         {
@@ -94,7 +103,7 @@ namespace Horde
                     float north = (b[0] + b[1]) * 0.5f / N;
                     float h = Mathf.Lerp(8f, 30f, north) * (0.6f + (float)rnd.NextDouble() * 0.9f);
                     if (edgeX || edgeY) h *= 0.75f;
-                    if (by == 0 || (by == 1 && Mathf.Abs(bx - 2.5f) < 2)) h = Mathf.Min(h, 13f);
+                    if (by == 0 || (by == 1 && Mathf.Abs(bx - 3.5f) < 2)) h = Mathf.Min(h, 13f);
                     h = Mathf.Max(6.4f, Mathf.Round(h / 3.2f) * 3.2f);
                     AddBuilding(grid, info, root, a[0], b[0], a[1], b[1], h, rnd, facA, glowA, facB, glowB, roofMat, propMat);
                 }
@@ -105,7 +114,7 @@ namespace Horde
             {
                 if (!IsRoad(c)) continue;
                 info.spawnNorth.Add((N - 2) * N + c);
-                if (c >= 70)
+                if (c >= N / 3)
                 {
                     info.spawnEast.Add(c * N + N - 2);
                     info.spawnWest.Add(c * N + 1);
@@ -217,10 +226,10 @@ namespace Horde
                 var pf = Resources.Load<GameObject>(n);
                 if (pf != null) carPrefabs.Add(pf);
             }
-            for (int i = 0; i < 70; i++)
+            for (int i = 0; i < 120; i++)
             {
                 bool vertical = rnd.NextDouble() < 0.5;
-                int lane = 12 + rnd.Next(5) * 30 + (rnd.NextDouble() < 0.5 ? 0 : 5);
+                int lane = 12 + rnd.Next(7) * 30 + (rnd.NextDouble() < 0.5 ? 0 : 5);
                 int along = 2 + rnd.Next(N - 5);
                 int x = vertical ? lane : along, y = vertical ? along : lane;
                 int x2 = vertical ? x : x + 1, y2 = vertical ? y + 1 : y;
@@ -228,7 +237,7 @@ namespace Horde
                 if (IsRoad(vertical ? y - 2 : x - 2) || IsRoad(vertical ? y2 + 2 : x2 + 2)) continue;
                 if (grid.solid[y * N + x] != 0 || grid.solid[y2 * N + x2] != 0) continue;
                 // Keep the approaches to the cordon clear.
-                if (y < 46 && x > 44 && x < 106) continue;
+                if (y < 46 && x > 74 && x < 136) continue;
                 grid.solid[y * N + x] = MapGrid.Wall;
                 grid.solid[y2 * N + x2] = MapGrid.Wall;
                 var carPrefab = carPrefabs.Count > 0 ? carPrefabs[rnd.Next(carPrefabs.Count)] : null;
@@ -296,13 +305,13 @@ namespace Horde
             var mats = new[] { Mats.Lit(Palette.Trunk, 0.05f), Mats.Lit(Palette.Tree, 0.05f) };
             Vector3 hq = MapGrid.Center(info.hqX, info.hqY);
             var treePrefab = Resources.Load<GameObject>("Prefabs/Tree");
-            for (int i = 0; i < 46; i++)
+            for (int i = 0; i < 70; i++)
             {
-                int x = 48 + rnd.Next(54), y = 18 + rnd.Next(24);
+                int x = 78 + rnd.Next(54), y = 18 + rnd.Next(24);
                 if (grid.ground[y * MapGrid.N + x] != MapGrid.Park) continue;
                 Vector3 p = MapGrid.Center(x, y) + new Vector3((float)rnd.NextDouble() - 0.5f, 0, (float)rnd.NextDouble() - 0.5f);
                 if ((p - hq).magnitude < 16f) continue;
-                bool edge = x < 51 || x > 98 || y < 21 || y > 38 || (x > 68 && x < 81);
+                bool edge = x < 81 || x > 128 || y < 21 || y > 38 || (x > 98 && x < 111);
                 if (!edge && rnd.NextDouble() < 0.7) continue;
                 var go = treePrefab != null ? Object.Instantiate(treePrefab, root) : new GameObject("Tree");
                 go.transform.SetParent(root, false);
@@ -354,7 +363,7 @@ namespace Horde
 
             // Road markings: dashed centre lines and zebra crossings, skipped inside intersections.
             var marks = new GroundMesh(1f);
-            for (int r = 0; r < 5; r++)
+            for (int r = 0; r < 7; r++)
             {
                 float centre = -MapGrid.Half + (12 + r * 30 + 3) * MapGrid.Cell;
                 for (int c = 0; c < N; c++)

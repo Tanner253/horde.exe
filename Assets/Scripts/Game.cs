@@ -42,7 +42,7 @@ namespace Horde
         public GameState state = GameState.Title;
         public int supply = 350, wave, toSpawn, lost;
         public float waveTimer = 35f, elapsed, airstrikeReady;
-        public bool waveActive;
+        public bool waveActive, cutawayAll;
         public Vector2 viewMin, viewMax;
 
         readonly Unit[] unitCell = new Unit[MapGrid.N * MapGrid.N];
@@ -255,7 +255,7 @@ namespace Horde
             rig.Focus(hq.pos + new Vector3(0, 0, 6f), 80f);
             sfx.Ui(sfx.horn, 0.6f);
             hud.OnStateChanged();
-            hud.Banner("HOLD THE CORDON", "First wave in 35 seconds. Dig in.", Palette.Accent, 3.5f);
+            hud.Banner("HOLD THE CORDON", "Endless siege. First wave in 35 seconds. Dig in.", Palette.Accent, 3.5f);
         }
 
         public void TogglePause()
@@ -508,6 +508,7 @@ namespace Horde
                 yield return Wait(0.42f - i * 0.05f);
             }
             sfx.Play(sfx.collapse, b.center, 1f);
+            if (sfx.stone != null) sfx.Play(sfx.stone, b.center, 1f, 0.8f);
             Vector3 c = b.center;
             for (int i = 0; i < 6; i++)
                 fx.Explosion(c + new Vector3(Random.Range(-0.5f, 0.5f) * b.width, 1f, Random.Range(-0.5f, 0.5f) * b.depth), 4f);
@@ -580,9 +581,45 @@ namespace Horde
             grid.ComputeFlow(flowCells, flowCosts);
         }
 
+        // Buildings standing between the camera and what it is looking at sink to a low stub so
+        // the street behind them stays readable. T cuts away everything nearby.
+        void UpdateCutaway()
+        {
+            Vector3 f = rig.transform.position;
+            Vector3 toCam = cam.transform.position - f;
+            toCam.y = 0;
+            float camDist = toCam.magnitude;
+            if (camDist < 0.01f) return;
+            toCam /= camDist;
+            float tan = Mathf.Tan(Mathf.Max(8f, rig.pitch) * Mathf.Deg2Rad);
+            var list = city.buildings;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var b = list[i];
+                if (b.destroyed || b.go == null) continue;
+                Vector3 v = b.center - f;
+                v.y = 0;
+                bool hide;
+                if (cutawayAll) hide = v.magnitude < 75f + b.Radius;
+                else if (rig.street) hide = false;
+                else
+                {
+                    float along = Vector3.Dot(v, toCam);
+                    float perp = Mathf.Abs(v.x * toCam.z - v.z * toCam.x);
+                    hide = along > b.Radius * 0.4f && along - b.Radius < b.height / tan && perp < b.Radius * 0.75f + 3f && along < camDist;
+                }
+                float target = hide ? Mathf.Min(1f, 1.4f / b.height) : 1f;
+                Vector3 s = b.go.transform.localScale;
+                if (Mathf.Abs(s.y - target) < 0.0005f) continue;
+                s.y = Mathf.MoveTowards(s.y, target, Time.unscaledDeltaTime * 3.5f);
+                b.go.transform.localScale = s;
+            }
+        }
+
         void Update()
         {
             ComputeView();
+            UpdateCutaway();
             if (state != GameState.Playing) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             elapsed += dt;
@@ -631,6 +668,7 @@ namespace Horde
                     fx.Flame(z.pos + new Vector3(o.x, 0.4f, o.y), 1.8f);
                 }
                 if (Random.value < dt * 3f) fx.Smoke(z.pos + Vector3.up * 2f, 4f, 3f);
+                if (Random.value < dt * 4f) sfx.Crackle(z.pos);
                 if (Random.value < dt * 5f) fx.Glow(z.pos, Palette.Fire, 30f * heat, 20f, 0.3f);
             }
         }
@@ -657,12 +695,6 @@ namespace Horde
             else if (horde.count <= 4 || sinceSpawn > 75f)
             {
                 waveActive = false;
-                if (wave >= TotalWaves && horde.count <= 4)
-                {
-                    End(true);
-                    return;
-                }
-                if (wave >= TotalWaves) { waveActive = true; return; }
                 int bonus = 80 + wave * 25;
                 supply += bonus;
                 waveTimer = 26f;
@@ -684,13 +716,13 @@ namespace Horde
         {
             wave++;
             waveActive = true;
-            toSpawn = WaveSize[Mathf.Min(wave, WaveSize.Length) - 1];
+            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 1300 + (wave - WaveSize.Length) * 220;
             spawnRate = toSpawn / (22f + wave * 5f);
             spawnCarry = 12f;
             sinceSpawn = 0;
             sfx.Ui(sfx.horn, 0.8f);
             string from = wave == 1 ? "From the north." : wave < 4 ? "North and east." : "All approaches.";
-            hud.Banner("WAVE " + wave + " OF " + TotalWaves, toSpawn + " hostiles. " + from, Palette.Danger, 3.4f);
+            hud.Banner("WAVE " + wave, toSpawn + " hostiles. " + from, Palette.Danger, 3.4f);
         }
 
         void SpawnZombie()
@@ -701,7 +733,7 @@ namespace Horde
             else if (wave >= 4 && r < 0.55f) gate = city.spawnWest;
             Vector3 p = MapGrid.Center(gate[Random.Range(0, gate.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
             float speed = Random.Range(1.6f, 2.7f);
-            if (wave >= 3 && Random.value < 0.06f + wave * 0.012f) speed = Random.Range(3.6f, 4.6f);
+            if (wave >= 3 && Random.value < Mathf.Min(0.4f, 0.06f + wave * 0.012f)) speed = Random.Range(3.6f, 4.6f);
             if (horde.Spawn(p.x, p.z, 26f + wave * 2.5f, speed))
             {
                 toSpawn--;

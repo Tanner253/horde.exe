@@ -277,7 +277,7 @@ namespace Horde
                         else muzzle = transform.TransformPoint(muzzleLocal);
                         cd = 0.085f;
                         horde.Damage(t, 22f);
-                        game.sfx.Play(game.sfx.mg, p, 0.5f, Random.Range(0.92f, 1.08f), 0.06f);
+                        game.sfx.Play(game.sfx.mg, p, 0.32f, Random.Range(0.92f, 1.08f), 0.07f);
                     }
                     else
                     {
@@ -288,7 +288,7 @@ namespace Horde
                         else cd = 0.1f;
                         if (Random.value < 0.88f) horde.Damage(t, 15f);
                         else tp += new Vector3(Random.Range(-1f, 1f), -1f, Random.Range(-1f, 1f));
-                        game.sfx.Play(game.sfx.shot, p, 0.45f, Random.Range(0.9f, 1.12f), 0.045f);
+                        game.sfx.Play(game.sfx.shot, p, 0.3f, Random.Range(0.92f, 1.1f), 0.06f);
                     }
                     game.fx.Tracer(muzzle, tp);
                     game.fx.Muzzle(muzzle, type == UnitType.Humvee ? 0.5f : 0.32f);

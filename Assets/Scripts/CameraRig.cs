@@ -8,7 +8,10 @@ namespace Horde
     // follows it from a fixed angle; zoom changes the follow distance, shake goes through Impulse.
     public class CameraRig : MonoBehaviour
     {
-        public const float Yaw = 35f, Pitch = 50f;
+        public float yaw = 35f, pitch = 50f;
+        public bool street;
+        float pitchTarget = 50f, savedDistance = 80f, fov = 30f;
+        Transform vcamT;
         public float distance = 75f, minDistance = 24f, maxDistance = 210f;
         public bool inputEnabled;
         public bool drift;
@@ -34,7 +37,8 @@ namespace Horde
             cam.farClipPlane = 1400f;
 
             var go = new GameObject("RTS Camera");
-            go.transform.rotation = Quaternion.Euler(Pitch, Yaw, 0);
+            go.transform.rotation = Quaternion.Euler(pitch, yaw, 0);
+            vcamT = go.transform;
             vcam = go.AddComponent<CinemachineCamera>();
             vcam.Follow = transform;
             var lens = vcam.Lens;
@@ -56,7 +60,7 @@ namespace Horde
 
         Vector3 Offset()
         {
-            return Quaternion.Euler(Pitch, Yaw, 0) * new Vector3(0, 0, -distance);
+            return Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -distance);
         }
 
         public void Focus(Vector3 p, float dist)
@@ -64,6 +68,30 @@ namespace Horde
             transform.position = new Vector3(p.x, 0, p.z);
             targetDistance = dist;
             driftCenter = transform.position;
+        }
+
+        // Street view: a low, close camera for watching the fight from ground level.
+        public void ToggleStreet()
+        {
+            street = !street;
+            if (street)
+            {
+                savedDistance = targetDistance;
+                pitchTarget = 20f;
+                minDistance = 7f;
+                targetDistance = 26f;
+            }
+            else
+            {
+                pitchTarget = 50f;
+                minDistance = 24f;
+                targetDistance = Mathf.Max(60f, savedDistance);
+            }
+        }
+
+        public void MoveTo(Vector3 p)
+        {
+            transform.position = new Vector3(p.x, 0, p.z);
         }
 
         public void Shake(float force, Vector3 at)
@@ -94,6 +122,8 @@ namespace Horde
                     if (k.sKey.isPressed || k.downArrowKey.isPressed) move.y -= 1;
                     if (k.dKey.isPressed || k.rightArrowKey.isPressed) move.x += 1;
                     if (k.aKey.isPressed || k.leftArrowKey.isPressed) move.x -= 1;
+                    if (k.leftBracketKey.isPressed) yaw -= 80f * dt;
+                    if (k.rightBracketKey.isPressed) yaw += 80f * dt;
                 }
                 if (m != null)
                 {
@@ -108,7 +138,7 @@ namespace Horde
                     }
                     float scroll = m.scroll.ReadValue().y;
                     if (Mathf.Abs(scroll) > 0.01f && inside && !game.hud.PointerOverUi())
-                        targetDistance = Mathf.Clamp(targetDistance * (scroll > 0 ? 0.86f : 1.16f), minDistance, maxDistance);
+                        targetDistance = Mathf.Clamp(targetDistance * (scroll > 0 ? 0.86f : 1.16f), minDistance, street ? 80f : maxDistance);
 
                     // Middle mouse: grab the ground and drag it.
                     if (m.middleButton.wasPressedThisFrame && game.GroundPoint(mp, out dragAnchor)) dragging = true;
@@ -118,7 +148,7 @@ namespace Horde
                 }
                 if (move != Vector2.zero)
                 {
-                    Quaternion q = Quaternion.Euler(0, Yaw, 0);
+                    Quaternion q = Quaternion.Euler(0, yaw, 0);
                     Vector3 dir = q * new Vector3(move.x, 0, move.y).normalized;
                     transform.position += dir * (distance * 0.9f + 14f) * dt;
                 }
@@ -127,6 +157,12 @@ namespace Horde
                 transform.position = new Vector3(Mathf.Clamp(p.x, -lim, lim), 0, Mathf.Clamp(p.z, -lim, lim));
             }
             distance = Mathf.Lerp(distance, targetDistance, 1f - Mathf.Exp(-9f * dt));
+            pitch = Mathf.Lerp(pitch, pitchTarget, 1f - Mathf.Exp(-6f * dt));
+            fov = Mathf.Lerp(fov, street ? 46f : 30f, 1f - Mathf.Exp(-6f * dt));
+            vcamT.rotation = Quaternion.Euler(pitch, yaw, 0);
+            var lens = vcam.Lens;
+            lens.FieldOfView = fov;
+            vcam.Lens = lens;
             follow.FollowOffset = Offset();
         }
     }

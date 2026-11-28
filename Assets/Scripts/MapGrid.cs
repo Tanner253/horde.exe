@@ -8,7 +8,7 @@ namespace Horde
     // flows, and paths for the player's units.
     public class MapGrid
     {
-        public const int N = 150;
+        public const int N = 210;
         public const float Cell = 2f;
         public const float Half = N * Cell * 0.5f;
 
