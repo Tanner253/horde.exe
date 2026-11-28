@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace Horde
 {
-    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish }
+    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest }
 
     // Mouse and keyboard: box selection, move orders, placing defences and aiming support.
     public class RtsController : MonoBehaviour
@@ -60,6 +60,7 @@ namespace Horde
                 case 4: mode = mode == OrderMode.Wire ? OrderMode.None : OrderMode.Wire; break;
                 case 5: mode = mode == OrderMode.Airstrike ? OrderMode.None : OrderMode.Airstrike; break;
                 case 6: mode = mode == OrderMode.Demolish ? OrderMode.None : OrderMode.Demolish; break;
+                case 7: mode = mode == OrderMode.Nest ? OrderMode.None : OrderMode.Nest; break;
             }
             if (mode == OrderMode.None) ghost.gameObject.SetActive(false);
             lastPlacedCell = -1;
@@ -103,12 +104,14 @@ namespace Horde
             if (k.cKey.wasPressedThisFrame) Command(2);
             if (k.bKey.wasPressedThisFrame) Command(3);
             if (k.nKey.wasPressedThisFrame) Command(4);
+            if (k.mKey.wasPressedThisFrame) Command(7);
             if (k.vKey.wasPressedThisFrame) game.rig.ToggleStreet();
             if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
             UpdateGroups(k);
             if (k.qKey.wasPressedThisFrame) Command(5);
             if (k.eKey.wasPressedThisFrame) Command(6);
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
+            if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 7000);
             if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 6f), 80f);
             if (k.fKey.wasPressedThisFrame)
             {
@@ -256,10 +259,11 @@ namespace Horde
             {
                 case OrderMode.Sandbag:
                 case OrderMode.Wire:
+                case OrderMode.Nest:
                 {
                     int cx = MapGrid.CX(gp.x), cy = MapGrid.CY(gp.z);
-                    var t = mode == OrderMode.Sandbag ? StructType.Sandbag : StructType.Wire;
-                    int cost = mode == OrderMode.Sandbag ? Game.CostSandbag : Game.CostWire;
+                    var t = mode == OrderMode.Sandbag ? StructType.Sandbag : mode == OrderMode.Nest ? StructType.Nest : StructType.Wire;
+                    int cost = mode == OrderMode.Sandbag ? Game.CostSandbag : mode == OrderMode.Nest ? Game.CostNest : Game.CostWire;
                     bool ok = game.CanPlace(t, cx, cy) && game.supply >= cost;
                     ghost.position = MapGrid.Center(cx, cy) + Vector3.up * 0.5f;
                     ghost.localScale = new Vector3(2f, 1f, 2f);

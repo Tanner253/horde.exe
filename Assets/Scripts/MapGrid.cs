@@ -21,6 +21,9 @@ namespace Horde
         public readonly int[] buildingAt = new int[N * N];
         public readonly Structure[] structAt = new Structure[N * N];
         public readonly int[] dist = new int[N * N];
+        // Zombies per cell last frame; the flow field treats packed cells as slower, so the horde
+        // spreads across the whole street instead of queueing down one line.
+        public readonly byte[] crowd = new byte[N * N];
 
         readonly int[] queue = new int[N * N];
         readonly bool[] inQueue = new bool[N * N];
@@ -70,7 +73,7 @@ namespace Horde
                     int ni = ny * N + nx;
                     if (solid[ni] != Open) continue;
                     if (k >= 4 && (solid[y * N + nx] != Open || solid[ny * N + x] != Open)) continue;
-                    int nd = d + (k >= 4 ? 14 : 10) + (slow[ni] > 0 ? 12 : 0);
+                    int nd = d + (k >= 4 ? 14 : 10) + (slow[ni] > 0 ? 12 : 0) + crowd[ni] * 3;
                     if (nd >= dist[ni]) continue;
                     dist[ni] = nd;
                     if (!inQueue[ni]) { inQueue[ni] = true; queue[tail] = ni; tail = (tail + 1) % queue.Length; count++; }

@@ -14,12 +14,12 @@ namespace Horde
         public float Radius { get { return Mathf.Sqrt(width * width + depth * depth) * 0.5f; } }
     }
 
-    public enum StructType { Sandbag, Wire, HQ }
+    public enum StructType { Sandbag, Wire, HQ, Nest }
 
     public class Structure
     {
         public StructType type;
-        public float hp, maxHp;
+        public float hp, maxHp, cooldown;
         public readonly List<int> cells = new List<int>();
         public GameObject go;
         public bool dead;

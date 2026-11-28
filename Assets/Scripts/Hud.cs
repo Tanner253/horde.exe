@@ -15,16 +15,16 @@ namespace Horde
         RectTransform canvasRect, hudRoot, titleRoot, pauseRoot, endRoot, selBox, hqFill, bannerRoot;
         TextMeshProUGUI supplyText, forceText, waveText, waveSub, killsText, hintText, toastText, bannerTitle, bannerSub, promptText, endTitle, endStats, volText, hqText;
         Image flash, fade;
-        readonly Image[] cmdBg = new Image[7];
-        readonly TextMeshProUGUI[] cmdCost = new TextMeshProUGUI[7];
-        readonly CanvasGroup[] cmdGroup = new CanvasGroup[7];
+        readonly Image[] cmdBg = new Image[8];
+        readonly TextMeshProUGUI[] cmdCost = new TextMeshProUGUI[8];
+        readonly CanvasGroup[] cmdGroup = new CanvasGroup[8];
         float shownSupply, shownHq = 1f, toastT, refresh;
         Coroutine bannerCo;
 
-        static readonly string[] CmdKey = { "Z", "X", "C", "B", "N", "Q", "E" };
+        static readonly string[] CmdKey = { "Z", "X", "C", "B", "N", "Q", "E", "M" };
         TextMeshProUGUI selText;
-        static readonly string[] CmdName = { "RIFLE SQUAD", "FLAMETHROWER", "GUN TRUCK", "SANDBAGS", "RAZOR WIRE", "AIRSTRIKE", "DEMOLITION" };
-        static readonly int[] CmdCost = { Game.CostSquad, Game.CostFlamer, Game.CostHumvee, Game.CostSandbag, Game.CostWire, Game.CostAirstrike, Game.CostDemolish };
+        static readonly string[] CmdName = { "RIFLE SQUAD", "FLAMETHROWER", "GUN TRUCK", "SANDBAGS", "RAZOR WIRE", "AIRSTRIKE", "DEMOLITION", "MG NEST" };
+        static readonly int[] CmdCost = { Game.CostSquad, Game.CostFlamer, Game.CostHumvee, Game.CostSandbag, Game.CostWire, Game.CostAirstrike, Game.CostDemolish, Game.CostNest };
 
         public bool PointerOverUi()
         {
@@ -170,7 +170,7 @@ namespace Horde
             selText.lineSpacing = 18;
             float w = 150, gap = 8;
             var barRoot = Box(console, "Commands", Color.clear, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 12), new Vector2(4 * w + 3 * gap, 172), false);
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 8; i++)
             {
                 int idx = i;
                 var rt = Box(barRoot, CmdName[i], panel, new Vector2(0, 0), new Vector2(0, 0), new Vector2((i % 4) * (w + gap), (1 - i / 4) * 90), new Vector2(w, 82));
@@ -184,7 +184,7 @@ namespace Horde
                 colors.fadeDuration = 0.08f;
                 b.colors = colors;
                 b.onClick.AddListener(() => game.ctrl.Command(idx));
-                Box(rt, "Edge", i >= 5 ? Palette.Danger : Palette.Accent, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(w, 3), false);
+                Box(rt, "Edge", i == 5 || i == 6 ? Palette.Danger : Palette.Accent, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(w, 3), false);
                 Label(rt, CmdKey[i], 20, Palette.Accent, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -10), new Vector2(40, 24), 0, false);
                 Label(rt, CmdName[i], 17, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -2), new Vector2(w - 8, 24), 3f, false);
                 cmdCost[i] = Label(rt, CmdCost[i].ToString(), 18, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 8), new Vector2(w - 8, 24), 3f, false);
@@ -227,7 +227,7 @@ namespace Horde
             promptText = Label(titleRoot, "OR PRESS ENTER", 20, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.19f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 36), 14f);
             Label(titleRoot,
                 "DRAG  select     RIGHT-CLICK  move     WASD  pan     WHEEL  zoom     [ ]  rotate     V  street view     T  cut away buildings     F  select all     H  command post\n" +
-                "Z X C  reinforce     B N  build defences     Q  airstrike (R rotates)     E  demolish     CTRL+1-9  set group     1-9  recall     SPACE  call the wave     ESC  pause",
+                "Z X C  reinforce     B N M  build defences     Q  airstrike (R rotates)     E  demolish     CTRL+1-9  set group     1-9  recall     SPACE  call the wave     ESC  pause",
                 17, Palette.UiDim, TextAlignmentOptions.Center, new Vector2(0.5f, 0.1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600, 80), 3f, false);
         }
 
@@ -400,12 +400,12 @@ namespace Horde
                 selText.text = t + "\n<color=#8B8878>Right-click to move.  Ctrl+number stores this group.</color>";
             }
             var mode = game.ctrl.mode;
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 8; i++)
             {
                 bool afford = game.supply >= CmdCost[i];
                 bool ready = i != 5 || game.airstrikeReady <= 0;
                 cmdGroup[i].alpha = afford && ready ? 1f : 0.45f;
-                bool active = (i == 3 && mode == OrderMode.Sandbag) || (i == 4 && mode == OrderMode.Wire) || (i == 5 && mode == OrderMode.Airstrike) || (i == 6 && mode == OrderMode.Demolish);
+                bool active = (i == 3 && mode == OrderMode.Sandbag) || (i == 4 && mode == OrderMode.Wire) || (i == 5 && mode == OrderMode.Airstrike) || (i == 6 && mode == OrderMode.Demolish) || (i == 7 && mode == OrderMode.Nest);
                 cmdBg[i].color = active ? Palette.A(Color.Lerp(Palette.UiPanelLight, Palette.Accent, 0.35f), 0.95f) : Palette.A(Palette.UiPanel, 0.82f);
                 cmdCost[i].text = i == 5 && game.airstrikeReady > 0 ? "REARMING " + Mathf.CeilToInt(game.airstrikeReady) : CmdCost[i].ToString();
             }
@@ -413,6 +413,7 @@ namespace Horde
             {
                 case OrderMode.Sandbag: hintText.text = "CLICK OR DRAG TO STACK SANDBAGS.  THEY BLOCK THE HORDE; YOUR TROOPS FIRE OVER THEM.  RIGHT-CLICK TO STOP."; break;
                 case OrderMode.Wire: hintText.text = "CLICK OR DRAG TO LAY RAZOR WIRE.  IT SLOWS AND CUTS WHATEVER WALKS THROUGH.  RIGHT-CLICK TO STOP."; break;
+                case OrderMode.Nest: hintText.text = "CLICK TO DIG IN A MACHINE-GUN NEST.  IT FIRES ON ITS OWN AT ANYTHING IN SIGHT.  RIGHT-CLICK TO STOP."; break;
                 case OrderMode.Airstrike: hintText.text = "CLICK TO CALL THE STRIKE.  [R] ROTATES IT.  KEEP YOUR OWN TROOPS CLEAR."; break;
                 case OrderMode.Demolish: hintText.text = "CLICK A BUILDING TO BRING IT DOWN ON EVERYTHING AROUND IT."; break;
                 default: hintText.text = ""; break;

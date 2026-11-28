@@ -7,7 +7,7 @@ namespace Horde
     // a handful of draw calls and no GameObjects. Corpses and blood stay where they fell.
     public class ZombieHorde : MonoBehaviour
     {
-        public const int Max = 3200;
+        public const int Max = 12000;
         const int N = MapGrid.N;
         const int MaxCorpses = 4092, MaxBlood = 3069, MaxHi = 900, HiPer = 160;
 
@@ -29,6 +29,8 @@ namespace Horde
         public float[] px = new float[Max], pz = new float[Max], hp = new float[Max], spd = new float[Max];
         float[] phase = new float[Max], atk = new float[Max], burn = new float[Max], face = new float[Max];
         byte[] variant = new byte[Max];
+        float[] size = new float[Max];
+        int maxHi = MaxHi;
 
         readonly int[] head = new int[N * N];
         readonly int[] next = new int[Max];
@@ -76,6 +78,7 @@ namespace Horde
             shadows = ShadowCastingMode.On;
             for (int i = 0; i < head.Length; i++) head[i] = -1;
 
+            if (Application.platform == RuntimePlatform.WebGLPlayer) maxHi = 320;
             set = Resources.Load<BakedAnimSet>("Baked/ZombieSet");
             if (set != null && (set.walk == null || set.walk.Length == 0 || set.death == null || set.death.Length == 0 || set.materials == null || set.materials.Length < 3)) set = null;
             if (set != null)
@@ -96,7 +99,7 @@ namespace Horde
             }
         }
 
-        public bool Spawn(float x, float z, float health, float speed)
+        public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f)
         {
             if (count >= Max) return false;
             int i = count++;
@@ -109,6 +112,7 @@ namespace Horde
             burn[i] = 0;
             face[i] = Random.value * 360f;
             variant[i] = (byte)Random.Range(0, 3);
+            size[i] = bodySize;
             return true;
         }
 
@@ -120,6 +124,7 @@ namespace Horde
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last];
             variant[i] = variant[last];
             attacking[i] = attacking[last];
+            size[i] = size[last];
         }
 
         void Kill(int i, bool gore)
@@ -218,9 +223,11 @@ namespace Horde
         public void Tick(float dt)
         {
             for (int i = 0; i < head.Length; i++) head[i] = -1;
+            System.Array.Clear(grid.crowd, 0, grid.crowd.Length);
             for (int i = 0; i < count; i++)
             {
                 int c = MapGrid.CY(pz[i]) * N + MapGrid.CX(px[i]);
+                if (grid.crowd[c] < 12) grid.crowd[c]++;
                 next[i] = head[c];
                 head[c] = i;
             }
@@ -270,7 +277,7 @@ namespace Horde
                     if (atk[i] <= 0)
                     {
                         atk[i] = 0.75f + Random.value * 0.35f;
-                        prey.Damage(9f);
+                        prey.Damage(size[i] > 1.3f ? 30f : 9f);
                         game.sfx.ZombieAttack(new Vector3(x, 0, z));
                     }
                 }
@@ -282,6 +289,12 @@ namespace Horde
                         Vector3 t = MapGrid.Center(ni);
                         mx = t.x - x;
                         mz = t.z - z;
+                        if (grid.solid[ni] == MapGrid.Open)
+                        {
+                            // Each zombie aims for its own spot in the cell, not the dead centre.
+                            mx += (phase[i] % 1f - 0.5f) * 1.6f;
+                            mz += ((phase[i] * 7.31f) % 1f - 0.5f) * 1.6f;
+                        }
                         if (grid.solid[ni] == MapGrid.Built)
                         {
                             float d2 = mx * mx + mz * mz;
@@ -293,7 +306,7 @@ namespace Horde
                                 {
                                     atk[i] = 0.75f + Random.value * 0.35f;
                                     var s = grid.structAt[ni];
-                                    if (s != null) game.DamageStructure(s, 9f);
+                                    if (s != null) game.DamageStructure(s, size[i] > 1.3f ? 60f : 9f);
                                 }
                             }
                         }
@@ -381,7 +394,7 @@ namespace Horde
                 float x = px[i], z = pz[i];
                 if (x < x0 || x > x1 || z < z0 || z > z1) continue;
                 int v = variant[i];
-                if (useHi && hiTotal < MaxHi)
+                if (useHi && hiTotal < maxHi)
                 {
                     float dx = x - focus.x, dz = z - focus.z;
                     if (dx * dx + dz * dz < hiR2)
@@ -393,7 +406,7 @@ namespace Horde
                         int b = v * frameTotal + off + f;
                         if (hiCount[b] < HiPer)
                         {
-                            hi[b][hiCount[b]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, face[i] + yaw, 0), Vector3.one);
+                            hi[b][hiCount[b]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, face[i] + yaw, 0), Vector3.one * size[i]);
                             hiTotal++;
                             continue;
                         }
@@ -404,7 +417,7 @@ namespace Horde
                 batch[v][batchCount[v]++] = Matrix4x4.TRS(
                     new Vector3(x, Mathf.Abs(Mathf.Sin(ph)) * 0.05f, z),
                     Quaternion.Euler(4f + Mathf.Sin(ph * 0.5f) * 5f, face[i], sway),
-                    new Vector3(1, 0.94f + (phase[i] % 1f) * 0.14f, 1));
+                    new Vector3(1, 0.94f + (phase[i] % 1f) * 0.14f, 1) * size[i]);
             }
 
             // Corpses: the ones near the camera play the death animation and keep its last frame.

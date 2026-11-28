@@ -19,8 +19,9 @@ namespace Horde
     // holds the rules (waves, supply, purchases, airstrikes, demolition, win and lose).
     public class Game : MonoBehaviour
     {
-        public const int TotalWaves = 8, PopCap = 60, HordeCap = 2600;
-        public const int CostSquad = 120, CostFlamer = 140, CostHumvee = 300, CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250;
+        public const int TotalWaves = 8, PopCap = 60;
+        public static int HordeCap = 2600;
+        public const int CostSquad = 120, CostFlamer = 140, CostHumvee = 300, CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostNest = 220;
         public const float AirstrikeCooldown = 40f;
         static readonly int[] WaveSize = { 120, 200, 320, 460, 620, 800, 1000, 1300 };
 
@@ -67,10 +68,13 @@ namespace Horde
                 urp.shadowDistance = 280f;
                 urp.shadowCascadeCount = 4;
                 urp.mainLightShadowmapResolution = 4096;
-                urp.msaaSampleCount = 4;
+                bool web = Application.platform == RuntimePlatform.WebGLPlayer;
+                urp.mainLightShadowmapResolution = web ? 2048 : 4096;
+                urp.msaaSampleCount = web ? 2 : 4;
                 urp.renderScale = 1f;
             }
 
+            HordeCap = Application.platform == RuntimePlatform.WebGLPlayer ? 2600 : 9000;
             Mats.Load();
             rnd = new System.Random(20261128);
             Random.InitState(1337);
@@ -322,31 +326,53 @@ namespace Horde
             if (!MapGrid.In(cx, cy) || cy > MapGrid.N - 8) return false;
             int c = cy * MapGrid.N + cx;
             if (grid.solid[c] != MapGrid.Open || grid.slow[c] > 0 || grid.structAt[c] != null) return false;
-            if (t == StructType.Sandbag && unitCell[c] != null) return false;
+            if (t != StructType.Wire && unitCell[c] != null) return false;
             return true;
         }
 
         public bool TryPlace(StructType t, int cx, int cy)
         {
             if (state != GameState.Playing || !CanPlace(t, cx, cy)) return false;
-            if (!Spend(t == StructType.Sandbag ? CostSandbag : CostWire)) return false;
+            if (!Spend(t == StructType.Sandbag ? CostSandbag : t == StructType.Nest ? CostNest : CostWire)) return false;
             int c = cy * MapGrid.N + cx;
             var s = new Structure { type = t, pos = MapGrid.Center(cx, cy) };
             s.cells.Add(c);
-            s.maxHp = s.hp = t == StructType.Sandbag ? 340 : 280;
+            s.maxHp = s.hp = t == StructType.Sandbag ? 340 : t == StructType.Nest ? 700 : 280;
             grid.structAt[c] = s;
-            if (t == StructType.Sandbag) grid.solid[c] = MapGrid.Built;
-            else grid.slow[c] = 0.32f;
+            if (t == StructType.Wire) grid.slow[c] = 0.32f;
+            else grid.solid[c] = MapGrid.Built;
             bool turn = IsSandbagLike(cx, cy + 1, t) || IsSandbagLike(cx, cy - 1, t);
-            var bagPrefab = t == StructType.Sandbag ? Resources.Load<GameObject>("Prefabs/Sandbags") : null;
+            var bagPrefab = t != StructType.Wire ? Resources.Load<GameObject>("Prefabs/Sandbags") : null;
             var go = bagPrefab != null ? Instantiate(bagPrefab, world) : new GameObject(t.ToString());
             go.transform.SetParent(world, false);
             go.transform.position = s.pos;
             go.transform.rotation = Quaternion.Euler(0, turn ? 90 : 0, 0);
             if (bagPrefab == null)
             {
-                go.AddComponent<MeshFilter>().sharedMesh = t == StructType.Sandbag ? meshSandbag : meshWire;
-                go.AddComponent<MeshRenderer>().sharedMaterial = t == StructType.Sandbag ? sandbagMat : wireMat;
+                go.AddComponent<MeshFilter>().sharedMesh = t == StructType.Wire ? meshWire : meshSandbag;
+                go.AddComponent<MeshRenderer>().sharedMaterial = t == StructType.Wire ? wireMat : sandbagMat;
+            }
+            if (t == StructType.Nest)
+            {
+                // A second run of bags at right angles and a mounted gun on top.
+                if (bagPrefab != null)
+                {
+                    var side = Instantiate(bagPrefab, go.transform);
+                    side.transform.localPosition = Vector3.zero;
+                    side.transform.localRotation = Quaternion.Euler(0, 90, 0);
+                }
+                var gunPrefab = Resources.Load<GameObject>("Prefabs/Rifle");
+                var gun = gunPrefab != null ? Instantiate(gunPrefab, go.transform) : new GameObject("Gun");
+                gun.name = "Gun";
+                gun.transform.SetParent(go.transform, false);
+                gun.transform.localPosition = new Vector3(0, 1.0f, 0);
+                gun.transform.localScale = Vector3.one * 1.9f;
+                if (gunPrefab == null)
+                {
+                    gun.AddComponent<MeshFilter>().sharedMesh = meshTurret;
+                    gun.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Gear, 0.3f);
+                    gun.transform.localScale = Vector3.one;
+                }
             }
             s.go = go;
             structures.Add(s);
@@ -648,7 +674,14 @@ namespace Horde
             TickWaves(dt);
             horde.Tick(dt);
             for (int i = 0; i < units.Count; i++)
-                if (!units[i].dead) units[i].Tick(dt);
+            {
+                var u = units[i];
+                if (u.dead) continue;
+                // Troops patch themselves up when they fall back to the command post.
+                if (u.hp < u.maxHp && (u.transform.position - hq.pos).sqrMagnitude < 18f * 18f) u.hp = Mathf.Min(u.maxHp, u.hp + 6f * dt);
+                u.Tick(dt);
+            }
+            TickNests(dt);
             for (int i = units.Count - 1; i >= 0; i--)
             {
                 if (!units[i].dead) continue;
@@ -670,6 +703,30 @@ namespace Horde
                 if (Random.value < dt * 3f) fx.Smoke(z.pos + Vector3.up * 2f, 4f, 3f);
                 if (Random.value < dt * 4f) sfx.Crackle(z.pos);
                 if (Random.value < dt * 5f) fx.Glow(z.pos, Palette.Fire, 30f * heat, 20f, 0.3f);
+            }
+        }
+
+        // Machine-gun nests fire on their own at anything in sight.
+        void TickNests(float dt)
+        {
+            for (int i = 0; i < structures.Count; i++)
+            {
+                var s = structures[i];
+                if (s.type != StructType.Nest || s.dead) continue;
+                s.cooldown -= dt;
+                if (s.cooldown > 0) continue;
+                int t = horde.FindNearest(s.pos.x, s.pos.z, 30f, true);
+                if (t < 0) { s.cooldown = 0.25f; continue; }
+                s.cooldown = 0.1f;
+                Vector3 target = new Vector3(horde.px[t], 1.1f, horde.pz[t]);
+                float aim = Mathf.Atan2(target.x - s.pos.x, target.z - s.pos.z) * Mathf.Rad2Deg;
+                var gun = s.go != null ? s.go.transform.Find("Gun") : null;
+                if (gun != null) gun.rotation = Quaternion.Euler(0, aim, 0);
+                Vector3 muzzle = s.pos + new Vector3(0, 1.25f, 0) + Quaternion.Euler(0, aim, 0) * new Vector3(0, 0, 1.0f);
+                horde.Damage(t, 20f);
+                fx.Tracer(muzzle, target);
+                fx.Muzzle(muzzle, 0.45f);
+                sfx.Play(sfx.mg, s.pos, 0.3f, Random.Range(0.95f, 1.1f), 0.07f);
             }
         }
 
@@ -703,6 +760,28 @@ namespace Horde
             }
         }
 
+        // Debug: jump straight to a late wave with the streets already packed. F9 in play.
+        public void DebugWave(int target, int prefill)
+        {
+            if (state == GameState.Title) StartRun();
+            wave = target - 1;
+            waveActive = false;
+            waveTimer = 0.2f;
+            supply += 5000;
+            int placed = 0, tries = 0;
+            float health = 26f + target * 2.5f;
+            while (placed < prefill && tries++ < prefill * 20 && horde.count < HordeCap)
+            {
+                int x = Random.Range(2, MapGrid.N - 2), y = Random.Range(2, MapGrid.N - 2);
+                if (grid.solid[y * MapGrid.N + x] != MapGrid.Open) continue;
+                Vector3 p = MapGrid.Center(x, y);
+                if ((p - hq.pos).magnitude < 55f) continue;
+                bool brute = Random.value < 0.03f;
+                if (horde.Spawn(p.x + Random.Range(-0.8f, 0.8f), p.z + Random.Range(-0.8f, 0.8f), brute ? health * 16f : health, brute ? 1.7f : Random.Range(1.6f, 2.7f), brute ? 1.65f : 1f)) placed++;
+            }
+            hud.Toast("Wave " + target + ": " + horde.count + " hostiles on the map");
+        }
+
         public void CallNextWave()
         {
             if (state == GameState.Playing && !waveActive && waveTimer > 1.5f)
@@ -734,7 +813,15 @@ namespace Horde
             Vector3 p = MapGrid.Center(gate[Random.Range(0, gate.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
             float speed = Random.Range(1.6f, 2.7f);
             if (wave >= 3 && Random.value < Mathf.Min(0.4f, 0.06f + wave * 0.012f)) speed = Random.Range(3.6f, 4.6f);
-            if (horde.Spawn(p.x, p.z, 26f + wave * 2.5f, speed))
+            float health = 26f + wave * 2.5f, body = 1f;
+            if (wave >= 4 && Random.value < Mathf.Min(0.05f, 0.012f + wave * 0.003f))
+            {
+                // Brute: slow, huge, soaks fire and tears through barricades.
+                health *= 16f;
+                speed = 1.7f;
+                body = 1.65f;
+            }
+            if (horde.Spawn(p.x, p.z, health, speed, body))
             {
                 toSpawn--;
                 sinceSpawn = 0;
