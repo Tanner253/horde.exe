@@ -1,63 +1,115 @@
+using System.Runtime.InteropServices;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Horde
 {
-    // All transient visuals. Everything is pooled: five particle systems driven by Emit(), instanced
-    // tracers and muzzle flashes, a handful of reusable point lights, and scorch marks that stay.
+    // All transient visuals. Fire, smoke, dust, blood, sparks and flashes are cards in one sorted mesh (see
+    // FxCard.shader), played in the layers and on the clocks the Zona project's blasts use. Blasts also throw
+    // the ground up (FxBurst). Tracers, lights and scorch marks are pooled here too.
     public class Fx : MonoBehaviour
     {
-        const int MaxTracers = 256, MaxFlashes = 128, MaxScorch = 600, LightCount = 5;
+        const int MaxCards = 5000, MaxTracers = 256, MaxScorch = 600, LightCount = 6, MaxBursts = 10;
+
+        // Tiles of the puff sheet, four to a row from the top.
+        const int Puffs = 6, Clod = 6, Streak = 9, Embers = 10, Rays = 12, Ring = 13, Dot = 14, Hoop = 15;
+        // Photographs on the flame sheet: rolling ball, round ball, hot heart, net of flame, red rags, three tall flames.
+        static readonly Vector4[] Stills =
+        {
+            Px(784, 123, 1009, 321), Px(787, 536, 1012, 800), Px(137, 158, 540, 525), Px(786, 330, 1010, 528), Px(550, 328, 775, 526),
+            Px(320, 538, 544, 1013), Px(552, 537, 777, 1012), Px(787, 536, 1012, 1011)
+        };
+
+        static Vector4 Px(float l, float t, float r, float b) { return new Vector4(l / 1024f, 1f - b / 1024f, r / 1024f, 1f - t / 1024f); }
+        static Vector4 Tile(int i) { float x = i % 4 * 0.25f, y = 0.75f - i / 4 * 0.25f; return new Vector4(x, y, x + 0.25f, y + 0.25f); }
+
+        public struct Card
+        {
+            public Vector3 p, v, c0, c1;
+            public Vector4 rect;
+            public float age, life, wait, r0, r1, swell, tall, turn, spin, drag, fall, wind, a, fadeIn, fadeOut, heat0, heat1, glow, thick, heart, floor, soft, own, along;
+            // 0 faces the eye, 1 a streak along its way, 2 laid on the ground, 3 stands upright and turns to the eye
+            public int lies, kind;
+            public bool live;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct Vtx { public Vector3 pos; public Vector4 on, rect, tint, kind, more; }
+
+        readonly Card[] cards = new Card[MaxCards];
+        int cardHead;
+        readonly float[] far = new float[MaxCards];
+        readonly int[] order = new int[MaxCards];
+        NativeArray<Vtx> verts;
+        Mesh cardMesh;
+        Material cardMat, burstMat;
+        Mesh burstMesh;
+        struct Burst { public Vector3 p; public float t, size, turn; public bool live; }
+        readonly Burst[] bursts = new Burst[MaxBursts];
+        int burstHead;
+        MaterialPropertyBlock block;
+        public int live;
 
         Game game;
-        ParticleSystem smoke, dust, fire, blood, spark;
-        Mesh cube, splat, ringMesh;
+        Mesh cube, splat;
         Material tracerMat, scorchMat;
-
-        struct Streak { public Vector3 a, b; public float t; }
-        struct Flash { public Vector3 p; public float t, size; }
-        readonly Streak[] tracers = new Streak[MaxTracers];
-        readonly Flash[] flashes = new Flash[MaxFlashes];
-        int tracerHead, flashHead;
-        readonly Matrix4x4[] matrices = new Matrix4x4[MaxTracers + MaxFlashes];
+        struct Shot { public Vector3 a, b; public float t; }
+        readonly Shot[] tracers = new Shot[MaxTracers];
+        int tracerHead;
+        readonly Matrix4x4[] matrices = new Matrix4x4[MaxTracers];
         readonly Matrix4x4[] scorch = new Matrix4x4[MaxScorch];
         int scorchCount, scorchHead;
 
         readonly Light[] lights = new Light[LightCount];
         readonly float[] lightLife = new float[LightCount], lightDur = new float[LightCount], lightPeak = new float[LightCount];
         int lightHead;
-
         Transform ping;
         float pingT = 1f;
-        Bounds world = new Bounds(Vector3.zero, new Vector3(700, 200, 700));
+        Bounds world = new Bounds(Vector3.zero, new Vector3(900, 300, 900));
+        static readonly Vector3 Wind = new Vector3(0.45f, 0, 0.28f);
+
+        static float R(float a, float b) { return Random.Range(a, b); }
+        static Vector3 Grey(float k) { return new Vector3(k, k * 0.97f, k * 0.93f); }
+        static Vector3 Rgb(Color c, float k = 1f) { c = c.linear; return new Vector3(c.r * k, c.g * k, c.b * k); }
 
         public void Init(Game g)
         {
             game = g;
             cube = g.meshCube;
-            splat = MeshGen.Splat(9);
-            var puff = TexGen.Puff(4);
-            var grey = new Color(0.5f, 0.5f, 0.5f, 0.5f);
-            smoke = Make("Smoke", Mats.Alpha(puff, grey), -0.02f, 0.5f, 1.7f, 3000);
-            dust = Make("Dust", Mats.Alpha(puff, grey), 0.01f, 0.4f, 1.9f, 1600);
-            // Fire burns from a pale core through orange to a dull red before it dies, and swells as it rises.
-            var burn = new Gradient();
-            burn.SetKeys(
-                new[] { new GradientColorKey(new Color(1f, 0.95f, 0.75f), 0f), new GradientColorKey(new Color(1f, 0.74f, 0.3f), 0.35f), new GradientColorKey(new Color(1f, 0.42f, 0.08f), 0.72f), new GradientColorKey(new Color(0.4f, 0.08f, 0.02f), 1f) },
-                new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.08f), new GradientAlphaKey(0.9f, 0.55f), new GradientAlphaKey(0, 1) });
-            var flameMat = Mats.Additive(puff, new Color(1.7f, 1.45f, 1.15f, 0.5f));
-            flameMat.renderQueue += 20;   // flame glows through its own smoke
-            fire = Make("Fire", flameMat, -0.25f, 0.55f, 1.35f, 6000, burn);
-            blood = Make("Blood", Mats.Alpha(puff, grey), 1.4f, 1f, 0.2f, 2500);
-            spark = Make("Spark", Mats.Additive(puff, grey), 0.9f, 1f, 0f, 900);
+            block = new MaterialPropertyBlock();
+            cardMat = new Material(Resources.Load<Material>("Fx/Card"));
+            cardMat.SetTexture("_Ripple", MakeRipple());
+            burstMat = Resources.Load<Material>("Fx/Burst");
+            burstMesh = Resources.Load<Mesh>("Fx/burst");
+            verts = new NativeArray<Vtx>(MaxCards * 4, Allocator.Persistent);
+            cardMesh = new Mesh { name = "FxCards", bounds = world };
+            cardMesh.MarkDynamic();
+            cardMesh.SetVertexBufferParams(MaxCards * 4,
+                new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 4),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float32, 4),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord3, VertexAttributeFormat.Float32, 4),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord4, VertexAttributeFormat.Float32, 4));
+            cardMesh.SetIndexBufferParams(MaxCards * 6, IndexFormat.UInt16);
+            var idx = new ushort[MaxCards * 6];
+            for (int i = 0; i < MaxCards; i++)
+            {
+                int b = i * 4, o = i * 6;
+                idx[o] = (ushort)b; idx[o + 1] = (ushort)(b + 1); idx[o + 2] = (ushort)(b + 2);
+                idx[o + 3] = (ushort)b; idx[o + 4] = (ushort)(b + 2); idx[o + 5] = (ushort)(b + 3);
+            }
+            cardMesh.SetIndexBufferData(idx, 0, 0, idx.Length);
+
             tracerMat = Mats.Unlit(Palette.Tracer, 3.2f);
             scorchMat = Mats.Lit(Palette.Scorch, 0.3f);
+            splat = MeshGen.Splat(9);
             if (Mats.HasDecal)
             {
                 scorchMat = Mats.Decal(TexGen.Splatter(77), Palette.A(Palette.Scorch, 0.85f));
                 splat = MeshGen.GroundQuad(2.6f);
             }
-
             for (int i = 0; i < LightCount; i++)
             {
                 var go = new GameObject("FxLight");
@@ -68,7 +120,6 @@ namespace Horde
                 l.enabled = false;
                 lights[i] = l;
             }
-
             var pg = new GameObject("Ping");
             pg.transform.SetParent(transform, false);
             pg.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(0.8f, 1f);
@@ -79,71 +130,86 @@ namespace Horde
             pg.SetActive(false);
         }
 
-        ParticleSystem Make(string name, Material mat, float gravity, float sizeStart, float sizeEnd, int max, Gradient custom = null)
+        void OnDestroy()
         {
-            var go = new GameObject(name);
-            go.transform.SetParent(transform, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main;
-            main.loop = true;
-            main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = max;
-            main.gravityModifier = gravity;
-            main.startSpeed = 0;
-            var em = ps.emission;
-            em.enabled = false;
-            var sh = ps.shape;
-            sh.enabled = false;
-            var col = ps.colorOverLifetime;
-            col.enabled = true;
-            var grad = new Gradient();
-            grad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
-                new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.12f), new GradientAlphaKey(0.7f, 0.6f), new GradientAlphaKey(0, 1) });
-            col.color = custom ?? grad;
-            var sol = ps.sizeOverLifetime;
-            sol.enabled = true;
-            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0, sizeStart, 1, sizeEnd));
-            var r = go.GetComponent<ParticleSystemRenderer>();
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            r.receiveShadows = false;
-            ps.Play();
-            return ps;
+            if (verts.IsCreated) verts.Dispose();
         }
 
-        static void Emit(ParticleSystem ps, Vector3 pos, Vector3 vel, float size, float life, Color c)
+        // Two numbers that vary smoothly over a square and meet themselves at its edges.
+        static Texture2D MakeRipple()
         {
-            var e = new ParticleSystem.EmitParams
-            {
-                position = pos,
-                velocity = vel,
-                startSize = size,
-                startLifetime = life,
-                startColor = c,
-                rotation = Random.value * 360f
-            };
-            ps.Emit(e, 1);
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            var rnd = new System.Random(0x5eed);
+            var v = new float[2, n, n];
+            for (int ch = 0; ch < 2; ch++)
+                for (int o = 0; o < 2; o++)
+                {
+                    int g = o == 0 ? 8 : 16;
+                    var l = new float[g, g];
+                    for (int y = 0; y < g; y++) for (int x = 0; x < g; x++) l[x, y] = (float)rnd.NextDouble();
+                    for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float fx = x * g / (float)n, fy = y * g / (float)n;
+                        int x0 = (int)fx, y0 = (int)fy, x1 = (x0 + 1) % g, y1 = (y0 + 1) % g;
+                        float ux = Mathf.SmoothStep(0, 1, fx - x0), uy = Mathf.SmoothStep(0, 1, fy - y0);
+                        v[ch, x, y] += Mathf.Lerp(Mathf.Lerp(l[x0, y0], l[x1, y0], ux), Mathf.Lerp(l[x0, y1], l[x1, y1], ux), uy) * (o == 0 ? 0.667f : 0.333f);
+                    }
+                }
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) t.SetPixel(x, y, new Color(v[0, x, y], v[1, x, y], 0, 1));
+            t.Apply();
+            return t;
         }
+
+        static Card New(Vector3 p, float life, Vector4 rect)
+        {
+            return new Card
+            {
+                p = p, life = life, rect = rect, r0 = 1, r1 = 1, swell = 2, tall = 1, turn = R(0, 6.3f), a = 1, fadeIn = 0.03f, fadeOut = 0.3f,
+                thick = 1.5f, heart = 1, floor = -1000f, soft = 0.4f, own = Random.value, c0 = Vector3.one, c1 = Vector3.one
+            };
+        }
+
+        void Add(Card c)
+        {
+            c.live = true;
+            cards[cardHead] = c;
+            cardHead = (cardHead + 1) % MaxCards;
+        }
+
+        void Puff(Vector3 p, Vector3 v, float r0, float r1, float life, Vector3 c0, Vector3 c1, float a, float drag, float fall, float lit = 0, float litFor = 0, float wait = 0)
+        {
+            var c = New(p, life, Tile(Random.Range(0, Puffs)));
+            c.v = v; c.r0 = r0; c.r1 = r1; c.c0 = c0; c.c1 = c1; c.a = a; c.drag = drag; c.fall = fall; c.wait = wait;
+            c.spin = R(-0.4f, 0.4f); c.wind = 0.4f; c.fadeIn = Mathf.Min(0.12f, life * 0.15f); c.thick = 1.7f; c.heart = 0.5f; c.heat0 = lit; c.heat1 = litFor;
+            c.floor = 0; c.soft = 0.5f;
+            Add(c);
+        }
+
+        // ---- shots -----------------------------------------------------------------------------
 
         public void Tracer(Vector3 a, Vector3 b)
         {
-            tracers[tracerHead] = new Streak { a = a, b = b, t = 0 };
+            tracers[tracerHead] = new Shot { a = a, b = b, t = 0 };
             tracerHead = (tracerHead + 1) % MaxTracers;
         }
 
-        public void Muzzle(Vector3 p, float size)
+        public void Muzzle(Vector3 p, float size, Vector3 dir = default)
         {
-            flashes[flashHead] = new Flash { p = p, t = 0.001f, size = size * 0.5f };
-            flashHead = (flashHead + 1) % MaxFlashes;
-            // A quick lick of flame and a few sparks at the muzzle.
-            for (int i = 0; i < 2; i++)
-                Emit(fire, p + Random.insideUnitSphere * 0.08f, Random.insideUnitSphere * 1.5f, size * Random.Range(1.2f, 2.0f), Random.Range(0.05f, 0.09f), Color.white);
-            if (Random.value < 0.5f) Emit(spark, p, Random.onUnitSphere * Random.Range(3f, 7f), 0.07f, 0.25f, Palette.FireCore);
+            if (dir != Vector3.zero)
+            {
+                // Burning gas along the barrel, then the glow of it.
+                int t = Random.Range(0, 5);
+                var c = New(p + dir * size * 0.75f, 0.06f, new Vector4(t / 5f, 0, (t + 1) / 5f, 1));
+                c.kind = 2; c.lies = 1; c.v = dir * 0.01f; c.along = size * 1.4f; c.r0 = size * 0.8f; c.r1 = size; c.c0 = new Vector3(9f, 5.2f, 1.8f); c.c1 = new Vector3(5f, 2f, 0.4f); c.fadeIn = 0; c.fadeOut = 0.5f;
+                Add(c);
+            }
+            var g = New(p, 0.06f, Tile(Dot));
+            g.kind = 3; g.r0 = size * 0.35f; g.r1 = size * 0.7f; g.c0 = new Vector3(5f, 3.2f, 1.3f); g.c1 = new Vector3(2.5f, 1f, 0.2f); g.glow = 1; g.fadeIn = 0; g.a = 0.8f;
+            Add(g);
             if (Random.value < 0.3f) Glow(p, Palette.Tracer, 14f, 9f, 0.06f);
-            if (Random.value < 0.25f) Emit(smoke, p, Vector3.up * 0.6f, 0.5f, 0.7f, Palette.A(Palette.Dust, 0.25f));
+            if (Random.value < 0.2f) Puff(p, Vector3.up * 0.5f + dir * 1.5f, 0.12f, 0.55f, 0.9f, Grey(0.4f), Grey(0.45f), 0.22f, 2f, -0.2f);
         }
 
         public void Glow(Vector3 p, Color c, float intensity, float range, float dur)
@@ -160,51 +226,71 @@ namespace Horde
             lightPeak[i] = intensity;
         }
 
+        // ---- gore ------------------------------------------------------------------------------
+
         public void Blood(Vector3 p)
         {
-            // A dark red burst, then a mist that hangs over the fight for a moment.
-            int n = Random.Range(5, 9);
-            for (int i = 0; i < n; i++)
-                Emit(blood, p, new Vector3(Random.Range(-2.5f, 2.5f), Random.Range(1f, 4f), Random.Range(-2.5f, 2.5f)), Random.Range(0.45f, 1.1f), Random.Range(0.45f, 0.8f), Palette.A(Palette.Blood * 1.25f, 0.9f));
-            if (Random.value < 0.4f)
-                Emit(smoke, p, new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.3f, 0.9f), Random.Range(-0.4f, 0.4f)), Random.Range(1.4f, 2.4f), Random.Range(1.4f, 2.4f), Palette.A(Palette.Blood * 0.9f, 0.32f));
+            var red = new Vector3(0.11f, 0.006f, 0.005f);
+            var c = New(p, R(0.45f, 0.7f), Tile(Clod + Random.Range(0, 3)));
+            c.v = new Vector3(R(-1.6f, 1.6f), R(1.6f, 3.2f), R(-1.6f, 1.6f)); c.fall = 9.8f; c.drag = 0.8f; c.r0 = 0.12f; c.r1 = R(0.55f, 0.95f); c.c0 = c.c1 = red; c.thick = 3f; c.floor = 0; c.soft = 0.15f; c.fadeOut = 0.5f; c.fadeIn = 0.02f;
+            Add(c);
+            Puff(p, new Vector3(R(-0.8f, 0.8f), R(0.3f, 1f), R(-0.8f, 0.8f)), 0.15f, R(0.6f, 1.1f), R(0.5f, 1.1f), red * 1.2f, red * 0.9f, 0.45f, 3f, 0.4f);
         }
 
+        // ---- fire ------------------------------------------------------------------------------
+
+        // One flame standing on something: a photograph of a tall flame, boiling, gone in under a second.
         public void Flame(Vector3 p, float size)
         {
-            Emit(fire, p + Random.insideUnitSphere * 0.3f, new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(1.5f, 3.4f), Random.Range(-0.5f, 0.5f)), size * Random.Range(1.1f, 2.0f), Random.Range(0.5f, 1.0f), Color.white);
-            if (Random.value < 0.3f)
-                Emit(smoke, p + Vector3.up * size, new Vector3(Random.Range(-0.6f, 0.6f), Random.Range(2f, 4f), Random.Range(-0.6f, 0.6f)), size * Random.Range(1.6f, 2.6f), Random.Range(2.2f, 4f), Palette.A(Palette.Smoke, 0.55f));
+            bool tall = Random.value < 0.75f;
+            var c = New(p + new Vector3(R(-0.25f, 0.25f), -0.1f, R(-0.25f, 0.25f)) * size, R(0.55f, 1.0f), Stills[tall ? Random.Range(5, 8) : Random.Range(3, 5)]);
+            c.kind = 1; c.lies = tall ? 3 : 0; c.tall = tall ? 2.0f : 1f;
+            c.r0 = size * R(0.28f, 0.4f); c.r1 = size * R(0.42f, 0.6f); c.swell = 1.5f;
+            c.v = new Vector3(R(-0.2f, 0.2f), R(0.5f, 1.2f), R(-0.2f, 0.2f)); c.fall = -0.8f; c.wind = 0.5f;
+            c.heat0 = R(1.0f, 1.25f); c.heat1 = 0.25f; c.fadeIn = 0.14f; c.fadeOut = 0.45f; c.turn = tall ? 0 : c.turn; c.spin = tall ? 0 : R(-0.4f, 0.4f);
+            Add(c);
+            if (size > 1.5f && Random.value < 0.35f)
+                Puff(p + Vector3.up * size * 1.1f, new Vector3(R(-0.4f, 0.4f), R(1.6f, 2.8f), R(-0.4f, 0.4f)), size * 0.35f, size * R(0.9f, 1.3f), R(2.6f, 4.2f), Grey(0.02f), Grey(0.09f), 0.6f, 0.5f, -0.5f, 0.35f, 0.5f);
         }
 
         float jetCarry;
+
+        // A stream of burning fuel: a thin white-hot rope that opens into rolling fire.
         public void FlameJet(Vector3 muzzle, Vector3 dir, float dt)
         {
-            jetCarry += dt * 120f;
+            jetCarry += dt * 75f;
             while (jetCarry >= 1f)
             {
                 jetCarry -= 1f;
-                Vector3 v = (dir + Random.insideUnitSphere * 0.13f) * Random.Range(17f, 24f);
-                v.y += Random.Range(0f, 1.5f);
-                Emit(fire, muzzle, v, Random.Range(0.7f, 1.3f) * 2.0f, Random.Range(0.42f, 0.6f), Color.white);
+                float life = R(0.42f, 0.62f);
+                var c = New(muzzle + dir * R(0f, 0.4f), life, Stills[Random.Range(0, 4)]);
+                c.kind = 1; c.v = (dir + Random.insideUnitSphere * 0.05f) * R(20f, 25f); c.drag = 0.9f; c.fall = -1.5f;
+                c.r0 = 0.12f; c.r1 = R(1.1f, 1.8f); c.swell = 0.75f; c.heat0 = 1.9f; c.heat1 = 0.15f; c.fadeIn = 0.02f; c.fadeOut = 0.6f; c.spin = R(-2f, 2f);
+                Add(c);
+                if (Random.value < 0.6f)
+                {
+                    var s = New(muzzle + dir * R(0.2f, 1.5f), 0.22f, Tile(Streak));
+                    s.kind = 3; s.lies = 1; s.v = dir * 26f; s.along = 1.3f; s.r0 = 0.14f; s.r1 = 0.3f; s.glow = 1; s.c0 = new Vector3(9f, 5.6f, 2f); s.c1 = new Vector3(6f, 2.2f, 0.4f); s.thick = 2.5f; s.fadeIn = 0;
+                    Add(s);
+                }
             }
-            if (Random.value < dt * 14f)
-                Emit(smoke, muzzle + dir * Random.Range(5f, 11f) + Vector3.up, Vector3.up * 2.5f, Random.Range(2.5f, 4.5f), Random.Range(2f, 3.5f), Palette.A(Palette.Smoke, 0.55f));
+            if (Random.value < dt * 10f) Puff(muzzle + dir * R(6f, 11f) + Vector3.up, Vector3.up * 2.2f, 0.6f, R(1.8f, 2.8f), R(2f, 3.4f), Grey(0.02f), Grey(0.08f), 0.55f, 0.6f, -0.5f, 0.4f, 0.4f);
         }
 
         public void Dust(Vector3 p, float spread, int count, float size, float life)
         {
+            Vector3 d0 = Rgb(Palette.Dust, 0.75f), d1 = Rgb(Palette.Dust, 0.95f);
             for (int i = 0; i < count; i++)
             {
-                Vector3 o = new Vector3(Random.Range(-spread, spread), Random.Range(0f, spread * 0.4f), Random.Range(-spread, spread));
-                Vector3 v = new Vector3(o.x, 0, o.z).normalized * Random.Range(0.5f, 4f) + Vector3.up * Random.Range(0.3f, 2.5f);
-                Emit(dust, p + o, v, size * Random.Range(0.7f, 1.5f), life * Random.Range(0.7f, 1.3f), Palette.A(Color.Lerp(Palette.Dust, Palette.Smoke, Random.value * 0.5f), 0.55f));
+                Vector3 o = new Vector3(R(-spread, spread), R(0f, spread * 0.4f), R(-spread, spread));
+                Vector3 v = new Vector3(o.x, 0, o.z).normalized * R(1f, 5f) + Vector3.up * R(0.3f, 2f);
+                Puff(p + o, v, size * 0.25f, size * R(0.5f, 0.85f), life * R(0.8f, 1.4f), d0 * R(0.7f, 1f), d1, 0.5f, 1.6f, -0.1f);
             }
         }
 
         public void Smoke(Vector3 p, float size, float life)
         {
-            Emit(smoke, p, new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(1.5f, 3f), Random.Range(-0.5f, 0.5f)), size, life, Palette.A(Palette.Smoke, 0.6f));
+            Puff(p, new Vector3(R(-0.4f, 0.4f), R(1.5f, 3f), R(-0.4f, 0.4f)), size * 0.3f, size * 0.7f, life, Grey(0.025f), Grey(0.10f), 0.7f, 0.4f, -0.5f, 0.2f, 0.5f);
         }
 
         public void Scorch(Vector3 p, float size)
@@ -214,34 +300,81 @@ namespace Horde
             if (scorchCount < MaxScorch) scorchCount++;
         }
 
+        // The layers of a car going up, scaled to the blast: flash, fireball, the smoke it turns into, a black
+        // column, dust rolled out along the ground with a ring ahead of it, sparks, embers and thrown ground.
         public void Explosion(Vector3 p, float radius)
         {
-            // Fireball, then a column of black smoke that hangs, sparks and a ring of ground dust.
-            for (int i = 0; i < 34; i++)
+            float k = radius / 3.0f;
+            Vector3 foot = new Vector3(p.x, 0.05f, p.z);
+            System.Func<Vector3> any = () => Random.onUnitSphere;
+
+            var f = New(p, 0.09f, Tile(Dot));
+            f.kind = 3; f.r0 = 2.4f * k; f.r1 = 4f * k; f.c0 = new Vector3(7f, 5f, 2.6f); f.c1 = new Vector3(4f, 2f, 0.6f); f.glow = 1; f.fadeIn = 0; f.fadeOut = 0.15f; f.thick = 1.3f;
+            Add(f);
+            f = New(p, 0.07f, Tile(Rays));
+            f.kind = 3; f.r0 = 2.2f * k; f.r1 = 5f * k; f.c0 = new Vector3(8f, 5.4f, 2.4f); f.c1 = new Vector3(4f, 2f, 0.6f); f.glow = 1; f.fadeIn = 0; f.fadeOut = 0.1f; f.thick = 1.6f;
+            Add(f);
+
+            const int balls = 18;
+            for (int i = 0; i < balls; i++)
             {
-                Vector3 v = Random.insideUnitSphere * radius * 1.9f;
-                v.y = Mathf.Abs(v.y) * 1.4f + 2f;
-                Emit(fire, p + Random.insideUnitSphere * radius * 0.35f, v, radius * Random.Range(0.7f, 1.5f), Random.Range(0.5f, 1.1f), Color.white);
+                Vector3 way = any();
+                way.y = Mathf.Abs(way.y) * 0.8f + 0.15f;
+                bool last = i / (float)balls > 0.72f;
+                int still = last ? Random.Range(3, 5) : new[] { 0, 0, 0, 1, 1, 2 }[Random.Range(0, 6)];
+                var c = New(p + way * R(0.05f, 0.45f) * 1.4f * k, R(0.85f, 1.45f), Stills[still]);
+                c.kind = 1; c.v = way * R(0.45f, 1f) * 4f * k * (last ? 0.5f : 1f); c.v.y = (way.y * 1.6f + R(0.5f, 1f) * 4f) * k;
+                c.wait = i < 2 ? 0 : R(0, 0.28f); c.drag = 2.6f; c.fall = -2.4f * k;
+                c.r0 = 0.7f * k * R(0.8f, 1.2f); c.r1 = 2.7f * k * R(0.75f, 1.15f) * (last ? 0.8f : 1f); c.swell = 2.4f; c.tall = still == 0 ? 0.9f : 1f;
+                c.turn = still == 0 ? R(-0.5f, 0.5f) : R(0, 6.3f); c.spin = R(-0.5f, 0.5f); c.fadeOut = 0.45f; c.heat0 = 1.6f * R(0.9f, 1.1f); c.heat1 = 0; c.floor = 0; c.soft = 0.4f;
+                Add(c);
             }
-            for (int i = 0; i < 20; i++)
-                Emit(smoke, p + Random.insideUnitSphere * radius * 0.6f + Vector3.up * Random.Range(0f, radius), new Vector3(Random.Range(-1.8f, 1.8f), Random.Range(2.5f, 7f), Random.Range(-1.8f, 1.8f)), radius * Random.Range(1.0f, 2.0f), Random.Range(3f, 6f), Palette.A(Palette.Smoke, 0.75f));
             for (int i = 0; i < 12; i++)
             {
-                float a = i / 12f * Mathf.PI * 2f;
-                Emit(dust, p + new Vector3(Mathf.Cos(a), 0.2f, Mathf.Sin(a)) * radius * 0.4f, new Vector3(Mathf.Cos(a), 0.15f, Mathf.Sin(a)) * radius * 1.6f, radius * 0.7f, Random.Range(1.2f, 2f), Palette.A(Palette.Dust, 0.5f));
+                Vector3 way = any();
+                way.y = Mathf.Abs(way.y);
+                Puff(p + way * R(0.1f, 0.6f) * k, new Vector3(way.x * 3.2f * R(0.4f, 1f), R(3.4f, 6.6f) * (0.35f + 0.65f * way.y), way.z * 3.2f * R(0.4f, 1f)) * k,
+                    0.9f * k * R(0.8f, 1.2f), 3.4f * k * R(0.8f, 1.2f), R(3.2f, 5f), Grey(0.03f * R(0.8f, 1.5f)), Grey(0.16f), 0.95f, 2.0f, -1.6f, 0.9f, 0.6f, R(0.05f, 0.5f));
             }
-            for (int i = 0; i < 36; i++)
+            for (int i = 0; i < 8; i++)
+                Puff(p + new Vector3(R(-0.5f, 0.5f), 2f * R(0.6f, 1.1f), R(-0.5f, 0.5f)) * k, new Vector3(R(-0.4f, 0.4f), 2.5f * R(0.85f, 1.2f), R(-0.4f, 0.4f)) * k,
+                    1.0f * k, 3.4f * k * R(0.85f, 1.2f), R(5f, 8f), Grey(0.035f), Grey(0.17f), 0.92f, 0.42f, -0.55f, 0.5f, 0.8f, 0.4f + i * 0.3f);
+
+            Vector3 d0 = Rgb(Palette.Dust, 0.55f), d1 = Rgb(Palette.Dust, 0.75f);
+            for (int i = 0; i < 12; i++)
             {
-                Vector3 v = Random.onUnitSphere * Random.Range(6f, 16f);
-                v.y = Mathf.Abs(v.y);
-                Emit(spark, p, v, Random.Range(0.12f, 0.3f), Random.Range(0.4f, 0.9f), Palette.FireCore);
+                float a = (i + Random.value) / 12f * 6.283f;
+                Vector3 o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                Puff(foot + o * 0.4f + Vector3.up * 0.3f, o * 7.5f * k * 2.6f * R(0.5f, 0.8f) + Vector3.up * R(0.3f, 1.1f), 0.5f * k, 1.7f * k * R(0.8f, 1.25f), R(1.7f, 3f), d0, d1, 0.5f, 2.8f, -0.15f, 0.25f, 0.2f);
             }
-            Dust(p, radius * 0.7f, 6, radius * 0.6f, 1.8f);
-            Glow(p, Palette.Fire, 700f, radius * 8f, 0.8f);
+            var ring = New(foot + Vector3.up * 0.1f, 0.9f, Tile(Ring));
+            ring.kind = 3; ring.lies = 2; ring.r0 = 0.5f * k; ring.r1 = 6f * k; ring.swell = 2.2f; ring.spin = 0.25f; ring.c0 = d0; ring.c1 = d1; ring.a = 0.5f; ring.fadeOut = 0.2f;
+            Add(ring);
+            ring = New(foot + Vector3.up * 0.12f, 0.24f, Tile(Hoop));
+            ring.kind = 3; ring.lies = 2; ring.r0 = 0.4f * k; ring.r1 = 7f * k; ring.swell = 1.2f; ring.c0 = ring.c1 = Vector3.one * 0.85f; ring.a = 0.15f; ring.fadeOut = 0.35f; ring.glow = 1;
+            Add(ring);
+            for (int i = 0; i < 24; i++)
+            {
+                Vector3 way = any();
+                way.y = Mathf.Abs(way.y) * 0.9f + 0.05f;
+                var c = New(p, R(0.35f, 1f), Tile(Streak));
+                c.kind = 3; c.lies = 1; c.v = way * R(10f, 28f) * Mathf.Sqrt(k); c.along = 0.022f; c.drag = 1.5f; c.fall = 9.8f; c.r0 = R(0.05f, 0.09f); c.r1 = 0.03f; c.glow = 1; c.c0 = new Vector3(8f, 4.2f, 1.3f); c.c1 = new Vector3(3f, 1f, 0.15f); c.thick = 2.5f; c.fadeIn = 0; c.fadeOut = 0.5f;
+                Add(c);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                var c = New(p + any() * 0.3f, R(0.25f, 0.4f), Tile(Embers));
+                c.kind = 3; c.v = any() * 2f + Vector3.up * 2f; c.drag = 2; c.r0 = 0.4f * k; c.r1 = 2.7f * k * R(0.9f, 1.3f); c.glow = 1; c.c0 = new Vector3(4f, 1.9f, 0.45f); c.c1 = new Vector3(2f, 0.6f, 0.06f); c.a = 0.6f; c.thick = 2.2f; c.fadeIn = 0.015f;
+                Add(c);
+            }
+            bursts[burstHead] = new Burst { p = foot, t = 0, size = Mathf.Clamp(k * 0.75f, 0.8f, 1.9f), turn = R(0, 6.28f), live = true };
+            burstHead = (burstHead + 1) % MaxBursts;
+
+            Glow(p, new Color(1f, 0.62f, 0.3f), 520f * k, radius * 7f, 0.9f);
             Scorch(p, radius * 0.9f);
             game.rig.Shake(Mathf.Clamp(radius * 0.12f, 0.2f, 1.2f), p);
-            game.sfx.Play(game.sfx.explosion, p, 1f, Random.Range(0.85f, 1.1f), 0.08f);
-            if (game.sfx.heavy != null) game.sfx.Play(game.sfx.heavy, p, 0.8f, Random.Range(0.45f, 0.6f), 0.08f);
+            game.sfx.Play(game.sfx.explosion, p, 1f, R(0.85f, 1.1f), 0.08f);
+            if (game.sfx.heavy != null) game.sfx.Play(game.sfx.heavy, p, 0.8f, R(0.45f, 0.6f), 0.08f);
         }
 
         public void Ping(Vector3 p)
@@ -251,10 +384,136 @@ namespace Horde
             pingT = 0;
         }
 
+        // ---- every frame -----------------------------------------------------------------------
+
+        static float Smooth(float a, float b, float x)
+        {
+            x = Mathf.Clamp01((x - a) / Mathf.Max(1e-5f, b - a));
+            return x * x * (3f - 2f * x);
+        }
+
+        void DrawCards(float dt)
+        {
+            Vector3 eye = game.cam.transform.position;
+            Vector3 sun = RenderSettings.sun != null ? -RenderSettings.sun.transform.forward : Vector3.up;
+            int n = 0;
+            for (int i = 0; i < MaxCards; i++)
+            {
+                if (!cards[i].live) continue;
+                ref Card c = ref cards[i];
+                if (c.wait > 0) { c.wait -= dt; continue; }
+                c.age += dt;
+                if (c.age >= c.life) { c.live = false; continue; }
+                c.v.y -= c.fall * dt;
+                if (c.drag > 0 || c.wind > 0)
+                {
+                    float slow = Mathf.Exp(-c.drag * dt);
+                    Vector3 w = Wind * c.wind;
+                    c.v.x = w.x + (c.v.x - w.x) * slow;
+                    c.v.z = w.z + (c.v.z - w.z) * slow;
+                    c.v.y *= slow;
+                }
+                c.p += c.v * dt;
+                c.turn += c.spin * dt;
+                if (c.lies == 1 && c.p.y < -0.2f) { c.live = false; continue; }
+                far[n] = -(c.p - eye).sqrMagnitude;
+                order[n++] = i;
+            }
+            live = n;
+            if (n == 0) return;
+            System.Array.Sort(far, order, 0, n);
+            int q = 0;
+            for (int k = 0; k < n; k++)
+            {
+                ref Card c = ref cards[order[k]];
+                float u = c.age / c.life;
+                float shows = c.a * (c.fadeIn > 0 ? Smooth(0, c.fadeIn, c.age) : 1f) * (1f - Smooth(c.fadeOut, 1f, u));
+                if (shows <= 0.003f) continue;
+                float r = c.r0 + (c.r1 - c.r0) * (1f - Mathf.Pow(1f - u, c.swell));
+                Vector3 toEye = eye - c.p;
+                float dist = toEye.magnitude;
+                Vector3 e = toEye / Mathf.Max(dist, 1e-4f), right, up, mid = c.p;
+                if (c.lies == 1)
+                {
+                    float len = c.along > 0.1f ? c.along * 0.5f : Mathf.Max(c.along * c.v.magnitude, r * 2f) * 0.5f;
+                    up = c.v.normalized * len;
+                    right = Vector3.Cross(up, e).normalized * r;
+                }
+                else if (c.lies == 2)
+                {
+                    float cs = Mathf.Cos(c.turn), sn = Mathf.Sin(c.turn);
+                    right = new Vector3(cs, 0, sn) * r;
+                    up = new Vector3(-sn, 0, cs) * r;
+                }
+                else if (c.lies == 3)
+                {
+                    // Stands on its foot; looked at from above it leans back just far enough not to thin to a line.
+                    Vector3 stand = Vector3.up;
+                    float along = e.y;
+                    const float steep = 0.62f;
+                    if (along > steep)
+                    {
+                        Vector3 across = Vector3.up - e * along + new Vector3(Mathf.Cos(c.own * 31.4f), 0, Mathf.Sin(c.own * 31.4f)) * 0.22f;
+                        across = (across - e * Vector3.Dot(across, e)).normalized;
+                        stand = e * steep + across * Mathf.Sqrt(1f - steep * steep);
+                    }
+                    right = Vector3.Cross(stand, e).normalized * r;
+                    up = stand * (r * c.tall);
+                    mid += up * 0.85f;
+                }
+                else
+                {
+                    Vector3 rf = Mathf.Abs(e.y) > 0.98f ? Vector3.right : Vector3.up;
+                    Vector3 r0 = Vector3.Cross(rf, e).normalized, u0 = Vector3.Cross(e, r0);
+                    float cs = Mathf.Cos(c.turn), sn = Mathf.Sin(c.turn);
+                    right = (r0 * cs + u0 * sn) * r;
+                    up = (u0 * cs - r0 * sn) * (r * c.tall);
+                }
+                if (c.lies != 2) shows *= Smooth(0.3f * r, 0.3f * r + Mathf.Max(0.7f, 0.6f * r), dist);
+                Vector3 col = Vector3.Lerp(c.c0, c.c1, u);
+                var tint = new Vector4(col.x, col.y, col.z, shows);
+                float heat = c.kind == 1 ? c.heat1 + (c.heat0 - c.heat1) * Mathf.Pow(1f - u, 1.6f) : c.heat1 > 0 ? c.heat0 * Mathf.Exp(-c.age / c.heat1) : 0f;
+                var kind = new Vector4(c.kind, c.glow, heat, c.own);
+                float hw = right.magnitude, hh = up.magnitude;
+                for (int j = 0; j < 4; j++)
+                {
+                    float x = j == 0 || j == 1 ? -1 : 1, y = j == 0 || j == 3 ? -1 : 1;
+                    Vector3 off = right * x + up * y, w = mid + off;
+                    float m = off.magnitude;
+                    Vector3 way = m > 1e-4f ? off / m : Vector3.up;
+                    float lit = c.lies == 2 ? 1f : 0.8f + 0.22f * way.y + 0.3f * Mathf.Max(0, Vector3.Dot(way, sun));
+                    verts[q * 4 + j] = new Vtx
+                    {
+                        pos = w, on = new Vector4(x, y, hw, hh), rect = c.rect, tint = tint, kind = kind,
+                        more = new Vector4(c.thick, c.heart, lit, c.floor < -999f ? 1f : (w.y - c.floor) / c.soft)
+                    };
+                }
+                q++;
+            }
+            if (q == 0) return;
+            cardMesh.SetVertexBufferData(verts, 0, 0, q * 4, 0, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers);
+            cardMesh.SetSubMesh(0, new SubMeshDescriptor(0, q * 6) { bounds = world, vertexCount = q * 4 }, MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices);
+            Graphics.RenderMesh(new RenderParams(cardMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, cardMesh, 0, Matrix4x4.identity);
+        }
+
         void LateUpdate()
         {
             if (game == null) return;
             float dt = Time.deltaTime;
+            DrawCards(dt);
+            for (int i = 0; i < MaxBursts; i++)
+            {
+                if (!bursts[i].live) continue;
+                bursts[i].t += dt;
+                float t = bursts[i].t;
+                // It lies a few seconds, then sinks into the ground.
+                float sink = Mathf.Max(0, t - 6f) * 0.12f;
+                if (t > 10f) { bursts[i].live = false; continue; }
+                block.SetVector("_Clock", new Vector4(t, bursts[i].size, bursts[i].turn, sink));
+                block.SetColor("_Top", new Color(0.16f, 0.15f, 0.14f));
+                Graphics.RenderMesh(new RenderParams(burstMat) { worldBounds = new Bounds(bursts[i].p, Vector3.one * 40f), matProps = block, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true }, burstMesh, 0, Matrix4x4.Translate(bursts[i].p));
+            }
+
             int n = 0;
             const float life = 0.07f;
             for (int i = 0; i < MaxTracers; i++)
@@ -270,24 +529,10 @@ namespace Horde
                 Vector3 mid = tracers[i].a + d / len * Mathf.Lerp(seg * 0.5f, len - seg * 0.5f, k);
                 matrices[n++] = Matrix4x4.TRS(mid, Quaternion.LookRotation(d / len), new Vector3(0.028f, 0.028f, seg));
             }
-            for (int i = 0; i < MaxFlashes; i++)
-            {
-                if (flashes[i].t <= 0) continue;
-                flashes[i].t += dt;
-                if (flashes[i].t > 0.05f) { flashes[i].t = 0; continue; }
-                float s = flashes[i].size * 0.55f * (1f + flashes[i].t * 10f);
-                matrices[n++] = Matrix4x4.TRS(flashes[i].p, Quaternion.Euler(45, 45, 0), new Vector3(s, s, s));
-            }
             if (n > 0)
-            {
-                var rp = new RenderParams(tracerMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
-                Graphics.RenderMeshInstanced(rp, cube, 0, matrices, n, 0);
-            }
+                Graphics.RenderMeshInstanced(new RenderParams(tracerMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, cube, 0, matrices, n, 0);
             if (scorchCount > 0)
-            {
-                var rp = new RenderParams(scorchMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
-                Graphics.RenderMeshInstanced(rp, splat, 0, scorch, scorchCount, 0);
-            }
+                Graphics.RenderMeshInstanced(new RenderParams(scorchMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true }, splat, 0, scorch, scorchCount, 0);
 
             for (int i = 0; i < LightCount; i++)
             {
@@ -296,7 +541,6 @@ namespace Horde
                 if (lightLife[i] <= 0) { lights[i].enabled = false; continue; }
                 lights[i].intensity = lightPeak[i] * (lightLife[i] / lightDur[i]);
             }
-
             if (pingT < 1f)
             {
                 pingT += dt / 0.45f;

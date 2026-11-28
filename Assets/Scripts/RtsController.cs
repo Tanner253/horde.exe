@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace Horde
 {
-    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Snipers, Fob }
+    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Fob }
 
     // Mouse and keyboard: box selection, move orders, placing defences and aiming support.
     public class RtsController : MonoBehaviour
@@ -42,28 +42,25 @@ namespace Horde
         {
             mode = OrderMode.None;
             dragging = false;
+            rightDown = false;
+            ShowMarks(false);
             if (ghost != null) ghost.gameObject.SetActive(false);
             game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
         }
 
-        // 0 squad, 1 flamer, 2 humvee, 3 sandbags, 4 wire, 5 airstrike, 6 demolition
+        // Commands 0-7 recruit a unit type; the rest are orders, in this sequence.
+        public const int Recruits = 8;
+        public static readonly OrderMode[] Orders = { OrderMode.Sandbag, OrderMode.Wire, OrderMode.Nest, OrderMode.Airstrike, OrderMode.Demolish, OrderMode.Secure, OrderMode.Fob };
+
         public void Command(int i)
         {
             if (game.state != GameState.Playing) return;
             game.sfx.Ui(game.sfx.click, 0.5f);
-            switch (i)
+            if (i < Recruits) game.Buy((UnitType)i);
+            else
             {
-                case 0: game.Buy(UnitType.Rifle); break;
-                case 1: game.Buy(UnitType.Flamer); break;
-                case 2: game.Buy(UnitType.Humvee); break;
-                case 3: mode = mode == OrderMode.Sandbag ? OrderMode.None : OrderMode.Sandbag; break;
-                case 4: mode = mode == OrderMode.Wire ? OrderMode.None : OrderMode.Wire; break;
-                case 5: mode = mode == OrderMode.Airstrike ? OrderMode.None : OrderMode.Airstrike; break;
-                case 6: mode = mode == OrderMode.Demolish ? OrderMode.None : OrderMode.Demolish; break;
-                case 7: mode = mode == OrderMode.Nest ? OrderMode.None : OrderMode.Nest; break;
-                case 8: mode = mode == OrderMode.Secure ? OrderMode.None : OrderMode.Secure; break;
-                case 9: mode = mode == OrderMode.Snipers ? OrderMode.None : OrderMode.Snipers; break;
-                case 10: mode = mode == OrderMode.Fob ? OrderMode.None : OrderMode.Fob; break;
+                var m = Orders[i - Recruits];
+                mode = mode == m ? OrderMode.None : m;
             }
             if (mode == OrderMode.None) ghost.gameObject.SetActive(false);
             lastPlacedCell = -1;
@@ -81,6 +78,8 @@ namespace Horde
         {
             foreach (var u in selected) if (u != null) u.SetSelected(false);
             selected.Clear();
+            rightDown = false;
+            ShowMarks(false);
         }
 
         void Update()
@@ -102,20 +101,11 @@ namespace Horde
             }
             if (game.state != GameState.Playing) return;
 
-            if (k.zKey.wasPressedThisFrame) Command(0);
-            if (k.xKey.wasPressedThisFrame) Command(1);
-            if (k.cKey.wasPressedThisFrame) Command(2);
-            if (k.bKey.wasPressedThisFrame) Command(3);
-            if (k.nKey.wasPressedThisFrame) Command(4);
-            if (k.mKey.wasPressedThisFrame) Command(7);
-            if (k.gKey.wasPressedThisFrame) Command(8);
-            if (k.jKey.wasPressedThisFrame) Command(9);
-            if (k.kKey.wasPressedThisFrame) Command(10);
-            if (k.vKey.wasPressedThisFrame) game.rig.ToggleStreet();
+            var cmd = new[] { k.zKey, k.xKey, k.cKey, k.vKey, k.bKey, k.nKey, k.mKey, k.commaKey, k.gKey, k.jKey, k.kKey, k.yKey, k.uKey, k.iKey, k.oKey };
+            for (int i = 0; i < cmd.Length; i++) if (cmd[i].wasPressedThisFrame) Command(i);
+            if (k.tabKey.wasPressedThisFrame) game.rig.ToggleStreet();
             if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
             UpdateGroups(k);
-            if (k.yKey.wasPressedThisFrame) Command(5);
-            if (k.uKey.wasPressedThisFrame) Command(6);
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
             bool debugKeys = Application.platform != RuntimePlatform.WebGLPlayer;
@@ -190,8 +180,142 @@ namespace Horde
                 }
             }
 
-            if (m.rightButton.wasPressedThisFrame && !overUi && hasGround && selected.Count > 0)
-                MoveSelected(gp);
+            UpdateRight(m, overUi, hasGround, gp, mp);
+        }
+
+        // ---- right button: a click moves (or sends troops into a building); held and dragged, it
+        // draws the line they will form, facing away from where they stand now.
+        bool rightDown;
+        Vector3 lineFrom;
+        Vector2 rightAt;
+        readonly List<Vector3> slots = new List<Vector3>();
+        readonly List<Transform> marks = new List<Transform>();
+        Transform arrow;
+        float lineYaw;
+
+        void UpdateRight(Mouse m, bool overUi, bool hasGround, Vector3 gp, Vector2 mp)
+        {
+            bool infantry = false;
+            foreach (var u in selected) if (u != null && u.Infantry && !u.dead) { infantry = true; break; }
+            var under = infantry && !overUi && !rightDown && !dragging ? game.BuildingUnder(game.cam.ScreenPointToRay(mp)) : null;
+            // Light up a building the selected troops could go into.
+            if (under != null && mode == OrderMode.None)
+            {
+                ghost.gameObject.SetActive(true);
+                ghost.rotation = Quaternion.identity;
+                ghost.position = under.center + Vector3.up * (under.height * 0.5f + 0.2f);
+                ghost.localScale = new Vector3(under.width + 0.6f, under.height + 0.6f, under.depth + 0.6f);
+                ghostRenderer.sharedMaterial = ghostOk;
+                game.hud.Hover(under.garrison.Count + " / " + Building.MaxGarrison + "   Right-click to occupy");
+            }
+            else
+            {
+                if (mode == OrderMode.None && ghost.gameObject.activeSelf) ghost.gameObject.SetActive(false);
+                game.hud.Hover(null);
+            }
+
+            if (m.rightButton.wasPressedThisFrame && !overUi && selected.Count > 0)
+            {
+                if (under != null) { game.OrderGarrison(under, selected); return; }
+                if (!hasGround) return;
+                rightDown = true;
+                lineFrom = gp;
+                rightAt = mp;
+            }
+            if (!rightDown) return;
+            bool line = (mp - rightAt).magnitude > 14f && hasGround;
+            if (line) PlanLine(lineFrom, gp);
+            ShowMarks(line);
+            if (!m.rightButton.wasReleasedThisFrame) return;
+            rightDown = false;
+            ShowMarks(false);
+            if (line) OrderLine();
+            else MoveSelected(lineFrom);
+        }
+
+        void PlanLine(Vector3 a, Vector3 b)
+        {
+            slots.Clear();
+            a.y = b.y = 0;
+            Vector3 dir = b - a;
+            float len = Mathf.Max(0.5f, dir.magnitude);
+            dir /= len;
+            Vector3 centre = Vector3.zero;
+            float widest = 0.45f;
+            foreach (var u in selected) { centre += u.transform.position; widest = Mathf.Max(widest, u.radius); }
+            centre /= selected.Count;
+            Vector3 fwd = new Vector3(-dir.z, 0, dir.x);
+            if (Vector3.Dot(fwd, (a + b) * 0.5f - centre) < 0) fwd = -fwd;
+            lineYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+            float tight = widest > 1f ? 4.4f : 1.15f;
+            int perRow = Mathf.Max(1, Mathf.Min(selected.Count, Mathf.FloorToInt(len / tight) + 1));
+            for (int i = 0; i < selected.Count; i++)
+            {
+                int row = i / perRow, col = i % perRow, inRow = Mathf.Min(perRow, selected.Count - row * perRow);
+                float t = inRow == 1 ? 0.5f : col / (float)(inRow - 1);
+                slots.Add(a + dir * (len * t) - fwd * (row * (tight + 0.4f)));
+            }
+        }
+
+        void ShowMarks(bool on)
+        {
+            while (on && marks.Count < slots.Count)
+            {
+                var go = new GameObject("Mark");
+                go.transform.SetParent(transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(0.3f, 0.42f);
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = Mats.Unlit(Palette.Good, 1.6f);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                marks.Add(go.transform);
+            }
+            for (int i = 0; i < marks.Count; i++)
+            {
+                bool show = on && i < slots.Count;
+                if (marks[i].gameObject.activeSelf != show) marks[i].gameObject.SetActive(show);
+                if (show) marks[i].position = slots[i] + Vector3.up * 0.1f;
+            }
+            if (arrow == null)
+            {
+                var mb = new MeshBuilder();
+                mb.Box(new Vector3(0, 0, 1.1f), new Vector3(0.16f, 0.05f, 2.2f));
+                mb.Box(new Vector3(0.35f, 0, 1.95f), new Vector3(0.16f, 0.05f, 1.1f), Quaternion.Euler(0, -45, 0));
+                mb.Box(new Vector3(-0.35f, 0, 1.95f), new Vector3(0.16f, 0.05f, 1.1f), Quaternion.Euler(0, 45, 0));
+                arrow = new GameObject("Facing").transform;
+                arrow.SetParent(transform, false);
+                arrow.gameObject.AddComponent<MeshFilter>().sharedMesh = mb.Build("Arrow");
+                var r = arrow.gameObject.AddComponent<MeshRenderer>();
+                r.sharedMaterial = Mats.Unlit(Palette.Good, 1.6f);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            if (arrow.gameObject.activeSelf != on) arrow.gameObject.SetActive(on);
+            if (!on || slots.Count == 0) return;
+            Vector3 mid = Vector3.zero;
+            int front = 0;
+            foreach (var s in slots) { mid += s; front++; }
+            arrow.position = mid / front + Vector3.up * 0.15f;
+            arrow.rotation = Quaternion.Euler(0, lineYaw, 0);
+        }
+
+        // Each place goes to the nearest man still without one, so nobody crosses the line.
+        void OrderLine()
+        {
+            var left = new List<Unit>(selected);
+            foreach (var s in slots)
+            {
+                Unit best = null;
+                float bd = float.MaxValue;
+                foreach (var u in left)
+                {
+                    float d = (u.transform.position - s).sqrMagnitude;
+                    if (d < bd) { bd = d; best = u; }
+                }
+                if (best == null) break;
+                left.Remove(best);
+                best.MoveTo(s, lineYaw);
+            }
+            game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
+            game.sfx.Ack();
         }
 
         // Ctrl+1..9 stores the selection, 1..9 recalls it, a double tap jumps the camera to it.
@@ -297,11 +421,10 @@ namespace Horde
                     break;
                 }
                 case OrderMode.Secure:
-                case OrderMode.Snipers:
                 case OrderMode.Fob:
                 {
-                    var b = game.BuildingAny(gp);
-                    bool ok = b != null && (mode == OrderMode.Fob ? b.rubble && b.fob == null : !b.destroyed && (mode == OrderMode.Secure ? !b.secured : !b.snipers));
+                    var b = mode == OrderMode.Fob ? game.BuildingAny(gp) : game.BuildingUnder(game.cam.ScreenPointToRay(m.position.ReadValue()));
+                    bool ok = b != null && (mode == OrderMode.Fob ? b.rubble && b.fob == null : !b.destroyed && !b.secured);
                     if (b == null)
                     {
                         ghost.position = new Vector3(gp.x, 0.3f, gp.z);
@@ -316,7 +439,7 @@ namespace Horde
                     ghostRenderer.sharedMaterial = ok ? ghostOk : ghostBad;
                     if (click)
                     {
-                        bool done = ok && (mode == OrderMode.Secure ? game.Secure(b) : mode == OrderMode.Snipers ? game.PostSnipers(b) : game.BuildFob(b));
+                        bool done = ok && (mode == OrderMode.Secure ? game.Secure(b) : game.BuildFob(b));
                         if (done) Cancel();
                         else if (!ok) game.sfx.Ui(game.sfx.deny, 0.4f);
                     }
@@ -324,7 +447,7 @@ namespace Horde
                 }
                 case OrderMode.Demolish:
                 {
-                    var b = game.BuildingAt(gp);
+                    var b = game.BuildingUnder(game.cam.ScreenPointToRay(m.position.ReadValue()));
                     if (b == null)
                     {
                         ghost.position = new Vector3(gp.x, 0.3f, gp.z);

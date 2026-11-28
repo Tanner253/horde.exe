@@ -1,7 +1,7 @@
 {
  "joints": 24,
  "texWidth": 72,
- "texHeight": 771,
+ "texHeight": 1147,
  "fps": 30.0,
  "clips": [
   {
@@ -70,10 +70,10 @@
    ]
   },
   {
-   "name": "kneel_full",
-   "kind": "aim",
+   "name": "kneel_reload",
+   "kind": "reload",
    "start": 378,
-   "frames": 120,
+   "frames": 206,
    "loop": false,
    "pace": 0.0,
    "end": [
@@ -83,9 +83,48 @@
    ]
   },
   {
+   "name": "kneel",
+   "kind": "aim",
+   "start": 585,
+   "frames": 9,
+   "loop": true,
+   "pace": 0.0,
+   "end": [
+    0.005,
+    -0.009,
+    0.057
+   ]
+  },
+  {
+   "name": "prone_reload",
+   "kind": "reload",
+   "start": 595,
+   "frames": 192,
+   "loop": false,
+   "pace": 0.0,
+   "end": [
+    -0.0,
+    -0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "prone",
+   "kind": "aim",
+   "start": 788,
+   "frames": 9,
+   "loop": true,
+   "pace": 0.0,
+   "end": [
+    -0.004,
+    -0.008,
+    0.005
+   ]
+  },
+  {
    "name": "reload",
    "kind": "reload",
-   "start": 499,
+   "start": 798,
    "frames": 99,
    "loop": false,
    "pace": 0.0,
@@ -96,9 +135,35 @@
    ]
   },
   {
+   "name": "throw",
+   "kind": "throw",
+   "start": 898,
+   "frames": 51,
+   "loop": false,
+   "pace": 0.0,
+   "end": [
+    -0.06,
+    0.06,
+    0.021
+   ]
+  },
+  {
+   "name": "vault",
+   "kind": "vault",
+   "start": 950,
+   "frames": 24,
+   "loop": false,
+   "pace": 0.0,
+   "end": [
+    -0.003,
+    -0.007,
+    2.623
+   ]
+  },
+  {
    "name": "death",
    "kind": "death",
-   "start": 599,
+   "start": 975,
    "frames": 105,
    "loop": false,
    "pace": 0.0,
@@ -111,7 +176,7 @@
   {
    "name": "death2",
    "kind": "death",
-   "start": 705,
+   "start": 1081,
    "frames": 65,
    "loop": false,
    "pace": 0.0,
@@ -172,7 +237,7 @@
    "kind": "soldier",
    "height": 1.8200000524520874,
    "texture": "soldier.png",
-   "maxTranslation": 2.305
+   "maxTranslation": 3.847
   }
  ]
 }

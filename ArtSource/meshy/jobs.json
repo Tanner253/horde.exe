@@ -429,5 +429,18 @@
   ],
   "status": "SUCCEEDED",
   "credits": 5
+ },
+ "anim-s-set2": {
+  "resource": "animate",
+  "task_id": "01a2243a-c0f0-748d-936c-48a7ccf2a553",
+  "args": [
+   "create",
+   "--rig-task-id",
+   "01a22162-50cd-77cc-94d3-99a290352a2e",
+   "--action-ids",
+   "168,239,425,95"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 12
  }
 }

@@ -50,16 +50,55 @@
   },
   {
    "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
-   "anim": "Side_Shot",
-   "name": "kneel_full",
-   "kind": "aim",
+   "anim": "Kneeling_Reload",
+   "name": "kneel_reload",
+   "kind": "reload",
    "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Kneeling_Reload",
+   "name": "kneel",
+   "kind": "aim",
+   "loop": true,
+   "to": 0.3
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set2.glb",
+   "anim": "Prone_Reload",
+   "name": "prone_reload",
+   "kind": "reload",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set2.glb",
+   "anim": "Prone_Reload",
+   "name": "prone",
+   "kind": "aim",
+   "loop": true,
+   "to": 0.3
   },
   {
    "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
    "anim": "Standing_Reload",
    "name": "reload",
    "kind": "reload",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set2.glb",
+   "anim": "Crouch_Pull_and_Throw",
+   "name": "throw",
+   "kind": "throw",
+   "loop": false,
+   "from": 1.7,
+   "to": 3.4
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set2.glb",
+   "anim": "Vault_with_Rifle",
+   "name": "vault",
+   "kind": "vault",
    "loop": false
   },
   {

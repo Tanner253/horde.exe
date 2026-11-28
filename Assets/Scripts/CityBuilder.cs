@@ -8,8 +8,12 @@ namespace Horde
         public int id, x0, y0, x1, y1;
         public float height;
         public GameObject go;
-        public bool destroyed, secured, snipers, rubble;
-        public float sniperCooldown;
+        public bool destroyed, secured, rubble;
+        public const int MaxGarrison = 10;
+        public const float DoorHp = 1400f;
+        public readonly List<Unit> garrison = new List<Unit>();
+        public float door = DoorHp;
+        public int doorCell = -1;
         public Structure fob;
         public Vector3 center;
         public float width, depth;

@@ -323,6 +323,69 @@ namespace Horde
             return hit;
         }
 
+        static readonly int[] lineHit = new int[64];
+        static readonly float[] lineAt = new float[64];
+
+        // A round that goes through the first few bodies along its path. `first` is always among them.
+        public void DamageLine(float x, float z, float dx, float dz, float length, float width, float dmg, int bodies, int first)
+        {
+            float m = Mathf.Sqrt(dx * dx + dz * dz);
+            if (m < 1e-4f) return;
+            dx /= m; dz /= m;
+            int n = 0;
+            int steps = Mathf.CeilToInt(length / MapGrid.Cell);
+            int last = -1;
+            for (int s = 0; s <= steps && n < 60; s++)
+            {
+                int c = MapGrid.CY(z + dz * s * MapGrid.Cell) * N + MapGrid.CX(x + dx * s * MapGrid.Cell);
+                if (c == last) continue;
+                last = c;
+                for (int j = head[c]; j >= 0 && n < 60; j = next[j])
+                {
+                    if (j >= count) break;
+                    float ox = px[j] - x, oz = pz[j] - z, along = ox * dx + oz * dz, side = Mathf.Abs(ox * dz - oz * dx);
+                    if (j != first && (along < 0.4f || along > length || side > width * size[j])) continue;
+                    lineHit[n] = j;
+                    lineAt[n++] = along;
+                }
+            }
+            System.Array.Sort(lineAt, lineHit, 0, n);
+            n = Mathf.Min(n, bodies);
+            // Highest index first: a kill moves the last body into the hole it leaves.
+            System.Array.Sort(lineHit, 0, n);
+            for (int k = n - 1; k >= 0; k--) Damage(lineHit[k], dmg);
+        }
+
+        // A shotgun: the nearest few in a cone, hurt less with distance.
+        public void DamageBlast(float x, float z, float dirX, float dirZ, float range, float cosHalf, float dmg, int most)
+        {
+            int n = 0, r = Mathf.CeilToInt(range / MapGrid.Cell), cx = MapGrid.CX(x), cy = MapGrid.CY(z);
+            float m = Mathf.Max(1e-4f, Mathf.Sqrt(dirX * dirX + dirZ * dirZ));
+            dirX /= m; dirZ /= m;
+            for (int y = Mathf.Max(0, cy - r); y <= Mathf.Min(N - 1, cy + r); y++)
+            for (int xx = Mathf.Max(0, cx - r); xx <= Mathf.Min(N - 1, cx + r); xx++)
+                for (int j = head[y * N + xx]; j >= 0 && n < 60; j = next[j])
+                {
+                    if (j >= count) break;
+                    float ox = px[j] - x, oz = pz[j] - z, d = Mathf.Sqrt(ox * ox + oz * oz);
+                    if (d > range || (ox * dirX + oz * dirZ) < cosHalf * d) continue;
+                    lineHit[n] = j;
+                    lineAt[n++] = d;
+                }
+            System.Array.Sort(lineAt, lineHit, 0, n);
+            n = Mathf.Min(n, most);
+            System.Array.Sort(lineHit, 0, n);
+            for (int k = n - 1; k >= 0; k--)
+            {
+                int j = lineHit[k];
+                float ox = px[j] - x, oz = pz[j] - z, d = Mathf.Max(0.1f, Mathf.Sqrt(ox * ox + oz * oz));
+                // Knocked back by the blast.
+                float nx = px[j] + ox / d * 0.5f, nz = pz[j] + oz / d * 0.5f;
+                if (grid.solid[MapGrid.CY(nz) * N + MapGrid.CX(nx)] == MapGrid.Open) { px[j] = nx; pz[j] = nz; }
+                Damage(j, dmg * Mathf.Lerp(1.4f, 0.6f, d / range));
+            }
+        }
+
         public void DamageCone(float x, float z, float dirX, float dirZ, float range, float cosHalf, float dmg, float burnTime)
         {
             float r2 = range * range;
@@ -370,7 +433,7 @@ namespace Horde
                 {
                     burn[i] -= dt;
                     hp[i] -= 16f * dt;
-                    if (Random.value < dt * 2.5f) game.fx.Flame(new Vector3(x, 1.2f, z), 0.7f);
+                    if (Random.value < dt * 2.5f) game.fx.Flame(new Vector3(x, 0.7f, z), 1.0f);
                     if (hp[i] <= 0) { Kill(i, false, CauseFire); continue; }
                 }
                 for (int k = 0; k < zones.Count; k++)
@@ -405,6 +468,20 @@ namespace Horde
                         atk[i] = 0.75f + Random.value * 0.35f;
                         prey.Damage((size[i] > 1.3f ? 34f : 12f) * (1f + game.wave * 0.04f));
                         game.sfx.ZombieAttack(new Vector3(x, 0, z));
+                    }
+                }
+                else if (grid.doorOf[ci] >= 0 && game.DoorBeaten(grid.doorOf[ci], 0f))
+                {
+                    // At the door of a building with people in it: beat it down.
+                    var house = game.city.buildings[grid.doorOf[ci]];
+                    biting = true;
+                    mx = Mathf.Clamp(x, house.center.x - house.width * 0.5f, house.center.x + house.width * 0.5f) - x;
+                    mz = Mathf.Clamp(z, house.center.z - house.depth * 0.5f, house.center.z + house.depth * 0.5f) - z;
+                    atk[i] -= dt;
+                    if (atk[i] <= 0)
+                    {
+                        atk[i] = 0.75f + Random.value * 0.35f;
+                        game.DoorBeaten(grid.doorOf[ci], size[i] > 1.3f ? 60f : 9f);
                     }
                 }
                 else
@@ -625,7 +702,7 @@ namespace Horde
                     {
                         // Burnt bodies stay black; the embers die down over a few seconds.
                         tint.x *= 0.3f; tint.y *= 0.27f; tint.z *= 0.25f;
-                        tint.w = Mathf.Clamp01(1f - age / 7f) * 0.8f;
+                        tint.w = Mathf.Clamp01(1f - age / 5f) * 0.35f;
                     }
                     Add(cBody[k], lod, x, z, cFace[k], cScale[k], new Vector4(c.start + frame, cFrom[k], f, cGore[k]), tint);
                 }

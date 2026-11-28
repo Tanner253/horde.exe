@@ -10,6 +10,7 @@ namespace Horde
         static readonly int AnimId = Shader.PropertyToID("_CrowdAnim"), TintId = Shader.PropertyToID("_CrowdTint");
 
         CrowdBody body;
+        UnitSpec spec;
         MeshRenderer[] lods;
         MaterialPropertyBlock block;
         Transform weapon;
@@ -19,14 +20,15 @@ namespace Horde
         public Vector3 Muzzle { get; private set; }
         public bool Ready { get { return body != null; } }
 
-        public static SoldierActor Create(Transform parent, bool flamer)
+        public static SoldierActor Create(Transform parent, UnitSpec spec)
         {
             if (lib == null) lib = Resources.Load<CrowdLibrary>("Crowd/Soldiers");
             if (lib == null || lib.bodies.Length == 0) return null;
             var go = new GameObject("Soldier");
             go.transform.SetParent(parent, false);
             var a = go.AddComponent<SoldierActor>();
-            a.Build(flamer);
+            a.spec = spec;
+            a.Build(spec.weapon.Length == 0);
             return a;
         }
 
@@ -49,19 +51,24 @@ namespace Horde
             var group = gameObject.AddComponent<LODGroup>();
             group.SetLODs(set);
             group.RecalculateBounds();
-            tint = flamer ? new Color(0.95f, 0.82f, 0.66f) : new Color(1.45f, 1.36f, 1.2f);
+            tint = spec.tint;
             weapon = new GameObject("Weapon").transform;
             weapon.SetParent(transform, false);
-            var gun = EnvLibrary.Model("ar15");
+            var gun = EnvLibrary.Model(spec.weapon);
             if (!flamer && gun != null)
             {
                 // The modelled rifle up close, a handful of boxes from any distance.
                 var near = Instantiate(gun, weapon);
-                near.transform.localPosition = new Vector3(0, 0.02f, 0.16f);
+                near.transform.localPosition = new Vector3(0, 0.02f, spec.gunZ);
                 var old = near.GetComponent<LODGroup>();
                 if (old != null) DestroyImmediate(old);
                 var rs = near.GetComponentsInChildren<MeshRenderer>();
                 for (int i = 1; i < rs.Length; i++) DestroyImmediate(rs[i].gameObject);
+                if (spec.name == "Machine Gunner" && EnvLibrary.Model("w_akdrum") != null)
+                {
+                    var drum = Instantiate(EnvLibrary.Model("w_akdrum"), near.transform);
+                    drum.transform.localPosition = new Vector3(0, -0.17f, 0.06f);
+                }
                 if (farRifle == null)
                 {
                     var fb = new MeshBuilder();
@@ -133,6 +140,12 @@ namespace Horde
             if (c >= 0) Play(name, 0.16f, Mathf.Clamp(speed / Mathf.Max(0.1f, lib.clips[c].pace), 0.5f, 2f));
         }
 
+        public float Length(string name)
+        {
+            int c = lib.Find(name);
+            return c < 0 ? 1f : lib.clips[c].frames / lib.fps;
+        }
+
         public void Kick() { kick = 1f; }
 
         public void Die()
@@ -189,7 +202,7 @@ namespace Horde
             dir = (dir.normalized * 0.55f + Vector3.forward * (lib.clips[clipA].name == "run" ? 0.25f : 1.0f)).normalized;
             weapon.localRotation = Quaternion.LookRotation(dir, Vector3.up);
             weapon.localPosition = right - dir * (0.02f + kick * 0.05f);
-            Muzzle = weapon.position + weapon.forward * 0.62f + weapon.up * 0.04f;
+            Muzzle = weapon.position + weapon.forward * spec.muzzle + weapon.up * 0.04f;
         }
     }
 }

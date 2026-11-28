@@ -121,7 +121,7 @@ Shader "Horde/Crowd"
                 float burn = saturate(tint.a);
                 surfaceData.albedo = lerp(surfaceData.albedo, surfaceData.albedo * 0.16, burn);
                 float ember = CrowdNoise(input.uv * 37.0 + float2(0.0, _Time.y * 0.9));
-                surfaceData.emission += burn * half3(1.1, 0.26, 0.03) * smoothstep(0.6, 1.0, ember);
+                surfaceData.emission += burn * burn * half3(0.7, 0.14, 0.015) * smoothstep(0.55, 1.0, ember);
 
                 InputData inputData;
                 InitializeInputData(input, surfaceData.normalTS, inputData);

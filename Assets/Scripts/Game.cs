@@ -21,7 +21,7 @@ namespace Horde
     {
         public const int TotalWaves = 8, PopCap = 60;
         public static int HordeCap = 2600;
-        public const int CostSquad = 120, CostFlamer = 140, CostHumvee = 300, CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostNest = 220, CostSecure = 200, CostSnipers = 180, CostFob = 400;
+        public const int CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostNest = 220, CostSecure = 200, CostFob = 400;
         public const float AirstrikeCooldown = 40f;
         static readonly int[] WaveSize = { 450, 900, 1500, 2300, 3200, 4200, 5400, 6800 };
 
@@ -359,14 +359,15 @@ namespace Horde
         public void Buy(UnitType t)
         {
             if (state != GameState.Playing) return;
-            int n = t == UnitType.Rifle ? 4 : 1;
+            var spec = UnitSpec.Of(t);
+            int n = spec.squad;
             if (units.Count + n > PopCap)
             {
                 sfx.Ui(sfx.deny, 0.5f);
                 hud.Toast("Force limit reached");
                 return;
             }
-            if (!Spend(t == UnitType.Rifle ? CostSquad : t == UnitType.Flamer ? CostFlamer : CostHumvee)) return;
+            if (!Spend(spec.cost)) return;
             sfx.Ui(sfx.buy, 0.6f);
             Vector3 arrive = ArrivalPoint();
             Vector3 rally = arrive + new Vector3(Random.Range(-7f, 7f), 0, 6f + Random.Range(0f, 6f));
@@ -374,9 +375,140 @@ namespace Horde
             {
                 var u = SpawnUnit(t, arrive + new Vector3(-2f + i * 1.3f, 0, 0));
                 u.MoveTo(rally + new Vector3((i % 2) * 1.8f, 0, (i / 2) * 1.8f));
-                StartCoroutine(Ease.Tween(0.25f, k => { if (u != null) u.transform.localScale = Vector3.one * k; }, Ease.OutBack));
             }
-            fx.Dust(arrive + new Vector3(0, 0.3f, 0), 1.5f, 6, 1.6f, 0.8f);
+        }
+
+        // ---- buildings held by troops ----------------------------------------------------------
+
+        // The street cell outside a building nearest to a point.
+        public bool DoorOf(Building b, Vector3 from, out Vector3 door)
+        {
+            door = Vector3.zero;
+            if (b.doorCell >= 0 && grid.solid[b.doorCell] == MapGrid.Open && b.garrison.Count > 0)
+            {
+                door = MapGrid.Center(b.doorCell % MapGrid.N, b.doorCell / MapGrid.N);
+                return true;
+            }
+            float best = float.MaxValue;
+            int cell = -1;
+            for (int y = b.y0 - 1; y <= b.y1 + 1; y++)
+            for (int x = b.x0 - 1; x <= b.x1 + 1; x++)
+            {
+                bool edge = x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1, corner = (x < b.x0 || x > b.x1) && (y < b.y0 || y > b.y1);
+                if (!edge || corner || !MapGrid.In(x, y)) continue;
+                int c = y * MapGrid.N + x;
+                if (grid.solid[c] != MapGrid.Open) continue;
+                float d = (MapGrid.Center(x, y) - from).sqrMagnitude;
+                if (d < best) { best = d; cell = c; }
+            }
+            if (cell < 0) return false;
+            if (b.doorCell >= 0) grid.doorOf[b.doorCell] = -1;
+            b.doorCell = cell;
+            grid.doorOf[cell] = b.id;
+            door = MapGrid.Center(cell % MapGrid.N, cell / MapGrid.N);
+            return true;
+        }
+
+        // Hit the door of a held building. Returns whether there is anyone in there worth the trouble.
+        public bool DoorBeaten(int id, float dmg)
+        {
+            var b = city.buildings[id];
+            bool held = false;
+            for (int i = 0; i < b.garrison.Count; i++) if (b.garrison[i].Sheltered) { held = true; break; }
+            if (!held || b.destroyed) return false;
+            if (dmg <= 0) return true;
+            if (b.door > Building.DoorHp * 0.5f && b.door - dmg <= Building.DoorHp * 0.5f) hud.Toast("They are breaking down a door");
+            b.door -= dmg;
+            if (b.door > 0) return true;
+            hud.Toast("Building overrun");
+            sfx.Ui(sfx.deny, 0.8f, 0.7f);
+            fx.Dust(MapGrid.Center(b.doorCell % MapGrid.N, b.doorCell / MapGrid.N) + Vector3.up, 1f, 8, 2f, 1.5f);
+            foreach (var u in b.garrison.ToArray()) u.Evict(30f);
+            b.door = Building.DoorHp * 0.4f;
+            return false;
+        }
+
+        public Building BuildingUnder(Ray ray)
+        {
+            Building best = null;
+            float bd = float.MaxValue;
+            foreach (var b in city.buildings)
+            {
+                if (b.destroyed || b.go == null) continue;
+                float h = b.height * b.go.transform.localScale.y;
+                var bounds = new Bounds(b.center + Vector3.up * h * 0.5f, new Vector3(b.width, h, b.depth));
+                if (bounds.IntersectRay(ray, out float d) && d < bd) { bd = d; best = b; }
+            }
+            return best;
+        }
+
+        public int OrderGarrison(Building b, List<Unit> who)
+        {
+            int n = 0;
+            foreach (var u in who) if (u != null && u.Garrison(b)) n++;
+            if (n > 0)
+            {
+                sfx.Ack();
+                hud.Toast(n == 1 ? "One soldier moving in" : n + " soldiers moving in");
+            }
+            else
+            {
+                sfx.Ui(sfx.deny, 0.5f);
+                hud.Toast(b.garrison.Count >= Building.MaxGarrison ? "That building is full" : "They cannot get in there");
+            }
+            return n;
+        }
+
+        // ---- grenades ----------------------------------------------------------------------------
+
+        class Nade { public Transform t; public Vector3 from, to; public float k, dur; }
+        readonly List<Nade> nades = new List<Nade>();
+
+        // The thickest part of the crowd within reach.
+        public bool Thickest(Vector3 p, float min, float max, out Vector3 at)
+        {
+            at = Vector3.zero;
+            int best = 4, cx = MapGrid.CX(p.x), cy = MapGrid.CY(p.z), r = Mathf.CeilToInt(max / MapGrid.Cell);
+            for (int y = Mathf.Max(1, cy - r); y <= Mathf.Min(MapGrid.N - 2, cy + r); y++)
+            for (int x = Mathf.Max(1, cx - r); x <= Mathf.Min(MapGrid.N - 2, cx + r); x++)
+            {
+                int c = y * MapGrid.N + x, n = grid.crowd[c] + grid.crowd[c + 1] + grid.crowd[c - 1] + grid.crowd[c + MapGrid.N] + grid.crowd[c - MapGrid.N];
+                if (n <= best) continue;
+                Vector3 q = MapGrid.Center(x, y);
+                float d = (new Vector3(q.x - p.x, 0, q.z - p.z)).magnitude;
+                if (d < min || d > max) continue;
+                best = n;
+                at = q;
+            }
+            return best > 4;
+        }
+
+        public void ThrowGrenade(Vector3 from, Vector3 to)
+        {
+            var pf = EnvLibrary.Model("w_frag");
+            var go = pf != null ? Instantiate(pf, world) : new GameObject("Grenade");
+            go.transform.localScale = Vector3.one * 1.6f;
+            go.transform.position = from;
+            nades.Add(new Nade { t = go.transform, from = from, to = to + Vector3.up * 0.2f, dur = 0.55f + (to - from).magnitude * 0.035f });
+        }
+
+        void TickGrenades(float dt)
+        {
+            for (int i = nades.Count - 1; i >= 0; i--)
+            {
+                var n = nades[i];
+                n.k += dt / n.dur;
+                if (n.k < 1f)
+                {
+                    n.t.position = Vector3.Lerp(n.from, n.to, n.k) + Vector3.up * (Mathf.Sin(n.k * Mathf.PI) * (2f + n.dur * 2.6f));
+                    n.t.Rotate(700f * dt, 300f * dt, 0);
+                    continue;
+                }
+                fx.Explosion(n.to + Vector3.up * 0.4f, 2.6f);
+                horde.DamageRadius(n.to.x, n.to.z, 4.6f, 170f);
+                Destroy(n.t.gameObject);
+                nades.RemoveAt(i);
+            }
         }
 
         public bool CanPlace(StructType t, int cx, int cy)
@@ -500,7 +632,7 @@ namespace Horde
                     if (xx < 0 || xx >= MapGrid.N) continue;
                     for (Unit u = unitCell[yy * MapGrid.N + xx]; u != null; u = u.nextInCell)
                     {
-                        if (u.dead) continue;
+                        if (u.dead || u.Sheltered) continue;
                         Vector3 p = u.transform.position;
                         float ddx = p.x - x, ddz = p.z - z, r = reach + u.radius - 0.45f;
                         if (ddx * ddx + ddz * ddz < r * r) return u;
@@ -600,14 +732,10 @@ namespace Horde
             int lineY = city.hqY + 13, x0 = city.hqX - 13, x1 = city.hqX + 13;
             // Sandbag line across the north of the park, patched whenever it is chewed through.
             for (int x = x0; x <= x1 && supply >= CostSandbag + 150; x++) TryPlaceQuiet(StructType.Sandbag, x, lineY);
-            int nests = 0, flamers = 0, rifles = 0, trucks = 0;
-            foreach (var s in structures) if (s.type == StructType.Nest) nests++;
-            foreach (var u in units)
-            {
-                if (u.type == UnitType.Flamer) flamers++;
-                else if (u.type == UnitType.Rifle) rifles++;
-                else trucks++;
-            }
+            int nests = 0;
+            var have = new int[UnitSpec.Count];
+            foreach (var st in structures) if (st.type == StructType.Nest) nests++;
+            foreach (var u in units) have[(int)u.type]++;
             if (nests < Mathf.Min(7, 2 + wave / 2) && supply >= CostNest)
             {
                 int slot = x0 + 3 + (nests * 5) % (x1 - x0 - 4);
@@ -615,9 +743,16 @@ namespace Horde
             }
             else if (units.Count + 4 <= PopCap)
             {
-                if (flamers * 6 < rifles && supply >= CostFlamer) Buy(UnitType.Flamer);
-                else if (trucks * 16 < rifles && supply >= CostHumvee) Buy(UnitType.Humvee);
-                else if (supply >= CostSquad) Buy(UnitType.Rifle);
+                // A mixed force: the type furthest below its share of the plan.
+                int[] plan = { 20, 6, 5, 6, 4, 4, 4, 3 };
+                int pick = 0;
+                float lack = -1f;
+                for (int t = 0; t < plan.Length; t++)
+                {
+                    float l = 1f - have[t] / (float)plan[t];
+                    if (l > lack) { lack = l; pick = t; }
+                }
+                if (supply >= UnitSpec.All[pick].cost) Buy((UnitType)pick);
             }
             // Keep everyone a little behind the line.
             if (!botDeployed || ((int)elapsed % 20 == 0))
@@ -626,23 +761,25 @@ namespace Horde
                 int k = 0;
                 foreach (var u in units)
                 {
-                    if (u.Moving) { k++; continue; }
+                    if (u.Moving || u.house != null) { k++; continue; }
                     Vector3 slot = MapGrid.Center(x0 + 2 + (k * 3) % (x1 - x0 - 3), lineY - 2 - (k / 8) % 3);
                     if ((u.transform.position - slot).sqrMagnitude > 16f) u.MoveTo(slot);
                     k++;
                 }
             }
-            if (supply >= CostSnipers + 300)
+            // Snipers go into the nearest standing building.
+            foreach (var u in units)
             {
-                Building best = null;
-                float bd = 70f * 70f;
+                if (u.type != UnitType.Sniper || u.house != null) continue;
+                Building near = null;
+                float bd = 80f * 80f;
                 foreach (var b in city.buildings)
                 {
-                    if (b.destroyed || b.snipers) continue;
+                    if (b.destroyed || b.garrison.Count >= 4) continue;
                     float d = (b.center - hq.pos).sqrMagnitude;
-                    if (d < bd) { bd = d; best = b; }
+                    if (d < bd) { bd = d; near = b; }
                 }
-                if (best != null) PostSnipers(best);
+                if (near != null) u.Garrison(near);
             }
             if (airstrikeReady <= 0 && supply >= CostAirstrike && horde.count > 60)
             {
@@ -709,29 +846,6 @@ namespace Horde
             Flag(b.go.transform, new Vector3(0, b.height, 0), Palette.Accent);
             sfx.Ui(sfx.buy, 0.7f);
             hud.Toast("Building secured: +1.5 supply per second");
-            return true;
-        }
-
-        // Put a sniper team on a roof. Long reach, slow, hits hard; lost if the building falls.
-        public bool PostSnipers(Building b)
-        {
-            if (state != GameState.Playing || b == null || b.destroyed || b.snipers) return false;
-            if (!Spend(CostSnipers)) return false;
-            b.snipers = true;
-            Vector3 toHq = (hq.pos - b.center);
-            toHq.y = 0;
-            Vector3 edge = new Vector3(Mathf.Clamp(-toHq.x, -b.width * 0.4f, b.width * 0.4f), b.height + 0.6f, Mathf.Clamp(-toHq.z, -b.depth * 0.4f, b.depth * 0.4f));
-            for (int i = 0; i < 2; i++)
-            {
-                var a = SoldierActor.Create(b.go.transform, false);
-                if (a == null) break;
-                a.transform.localPosition = edge + new Vector3(i * 1.2f - 0.6f, -0.55f, 0);
-                a.transform.localRotation = Quaternion.LookRotation(new Vector3(-toHq.x, 0, -toHq.z) + Vector3.forward * 0.01f);
-                a.Play("aim", 0f);
-            }
-            Flag(b.go.transform, new Vector3(b.width * 0.3f, b.height, b.depth * 0.3f), Palette.Good);
-            sfx.Ui(sfx.buy, 0.7f, 1.2f);
-            hud.Toast("Sniper team on the roof");
             return true;
         }
 
@@ -821,18 +935,7 @@ namespace Horde
                 var b = list[i];
                 if (b.destroyed) continue;
                 if (b.secured) rate += 1.5f;
-                if (!b.snipers) continue;
-                b.sniperCooldown -= dt;
-                if (b.sniperCooldown > 0) continue;
-                int t = horde.FindNearest(b.center.x, b.center.z, 52f, false);
-                if (t < 0) { b.sniperCooldown = 0.4f; continue; }
-                b.sniperCooldown = 0.55f;
-                Vector3 target = new Vector3(horde.px[t], 1.2f, horde.pz[t]);
-                Vector3 from = b.center + new Vector3(0, b.height + 1.6f, 0);
-                horde.Damage(t, 160f);
-                fx.Tracer(from, target);
-                fx.Muzzle(from, 0.5f);
-                if (sfx.heavy != null) sfx.Play(sfx.heavy, b.center, 0.45f, Random.Range(1.0f, 1.15f), 0.2f);
+                if (b.door < Building.DoorHp) b.door = Mathf.Min(Building.DoorHp, b.door + 18f * dt);
             }
             for (int i = 0; i < structures.Count; i++)
                 if (structures[i].type == StructType.Fob) rate += 2f;
@@ -881,6 +984,7 @@ namespace Horde
             // pancakes down on top of them, throwing dust as each block lands.
             var shell = b.go.GetComponent<MeshRenderer>();
             Material blockMat = shell != null ? shell.sharedMaterials[0] : Mats.Lit(Palette.Rubble, 0.05f);
+            foreach (var u in b.garrison.ToArray()) u.Evict(9999f);
             b.go.SetActive(false);
             int nx = Mathf.Clamp(Mathf.CeilToInt(b.width / 5f), 2, 6), ny = Mathf.Clamp(Mathf.CeilToInt(b.height / 3.6f), 2, 10), nz = Mathf.Clamp(Mathf.CeilToInt(b.depth / 5f), 2, 6);
             Vector3 size = new Vector3(b.width / nx, b.height / ny, b.depth / nz);
@@ -971,6 +1075,12 @@ namespace Horde
             for (int i = 0; i < units.Count; i++)
             {
                 if (units[i].dead) continue;
+                if (units[i].Sheltered)
+                {
+                    var h = units[i].house;
+                    if (h != null && h.doorCell >= 0) { flowCells.Add(h.doorCell); flowCosts.Add(20); }
+                    continue;
+                }
                 Vector3 p = units[i].transform.position;
                 flowCells.Add(MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x));
                 flowCosts.Add(0);
@@ -1007,7 +1117,8 @@ namespace Horde
                 Vector3 v = b.center - f;
                 v.y = 0;
                 bool hide;
-                if (cutawayAll) hide = v.magnitude < 75f + b.Radius;
+                if (b.garrison.Count > 0) hide = false;
+                else if (cutawayAll) hide = v.magnitude < 75f + b.Radius;
                 else if (rig.street) hide = false;
                 else
                 {
@@ -1069,6 +1180,7 @@ namespace Horde
             }
 
             TickWaves(dt);
+            TickGrenades(dt);
             horde.Tick(dt);
             for (int i = 0; i < units.Count; i++)
             {
@@ -1097,9 +1209,9 @@ namespace Horde
                 if (Random.value < dt * 48f * heat)
                 {
                     Vector2 o = Random.insideUnitCircle * z.radius;
-                    fx.Flame(z.pos + new Vector3(o.x, 0.4f, o.y), 2.3f);
+                    fx.Flame(z.pos + new Vector3(o.x, 0.1f, o.y), 2.6f);
                 }
-                if (Random.value < dt * 8f) fx.Smoke(z.pos + new Vector3(Random.Range(-3f, 3f), 2.5f, Random.Range(-3f, 3f)), Random.Range(4f, 7f), Random.Range(3.5f, 5.5f));
+                if (Random.value < dt * 3f) fx.Smoke(z.pos + new Vector3(Random.Range(-3f, 3f), 2.5f, Random.Range(-3f, 3f)), Random.Range(4f, 7f), Random.Range(3.5f, 5.5f));
                 if (Random.value < dt * 4f) sfx.Crackle(z.pos);
                 if (Random.value < dt * 5f) fx.Glow(z.pos, Palette.Fire, 30f * heat, 20f, 0.3f);
             }
@@ -1124,7 +1236,7 @@ namespace Horde
                 Vector3 muzzle = s.pos + new Vector3(0, 1.25f, 0) + Quaternion.Euler(0, aim, 0) * new Vector3(0, 0, 1.0f);
                 horde.Damage(t, 20f);
                 fx.Tracer(muzzle, target);
-                fx.Muzzle(muzzle, 0.45f);
+                fx.Muzzle(muzzle, 0.95f, (target - muzzle).normalized);
                 sfx.Play(sfx.mg, s.pos, 0.3f, Random.Range(0.95f, 1.1f), 0.07f);
             }
         }

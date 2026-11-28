@@ -327,6 +327,36 @@
      "roughness": 0.5
     }
    }
+  },
+  {
+   "name": "w_mp7",
+   "ground": false,
+   "yaw": -90
+  },
+  {
+   "name": "w_m3",
+   "ground": false,
+   "yaw": -90
+  },
+  {
+   "name": "w_ak",
+   "ground": false,
+   "yaw": -90
+  },
+  {
+   "name": "w_barrett",
+   "ground": false,
+   "yaw": -90
+  },
+  {
+   "name": "w_frag",
+   "ground": false,
+   "yaw": -90
+  },
+  {
+   "name": "w_akdrum",
+   "ground": false,
+   "yaw": -90
   }
  ]
 }

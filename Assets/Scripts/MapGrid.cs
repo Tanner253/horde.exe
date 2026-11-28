@@ -18,7 +18,7 @@ namespace Horde
         public readonly byte[] solid = new byte[N * N];
         public readonly byte[] ground = new byte[N * N];
         public readonly float[] slow = new float[N * N];
-        public readonly int[] buildingAt = new int[N * N];
+        public readonly int[] buildingAt = new int[N * N], doorOf = new int[N * N];
         public readonly Structure[] structAt = new Structure[N * N];
         public readonly int[] dist = new int[N * N];
         // Zombies per cell last frame; the flow field treats packed cells as slower, so the horde
@@ -32,7 +32,7 @@ namespace Horde
 
         public MapGrid()
         {
-            for (int i = 0; i < buildingAt.Length; i++) buildingAt[i] = -1;
+            for (int i = 0; i < buildingAt.Length; i++) buildingAt[i] = doorOf[i] = -1;
         }
 
         public static bool In(int x, int y) { return x >= 0 && y >= 0 && x < N && y < N; }

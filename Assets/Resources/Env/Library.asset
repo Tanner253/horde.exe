@@ -197,6 +197,24 @@ MonoBehaviour:
   - name: ar15
     prefab: {fileID: 296654202582143409, guid: e1d477c62811e1d47a841e8607e69fc7, type: 3}
     size: {x: 0.086, y: 0.294, z: 0.818}
+  - name: w_mp7
+    prefab: {fileID: 2406041843736829401, guid: 94727c3056b88c84081c0135a792aa93, type: 3}
+    size: {x: 0.057, y: 0.32, z: 0.779}
+  - name: w_m3
+    prefab: {fileID: 9065316380946839612, guid: 2caa049e3bdd71243bab7f8ede6ea024, type: 3}
+    size: {x: 0.084, y: 0.272, z: 1.525}
+  - name: w_ak
+    prefab: {fileID: 3737950464589389327, guid: 10528116eb8c5924fb9e55dfc4215f20, type: 3}
+    size: {x: 0.065, y: 0.259, z: 0.943}
+  - name: w_barrett
+    prefab: {fileID: 7662693452854030472, guid: b79d20bb59cedac479346cf5be1990e0, type: 3}
+    size: {x: 0.345, y: 0.36, z: 1.469}
+  - name: w_frag
+    prefab: {fileID: 488915271809213522, guid: 1717e5ce40e803f458e7a013fe30ab2f, type: 3}
+    size: {x: 0.063, y: 0.089, z: 0.069}
+  - name: w_akdrum
+    prefab: {fileID: 4914304798802538395, guid: a4212099bd1407b408c859c091964a07, type: 3}
+    size: {x: 0.122, y: 0.192, z: 0.17}
   sky: {fileID: 8900000, guid: e2fd7781611fd00499f14f193c69604d, type: 3}
   skyMaterial: {fileID: 2100000, guid: 60e3a898f0cbec546bb0574b3f8dee3c, type: 2}
   skySunAzimuth: 214.092

@@ -34,3 +34,20 @@ Attribution required or owner-made:
 CC0, from Poly Haven (https://polyhaven.com): the sky "Kloofendal 48d Partly Cloudy (Pure Sky)" by Greg Zaal and Jarod Guest; every ground, wall and roof texture in `Assets/Env/Tex`; and the models street_lamp_01, metal_trash_can, trashbag, utility_box_01, cardboard_box_01, concrete_road_barrier, Barrel_01, barrel_03, old_tyre, wooden_military_crate, old_military_crate, portable_generator, propane_tank, covered_car, dry_branches_medium_01, boulder_01. Authors are listed in Zona's CREDITS.md.
 
 Trees and bushes were generated with EZ-Tree (MIT, Daniel Greenheck).
+
+## Effects
+
+Copied from the Zona project, whose blast and flame shaders these effects are ported from.
+
+- This work is based on "Campfire" (https://sketchfab.com/3d-models/campfire-fcb278e6a64c4a34ba84b2b1fce8c3c0) by Zelad (https://sketchfab.com/zelad3d) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: the photographs of fire)
+- This work is based on "Bomb Crack_Ground_00 (Free)" (https://sketchfab.com/3d-models/bomb-crack-ground-00-free-c5cb1a953d1747b0af697c004d74735d) by paulyang (https://sketchfab.com/PaulYang) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: the ground a blast throws up)
+- Smoke, dust, clods, sparks, rings and the muzzle flames are from the Particle Pack by Kenney (CC0), https://kenney.nl
+
+## Weapons
+
+Copied from the Zona project (the AR-15 is credited above).
+
+- This work is based on "MP7A1 Animations" (https://sketchfab.com/3d-models/mp7a1-animations-0a55689855594f2496c2debdb7e6f5bc) by TheParaziT (https://sketchfab.com/TheParaziT) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: MP7)
+- This work is based on "Barrett-M82 (Optimized)" (https://sketchfab.com/3d-models/barrett-m82-optimized-af16e974a47e463989311bcda6f51f87) by Gintoki1234 (https://sketchfab.com/Gintoki1234) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: Barrett)
+- This work is based on "FPS AK-74m animations" (https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14) by Cransh (https://sketchfab.com/ccransh) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: AK)
+- This work is based on "Benelli M3 Tactical" (https://sketchfab.com/3d-models/benelli-m3-tactical-1eaea0239fdf43ad92eb276fbf9c60dd) by Amapsis (https://sketchfab.com/Amapsis) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: shotgun)

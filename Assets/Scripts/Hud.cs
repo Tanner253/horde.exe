@@ -13,7 +13,7 @@ namespace Horde
     // Type is Anton for display, Oswald for numbers and labels, Roboto for body text.
     public class Hud : MonoBehaviour
     {
-        const int Commands = 11, Types = 3;
+        const int Commands = 15, Types = 8;
 
         Game game;
         RectTransform canvasRect, hudRoot, titleRoot, pauseRoot, endRoot, selBox, hqFill, waveFill, bannerRoot, tipRoot, hintRoot;
@@ -21,7 +21,7 @@ namespace Horde
             promptText, endTitle, endStats, volText, selTitle, selIdle, tipTitle, tipMeta, tipBody;
         Image flash, fade, hqFillImage, waveFillImage;
         TMP_FontAsset anton, oswald, roboto;
-        readonly Sprite[] icons = new Sprite[12];
+        readonly Sprite[] icons = new Sprite[18];
 
         readonly Image[] cmdIcon = new Image[Commands], cmdRim = new Image[Commands];
         readonly TextMeshProUGUI[] cmdCost = new TextMeshProUGUI[Commands];
@@ -31,33 +31,36 @@ namespace Horde
         readonly TextMeshProUGUI[] cardCount = new TextMeshProUGUI[Types];
         Sprite panelSprite, slotSprite, fadeSprite;
         static readonly Color Ink = new Color(0.035f, 0.037f, 0.036f, 0.86f), Bone = new Color(0.87f, 0.84f, 0.76f), Dim = new Color(0.62f, 0.60f, 0.54f), Amber = new Color(0.93f, 0.66f, 0.25f);
-        // Recruit, fortify, support: the order the slots are shown in, and where a group starts.
-        static readonly int[] SlotOrder = { 0, 1, 2, 3, 4, 7, 5, 6, 9, 8, 10 };
+        static readonly int[] SlotOrder = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
         static readonly string[] GroupName = { "REINFORCE", "FORTIFY", "SUPPORT" };
-        static readonly int[] GroupStart = { 0, 3, 6 };
+        static readonly int[] GroupStart = { 0, 8, 11 };
         readonly List<TextMeshProUGUI> alerts = new List<TextMeshProUGUI>();
         readonly List<float> alertLife = new List<float>();
         float shownSupply, shownHq = 1f, refresh;
         int hovered = -1;
         Coroutine bannerCo;
 
-        static readonly string[] CmdKey = { "Z", "X", "C", "B", "N", "Y", "U", "M", "G", "J", "K" };
-        static readonly string[] CmdName = { "Rifle Squad", "Flamethrower", "Gun Truck", "Sandbags", "Razor Wire", "Airstrike", "Demolition", "MG Nest", "Secure Building", "Roof Snipers", "Forward Base" };
-        static readonly int[] CmdCost = { Game.CostSquad, Game.CostFlamer, Game.CostHumvee, Game.CostSandbag, Game.CostWire, Game.CostAirstrike, Game.CostDemolish, Game.CostNest, Game.CostSecure, Game.CostSnipers, Game.CostFob };
+        static readonly string[] CmdKey = { "Z", "X", "C", "V", "B", "N", "M", ",", "G", "J", "K", "Y", "U", "I", "O" };
+        static readonly string[] CmdName = { "", "", "", "", "", "", "", "", "Sandbags", "Razor Wire", "MG Nest", "Airstrike", "Demolition", "Secure Building", "Forward Base" };
+        static readonly int[] CmdCost = { 0, 0, 0, 0, 0, 0, 0, 0, Game.CostSandbag, Game.CostWire, Game.CostNest, Game.CostAirstrike, Game.CostDemolish, Game.CostSecure, Game.CostFob };
         static readonly string[] CmdText =
         {
-            "Four riflemen. Long reach, steady fire. The backbone of the line.",
-            "One trooper with a flamethrower. Short reach, burns everything in a cone.",
-            "Armoured truck with a roof gun. Fast, tough, shreds crowds at range.",
+            "", "", "", "", "", "", "", "",
             "A barricade the horde must chew through. Troops fire over it. Drag to build a line.",
             "Slows and cuts whatever walks through it. Wears out under a crowd.",
+            "A dug-in machine gun that fires on its own at anything in sight.",
             "A line of bombs that leaves the ground burning. R rotates. Keep your own troops clear.",
             "Bring a building down on everything around it. Leaves rubble you can build on.",
-            "A dug-in machine gun that fires on its own at anything in sight.",
             "Hold a standing building next to your troops as a depot: +1.5 supply per second.",
-            "A sniper team on a rooftop. Very long reach, hits hard, good against brutes.",
             "Raise a base on rubble: +2 supply per second, heals troops, reinforcements can arrive here."
         };
+
+        // Icons: weapons 0-7 come from renders of the models; the rest from the drawn sheet.
+        static readonly int[] CmdIcon = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
+        const int SupplyIcon = 15, ForceIcon = 16;
+
+        string hoverText;
+        public void Hover(string text) { hoverText = text; }
 
         public bool PointerOverUi()
         {
@@ -202,9 +205,13 @@ namespace Horde
             roboto = Resources.Load<TMP_FontAsset>("Fonts/Roboto-Bold SDF");
             for (int i = 0; i < icons.Length; i++)
             {
-                var tex = Resources.Load<Texture2D>("UI/icon_" + i);
+                // old sheet: 0 men, 1 flame, 2 truck, 3 bags, 4 wire, 5 strike, 6 charge, 7 gun, 8 building, 9 scope, 10 tent, 11 supply
+                int[] drawn = { 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 7, 5, 6, 8, 10, 11, 0, 9 };
+                var tex = i < 6 ? Resources.Load<Texture2D>("UI/weapon_" + i) : null;
+                if (tex == null) tex = Resources.Load<Texture2D>("UI/icon_" + drawn[i]);
                 if (tex != null) icons[i] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
             }
+            for (int i = 0; i < UnitSpec.Count; i++) { CmdName[i] = UnitSpec.All[i].name; CmdCost[i] = UnitSpec.All[i].cost; CmdText[i] = UnitSpec.All[i].text; }
             panelSprite = Cut(14, 0.055f, 0.30f);
             slotSprite = Cut(10, 0.075f, 0.34f);
             var grad = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -256,10 +263,10 @@ namespace Horde
 
             // ---- resources, top left ----
             Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), bl = Vector2.zero, mid = new Vector2(0.5f, 0.5f);
-            Icon(hudRoot, 11, 34, Amber, tl, tl, new Vector2(30, -20));
+            Icon(hudRoot, SupplyIcon, 34, Amber, tl, tl, new Vector2(30, -20));
             supplyText = Label(hudRoot, "0", oswald, 40, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(74, -12), new Vector2(150, 50));
             incomeText = Label(hudRoot, "", roboto, 15, Palette.Good, TextAlignmentOptions.Left, tl, tl, new Vector2(76, -60), new Vector2(150, 20), 1f);
-            Icon(hudRoot, 0, 30, Dim, tl, tl, new Vector2(226, -22));
+            Icon(hudRoot, ForceIcon, 30, Dim, tl, tl, new Vector2(226, -22));
             forceText = Label(hudRoot, "0 / 60", oswald, 30, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(266, -17), new Vector2(160, 40));
 
             // ---- wave, top centre ----
@@ -286,16 +293,15 @@ namespace Horde
             mapBox.gameObject.AddComponent<Minimap>().Init(game, raw);
 
             // ---- what is selected: one card per kind of unit, click to keep only that kind ----
-            string[] kind = { "RIFLES", "FLAMERS", "TRUCKS" };
             for (int i = 0; i < Types; i++)
             {
                 int idx = i;
-                var card = Panel(hudRoot, "Card" + kind[i], bl, bl, new Vector2(266, 22 + i * 62), new Vector2(196, 56));
-                Icon(card, i, 34, Bone, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 2));
-                cardCount[i] = Label(card, "", oswald, 28, Bone, TextAlignmentOptions.Left, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(56, 4), new Vector2(50, 36));
-                Label(card, kind[i], roboto, 14, Dim, TextAlignmentOptions.Right, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 3), new Vector2(100, 20), 3f);
-                Box(card, "HpBack", new Color(0, 0, 0, 0.7f), bl, bl, new Vector2(12, 6), new Vector2(172, 4));
-                cardHp[i] = Box(card, "Hp", Palette.Good, bl, bl, new Vector2(12, 6), new Vector2(172, 4)).GetComponent<Image>();
+                var card = Panel(hudRoot, "Card" + i, bl, bl, new Vector2(266, 22), new Vector2(150, 48));
+                Icon(card, i, 34, Bone, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, 3));
+                cardCount[i] = Label(card, "", oswald, 24, Bone, TextAlignmentOptions.Left, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(50, 4), new Vector2(40, 32));
+                Label(card, UnitSpec.All[i].plural, roboto, 11, Dim, TextAlignmentOptions.Right, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 3), new Vector2(90, 18));
+                Box(card, "HpBack", new Color(0, 0, 0, 0.7f), bl, bl, new Vector2(10, 5), new Vector2(130, 3));
+                cardHp[i] = Box(card, "Hp", Palette.Good, bl, bl, new Vector2(10, 5), new Vector2(130, 3)).GetComponent<Image>();
                 card.gameObject.AddComponent<Button>().onClick.AddListener(() => KeepOnly((UnitType)idx));
                 cards[i] = card.gameObject;
                 cards[i].SetActive(false);
@@ -303,10 +309,10 @@ namespace Horde
             selTitle = Label(hudRoot, "", roboto, 15, Dim, TextAlignmentOptions.BottomLeft, bl, bl, new Vector2(270, 24), new Vector2(190, 60));
 
             // ---- command bar, bottom centre ----
-            const float slot = 78, gap = 6, groupGap = 26;
+            const float slot = 70, gap = 5, groupGap = 22;
             float total = Commands * slot + (Commands - 3) * gap + 2 * groupGap;
             Vector2 bc = new Vector2(0.5f, 0);
-            float at = -total * 0.5f + 60f;
+            float at = 960f - total - 26f;
             int group = 0;
             for (int k = 0; k < Commands; k++)
             {
@@ -314,7 +320,7 @@ namespace Horde
                 if (group < 3 && GroupStart[group] == k)
                 {
                     if (k > 0) at += groupGap - gap;
-                    Label(hudRoot, GroupName[group], roboto, 13, Dim, TextAlignmentOptions.Left, bc, new Vector2(0, 0), new Vector2(at + 2, 106), new Vector2(200, 18), 6f);
+                    Label(hudRoot, GroupName[group], roboto, 13, Dim, TextAlignmentOptions.Left, bc, new Vector2(0, 0), new Vector2(at + 2, 98), new Vector2(200, 18), 6f);
                     group++;
                 }
                 var rt = Box(hudRoot, CmdName[idx], Color.white, bc, new Vector2(0, 0), new Vector2(at, 22), new Vector2(slot, slot + 2), true);
@@ -339,7 +345,7 @@ namespace Horde
                 exit.callback.AddListener(_ => { if (hovered == idx) hovered = -1; });
                 trig.triggers.Add(enter);
                 trig.triggers.Add(exit);
-                cmdIcon[idx] = Icon(rt, idx, 40, Bone, mid, mid, new Vector2(0, 7));
+                cmdIcon[idx] = Icon(rt, CmdIcon[idx], idx < 6 ? 54 : 38, Bone, mid, mid, new Vector2(0, 7));
                 cmdCool[idx] = Box(rt, "Cool", new Color(0, 0, 0, 0.65f), bc, bc, new Vector2(0, 2), new Vector2(slot - 4, 0)).GetComponent<Image>();
                 cmdRim[idx] = Box(rt, "Active", Amber, bc, bc, Vector2.zero, new Vector2(slot - 10, 3)).GetComponent<Image>();
                 Label(rt, CmdKey[idx], oswald, 15, Dim, TextAlignmentOptions.Left, tl, tl, new Vector2(7, -3), new Vector2(24, 20));
@@ -347,7 +353,7 @@ namespace Horde
             }
 
             // Tooltip, right above the bar.
-            tipRoot = Panel(hudRoot, "Tooltip", bc, bc, new Vector2(60, 136), new Vector2(560, 92), false);
+            tipRoot = Panel(hudRoot, "Tooltip", bc, bc, new Vector2(330, 126), new Vector2(600, 92), false);
             tipTitle = Label(tipRoot, "", oswald, 24, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(18, -8), new Vector2(340, 32));
             tipMeta = Label(tipRoot, "", oswald, 19, Amber, TextAlignmentOptions.Right, tr, tr, new Vector2(-18, -11), new Vector2(200, 26));
             tipBody = Label(tipRoot, "", roboto, 15, Dim, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(18, -42), new Vector2(524, 46));
@@ -355,7 +361,7 @@ namespace Horde
             tipRoot.gameObject.SetActive(false);
 
             // Order-mode instruction pill and the alert feed.
-            hintRoot = Panel(hudRoot, "Hint", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(60, 236), new Vector2(760, 40), false);
+            hintRoot = Panel(hudRoot, "Hint", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 236), new Vector2(760, 40), false);
             hintText = Label(hintRoot, "", roboto, 16, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 30), 1f);
             hintRoot.gameObject.SetActive(false);
             for (int i = 0; i < 5; i++)
@@ -391,7 +397,7 @@ namespace Horde
             if (Application.platform != RuntimePlatform.WebGLPlayer)
                 MakeButton(titleRoot, "QUIT", l, new Vector2(286, -92), new Vector2(340, 56), () => Application.Quit(), 22);
             promptText = Label(titleRoot, "or press Enter", roboto, 16, Dim, TextAlignmentOptions.Left, l, l, new Vector2(480, -6), new Vector2(300, 24));
-            string[] keys = { "Drag", "select troops", "Right-click", "move", "W A S D", "pan", "Wheel", "zoom", "Q  E", "rotate view", "V", "street view", "T", "cut away buildings", "F", "select everyone", "Ctrl + 1-9", "store a group", "Space", "call the next wave" };
+            string[] keys = { "Drag", "select troops", "Right-click", "move, or occupy", "W A S D", "pan", "Right-drag", "form a line", "Q  E", "rotate view", "Tab", "street view", "T", "cut away buildings", "F", "select everyone", "Ctrl + 1-9", "store a group", "Space", "call the next wave" };
             for (int i = 0; i < keys.Length / 2; i++)
             {
                 float x = 116 + (i / 5) * 330, y = -210 - (i % 5) * 32;
@@ -591,10 +597,11 @@ namespace Horde
                 bool on = num[i] > 0;
                 if (cards[i].activeSelf != on) cards[i].SetActive(on);
                 if (!on) continue;
-                ((RectTransform)cards[i].transform).anchoredPosition = new Vector2(266, 22 + row++ * 62);
+                ((RectTransform)cards[i].transform).anchoredPosition = new Vector2(266 + (row / 4) * 156, 22 + (row % 4) * 53 + (row >= 4 ? 108 : row % 4 >= 2 && false ? 0 : 0));
+                row++;
                 cardCount[i].text = num[i].ToString();
                 float f = health[i] / num[i];
-                cardHp[i].rectTransform.sizeDelta = new Vector2(172f * f, 4);
+                cardHp[i].rectTransform.sizeDelta = new Vector2(130f * f, 3);
                 cardHp[i].color = Color.Lerp(Palette.Danger, Palette.Good, f);
             }
             selTitle.text = row == 0 ? "Drag a box over troops,\nor press F for everyone." : "";
@@ -603,15 +610,14 @@ namespace Horde
             for (int i = 0; i < Commands; i++)
             {
                 bool afford = game.supply >= CmdCost[i];
-                bool ready = i != 5 || game.airstrikeReady <= 0;
+                bool ready = i != 11 || game.airstrikeReady <= 0;
                 cmdGroup[i].alpha = afford && ready ? 1f : 0.5f;
                 cmdCost[i].color = afford ? Amber : Palette.Danger;
                 cmdCool[i].rectTransform.sizeDelta = new Vector2(74, ready ? 0 : 76f * Mathf.Clamp01(game.airstrikeReady / Game.AirstrikeCooldown));
-                bool active = (i == 3 && mode == OrderMode.Sandbag) || (i == 4 && mode == OrderMode.Wire) || (i == 5 && mode == OrderMode.Airstrike) || (i == 6 && mode == OrderMode.Demolish) ||
-                              (i == 7 && mode == OrderMode.Nest) || (i == 8 && mode == OrderMode.Secure) || (i == 9 && mode == OrderMode.Snipers) || (i == 10 && mode == OrderMode.Fob);
+                bool active = i >= RtsController.Recruits && mode == RtsController.Orders[i - RtsController.Recruits];
                 cmdRim[i].enabled = active;
                 cmdIcon[i].color = active ? Amber : Bone;
-                cmdCost[i].text = i == 5 && game.airstrikeReady > 0 ? Mathf.CeilToInt(game.airstrikeReady) + "s" : CmdCost[i].ToString();
+                cmdCost[i].text = i == 11 && game.airstrikeReady > 0 ? Mathf.CeilToInt(game.airstrikeReady) + "s" : CmdCost[i].ToString();
             }
 
             bool tip = hovered >= 0;
@@ -629,12 +635,12 @@ namespace Horde
                 case OrderMode.Sandbag: hint = "Click or drag to stack sandbags.  Right-click to stop."; break;
                 case OrderMode.Wire: hint = "Click or drag to lay razor wire.  Right-click to stop."; break;
                 case OrderMode.Secure: hint = "Click a standing building next to your troops to hold it as a supply depot."; break;
-                case OrderMode.Snipers: hint = "Click a standing building to put a sniper team on its roof."; break;
                 case OrderMode.Fob: hint = "Click the rubble of a demolished building to raise a forward base."; break;
                 case OrderMode.Nest: hint = "Click to dig in a machine-gun nest.  Right-click to stop."; break;
                 case OrderMode.Airstrike: hint = "Click to call the strike.  R rotates it.  Keep your own troops clear."; break;
                 case OrderMode.Demolish: hint = "Click a building to bring it down on everything around it."; break;
             }
+            if (hint.Length == 0 && hoverText != null) hint = hoverText;
             bool showHint = hint.Length > 0;
             if (hintRoot.gameObject.activeSelf != showHint) hintRoot.gameObject.SetActive(showHint);
             if (showHint) hintText.text = hint;
