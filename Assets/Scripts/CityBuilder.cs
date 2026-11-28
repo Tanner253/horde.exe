@@ -40,6 +40,9 @@ namespace Horde
     {
         static readonly int[][] Blocks = { new[] { 0, 11 }, new[] { 18, 41 }, new[] { 48, 71 }, new[] { 78, 101 }, new[] { 108, 131 }, new[] { 138, 149 } };
 
+        static Texture2D[] photoFacades;
+        static readonly Color[] FacadeTints = { Color.white, new Color(0.84f, 0.84f, 0.86f), new Color(1f, 0.95f, 0.9f), new Color(0.9f, 0.93f, 0.97f) };
+
         public static int RoadLocal(int c) { return ((c - 12) % 30 + 30) % 30; }
         public static bool IsRoad(int c) { return RoadLocal(c) < 6; }
 
@@ -57,8 +60,9 @@ namespace Horde
             Texture2D glowA, glowB;
             var facA = TexGen.Facade(11, true, out glowA);
             var facB = TexGen.Facade(23, false, out glowB);
-            var roofTex = TexGen.Roof(5);
-            var roofMat = Mats.Lit(Palette.Roof, 0.05f, roofTex);
+            Texture roofTex = Resources.Load<Texture2D>("Tex/roof");
+            var roofMat = roofTex ? Mats.Lit(new Color(0.8f, 0.8f, 0.82f), 0.05f, roofTex) : Mats.Lit(Palette.Roof, 0.05f, TexGen.Roof(5));
+            photoFacades = new[] { Resources.Load<Texture2D>("Tex/facade_brick"), Resources.Load<Texture2D>("Tex/facade_concrete"), Resources.Load<Texture2D>("Tex/facade_stone") };
             var propMat = Mats.Lit(Palette.RoofProp, 0.2f);
 
             for (int by = 0; by < Blocks.Length; by++)
@@ -145,14 +149,17 @@ namespace Horde
             }
             int ci = rnd.Next(Palette.Facade.Length);
             bool office = rnd.NextDouble() < 0.5;
-            var facade = Mats.Emissive(Palette.Facade[ci], Palette.WindowLit, 0.9f, office ? facA : facB, office ? glowA : glowB);
+            Material facade;
+            var photo = photoFacades != null ? photoFacades[rnd.Next(photoFacades.Length)] : null;
+            if (photo != null) facade = Mats.Lit(FacadeTints[rnd.Next(FacadeTints.Length)], 0.06f, photo);
+            else facade = Mats.Emissive(Palette.Facade[ci], Palette.WindowLit, 0.9f, office ? facA : facB, office ? glowA : glowB);
 
             b.go = new GameObject("Building " + b.id);
             b.go.transform.SetParent(root, false);
             b.go.transform.position = b.center;
             b.go.isStatic = true;
             var mf = b.go.AddComponent<MeshFilter>();
-            mf.sharedMesh = MeshGen.Building(b.width, h, b.depth, (float)rnd.NextDouble());
+            mf.sharedMesh = MeshGen.Building(b.width, h, b.depth, 0f);
             var mr = b.go.AddComponent<MeshRenderer>();
             mr.sharedMaterials = new[] { facade, roofMat };
 
@@ -204,6 +211,12 @@ namespace Horde
             var carMesh = MeshGen.Vehicle(1.8f, 4.3f, 1.45f, false);
             var dark = Mats.Lit(Palette.CarDark, 0.5f);
             var paints = new[] { Mats.Lit(Palette.CarDark, 0.55f), Mats.Lit(Palette.CarPale, 0.5f), Mats.Lit(Palette.Metal, 0.5f), Mats.Lit(Palette.Facade[3], 0.5f) };
+            var carPrefabs = new List<GameObject>();
+            foreach (string n in new[] { "Prefabs/Sedan", "Prefabs/Van" })
+            {
+                var pf = Resources.Load<GameObject>(n);
+                if (pf != null) carPrefabs.Add(pf);
+            }
             for (int i = 0; i < 70; i++)
             {
                 bool vertical = rnd.NextDouble() < 0.5;
@@ -218,12 +231,16 @@ namespace Horde
                 if (y < 46 && x > 44 && x < 106) continue;
                 grid.solid[y * N + x] = MapGrid.Wall;
                 grid.solid[y2 * N + x2] = MapGrid.Wall;
-                var go = new GameObject("Car");
+                var carPrefab = carPrefabs.Count > 0 ? carPrefabs[rnd.Next(carPrefabs.Count)] : null;
+                var go = carPrefab != null ? Object.Instantiate(carPrefab, root) : new GameObject("Car");
                 go.transform.SetParent(root, false);
                 go.transform.position = (MapGrid.Center(x, y) + MapGrid.Center(x2, y2)) * 0.5f;
                 go.transform.rotation = Quaternion.Euler(0, (vertical ? 0 : 90) + (float)rnd.NextDouble() * 10 - 5 + (rnd.NextDouble() < 0.5 ? 180 : 0), 0);
-                go.AddComponent<MeshFilter>().sharedMesh = carMesh;
-                go.AddComponent<MeshRenderer>().sharedMaterials = new[] { paints[rnd.Next(paints.Length)], dark };
+                if (carPrefab == null)
+                {
+                    go.AddComponent<MeshFilter>().sharedMesh = carMesh;
+                    go.AddComponent<MeshRenderer>().sharedMaterials = new[] { paints[rnd.Next(paints.Length)], dark };
+                }
             }
         }
 
@@ -278,6 +295,7 @@ namespace Horde
             var tree = mb.Build("Tree");
             var mats = new[] { Mats.Lit(Palette.Trunk, 0.05f), Mats.Lit(Palette.Tree, 0.05f) };
             Vector3 hq = MapGrid.Center(info.hqX, info.hqY);
+            var treePrefab = Resources.Load<GameObject>("Prefabs/Tree");
             for (int i = 0; i < 46; i++)
             {
                 int x = 48 + rnd.Next(54), y = 18 + rnd.Next(24);
@@ -286,122 +304,81 @@ namespace Horde
                 if ((p - hq).magnitude < 16f) continue;
                 bool edge = x < 51 || x > 98 || y < 21 || y > 38 || (x > 68 && x < 81);
                 if (!edge && rnd.NextDouble() < 0.7) continue;
-                var go = new GameObject("Tree");
+                var go = treePrefab != null ? Object.Instantiate(treePrefab, root) : new GameObject("Tree");
                 go.transform.SetParent(root, false);
                 go.transform.position = p;
                 float s = 0.8f + (float)rnd.NextDouble() * 0.7f;
                 go.transform.localScale = new Vector3(s, s * (0.9f + (float)rnd.NextDouble() * 0.4f), s);
                 go.transform.rotation = Quaternion.Euler(0, (float)rnd.NextDouble() * 360, 0);
-                go.AddComponent<MeshFilter>().sharedMesh = tree;
-                go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                if (treePrefab == null)
+                {
+                    go.AddComponent<MeshFilter>().sharedMesh = tree;
+                    go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                }
             }
         }
 
+        // The ground is four flat meshes (road, pavement, grass, back lots), each with a tiled photo
+        // texture in world-space UVs so it stays sharp at any zoom, plus painted road markings.
         static void BuildGround(MapGrid grid, CityInfo info, Transform root)
         {
-            const int S = 2048, N = MapGrid.N;
-            const int T = 256;
-            var tile = new float[T * T];
-            for (int y = 0; y < T; y++)
-            for (int x = 0; x < T; x++)
-                tile[y * T + x] = TexGen.Fbm(x * 0.11f, y * 0.11f, 3) * 0.7f + TexGen.Hash(x, y, 8) * 0.3f;
-
-            var px = new Color32[S * S];
-            Color asphalt = Palette.Asphalt, line = Palette.RoadLine, walk = Palette.Sidewalk, grass = Palette.Grass, dirt = Palette.Dirt;
-            Color lot = Color.Lerp(Palette.Asphalt, Palette.Sidewalk, 0.35f);
-            float cellPx = S / (float)N;
-            for (int y = 0; y < S; y++)
+            const int N = MapGrid.N;
+            var builders = new GroundMesh[4];
+            float[] tile = { 7f, 4f, 9f, 5f };
+            for (int i = 0; i < 4; i++) builders[i] = new GroundMesh(tile[i]);
+            for (int y = 0; y < N; y++)
             {
-                float cyf = y / cellPx;
-                int cy = Mathf.Min(N - 1, (int)cyf);
-                float ry = ((cyf - 12f) % 30f + 30f) % 30f;
-                bool roadH = ry < 6f;
-                for (int x = 0; x < S; x++)
+                int start = 0;
+                for (int x = 1; x <= N; x++)
                 {
-                    float cxf = x / cellPx;
-                    int cx = Mathf.Min(N - 1, (int)cxf);
-                    float rx = ((cxf - 12f) % 30f + 30f) % 30f;
-                    bool roadV = rx < 6f;
-                    float fine = tile[(y & 255) * T + (x & 255)];
-                    float blot = tile[((y >> 3) & 255) * T + ((x >> 3) & 255)];
-                    float big = tile[((y >> 5) & 255) * T + ((x >> 5) & 255)];
-                    Color c;
-                    if (roadV || roadH)
-                    {
-                        c = asphalt * (0.72f + fine * 0.35f + blot * 0.3f);
-                        bool cross = roadV && roadH;
-                        if (!cross)
-                        {
-                            float r = roadV ? rx : ry;       // across the road, 0..6 cells
-                            float a = roadV ? cyf : cxf;     // along the road
-                            float ar = roadV ? ry : rx;      // along, relative to the next crossing
-                            float paint = 0f;
-                            if (Mathf.Abs(r - 3f) < 0.05f && (a % 4f) < 2f) paint = 0.75f;
-                            if (Mathf.Abs(r - 0.12f) < 0.04f || Mathf.Abs(r - 5.88f) < 0.04f) paint = 0.45f;
-                            bool nearCross = (ar > 28.4f && ar < 29.5f) || (ar > 6.5f && ar < 7.6f);
-                            if (nearCross && r > 0.4f && r < 5.6f && (r * 2f % 1f) < 0.5f) paint = 0.8f;
-                            paint *= Mathf.Clamp01(0.25f + blot * 1.3f);
-                            c = Color.Lerp(c, line, paint);
-                        }
-                    }
-                    else
-                    {
-                        byte g = grid.ground[cy * N + cx];
-                        float fx = cxf - cx, fy = cyf - cy;
-                        if (g == MapGrid.Walk)
-                        {
-                            c = walk * (0.75f + fine * 0.3f + blot * 0.25f);
-                            if (fx < 0.03f || fy < 0.03f || Mathf.Abs(fx - 0.5f) < 0.015f || Mathf.Abs(fy - 0.5f) < 0.015f) c *= 0.72f;
-                            // Kerb: a dark edge wherever the pavement meets the road.
-                            if ((IsRoad(cx - 1) && fx < 0.12f) || (IsRoad(cx + 1) && fx > 0.88f) || (IsRoad(cy - 1) && fy < 0.12f) || (IsRoad(cy + 1) && fy > 0.88f))
-                                c *= 0.5f;
-                        }
-                        else if (g == MapGrid.Park)
-                        {
-                            c = Color.Lerp(grass, dirt, Mathf.Clamp01((big - 0.62f) * 4f)) * (0.6f + fine * 0.55f + blot * 0.35f);
-                        }
-                        else
-                        {
-                            c = lot * (0.7f + fine * 0.3f + blot * 0.3f);
-                        }
-                    }
-                    px[y * S + x] = new Color32((byte)(Mathf.Clamp01(c.r) * 255), (byte)(Mathf.Clamp01(c.g) * 255), (byte)(Mathf.Clamp01(c.b) * 255), 255);
+                    if (x < N && grid.ground[y * N + x] == grid.ground[y * N + start]) continue;
+                    byte g = grid.ground[y * N + start];
+                    float x0 = -MapGrid.Half + start * MapGrid.Cell, x1 = -MapGrid.Half + x * MapGrid.Cell;
+                    float z0 = -MapGrid.Half + y * MapGrid.Cell, z1 = z0 + MapGrid.Cell;
+                    builders[g].Quad(x0, z0, x1, z1, 0f);
+                    start = x;
                 }
             }
-
-            // Pools of sodium light under the lamps that still work.
-            float mPx = S / (MapGrid.Half * 2f);
-            Color pool = Palette.WindowLit;
-            foreach (var lamp in info.lamps)
+            var asphalt = Resources.Load<Texture2D>("Tex/asphalt");
+            var pavement = Resources.Load<Texture2D>("Tex/pavement");
+            var grass = Resources.Load<Texture2D>("Tex/grass");
+            Material[] mats =
             {
-                int lx = (int)((lamp.x + MapGrid.Half) * mPx), ly = (int)((lamp.z + MapGrid.Half) * mPx);
-                int rad = (int)(10f * mPx);
-                for (int y = Mathf.Max(0, ly - rad); y < Mathf.Min(S, ly + rad); y++)
-                for (int x = Mathf.Max(0, lx - rad); x < Mathf.Min(S, lx + rad); x++)
+                asphalt ? Mats.Lit(new Color(0.72f, 0.72f, 0.74f), 0.1f, asphalt) : Mats.Lit(Palette.Asphalt, 0.1f),
+                pavement ? Mats.Lit(new Color(0.9f, 0.9f, 0.88f), 0.08f, pavement) : Mats.Lit(Palette.Sidewalk, 0.08f),
+                grass ? Mats.Lit(new Color(0.85f, 0.9f, 0.8f), 0.02f, grass) : Mats.Lit(Palette.Grass, 0.02f),
+                asphalt ? Mats.Lit(new Color(0.95f, 0.93f, 0.9f), 0.06f, asphalt) : Mats.Lit(Color.Lerp(Palette.Asphalt, Palette.Sidewalk, 0.35f), 0.06f)
+            };
+            string[] names = { "Roads", "Pavement", "Grass", "Lots" };
+            for (int i = 0; i < 4; i++) builders[i].Create(names[i], root, mats[i]);
+
+            // Road markings: dashed centre lines and zebra crossings, skipped inside intersections.
+            var marks = new GroundMesh(1f);
+            for (int r = 0; r < 5; r++)
+            {
+                float centre = -MapGrid.Half + (12 + r * 30 + 3) * MapGrid.Cell;
+                for (int c = 0; c < N; c++)
                 {
-                    float d = Mathf.Sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly)) / rad;
-                    if (d >= 1f) continue;
-                    float k = (1f - d) * (1f - d) * 0.85f;
-                    Color32 p = px[y * S + x];
-                    float lum = (p.r + p.g + p.b) / 765f;
-                    px[y * S + x] = new Color32(
-                        (byte)Mathf.Min(255, p.r + pool.r * k * (70 + lum * 420)),
-                        (byte)Mathf.Min(255, p.g + pool.g * k * (70 + lum * 420)),
-                        (byte)Mathf.Min(255, p.b + pool.b * k * (70 + lum * 420)), 255);
+                    if (IsRoad(c)) continue;
+                    float a0 = -MapGrid.Half + c * MapGrid.Cell;
+                    if (c % 4 < 2)
+                    {
+                        marks.Quad(centre - 0.08f, a0, centre + 0.08f, a0 + MapGrid.Cell, 0.012f);
+                        marks.Quad(a0, centre - 0.08f, a0 + MapGrid.Cell, centre + 0.08f, 0.012f);
+                    }
+                    bool nearCrossing = IsRoad(c + 1) || IsRoad(c - 1);
+                    if (!nearCrossing) continue;
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float o = centre - 5.4f + k * 1.2f;
+                        marks.Quad(o, a0 + 0.3f, o + 0.55f, a0 + 1.7f, 0.012f);
+                        marks.Quad(a0 + 0.3f, o, a0 + 1.7f, o + 0.55f, 0.012f);
+                    }
                 }
             }
+            marks.Create("Markings", root, Mats.Lit(Palette.RoadLine, 0.15f));
 
-            var tex = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 8, filterMode = FilterMode.Trilinear };
-            tex.SetPixels32(px);
-            tex.Apply(true, true);
-            var go = new GameObject("Ground");
-            go.transform.SetParent(root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = MeshGen.GroundQuad(MapGrid.Half * 2f);
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = Mats.Lit(Color.white, 0.08f, tex);
-            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-            // Dark apron so the map edge falls into fog instead of the void.
+            // Apron so the map edge falls into haze instead of the void.
             var apron = new GameObject("Apron");
             apron.transform.SetParent(root, false);
             apron.transform.position = new Vector3(0, -0.05f, 0);
@@ -409,6 +386,45 @@ namespace Horde
             var apronR = apron.AddComponent<MeshRenderer>();
             apronR.sharedMaterial = Mats.Lit(Palette.Grass * 0.8f, 0f);
             apronR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        class GroundMesh
+        {
+            readonly List<Vector3> v = new List<Vector3>();
+            readonly List<Vector3> n = new List<Vector3>();
+            readonly List<Vector2> uv = new List<Vector2>();
+            readonly List<int> t = new List<int>();
+            readonly float tile;
+
+            public GroundMesh(float tileMetres) { tile = tileMetres; }
+
+            public void Quad(float x0, float z0, float x1, float z1, float y)
+            {
+                int b = v.Count;
+                v.Add(new Vector3(x0, y, z0)); v.Add(new Vector3(x0, y, z1)); v.Add(new Vector3(x1, y, z1)); v.Add(new Vector3(x1, y, z0));
+                for (int i = 0; i < 4; i++) n.Add(Vector3.up);
+                uv.Add(new Vector2(x0 / tile, z0 / tile)); uv.Add(new Vector2(x0 / tile, z1 / tile));
+                uv.Add(new Vector2(x1 / tile, z1 / tile)); uv.Add(new Vector2(x1 / tile, z0 / tile));
+                t.Add(b); t.Add(b + 1); t.Add(b + 2); t.Add(b); t.Add(b + 2); t.Add(b + 3);
+            }
+
+            public void Create(string name, Transform root, Material mat)
+            {
+                if (v.Count == 0) return;
+                var m = new Mesh { name = name };
+                if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                m.SetVertices(v);
+                m.SetNormals(n);
+                m.SetUVs(0, uv);
+                m.SetTriangles(t, 0);
+                m.RecalculateBounds();
+                var go = new GameObject(name);
+                go.transform.SetParent(root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = mat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
         }
     }
 }

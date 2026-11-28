@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-2988-73f4-9ca0-fa81450ef194",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857525330,
+    "started_at": 1795857525339,
+    "finished_at": 1795857543578,
+    "expires_at": 1796116743578,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-2988-73f4-9ca0-fa81450ef194_0.png?Expires=1796116743&Signature=EtszWApvN9BL24z0SaA8BwMBcp-sg38-R1W342hDF3Nrp0xDhhxQlV8gOSbtHAXlCwyKMHWVViN3bIgoffyvNf4~h~DpMC5d5tGqICiWfrR028pgY31E03cZH1uGhfoBJQyAjDnsgYkNZqT6gOFN5uxVQa2RTXasDOErHAC7ifLzK4IM9YCcl04KG5kUG-QNOabZhKVMhVutemQ7TMBSfKa677JpP19HZVACfTVvEICXCE1rnzsrQHgJgUdMGVeDUJqlxlErkyKo5CRjmuaYkuKfGzZEOJOr0iwNqEptNWth5oLcd7mr1vLbaIiMejwE2zrmAYXn8oF5NOpEFzB7qw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "Straight-on orthographic photo of a section of an old red-brown brick apartment building wall with a regular grid of exactly four columns and four rows of identical dark sash windows with stone sills, weathered and grimy, fills the whole frame edge to edge, seamless tileable texture, flat even overcast lighting, no shadows, no perspective, no text, photographic, muted desaturated colours"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-facade_brick\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:22.953Z"
+}

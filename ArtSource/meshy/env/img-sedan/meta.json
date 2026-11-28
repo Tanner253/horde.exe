@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22172-faa1-73a2-8e08-845f252fd7bc",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857513375,
+    "started_at": 1795857513392,
+    "finished_at": 1795857530058,
+    "expires_at": 1796116730058,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22172-faa1-73a2-8e08-845f252fd7bc_0.png?Expires=1796116730&Signature=WaWuIHugprKA4q~FjBCzdUa55cjGVuL8cVUnk56UqAYX66sX0EvmezNfsTnwBJs8qvdR6KDQnnPOG0TWmyVeuEkQlEd4iRd019K2Gh~k8k2J~6baK8Mr~1kY8UzNrV2ye43gvyvRTIFWBxcvCKZmyUUHzJlDtwJcnG4b-VjPD~g7XPMfmsHmcfLRzChnnDh3qgqp3o5QetgwtpLDcaKCjWCBSg1N5GJKGeoPpF2RBNbq0BXSPyNoLYZGasKMiVV4h~AspdTXe2y7D0Sz2awpnD5G1zvThs4Pjagp4513-nAqQ0TH7jIE4wBibJ8MeBuRBFcDg11XHxD8PXg75mZn~w__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "An abandoned four-door family sedan car, dusty dark blue paint, dirty windows, slightly dented, generic design, three-quarter view from slightly above, single object, whole object visible, realistic gritty style, muted desaturated colours, plain light grey studio background, soft even lighting, no people, no text, no logos"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-sedan\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:09.673Z"
+}

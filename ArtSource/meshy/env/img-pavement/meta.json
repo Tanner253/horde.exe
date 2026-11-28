@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-50af-7661-8354-15198161e472",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857535389,
+    "started_at": 1795857535398,
+    "finished_at": 1795857548882,
+    "expires_at": 1796116748882,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-50af-7661-8354-15198161e472_0.png?Expires=1796116748&Signature=pUsJdd888s6ALR1y4pvk5wmqDZjBdmHYHpjn7IsfWZsmV~66MQ66mSuZia9YHvS~gmj-A9HsRO5sA4CbUcCKPJk6B9bXndkJvJEz2JFN4yyAvOFwGPj~-l8yvk0GVSp-O44HcJGa~-axVHA~~6kjXO8vO5G-pJ4aoj82O96lwVn7~Jzw4CFVwpZzMbjNDlob1-f0YxU559iJGDSnEOzvxNTwk07lAotYxotof119gBwWFOcovEEix2F-rhRrr~uPHlb4w5pj4gM0em62pn9XBQrnAZcUQQwqQC6wQR4g6IM5qA-dfPojTAKFmBznNyW3~4iPf4YmdQ6RRBqnnbCS6w__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 4,
+    "ai_model": "nano-banana-2-1",
+    "prompt": "Top-down photo of grey concrete pavement slabs, square paving stones with dirty joints, seamless tileable texture, flat even overcast lighting, no shadows, no perspective, no text, photographic, muted desaturated colours"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-pavement\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:32.635Z"
+}

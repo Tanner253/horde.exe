@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-585c-73e8-8b6c-49d20356f90c",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857537327,
+    "started_at": 1795857537336,
+    "finished_at": 1795857552200,
+    "expires_at": 1796116752200,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-585c-73e8-8b6c-49d20356f90c_0.png?Expires=1796116752&Signature=gwXfx3Ip0hH9pBMrta76exehGVcgNNvRZTJlBulWqoAqeaz2NRYDc-FXr2pZWUfjIk9wFewbgHlKUlgNnvjk6oiY3gek856BNKDySew49w9RnpxHWteJOtOtI0zZ15Z9lfH~ApJ20Kb4map2nYLW2aDPkxvD3YVgQIhQ47i8anOfyJKA7Krdu1-3TWWJhSHzGl9PrBLOLcBQW1MJ3j-5vqSFF2hvakY1sJfqDJ0CbK0uTPBbge65mL5dIJhlU3-BLVAuzDRA4aLv5oeolJVyQ2yZi0hDSQ5tEifK3QcqN2qpYVeOOgfyu~ciqOftyLcVC2iznTfgkghyaJOomyywSQ__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 4,
+    "ai_model": "nano-banana-2-1",
+    "prompt": "Top-down photo of patchy dull green park grass with some dry yellow areas and bare dirt, seamless tileable texture, flat even overcast lighting, no shadows, no perspective, no text, photographic, muted desaturated colours"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-grass\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:34.623Z"
+}

@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-19eb-7570-bb50-59ff384f734d",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857521355,
+    "started_at": 1795857521364,
+    "finished_at": 1795857532708,
+    "expires_at": 1796116732708,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-19eb-7570-bb50-59ff384f734d_0.png?Expires=1796116732&Signature=mXt~TEQQracjZWXe3mWEn4dKVg8D1T46dXVjqpe40Uw-GA8ctiHJTO9F2Bd5qO0cnwjQDcCD224iSh~zXzCEhi3eOdpLXyjUgP1Pi49U3nJEEkKjA5DxOg8hjHg9ZLz50Nuu0NJTVrpXmMTtK2ssdWU9chZ2roZP~KjRh3rTGcN17mY4W9pGbLHkTbXfSK6pcALtxSYBaQAFppBmAxE7wiJfaQTSaq7LhaqmXgqukKkon2nKhxg~Zgw06dtdBkfEC-fW6~H2FVpmpVDDHdSB0QDDRhlhThWvC7rNvWiLH1KYegIy~Wn6qLbA3MSKBE9fme0fAv8szPGH5GI297cxTg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "A short straight military sandbag wall segment, two metres long and one metre high, three staggered rows of worn tan burlap sandbags, three-quarter view from slightly above, single object, whole object visible, realistic gritty style, muted desaturated colours, plain light grey studio background, soft even lighting, no people, no text, no logos"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-sandbags\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:19.197Z"
+}

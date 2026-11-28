@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-21d8-7795-9c71-15b773769618",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857523435,
+    "started_at": 1795857523445,
+    "finished_at": 1795857532978,
+    "expires_at": 1796116732978,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-21d8-7795-9c71-15b773769618_0.png?Expires=1796116732&Signature=oGxTX4p~bBi9JpgEQ1Ep62Wle8LwDDomlq5pHyPDYTve4MalleqMWyif0vbvk~5ntmLjoH-24OnG0zsxfdROT9S1IQufAaO9Mqleg1I9cXLmwx7FAy2Y48LEdrcYsJtW11ovTm1a5AWAM88ByKILKDTh11aRUuGljSfDkvAoMtN~KSHeRwJhKbTzjD1DbPdaQLycjkKV3qfdSmCX1Pytp93m1NfehcJenxsbbvCdcckeygqNUKSupUxY3vuDyHOdzX2LeVR19E59H1A0UdCamzsUNCXBL41fQkvCGwq2az371vseXBsEsBbsF4Tan0pyYg~61RUKWZ38~BsU~irt1g__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "A modern black assault rifle with a short magazine, stock, pistol grip and iron sights, generic design, exact side view, horizontal, single object, whole object visible, realistic gritty style, muted desaturated colours, plain light grey studio background, soft even lighting, no people, no text, no logos"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-rifle\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:21.064Z"
+}

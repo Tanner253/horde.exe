@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-4057-7533-a1cd-beb596ff63fd",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857531307,
+    "started_at": 1795857531318,
+    "finished_at": 1795857547482,
+    "expires_at": 1796116747482,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-4057-7533-a1cd-beb596ff63fd_0.png?Expires=1796116747&Signature=HgTuTmmMj6d2hzMmbdKrPl1Pli-Matksv-qKYOlCuTUubqzA3hIsStQC6RzrFCkscHpKGwDlY-uHk2k~y8UbzQzxuzLDphR8uUmbPtrcq1dNIs-QqHduYGK1jK9QxeN4BFMLw3jjdrYzSBNTNP30Z1gNEr1lDRPclVCtk3NJ5bAC14P8mU~eBj8MqlsRZVYhQobVXYwuHfQyetVSIWuCz1IUmr~OuV1~SgO-lqXE017glB1gE7uyP827g00Gt2MvgokMOgItRR2JQgM2WVlRc8-7r8YfjPgQ6SllI3tHqUOl9uwAZ~s9Qi2lQI~rrRDpMhGa3Kg3bpwD6gflTHZeGw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 4,
+    "ai_model": "nano-banana-2-1",
+    "prompt": "Top-down photo of a flat tar and gravel building roof surface, dark grey, patched and stained, seamless tileable texture, flat even overcast lighting, no shadows, no perspective, no text, photographic, muted desaturated colours"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-roof\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:28.727Z"
+}

@@ -7,7 +7,8 @@ namespace Horde
     // everything at runtime is a tinted copy of one of them.
     public static class Mats
     {
-        static Material lit, emissive, unlit, additive, alpha;
+        static Material lit, emissive, unlit, additive, alpha, decal;
+        public static bool HasDecal { get { return decal != null; } }
         static readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
 
         public static void Load()
@@ -18,6 +19,7 @@ namespace Horde
             unlit = Resources.Load<Material>("Mat/Unlit");
             additive = Resources.Load<Material>("Mat/PartAdd");
             alpha = Resources.Load<Material>("Mat/PartAlpha");
+            decal = Resources.Load<Material>("Mat/Decal");
             if (lit == null || emissive == null || unlit == null || additive == null || alpha == null)
                 Debug.LogError("[Horde] Base materials missing. Run Horde > Setup Project in the Editor.");
         }
@@ -59,6 +61,16 @@ namespace Horde
             m.SetColor("_BaseColor", c * intensity);
             m.enableInstancing = true;
             cache[key] = m;
+            return m;
+        }
+
+        // Alpha-blended, lit ground decal (blood, scorch).
+        public static Material Decal(Texture tex, Color c)
+        {
+            var m = new Material(decal);
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", c);
+            m.enableInstancing = true;
             return m;
         }
 

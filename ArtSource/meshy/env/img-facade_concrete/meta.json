@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-30d2-73f5-9b57-204b9f11907b",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857527235,
+    "started_at": 1795857527245,
+    "finished_at": 1795857540358,
+    "expires_at": 1796116740358,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-30d2-73f5-9b57-204b9f11907b_0.png?Expires=1796116740&Signature=ZDRveIwgl5KIubZ70lQYiFzBa8VH2WWB8y04AjTHVojMdH~WnxMUcDRdIu3F5qsB7kO0hXkpkKoFFXtm~ZCRTVcj7Jk5Ganj2IEgQnfKeXDIAZKXMoVLyc2uz2V7MG7PPUisavaZ0SG8knS8DGARWO3k-LdHIW5N2i0046nZ~l5~trvoeyc0JKEAXhOmDL~Pmym5NMXbL-bZYNBTjlhx6eJk7aiYAomeOTJAoKOqs83OGsuIheJrtjFOU-fnRw3Wn261B2iGd2sC5i4mmXiHtzED6NuMfUOxGwD5vTJkZsnCdfe3bg5UyLcJyktcn3D5M2ehBnoM1ZqyLbUNTbjcXw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "Straight-on orthographic photo of a section of a grey concrete office building wall with a regular grid of exactly four columns and four rows of identical dark rectangular windows, stained and weathered, fills the whole frame edge to edge, seamless tileable texture, flat even overcast lighting, no shadows, no perspective, no text, photographic, muted desaturated colours"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-facade_concrete\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:24.854Z"
+}

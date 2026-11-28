@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-4873-709a-97c1-cc7558b06fbe",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857533269,
+    "started_at": 1795857533278,
+    "finished_at": 1795857543084,
+    "expires_at": 1796116743084,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-4873-709a-97c1-cc7558b06fbe_0.png?Expires=1796116743&Signature=JJt46Gn154wXGdfklqCelzLAQoHSE4~xSi4pzrB1IvkFaVMDjU30bOiEoGPmDC6pKIWw~nlxy9mW45fvg5cEC93WgpGmTiYb08qmmCDbF~oz-31VJZEybqEjfEk-ibHV0v4wrFaY~gEhqJB3rN92R4eooaSf0ZwDCrxEyeCoh5-AcZh926NNal9RJIAl9slcbO6f8JXUqF09BMzkK3WBgloPC4arTuQ3Nh1vHvQZptXlJUM0Y9eCv-C~Fiab9rMNKRH7NmvhfdcebE~fzYxgpMMz0ISdrTScEG0Ng5pImqObo6EHANG9Ijby6wD8r3ajdPFwSy2dGXkJrkT99S7Zzw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 4,
+    "ai_model": "nano-banana-2-1",
+    "prompt": "Top-down photo of worn dark grey asphalt road surface with fine cracks and patches, no road markings, seamless tileable texture, flat even overcast lighting, no shadows, no perspective, no text, photographic, muted desaturated colours"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-asphalt\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:30.658Z"
+}

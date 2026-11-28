@@ -167,12 +167,17 @@ namespace Horde
             go.transform.SetParent(world, false);
             go.transform.position = hq.pos;
             hq.go = go;
-            var tent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(tent.GetComponent<Collider>());
-            tent.transform.SetParent(go.transform, false);
-            tent.transform.localRotation = Quaternion.Euler(0, 0, 90);
-            tent.transform.localScale = new Vector3(5.6f, 4.6f, 5.6f);
-            tent.GetComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Tent, 0.1f);
+            var tentPrefab = Resources.Load<GameObject>("Prefabs/Tent");
+            if (tentPrefab != null) Instantiate(tentPrefab, go.transform);
+            else
+            {
+                var tent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(tent.GetComponent<Collider>());
+                tent.transform.SetParent(go.transform, false);
+                tent.transform.localRotation = Quaternion.Euler(0, 0, 90);
+                tent.transform.localScale = new Vector3(5.6f, 4.6f, 5.6f);
+                tent.GetComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Tent, 0.1f);
+            }
             var mb = new MeshBuilder();
             mb.Box(new Vector3(-5.6f, 0.6f, 2.2f), new Vector3(1.2f, 1.2f, 1.2f), Quaternion.Euler(0, 12, 0), 0);
             mb.Box(new Vector3(-5.9f, 0.5f, 0.6f), new Vector3(1.0f, 1.0f, 1.4f), Quaternion.Euler(0, -8, 0), 0);
@@ -333,12 +338,16 @@ namespace Horde
             if (t == StructType.Sandbag) grid.solid[c] = MapGrid.Built;
             else grid.slow[c] = 0.32f;
             bool turn = IsSandbagLike(cx, cy + 1, t) || IsSandbagLike(cx, cy - 1, t);
-            var go = new GameObject(t.ToString());
+            var bagPrefab = t == StructType.Sandbag ? Resources.Load<GameObject>("Prefabs/Sandbags") : null;
+            var go = bagPrefab != null ? Instantiate(bagPrefab, world) : new GameObject(t.ToString());
             go.transform.SetParent(world, false);
             go.transform.position = s.pos;
             go.transform.rotation = Quaternion.Euler(0, turn ? 90 : 0, 0);
-            go.AddComponent<MeshFilter>().sharedMesh = t == StructType.Sandbag ? meshSandbag : meshWire;
-            go.AddComponent<MeshRenderer>().sharedMaterial = t == StructType.Sandbag ? sandbagMat : wireMat;
+            if (bagPrefab == null)
+            {
+                go.AddComponent<MeshFilter>().sharedMesh = t == StructType.Sandbag ? meshSandbag : meshWire;
+                go.AddComponent<MeshRenderer>().sharedMaterial = t == StructType.Sandbag ? sandbagMat : wireMat;
+            }
             s.go = go;
             structures.Add(s);
             StartCoroutine(Ease.Tween(0.18f, k => { if (go != null) go.transform.localScale = new Vector3(1, k, 1); }, Ease.OutBack));

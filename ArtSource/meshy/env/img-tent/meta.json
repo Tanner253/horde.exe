@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-121d-77bc-8a94-ea517b53edb2",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857519375,
+    "started_at": 1795857519381,
+    "finished_at": 1795857536234,
+    "expires_at": 1796116736234,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-121d-77bc-8a94-ea517b53edb2_0.png?Expires=1796116736&Signature=CfkuPlTka8C9hPSV22V3uDQnpMe-sWHILFXiCY5cDK0-SwPPE7yshPfn0xEfd0iSW-IwFbKK1a~gllc8wqqtR2u2n~xSZcpwHoz7miP0Cv4giYDjqwkYB4satG9HcpGHxOhBhwKq3s6G7mcbvNWp1iLGbYzGkbham1n-FWXDa2FZnu2ih3H2Fy9kCRIsCFiK9am-C-30xVjB~WHR8EKIiHzl2KjzoNquzK8~slPM56ebVZ9paTK52Nkh68ysI2bFycO-BeNPGW3iVo-D31~Uei4NwvZplpwfchoyqTvvEPRzzIk4RiFQsjplEbvw64JIoMOa16DvKVL4YzX-vdiiVw__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "A military command post tent, long olive drab canvas frame tent with closed door flaps, guy ropes and a few stacked wooden supply crates beside it, three-quarter view from above, single object, whole object visible, realistic gritty style, muted desaturated colours, plain light grey studio background, soft even lighting, no people, no text, no logos"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-tent\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:17.316Z"
+}

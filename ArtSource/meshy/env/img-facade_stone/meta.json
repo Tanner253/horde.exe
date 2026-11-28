@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-3880-7034-ad81-89328292b2d0",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857529172,
+    "started_at": 1795857529181,
+    "finished_at": 1795857540941,
+    "expires_at": 1796116740941,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-3880-7034-ad81-89328292b2d0_0.png?Expires=1796116740&Signature=bpbNzyDHu8DpmQjNk08D~awkpVU8h~Ci3Lzj7ta~yfnQfXDt5D3rq2M8KUBQI8dOHxHw4eZJw2vsf-PaxRjMf1ziOS5wPcs~0nyxGc78UwkTwk3BVh3njOYfG4vf3SFa2-MjqaYfnWDze5PqTPFjFZmArV6XqYrfJ3zrJSve5sL5KSVmLL-PsA4VqrgmUANK8-7AeybWaYQzbXpocEy8E7brcGglcXY0h151ibRQkPld9JXpN81hg4VEcz5p0aSURuRdXbq1kt75HdUcvgQpuIpeUA0ig7-YeOT8deu6iNRmaj825VtXuvMhVDQoA1G3MLarTMPMQ4mvAh5UX81TRg__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "Straight-on orthographic photo of a section of a beige sandstone tenement building wall with a regular grid of exactly four columns and four rows of identical tall dark windows with ledges, some broken panes, dirty, fills the whole frame edge to edge, seamless tileable texture, flat even overcast lighting, no shadows, no perspective, no text, photographic, muted desaturated colours"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-facade_stone\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:26.765Z"
+}

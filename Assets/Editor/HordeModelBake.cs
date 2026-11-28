@@ -55,6 +55,24 @@ namespace Horde.EditorTools
                 ti.SaveAndReimport();
             }
 
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Resources/Tex" }))
+            {
+                var ti = AssetImporter.GetAtPath(AssetDatabase.GUIDToAssetPath(guid)) as TextureImporter;
+                if (ti == null) continue;
+                ti.maxTextureSize = 1024;
+                ti.mipmapEnabled = true;
+                ti.anisoLevel = 8;
+                ti.wrapMode = TextureWrapMode.Repeat;
+                ti.SaveAndReimport();
+            }
+            MakeDecal();
+            BuildProp("Sedan", 4.5f, 'z');
+            BuildProp("Van", 5.6f, 'z');
+            BuildProp("Tree", 7.5f, 'h');
+            BuildProp("Tent", 9.6f, 'x');
+            BuildProp("Sandbags", 2.05f, 'x');
+            BuildProp("Rifle", 0.92f, 'z');
+
             BakeZombie();
             BuildSoldier();
             BuildTruck();
@@ -98,6 +116,67 @@ namespace Horde.EditorTools
             EditorUtility.SetDirty(m);
             if (tex == null && name != "Gun") log.AppendLine("WARNING no texture for " + name);
             return m;
+        }
+
+        // Alpha-blended lit material for blood and scorch marks on the ground.
+        static void MakeDecal()
+        {
+            string path = MatDir + "/Decal.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetFloat("_Surface", 1);
+            m.SetFloat("_Blend", 0);
+            m.SetFloat("_SrcBlend", 5);
+            m.SetFloat("_DstBlend", 10);
+            m.SetFloat("_SrcBlendAlpha", 1);
+            m.SetFloat("_DstBlendAlpha", 10);
+            m.SetFloat("_ZWrite", 0);
+            m.SetFloat("_Smoothness", 0.6f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = 3000;
+            m.SetShaderPassEnabled("DepthOnly", false);
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+        }
+
+        // Normalises a Meshy prop: scaled to a real-world size, standing on the ground, centred,
+        // long axis along Z ('z'), along X ('x'), or sized by height ('h').
+        static void BuildProp(string name, float size, char mode)
+        {
+            var src = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Env_" + name + ".fbx");
+            if (src == null) { log.AppendLine("MISSING Env_" + name); return; }
+            var tex = TexFor("Env_" + name, src);
+            var mat = MakeMat("Env" + name, tex, Color.white);
+            var root = new GameObject(name);
+            var model = (GameObject)Object.Instantiate(src, root.transform);
+            model.name = "Model";
+            Bounds b = new Bounds();
+            bool first = true;
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = mat;
+                if (first) { b = r.bounds; first = false; }
+                else b.Encapsulate(r.bounds);
+            }
+            bool alongX = b.size.x > b.size.z;
+            Quaternion turn = Quaternion.identity;
+            if (mode == 'z' && alongX) turn = Quaternion.Euler(0, -90, 0);
+            if (mode == 'x' && !alongX) turn = Quaternion.Euler(0, 90, 0);
+            float measure = mode == 'h' ? b.size.y : Mathf.Max(b.size.x, b.size.z);
+            float s = size / Mathf.Max(0.001f, measure);
+            model.transform.localScale = model.transform.localScale * s;
+            model.transform.localRotation = turn * model.transform.localRotation;
+            Vector3 c = turn * (b.center * s);
+            model.transform.localPosition = new Vector3(-c.x, -b.min.y * s, -c.z);
+            log.AppendLine("prop " + name + " raw=" + b.size + " scale=" + s.ToString("0.00") + " tex=" + AssetDatabase.GetAssetPath(tex));
+            PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/" + name + ".prefab");
+            Object.DestroyImmediate(root);
         }
 
         static List<AnimationClip> Clips(string path)
@@ -258,9 +337,18 @@ namespace Horde.EditorTools
                 AssetDatabase.CreateAsset(wmesh, wpath);
                 var w = new GameObject("Weapon");
                 w.transform.SetParent(root.transform, false);
-                w.AddComponent<MeshFilter>().sharedMesh = wmesh;
                 var gun = MakeMat("Gun", null, new Color(0.09f, 0.095f, 0.09f));
-                w.AddComponent<MeshRenderer>().sharedMaterial = gun;
+                var riflePrefab = k == 0 ? AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/Rifle.prefab") : null;
+                if (riflePrefab != null)
+                {
+                    var rifle = (GameObject)PrefabUtility.InstantiatePrefab(riflePrefab, w.transform);
+                    rifle.transform.localPosition = new Vector3(0, -0.14f, 0.22f);
+                }
+                else
+                {
+                    w.AddComponent<MeshFilter>().sharedMesh = wmesh;
+                    w.AddComponent<MeshRenderer>().sharedMaterial = gun;
+                }
                 rig.weapon = w.transform;
                 PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/" + root.name + ".prefab");
                 Object.DestroyImmediate(root);

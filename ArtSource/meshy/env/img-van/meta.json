@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-027c-7159-9cf7-071773610e72",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857515378,
+    "started_at": 1795857515386,
+    "finished_at": 1795857543567,
+    "expires_at": 1796116743567,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-027c-7159-9cf7-071773610e72_0.png?Expires=1796116743&Signature=dxys2xMEYgxc1CmSlOlcE9paKtSmpB0cbPXQFfgSBQ43qiZu3klDRZz5JQmiRtcLCYjCQCUKtClKtp4nhn2lwmnOw5cGsYsSkme5J1R~b1rf5vYOnWccEB~KCsBwNNdO9Jffou9VEeB2L0mudSkHhuWavYNQ2pJ5hzaA6g7gvuoG3Yq9lZEYzbrkvlcI9GhsNQ2cfDQsgc1GIwFa6zMN8jYwse5lzcOXP3vUkaQXRIbbexxUOdtnxA4FvuseWBTalNeTTJriNbiduCtxbgsEolF2XzDGno7ZO1aEOsrSG3pMklE~T5x9rohs6SdEy7FStZbNZUI4G5M8Rp036DkrSA__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "An abandoned boxy delivery van, dirty white paint with rust streaks, generic design, three-quarter view from slightly above, single object, whole object visible, realistic gritty style, muted desaturated colours, plain light grey studio background, soft even lighting, no people, no text, no logos"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-van\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:13.353Z"
+}

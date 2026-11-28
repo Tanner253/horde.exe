@@ -43,8 +43,13 @@ namespace Horde
             fire = Make("Fire", Mats.Additive(puff, grey), -0.12f, 1f, 0.25f, 2200);
             blood = Make("Blood", Mats.Alpha(puff, grey), 1.4f, 1f, 0.2f, 700);
             spark = Make("Spark", Mats.Additive(puff, grey), 0.9f, 1f, 0f, 900);
-            tracerMat = Mats.Unlit(Palette.Tracer, 5f);
+            tracerMat = Mats.Unlit(Palette.Tracer, 3.2f);
             scorchMat = Mats.Lit(Palette.Scorch, 0.3f);
+            if (Mats.HasDecal)
+            {
+                scorchMat = Mats.Decal(TexGen.Splatter(77), Palette.A(Palette.Scorch, 0.85f));
+                splat = MeshGen.GroundQuad(2.6f);
+            }
 
             for (int i = 0; i < LightCount; i++)
             {
@@ -228,7 +233,7 @@ namespace Horde
             if (game == null) return;
             float dt = Time.deltaTime;
             int n = 0;
-            const float life = 0.09f;
+            const float life = 0.07f;
             for (int i = 0; i < MaxTracers; i++)
             {
                 if (tracers[i].b == Vector3.zero && tracers[i].a == Vector3.zero) continue;
@@ -238,16 +243,16 @@ namespace Horde
                 Vector3 d = tracers[i].b - tracers[i].a;
                 float len = d.magnitude;
                 if (len < 0.05f) continue;
-                float seg = Mathf.Min(len, 7f);
+                float seg = Mathf.Min(len, 3.2f);
                 Vector3 mid = tracers[i].a + d / len * Mathf.Lerp(seg * 0.5f, len - seg * 0.5f, k);
-                matrices[n++] = Matrix4x4.TRS(mid, Quaternion.LookRotation(d / len), new Vector3(0.07f, 0.07f, seg));
+                matrices[n++] = Matrix4x4.TRS(mid, Quaternion.LookRotation(d / len), new Vector3(0.028f, 0.028f, seg));
             }
             for (int i = 0; i < MaxFlashes; i++)
             {
                 if (flashes[i].t <= 0) continue;
                 flashes[i].t += dt;
                 if (flashes[i].t > 0.05f) { flashes[i].t = 0; continue; }
-                float s = flashes[i].size * (1f + flashes[i].t * 12f);
+                float s = flashes[i].size * 0.55f * (1f + flashes[i].t * 10f);
                 matrices[n++] = Matrix4x4.TRS(flashes[i].p, Quaternion.Euler(45, 45, 0), new Vector3(s, s, s));
             }
             if (n > 0)

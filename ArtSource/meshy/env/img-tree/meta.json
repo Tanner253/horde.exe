@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a22173-0a1b-727e-8eae-d581e75f9686",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795857517375,
+    "started_at": 1795857517384,
+    "finished_at": 1795857546273,
+    "expires_at": 1796116746273,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a22173-0a1b-727e-8eae-d581e75f9686_0.png?Expires=1796116746&Signature=a8Wk5nu8yTtDkTwZnf6ey95SpphOgTLBGf8qLFMC3W19vLUiOmIiU3UeTs7MoFs0-mQFTwvahKFUjx58kJr364fmjg-Gqn33Dvxa7j6sc2pe9QRFfh1VuDahIaVLq25FDAXCSZYf5srYyUCrG3LQ9IB7QwZgR1MBIcBwcZsuZIn2ZE5mAYvAP1mZh~5~1gLDLvbpppb6IohGuxro0N8c2XSks~k9rtUFXnBc~eQL6nMqWjs4XGC4Yg7IJXoTgQ63bmx16xSUbE4dDyz2Q-DgD7iS8NCPUAFO1azHdj402atwkwBIvE0Aw~1Im~ZS3okPgRJ6AX0wB9BE-aPDXF8xug__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "A single mature deciduous street tree with a thick trunk and a dense rounded crown of dull green leaves, full tree from roots to top, side view, single object, whole object visible, realistic gritty style, muted desaturated colours, plain light grey studio background, soft even lighting, no people, no text, no logos"
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\env\\img-tree\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T09:19:15.404Z"
+}

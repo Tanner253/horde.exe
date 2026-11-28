@@ -63,9 +63,9 @@ namespace Horde
             float hw = w * 0.5f, hh = h * 0.5f, hd = d * 0.5f;
             float v = h / tile;
             Face(c, q, Vector3.back, Vector3.right, Vector3.up, hd, hw, hh, 0, new Rect(uOff, 0, w / tile, v));
-            Face(c, q, Vector3.forward, Vector3.left, Vector3.up, hd, hw, hh, 0, new Rect(uOff + 0.37f, 0, w / tile, v));
-            Face(c, q, Vector3.right, Vector3.forward, Vector3.up, hw, hd, hh, 0, new Rect(uOff + 0.61f, 0, d / tile, v));
-            Face(c, q, Vector3.left, Vector3.back, Vector3.up, hw, hd, hh, 0, new Rect(uOff + 0.83f, 0, d / tile, v));
+            Face(c, q, Vector3.forward, Vector3.left, Vector3.up, hd, hw, hh, 0, new Rect(uOff, 0, w / tile, v));
+            Face(c, q, Vector3.right, Vector3.forward, Vector3.up, hw, hd, hh, 0, new Rect(uOff, 0, d / tile, v));
+            Face(c, q, Vector3.left, Vector3.back, Vector3.up, hw, hd, hh, 0, new Rect(uOff, 0, d / tile, v));
             Face(c, q, Vector3.up, Vector3.right, Vector3.forward, hh, hw, hd, 1, new Rect(0, 0, w / 8f, d / 8f));
         }
 
@@ -351,6 +351,31 @@ namespace Horde
                 px[y * S + x] = new Color32(b, b, b, 255);
             }
             var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
+            t.SetPixels32(px);
+            t.Apply(true, true);
+            return t;
+        }
+
+        // Irregular splatter with soft edges and a few stray droplets, white with alpha.
+        public static Texture2D Splatter(int seed)
+        {
+            const int S = 128;
+            var px = new Color32[S * S];
+            for (int y = 0; y < S; y++)
+            for (int x = 0; x < S; x++)
+            {
+                float dx = (x - 63.5f) / 63.5f, dy = (y - 63.5f) / 63.5f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Atan2(dy, dx);
+                float arm = 0.55f + 0.3f * Noise(ang * 2.2f + 10f, seed * 3.1f, seed) + 0.15f * Noise(ang * 7f, 4f, seed + 3);
+                float body = Mathf.Clamp01((arm - d) * 7f);
+                float drop = Noise(x * 0.16f, y * 0.16f, seed + 7);
+                float drops = d < 0.97f ? Mathf.Clamp01((drop - 0.78f) * 14f) * Mathf.Clamp01((1f - d) * 4f) : 0f;
+                float a = Mathf.Clamp01(Mathf.Max(body, drops)) * (0.75f + 0.25f * Fbm(x * 0.09f, y * 0.09f, seed + 11));
+                byte shade = (byte)(200 + 55 * Fbm(x * 0.2f, y * 0.2f, seed + 5));
+                px[y * S + x] = new Color32(shade, shade, shade, (byte)(a * 255));
+            }
+            var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
             t.SetPixels32(px);
             t.Apply(true, true);
             return t;

@@ -39,6 +39,8 @@ namespace Horde
         Mesh[] splats;
         Material[] clothMats;
         Material skinMat, corpseMat, bloodMat;
+        Material[] bloodMats;
+        Mesh decalQuad;
         readonly Matrix4x4[][] batch = new Matrix4x4[3][];
         readonly int[] batchCount = new int[3];
         readonly Matrix4x4[] corpses = new Matrix4x4[MaxCorpses];
@@ -65,6 +67,12 @@ namespace Horde
             skinMat = Mats.Lit(Palette.ZombieSkin, 0.15f);
             corpseMat = Mats.Lit(Palette.Corpse, 0.1f);
             bloodMat = Mats.Lit(Palette.Blood, 0.75f);
+            if (Mats.HasDecal)
+            {
+                decalQuad = MeshGen.GroundQuad(2.6f);
+                bloodMats = new Material[3];
+                for (int i = 0; i < 3; i++) bloodMats[i] = Mats.Decal(TexGen.Splatter(40 + i), Palette.A(Palette.Blood * 1.35f, 0.92f));
+            }
             shadows = ShadowCastingMode.On;
             for (int i = 0; i < head.Length; i++) head[i] = -1;
 
@@ -463,9 +471,12 @@ namespace Horde
                 Graphics.RenderMeshInstanced(flat, mesh, 0, corpseLo, n, start);
                 Graphics.RenderMeshInstanced(flat, mesh, 1, corpseLo, n, start);
             }
-            flat.material = bloodMat;
             for (int k = 0; k < 3; k++)
-                if (bloodCount[k] > 0) Graphics.RenderMeshInstanced(flat, splats[k], 0, blood[k], bloodCount[k], 0);
+            {
+                if (bloodCount[k] == 0) continue;
+                flat.material = bloodMats != null ? bloodMats[k] : bloodMat;
+                Graphics.RenderMeshInstanced(flat, bloodMats != null ? decalQuad : splats[k], 0, blood[k], bloodCount[k], 0);
+            }
         }
     }
 }
