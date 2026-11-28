@@ -68,8 +68,8 @@ namespace Horde
         readonly int[] bloodCount = new int[3], bloodHead = new int[3];
         float groanTimer;
         Bounds world = new Bounds(Vector3.zero, new Vector3(700, 120, 700));
-        float lod0Range = 26f, lod1Range = 48f;
-        int max0 = 300, max1 = 900;
+        float lod0Range = 26f, lod1Range = 42f;
+        int max0 = 160, max1 = 420;
 
         public void Init(Game g)
         {
@@ -120,7 +120,7 @@ namespace Horde
             if (deathBurn < 0) deathBurn = shotDeaths[0];
             if (deathForward < 0) deathForward = shotDeaths[0];
 
-            buckets = new Bucket[lib.bodies.Length * 3];
+            buckets = new Bucket[lib.bodies.Length * 4];
             for (int b = 0; b < buckets.Length; b++) buckets[b] = new Bucket();
         }
 
@@ -339,8 +339,13 @@ namespace Horde
             }
         }
 
+        // Cost of the last frame in milliseconds, for tuning.
+        public float msTick, msDraw;
+        readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
+
         public void Tick(float dt)
         {
+            watch.Restart();
             for (int i = 0; i < head.Length; i++) head[i] = -1;
             System.Array.Clear(grid.crowd, 0, grid.crowd.Length);
             for (int i = 0; i < count; i++)
@@ -538,6 +543,7 @@ namespace Horde
                 }
             }
 
+            msTick = (float)watch.Elapsed.TotalMilliseconds;
             groanTimer -= dt;
             if (groanTimer <= 0 && count > 0)
             {
@@ -549,7 +555,7 @@ namespace Horde
 
         void Add(int bodyIndex, int lod, float x, float z, float yawDeg, float scale, Vector4 anim, Vector4 tint)
         {
-            var b = buckets[bodyIndex * 3 + lod];
+            var b = buckets[bodyIndex * 4 + lod];
             int ci = b.n / ChunkSize, k = b.n % ChunkSize;
             if (ci == b.chunks.Count) b.chunks.Add(new Chunk());
             var ch = b.chunks[ci];
@@ -576,6 +582,7 @@ namespace Horde
         void LateUpdate()
         {
             if (game == null) return;
+            watch.Restart();
             float x0 = game.viewMin.x - 4, x1 = game.viewMax.x + 4, z0 = game.viewMin.y - 4, z1 = game.viewMax.y + 4;
             if (lib != null)
             {
@@ -606,11 +613,11 @@ namespace Horde
                     float dx = x - cp.x, dz = z - cp.z;
                     float d2 = dx * dx + dz * dz + cy2;
                     int lod;
-                    if (d2 < r0 && n0 < max0) { lod = 0; n0++; }
-                    else if (d2 < r1 && n1 < max1) { lod = 1; n1++; }
-                    else { lod = 2; n2++; }
                     var c = clips[cClip[k]];
                     float age = now - cBirth[k];
+                    if (d2 < r0 && n0 < max0) { lod = 0; n0++; }
+                    else if (d2 < r1 * 0.5f && n1 < max1) { lod = 1; n1++; }
+                    else { lod = age * fps * 1.15f > c.frames ? 3 : 2; n2++; }
                     float frame = Mathf.Min(c.frames, age * fps * 1.15f);
                     float f = Mathf.Clamp01(1f - age / 0.16f);
                     Vector4 tint = TintFor(cSeed[k], 0f);
@@ -630,9 +637,10 @@ namespace Horde
                 {
                     var bk = buckets[b];
                     if (bk.n == 0) continue;
-                    var bodyDef = lib.bodies[b / 3];
-                    int lod = Mathf.Min(b % 3, bodyDef.lods.Length - 1);
-                    var rp = new RenderParams(bodyDef.mats[lod]) { worldBounds = world, receiveShadows = true, shadowCastingMode = lod == 2 && farShadows ? ShadowCastingMode.On : ShadowCastingMode.Off };
+                    var bodyDef = lib.bodies[b / 4];
+                    bool settled = b % 4 == 3;
+                    int lod = Mathf.Min(b % 4, 2);
+                    var rp = new RenderParams(bodyDef.mats[lod]) { worldBounds = world, receiveShadows = true, shadowCastingMode = lod == 2 && farShadows && !settled ? ShadowCastingMode.On : ShadowCastingMode.Off };
                     // Nearer bodies throw the shadow of the cheap mesh: nobody can tell, and it costs a tenth.
                     var sp = new RenderParams(bodyDef.mats[2]) { worldBounds = world, shadowCastingMode = ShadowCastingMode.ShadowsOnly };
                     for (int ci = 0, left = bk.n; left > 0; ci++, left -= ChunkSize)
@@ -649,6 +657,7 @@ namespace Horde
                 }
             }
 
+            msDraw = (float)watch.Elapsed.TotalMilliseconds;
             var flat = new RenderParams(bloodMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
             for (int k = 0; k < 3; k++)
             {

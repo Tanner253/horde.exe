@@ -122,8 +122,8 @@ namespace Horde
                     if (k.sKey.isPressed || k.downArrowKey.isPressed) move.y -= 1;
                     if (k.dKey.isPressed || k.rightArrowKey.isPressed) move.x += 1;
                     if (k.aKey.isPressed || k.leftArrowKey.isPressed) move.x -= 1;
-                    if (k.leftBracketKey.isPressed) yaw -= 80f * dt;
-                    if (k.rightBracketKey.isPressed) yaw += 80f * dt;
+                    if (k.qKey.isPressed) yaw -= 80f * dt;
+                    if (k.eKey.isPressed) yaw += 80f * dt;
                 }
                 if (m != null)
                 {

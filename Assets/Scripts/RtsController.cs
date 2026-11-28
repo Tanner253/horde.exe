@@ -114,8 +114,8 @@ namespace Horde
             if (k.vKey.wasPressedThisFrame) game.rig.ToggleStreet();
             if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
             UpdateGroups(k);
-            if (k.qKey.wasPressedThisFrame) Command(5);
-            if (k.eKey.wasPressedThisFrame) Command(6);
+            if (k.yKey.wasPressedThisFrame) Command(5);
+            if (k.uKey.wasPressedThisFrame) Command(6);
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
             bool debugKeys = Application.platform != RuntimePlatform.WebGLPlayer;

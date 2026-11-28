@@ -23,7 +23,7 @@ namespace Horde
         public static int HordeCap = 2600;
         public const int CostSquad = 120, CostFlamer = 140, CostHumvee = 300, CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostNest = 220, CostSecure = 200, CostSnipers = 180, CostFob = 400;
         public const float AirstrikeCooldown = 40f;
-        static readonly int[] WaveSize = { 300, 550, 850, 1200, 1600, 2100, 2700, 3400 };
+        static readonly int[] WaveSize = { 450, 900, 1500, 2300, 3200, 4200, 5400, 6800 };
 
         public MapGrid grid;
         public CityInfo city;
@@ -1033,7 +1033,16 @@ namespace Horde
             for (int step = 0; step < steps && state == GameState.Playing; step++) Step(Mathf.Min(Time.deltaTime / steps, 0.05f));
         }
 
+        public float msStep;
+
         void Step(float dt)
+        {
+            float started = Time.realtimeSinceStartup;
+            StepInner(dt);
+            msStep = (Time.realtimeSinceStartup - started) * 1000f;
+        }
+
+        void StepInner(float dt)
         {
             elapsed += dt;
             if (autopilot) Autopilot(dt);
@@ -1255,7 +1264,7 @@ namespace Horde
         {
             wave++;
             waveActive = true;
-            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 3400 + (wave - WaveSize.Length) * 500;
+            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 6800 + (wave - WaveSize.Length) * 900;
             // The whole wave pours in over a short window so it arrives as one block.
             spawnRate = toSpawn / Mathf.Min(40f, 10f + wave * 1.5f);
             // Each wave breaks through at a few gates, so it arrives as a dense river.

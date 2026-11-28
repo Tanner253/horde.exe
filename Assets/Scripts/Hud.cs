@@ -41,7 +41,7 @@ namespace Horde
         int hovered = -1;
         Coroutine bannerCo;
 
-        static readonly string[] CmdKey = { "Z", "X", "C", "B", "N", "Q", "E", "M", "G", "J", "K" };
+        static readonly string[] CmdKey = { "Z", "X", "C", "B", "N", "Y", "U", "M", "G", "J", "K" };
         static readonly string[] CmdName = { "Rifle Squad", "Flamethrower", "Gun Truck", "Sandbags", "Razor Wire", "Airstrike", "Demolition", "MG Nest", "Secure Building", "Roof Snipers", "Forward Base" };
         static readonly int[] CmdCost = { Game.CostSquad, Game.CostFlamer, Game.CostHumvee, Game.CostSandbag, Game.CostWire, Game.CostAirstrike, Game.CostDemolish, Game.CostNest, Game.CostSecure, Game.CostSnipers, Game.CostFob };
         static readonly string[] CmdText =
@@ -379,12 +379,11 @@ namespace Horde
         {
             titleRoot = Stretch(canvasRect, "Title", new Color(0, 0, 0, 0.12f), true);
             // A dark column down the left carries the menu; the live city fills the rest.
-            var col = Box(titleRoot, "Column", Color.white, new Vector2(0, 0.5f), mid0, new Vector2(520, 0), new Vector2(1300, 1500));
-            col.GetComponent<Image>().sprite = fadeSprite;
-            col.GetComponent<Image>().color = new Color(1, 1, 1, 0.96f);
-            col.sizeDelta = new Vector2(2400, 1400);
-            col.localRotation = Quaternion.Euler(0, 0, 90);
-            col.anchoredPosition = new Vector2(560, 0);
+            var side = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int x = 0; x < 64; x++) side.SetPixel(x, 0, new Color(0.012f, 0.012f, 0.012f, Mathf.SmoothStep(0.94f, 0f, x / 63f)));
+            side.Apply();
+            var col = Box(titleRoot, "Column", Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(1380, 1500));
+            col.GetComponent<Image>().sprite = Sprite.Create(side, new Rect(0, 0, 64, 1), mid0);
             Vector2 l = new Vector2(0, 0.5f);
             Label(titleRoot, "HORDE.EXE", anton, 150, Bone, TextAlignmentOptions.Left, l, l, new Vector2(110, 190), new Vector2(1100, 180), 4f);
             Label(titleRoot, "Hold the cordon. They do not stop coming.", roboto, 24, Dim, TextAlignmentOptions.Left, l, l, new Vector2(116, 92), new Vector2(900, 36));
@@ -392,7 +391,7 @@ namespace Horde
             if (Application.platform != RuntimePlatform.WebGLPlayer)
                 MakeButton(titleRoot, "QUIT", l, new Vector2(286, -92), new Vector2(340, 56), () => Application.Quit(), 22);
             promptText = Label(titleRoot, "or press Enter", roboto, 16, Dim, TextAlignmentOptions.Left, l, l, new Vector2(480, -6), new Vector2(300, 24));
-            string[] keys = { "Drag", "select troops", "Right-click", "move", "W A S D", "pan", "Wheel", "zoom", "[  ]", "rotate view", "V", "street view", "T", "cut away buildings", "F", "select everyone", "Ctrl + 1-9", "store a group", "Space", "call the next wave" };
+            string[] keys = { "Drag", "select troops", "Right-click", "move", "W A S D", "pan", "Wheel", "zoom", "Q  E", "rotate view", "V", "street view", "T", "cut away buildings", "F", "select everyone", "Ctrl + 1-9", "store a group", "Space", "call the next wave" };
             for (int i = 0; i < keys.Length / 2; i++)
             {
                 float x = 116 + (i / 5) * 330, y = -210 - (i % 5) * 32;

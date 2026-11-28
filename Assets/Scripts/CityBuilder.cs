@@ -281,6 +281,11 @@ namespace Horde
             var farGo = new GameObject("Far");
             farGo.transform.SetParent(b.go.transform, false);
             var fr = AddShell(farGo, FacadeBuilder.Build(spec, true)[0], mats);
+            // The plain version throws the shadow whichever one is on screen.
+            mr.shadowCastingMode = fr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var shGo = new GameObject("Shadow");
+            shGo.transform.SetParent(b.go.transform, false);
+            AddShell(shGo, farGo.GetComponent<MeshFilter>().sharedMesh, mats).shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             var group = b.go.AddComponent<LODGroup>();
             group.SetLODs(new[] { new LOD(0.2f, new Renderer[] { mr }), new LOD(0.004f, new Renderer[] { fr }) });
             group.RecalculateBounds();
@@ -452,7 +457,7 @@ namespace Horde
             {
                 EnvLibrary.Surface("asphalt_02", new Color(0.50f, 0.50f, 0.51f), 1f),
                 EnvLibrary.Surface("concrete_tiles_02", new Color(1.0f, 1.0f, 1.0f), 1f),
-                EnvLibrary.Surface("grass_ground", new Color(0.72f, 0.86f, 0.66f), 1f),
+                EnvLibrary.Surface("grass_ground", new Color(0.60f, 0.64f, 0.56f), 1f),
                 EnvLibrary.Surface("concrete_floor_worn_001", new Color(0.66f, 0.64f, 0.62f), 1f)
             };
             string[] names = { "Roads", "Pavement", "Grass", "Lots" };

@@ -60,11 +60,13 @@
   },
   {
    "name": "zil_wreck",
-   "ground": true
+   "ground": true,
+   "skip": 1
   },
   {
    "name": "junk_heap",
-   "ground": true
+   "ground": true,
+   "skip": 1
   },
   {
    "name": "dry_branches_medium_01",
@@ -92,7 +94,8 @@
   },
   {
    "name": "tent_military",
-   "ground": true
+   "ground": true,
+   "skip": 1
   },
   {
    "name": "parachute",
@@ -105,7 +108,8 @@
   },
   {
    "name": "uaz_469",
-   "ground": true
+   "ground": true,
+   "skip": 1
   },
   {
    "name": "md500",
@@ -147,7 +151,8 @@
      ],
      "roughness": 0.8
     }
-   }
+   },
+   "skip": 1
   },
   {
    "name": "birch_a",
@@ -177,7 +182,8 @@
      ],
      "roughness": 0.8
     }
-   }
+   },
+   "skip": 1
   },
   {
    "name": "birch_b",
@@ -207,7 +213,8 @@
      ],
      "roughness": 0.8
     }
-   }
+   },
+   "skip": 1
   },
   {
    "name": "oak_a",
@@ -237,7 +244,8 @@
      ],
      "roughness": 0.8
     }
-   }
+   },
+   "skip": 1
   },
   {
    "name": "bush_a",
@@ -267,7 +275,8 @@
      ],
      "roughness": 0.8
     }
-   }
+   },
+   "skip": 1
   },
   {
    "name": "bush_b",
@@ -297,7 +306,8 @@
      ],
      "roughness": 0.8
     }
-   }
+   },
+   "skip": 1
   },
   {
    "name": "ar15",

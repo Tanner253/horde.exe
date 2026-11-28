@@ -53,7 +53,34 @@ namespace Horde
             weapon = new GameObject("Weapon").transform;
             weapon.SetParent(transform, false);
             var gun = EnvLibrary.Model("ar15");
-            if (!flamer && gun != null) { var o = Instantiate(gun, weapon); o.transform.localPosition = new Vector3(0, 0.02f, 0.16f); foreach (var r in o.GetComponentsInChildren<MeshRenderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
+            if (!flamer && gun != null)
+            {
+                // The modelled rifle up close, a handful of boxes from any distance.
+                var near = Instantiate(gun, weapon);
+                near.transform.localPosition = new Vector3(0, 0.02f, 0.16f);
+                var old = near.GetComponent<LODGroup>();
+                if (old != null) DestroyImmediate(old);
+                var rs = near.GetComponentsInChildren<MeshRenderer>();
+                for (int i = 1; i < rs.Length; i++) DestroyImmediate(rs[i].gameObject);
+                if (farRifle == null)
+                {
+                    var fb = new MeshBuilder();
+                    fb.Box(new Vector3(0, 0.05f, 0.1f), new Vector3(0.05f, 0.08f, 0.42f));
+                    fb.Box(new Vector3(0, 0.06f, 0.46f), new Vector3(0.03f, 0.03f, 0.34f));
+                    fb.Box(new Vector3(0, 0.03f, -0.22f), new Vector3(0.04f, 0.11f, 0.24f));
+                    fb.Box(new Vector3(0, -0.07f, 0.18f), new Vector3(0.03f, 0.17f, 0.06f));
+                    farRifle = fb.Build("RifleFar");
+                }
+                var far = new GameObject("Far");
+                far.transform.SetParent(weapon, false);
+                far.AddComponent<MeshFilter>().sharedMesh = farRifle;
+                var fr = far.AddComponent<MeshRenderer>();
+                fr.sharedMaterial = Mats.Lit(new Color(0.05f, 0.05f, 0.052f), 0.35f);
+                rs[0].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var wg = weapon.gameObject.AddComponent<LODGroup>();
+                wg.SetLODs(new[] { new LOD(0.055f, new Renderer[] { rs[0] }), new LOD(0.002f, new Renderer[] { fr }) });
+                wg.RecalculateBounds();
+            }
             else
             {
                 // Flame projector: a long lance, with a pair of tanks on the back.
@@ -97,6 +124,7 @@ namespace Horde
         }
 
         float fadeRate = 8f;
+        static Mesh farRifle;
 
         // Runs at the speed that keeps the feet on the ground for this ground speed.
         public void Move(string name, float speed)

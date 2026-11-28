@@ -601,12 +601,6 @@
    "name": "zil_wreck",
    "lods": [
     {
-     "mesh": "zil_wreck_lod0.smesh",
-     "materials": [
-      0
-     ]
-    },
-    {
      "mesh": "zil_wreck_lod1.smesh",
      "materials": [
       0
@@ -645,12 +639,6 @@
   {
    "name": "junk_heap",
    "lods": [
-    {
-     "mesh": "junk_heap_lod0.smesh",
-     "materials": [
-      0
-     ]
-    },
     {
      "mesh": "junk_heap_lod1.smesh",
      "materials": [
@@ -949,13 +937,6 @@
    "name": "tent_military",
    "lods": [
     {
-     "mesh": "tent_military_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
-    {
      "mesh": "tent_military_lod1.smesh",
      "materials": [
       0,
@@ -1180,13 +1161,6 @@
   {
    "name": "uaz_469",
    "lods": [
-    {
-     "mesh": "uaz_469_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
     {
      "mesh": "uaz_469_lod1.smesh",
      "materials": [
@@ -1423,13 +1397,6 @@
    "name": "ash_a",
    "lods": [
     {
-     "mesh": "ash_a_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
-    {
      "mesh": "ash_a_lod1.smesh",
      "materials": [
       0,
@@ -1478,13 +1445,6 @@
   {
    "name": "birch_a",
    "lods": [
-    {
-     "mesh": "birch_a_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
     {
      "mesh": "birch_a_lod1.smesh",
      "materials": [
@@ -1535,13 +1495,6 @@
    "name": "birch_b",
    "lods": [
     {
-     "mesh": "birch_b_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
-    {
      "mesh": "birch_b_lod1.smesh",
      "materials": [
       0,
@@ -1590,13 +1543,6 @@
   {
    "name": "oak_a",
    "lods": [
-    {
-     "mesh": "oak_a_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
     {
      "mesh": "oak_a_lod1.smesh",
      "materials": [
@@ -1647,13 +1593,6 @@
    "name": "bush_a",
    "lods": [
     {
-     "mesh": "bush_a_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
-    {
      "mesh": "bush_a_lod1.smesh",
      "materials": [
       0,
@@ -1702,13 +1641,6 @@
   {
    "name": "bush_b",
    "lods": [
-    {
-     "mesh": "bush_b_lod0.smesh",
-     "materials": [
-      0,
-      1
-     ]
-    },
     {
      "mesh": "bush_b_lod1.smesh",
      "materials": [
