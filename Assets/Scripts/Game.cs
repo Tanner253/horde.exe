@@ -1,0 +1,703 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace Horde
+{
+    public enum GameState { Title, Playing, Paused, Ended }
+
+    public class FireZone
+    {
+        public Vector3 pos;
+        public float radius, life;
+    }
+
+    // Owns the run: builds the district, drives every system in a fixed order each frame, and
+    // holds the rules (waves, supply, purchases, airstrikes, demolition, win and lose).
+    public class Game : MonoBehaviour
+    {
+        public const int TotalWaves = 8, PopCap = 60, HordeCap = 2600;
+        public const int CostSquad = 120, CostFlamer = 140, CostHumvee = 300, CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250;
+        public const float AirstrikeCooldown = 40f;
+        static readonly int[] WaveSize = { 120, 200, 320, 460, 620, 800, 1000, 1300 };
+
+        public MapGrid grid;
+        public CityInfo city;
+        public ZombieHorde horde;
+        public Fx fx;
+        public Sfx sfx;
+        public CameraRig rig;
+        public Hud hud;
+        public RtsController ctrl;
+        public Camera cam;
+        public readonly List<Unit> units = new List<Unit>();
+        public readonly List<Structure> structures = new List<Structure>();
+        public readonly List<FireZone> fireZones = new List<FireZone>();
+        public Structure hq;
+        public Mesh meshRifle, meshFlamer, meshHumvee, meshTurret, meshCube, meshSandbag, meshWire;
+
+        public GameState state = GameState.Title;
+        public int supply = 350, wave, toSpawn, lost;
+        public float waveTimer = 35f, elapsed, airstrikeReady;
+        public bool waveActive;
+        public Vector2 viewMin, viewMax;
+
+        readonly Unit[] unitCell = new Unit[MapGrid.N * MapGrid.N];
+        readonly List<int> touched = new List<int>();
+        readonly List<int> flowCells = new List<int>(), flowCosts = new List<int>();
+        Transform world;
+        System.Random rnd;
+        float spawnCarry, spawnRate, flowTimer, sinceSpawn, hqAlarm;
+        Material sandbagMat, wireMat;
+
+        public int Population { get { return units.Count; } }
+
+        void Awake()
+        {
+            Application.targetFrameRate = 60;
+            var names = QualitySettings.names;
+            for (int i = 0; i < names.Length; i++)
+                if (names[i].ToLowerInvariant().Contains("pc")) QualitySettings.SetQualityLevel(i, true);
+            var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (urp != null)
+            {
+                urp.shadowDistance = 280f;
+                urp.shadowCascadeCount = 4;
+                urp.mainLightShadowmapResolution = 4096;
+                urp.msaaSampleCount = 4;
+                urp.renderScale = 1f;
+            }
+
+            Mats.Load();
+            rnd = new System.Random(20261128);
+            Random.InitState(1337);
+            meshCube = MeshGen.Cube();
+            meshRifle = MeshGen.Soldier(false);
+            meshFlamer = MeshGen.Soldier(true);
+            meshHumvee = MeshGen.Vehicle(2.2f, 4.7f, 1.95f, true);
+            meshTurret = MeshGen.Turret();
+            meshSandbag = MeshGen.Sandbags();
+            meshWire = MeshGen.Wire();
+            sandbagMat = Mats.Lit(Palette.Sandbag, 0.03f);
+            wireMat = Mats.Lit(Palette.Metal, 0.5f);
+
+            SetupLighting();
+            world = new GameObject("World").transform;
+            grid = new MapGrid();
+            city = CityBuilder.Build(grid, world, rnd);
+
+            cam = Camera.main;
+            sfx = Child<Sfx>("Sfx");
+            rig = Child<CameraRig>("CameraFocus");
+            fx = Child<Fx>("Fx");
+            horde = Child<ZombieHorde>("Horde");
+            hud = Child<Hud>("Hud");
+            ctrl = Child<RtsController>("Controller");
+            sfx.Init(this);
+            rig.Init(this, cam);
+            fx.Init(this);
+            horde.Init(this);
+
+            BuildHq();
+            Vector3 hqPos = hq.pos;
+            for (int i = 0; i < 8; i++) SpawnUnit(UnitType.Rifle, hqPos + new Vector3(-7f + (i % 4) * 1.8f, 0, 9f + (i / 4) * 1.8f));
+            SpawnUnit(UnitType.Humvee, hqPos + new Vector3(9f, 0, 8f));
+            rig.Focus(hqPos + new Vector3(0, 0, 8f), 95f);
+            rig.drift = true;
+
+            hud.Init(this);
+            ctrl.Init(this);
+            RebuildFlow();
+            ComputeView();
+        }
+
+        T Child<T>(string n) where T : Component
+        {
+            var go = new GameObject(n);
+            go.transform.SetParent(transform, false);
+            return go.AddComponent<T>();
+        }
+
+        void SetupLighting()
+        {
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = Palette.AmbientSky;
+            RenderSettings.ambientEquatorColor = Palette.AmbientEquator;
+            RenderSettings.ambientGroundColor = Palette.AmbientGround;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = Palette.Haze;
+            RenderSettings.fogDensity = 0.0019f;
+            RenderSettings.skybox = null;
+            var c = Camera.main;
+            c.clearFlags = CameraClearFlags.SolidColor;
+            c.backgroundColor = RenderSettings.fogColor;
+            var data = c.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            Light sun = null;
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l.type == LightType.Directional) sun = l;
+            if (sun == null)
+            {
+                sun = new GameObject("Moon").AddComponent<Light>();
+                sun.type = LightType.Directional;
+            }
+            sun.color = Palette.Sun;
+            sun.intensity = 1.55f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.82f;
+            sun.transform.rotation = Quaternion.Euler(47f, -58f, 0);
+        }
+
+        void BuildHq()
+        {
+            hq = new Structure { type = StructType.HQ, maxHp = 2500, hp = 2500, pos = MapGrid.Center(city.hqX, city.hqY) };
+            for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                int c = (city.hqY + dy) * MapGrid.N + city.hqX + dx;
+                hq.cells.Add(c);
+                grid.solid[c] = MapGrid.Built;
+                grid.structAt[c] = hq;
+            }
+            var go = new GameObject("HQ");
+            go.transform.SetParent(world, false);
+            go.transform.position = hq.pos;
+            hq.go = go;
+            var tent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(tent.GetComponent<Collider>());
+            tent.transform.SetParent(go.transform, false);
+            tent.transform.localRotation = Quaternion.Euler(0, 0, 90);
+            tent.transform.localScale = new Vector3(5.6f, 4.6f, 5.6f);
+            tent.GetComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Tent, 0.1f);
+            var mb = new MeshBuilder();
+            mb.Box(new Vector3(-5.6f, 0.6f, 2.2f), new Vector3(1.2f, 1.2f, 1.2f), Quaternion.Euler(0, 12, 0), 0);
+            mb.Box(new Vector3(-5.9f, 0.5f, 0.6f), new Vector3(1.0f, 1.0f, 1.4f), Quaternion.Euler(0, -8, 0), 0);
+            mb.Box(new Vector3(-5.5f, 1.6f, 2.0f), new Vector3(0.9f, 0.8f, 0.9f), Quaternion.Euler(0, 30, 0), 0);
+            mb.Box(new Vector3(5.6f, 0.45f, -1.6f), new Vector3(1.6f, 0.9f, 1.0f), 0);
+            mb.Box(new Vector3(4.2f, 4.5f, 2.4f), new Vector3(0.12f, 9f, 0.12f), 1);
+            mb.Box(new Vector3(4.2f, 8.4f, 2.4f), new Vector3(1.4f, 0.08f, 0.08f), 1);
+            var props = new GameObject("Props");
+            props.transform.SetParent(go.transform, false);
+            props.AddComponent<MeshFilter>().sharedMesh = mb.Build("HqProps");
+            props.AddComponent<MeshRenderer>().sharedMaterials = new[] { Mats.Lit(Palette.Uniform, 0.05f), Mats.Lit(Palette.Metal, 0.4f) };
+            var beacon = new GameObject("Beacon");
+            beacon.transform.SetParent(go.transform, false);
+            beacon.transform.localPosition = new Vector3(4.2f, 9.1f, 2.4f);
+            beacon.transform.localScale = Vector3.one * 0.35f;
+            beacon.AddComponent<MeshFilter>().sharedMesh = meshCube;
+            var br = beacon.AddComponent<MeshRenderer>();
+            br.sharedMaterial = Mats.Unlit(Palette.Danger, 1.6f);
+            br.shadowCastingMode = ShadowCastingMode.Off;
+            var lamp = new GameObject("Flood").AddComponent<Light>();
+            lamp.transform.SetParent(go.transform, false);
+            lamp.transform.localPosition = new Vector3(0, 6f, 5f);
+            lamp.type = LightType.Point;
+            lamp.color = Palette.WindowLit;
+            lamp.range = 30f;
+            lamp.intensity = 6f;
+            lamp.shadows = LightShadows.None;
+            structures.Add(hq);
+        }
+
+        public Unit SpawnUnit(UnitType t, Vector3 pos)
+        {
+            int c = grid.NearestOpen(MapGrid.CX(pos.x), MapGrid.CY(pos.z));
+            if (c >= 0 && !grid.WalkableWorld(pos.x, pos.z)) pos = MapGrid.Center(c);
+            var go = new GameObject(t.ToString());
+            go.transform.SetParent(world, false);
+            go.transform.position = new Vector3(pos.x, 0, pos.z);
+            var u = go.AddComponent<Unit>();
+            u.Init(this, t);
+            units.Add(u);
+            return u;
+        }
+
+        public bool GroundPoint(Vector2 screen, out Vector3 p)
+        {
+            Ray r = cam.ScreenPointToRay(screen);
+            p = Vector3.zero;
+            if (r.direction.y > -0.001f) return false;
+            p = r.origin + r.direction * (-r.origin.y / r.direction.y);
+            return true;
+        }
+
+        void ComputeView()
+        {
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector2 s = new Vector2(i % 2 == 0 ? 0 : Screen.width, i < 2 ? 0 : Screen.height);
+                if (!GroundPoint(s, out Vector3 p)) { viewMin = new Vector2(-999, -999); viewMax = new Vector2(999, 999); return; }
+                min = Vector2.Min(min, new Vector2(p.x, p.z));
+                max = Vector2.Max(max, new Vector2(p.x, p.z));
+            }
+            viewMin = min;
+            viewMax = max;
+        }
+
+        // ---- rules -------------------------------------------------------------------------
+
+        public void StartRun()
+        {
+            if (state != GameState.Title) return;
+            state = GameState.Playing;
+            rig.drift = false;
+            rig.inputEnabled = true;
+            rig.Focus(hq.pos + new Vector3(0, 0, 6f), 80f);
+            sfx.Ui(sfx.horn, 0.6f);
+            hud.OnStateChanged();
+            hud.Banner("HOLD THE CORDON", "First wave in 35 seconds. Dig in.", Palette.Accent, 3.5f);
+        }
+
+        public void TogglePause()
+        {
+            if (state == GameState.Playing) state = GameState.Paused;
+            else if (state == GameState.Paused) state = GameState.Playing;
+            else return;
+            rig.inputEnabled = state == GameState.Playing;
+            sfx.Ui(sfx.click);
+            hud.OnStateChanged();
+        }
+
+        public void Restart()
+        {
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        void End(bool won)
+        {
+            if (state == GameState.Ended) return;
+            state = GameState.Ended;
+            rig.inputEnabled = false;
+            ctrl.Cancel();
+            sfx.Ui(won ? sfx.win : sfx.lose, 0.9f);
+            hud.ShowEnd(won);
+        }
+
+        public bool Spend(int cost)
+        {
+            if (supply < cost)
+            {
+                sfx.Ui(sfx.deny, 0.5f);
+                hud.Toast("Not enough supply");
+                return false;
+            }
+            supply -= cost;
+            return true;
+        }
+
+        public void Buy(UnitType t)
+        {
+            if (state != GameState.Playing) return;
+            int n = t == UnitType.Rifle ? 4 : 1;
+            if (units.Count + n > PopCap)
+            {
+                sfx.Ui(sfx.deny, 0.5f);
+                hud.Toast("Force limit reached");
+                return;
+            }
+            if (!Spend(t == UnitType.Rifle ? CostSquad : t == UnitType.Flamer ? CostFlamer : CostHumvee)) return;
+            sfx.Ui(sfx.buy, 0.6f);
+            Vector3 rally = hq.pos + new Vector3(Random.Range(-9f, 9f), 0, 12f + Random.Range(0f, 6f));
+            for (int i = 0; i < n; i++)
+            {
+                var u = SpawnUnit(t, hq.pos + new Vector3(-2f + i * 1.3f, 0, 4.2f));
+                u.MoveTo(rally + new Vector3((i % 2) * 1.8f, 0, (i / 2) * 1.8f));
+                StartCoroutine(Ease.Tween(0.25f, k => { if (u != null) u.transform.localScale = Vector3.one * k; }, Ease.OutBack));
+            }
+            fx.Dust(hq.pos + new Vector3(0, 0.3f, 4.5f), 1.5f, 6, 1.6f, 0.8f);
+        }
+
+        public bool CanPlace(StructType t, int cx, int cy)
+        {
+            if (!MapGrid.In(cx, cy) || cy > MapGrid.N - 8) return false;
+            int c = cy * MapGrid.N + cx;
+            if (grid.solid[c] != MapGrid.Open || grid.slow[c] > 0 || grid.structAt[c] != null) return false;
+            if (t == StructType.Sandbag && unitCell[c] != null) return false;
+            return true;
+        }
+
+        public bool TryPlace(StructType t, int cx, int cy)
+        {
+            if (state != GameState.Playing || !CanPlace(t, cx, cy)) return false;
+            if (!Spend(t == StructType.Sandbag ? CostSandbag : CostWire)) return false;
+            int c = cy * MapGrid.N + cx;
+            var s = new Structure { type = t, pos = MapGrid.Center(cx, cy) };
+            s.cells.Add(c);
+            s.maxHp = s.hp = t == StructType.Sandbag ? 340 : 280;
+            grid.structAt[c] = s;
+            if (t == StructType.Sandbag) grid.solid[c] = MapGrid.Built;
+            else grid.slow[c] = 0.32f;
+            bool turn = IsSandbagLike(cx, cy + 1, t) || IsSandbagLike(cx, cy - 1, t);
+            var go = new GameObject(t.ToString());
+            go.transform.SetParent(world, false);
+            go.transform.position = s.pos;
+            go.transform.rotation = Quaternion.Euler(0, turn ? 90 : 0, 0);
+            go.AddComponent<MeshFilter>().sharedMesh = t == StructType.Sandbag ? meshSandbag : meshWire;
+            go.AddComponent<MeshRenderer>().sharedMaterial = t == StructType.Sandbag ? sandbagMat : wireMat;
+            s.go = go;
+            structures.Add(s);
+            StartCoroutine(Ease.Tween(0.18f, k => { if (go != null) go.transform.localScale = new Vector3(1, k, 1); }, Ease.OutBack));
+            fx.Dust(s.pos + Vector3.up * 0.2f, 0.8f, 3, 1.1f, 0.6f);
+            sfx.Play(sfx.place, s.pos, 0.7f, Random.Range(0.9f, 1.1f), 0.03f);
+            flowTimer = 0;
+            return true;
+        }
+
+        bool IsSandbagLike(int cx, int cy, StructType t)
+        {
+            if (!MapGrid.In(cx, cy)) return false;
+            var s = grid.structAt[cy * MapGrid.N + cx];
+            return s != null && s.type == t;
+        }
+
+        public void DamageStructure(Structure s, float d)
+        {
+            if (s == null || s.dead) return;
+            s.hp -= d;
+            if (s == hq && hqAlarm <= 0)
+            {
+                hqAlarm = 6f;
+                hud.Toast("Command post under attack");
+                sfx.Ui(sfx.deny, 0.6f, 0.7f);
+            }
+            if (s.hp > 0) return;
+            s.dead = true;
+            foreach (int c in s.cells)
+            {
+                grid.solid[c] = MapGrid.Open;
+                grid.slow[c] = 0;
+                grid.structAt[c] = null;
+            }
+            structures.Remove(s);
+            flowTimer = 0;
+            if (s == hq)
+            {
+                fx.Explosion(s.pos + Vector3.up * 2f, 9f);
+                fx.Dust(s.pos, 5f, 20, 5f, 3f);
+                End(false);
+                return;
+            }
+            fx.Dust(s.pos + Vector3.up * 0.4f, 1f, 5, 1.4f, 0.9f);
+            if (s.go != null) Destroy(s.go);
+        }
+
+        public Unit UnitNear(float x, float z, float reach)
+        {
+            int cx = MapGrid.CX(x), cy = MapGrid.CY(z);
+            for (int dy = -2; dy <= 2; dy++)
+            {
+                int yy = cy + dy;
+                if (yy < 0 || yy >= MapGrid.N) continue;
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    int xx = cx + dx;
+                    if (xx < 0 || xx >= MapGrid.N) continue;
+                    for (Unit u = unitCell[yy * MapGrid.N + xx]; u != null; u = u.nextInCell)
+                    {
+                        if (u.dead) continue;
+                        Vector3 p = u.transform.position;
+                        float ddx = p.x - x, ddz = p.z - z, r = reach + u.radius - 0.45f;
+                        if (ddx * ddx + ddz * ddz < r * r) return u;
+                    }
+                }
+            }
+            return null;
+        }
+
+        public void OnZombieKilled(float x, float z)
+        {
+            supply += 1;
+        }
+
+        public void OnUnitDied(Unit u)
+        {
+            lost++;
+        }
+
+        public bool CallAirstrike(Vector3 at, bool alongZ)
+        {
+            if (state != GameState.Playing) return false;
+            if (airstrikeReady > 0)
+            {
+                sfx.Ui(sfx.deny, 0.5f);
+                hud.Toast("Airstrike rearming");
+                return false;
+            }
+            if (!Spend(CostAirstrike)) return false;
+            airstrikeReady = AirstrikeCooldown;
+            StartCoroutine(AirstrikeRoutine(at, alongZ));
+            return true;
+        }
+
+        IEnumerator AirstrikeRoutine(Vector3 at, bool alongZ)
+        {
+            hud.Toast("Airstrike inbound");
+            sfx.Ui(sfx.jet, 0.8f);
+            yield return Wait(1.9f);
+            Vector3 axis = alongZ ? Vector3.forward : Vector3.right;
+            for (int k = 0; k < 8; k++)
+            {
+                Vector3 p = at + axis * (k - 3.5f) * 6.2f + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
+                fx.Explosion(p + Vector3.up, 7f);
+                horde.DamageRadius(p.x, p.z, 9.5f, 420f, 4f);
+                HurtUnits(p, 7f, 70f);
+                fireZones.Add(new FireZone { pos = p, radius = 6f, life = Random.Range(6f, 9f) });
+                yield return Wait(0.08f);
+            }
+        }
+
+        // Waits in game time, so pausing holds timed effects too.
+        IEnumerator Wait(float seconds)
+        {
+            float t = 0;
+            while (t < seconds)
+            {
+                if (state != GameState.Paused) t += Time.deltaTime;
+                yield return null;
+            }
+        }
+
+        void HurtUnits(Vector3 p, float radius, float dmg)
+        {
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u.dead) continue;
+                if ((u.transform.position - p).sqrMagnitude < radius * radius) u.Damage(dmg);
+            }
+        }
+
+        public Building BuildingAt(Vector3 p)
+        {
+            int id = grid.buildingAt[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)];
+            if (id < 0) return null;
+            var b = city.buildings[id];
+            return b.destroyed ? null : b;
+        }
+
+        public bool Demolish(Building b)
+        {
+            if (state != GameState.Playing || b == null || b.destroyed) return false;
+            if (!Spend(CostDemolish)) return false;
+            b.destroyed = true;
+            StartCoroutine(DemolishRoutine(b));
+            return true;
+        }
+
+        IEnumerator DemolishRoutine(Building b)
+        {
+            hud.Toast("Charges set");
+            for (int i = 0; i < 5; i++)
+            {
+                sfx.Play(sfx.beep, b.center, 0.8f, 1f + i * 0.06f);
+                fx.Glow(b.center + new Vector3(b.width * 0.5f, 0, -b.depth * 0.5f), Palette.Danger, 30f, 14f, 0.15f);
+                yield return Wait(0.42f - i * 0.05f);
+            }
+            sfx.Play(sfx.collapse, b.center, 1f);
+            Vector3 c = b.center;
+            for (int i = 0; i < 6; i++)
+                fx.Explosion(c + new Vector3(Random.Range(-0.5f, 0.5f) * b.width, 1f, Random.Range(-0.5f, 0.5f) * b.depth), 4f);
+            float t = 0, dur = 2.3f;
+            bool struck = false;
+            Transform tr = b.go.transform;
+            float tiltX = Random.Range(-5f, 5f), tiltZ = Random.Range(-5f, 5f);
+            while (t < dur)
+            {
+                if (state != GameState.Paused)
+                {
+                    t += Time.deltaTime;
+                    float k = Mathf.Clamp01(t / dur);
+                    float fall = k * k;
+                    tr.localScale = new Vector3(1 + fall * 0.04f, Mathf.Lerp(1f, 0.04f, fall), 1 + fall * 0.04f);
+                    tr.rotation = Quaternion.Euler(tiltX * fall, 0, tiltZ * fall);
+                    tr.position = c + new Vector3(Random.Range(-0.15f, 0.15f), 0, Random.Range(-0.15f, 0.15f));
+                    float top = b.height * (1f - fall);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        bool side = Random.value < 0.5f;
+                        Vector3 edge = new Vector3(
+                            (side ? (Random.value < 0.5f ? -0.5f : 0.5f) : Random.Range(-0.5f, 0.5f)) * (b.width + 2f), Random.Range(0f, top * 0.5f),
+                            (side ? Random.Range(-0.5f, 0.5f) : (Random.value < 0.5f ? -0.5f : 0.5f)) * (b.depth + 2f));
+                        fx.Dust(c + edge, 2.5f, 1, Mathf.Lerp(5f, 13f, k), Random.Range(2.5f, 4.5f));
+                    }
+                    rig.Shake(0.35f, c);
+                    if (!struck && t > 0.7f)
+                    {
+                        struck = true;
+                        horde.DamageRadius(c.x, c.z, b.Radius + 10f, 9999f);
+                        HurtUnits(c, b.Radius + 5f, 160f);
+                        foreach (var s in structures.ToArray())
+                            if (s != hq && (s.pos - c).magnitude < b.Radius + 6f) DamageStructure(s, 9999f);
+                    }
+                }
+                yield return null;
+            }
+            Destroy(b.go);
+            b.go = CityBuilder.BuildRubble(b, world, rnd);
+            for (int i = 0; i < 26; i++)
+                fx.Dust(c + new Vector3(Random.Range(-0.7f, 0.7f) * b.width, Random.Range(0f, 4f), Random.Range(-0.7f, 0.7f) * b.depth), 4f, 1, Random.Range(9f, 16f), Random.Range(3f, 6f));
+            fx.Scorch(c, b.Radius * 0.7f);
+            rig.Shake(1.4f, c);
+        }
+
+        // ---- frame -------------------------------------------------------------------------
+
+        void RebuildFlow()
+        {
+            flowCells.Clear();
+            flowCosts.Clear();
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (units[i].dead) continue;
+                Vector3 p = units[i].transform.position;
+                flowCells.Add(MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x));
+                flowCosts.Add(0);
+            }
+            for (int i = 0; i < structures.Count; i++)
+            {
+                var s = structures[i];
+                if (s.type == StructType.Wire) continue;
+                foreach (int c in s.cells)
+                {
+                    flowCells.Add(c);
+                    flowCosts.Add(s.type == StructType.HQ ? 0 : 30);
+                }
+            }
+            grid.ComputeFlow(flowCells, flowCosts);
+        }
+
+        void Update()
+        {
+            ComputeView();
+            if (state != GameState.Playing) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            elapsed += dt;
+            hqAlarm -= dt;
+            airstrikeReady = Mathf.Max(0, airstrikeReady - dt);
+
+            foreach (int c in touched) unitCell[c] = null;
+            touched.Clear();
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                Vector3 p = u.transform.position;
+                int c = MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x);
+                u.nextInCell = unitCell[c];
+                unitCell[c] = u;
+                touched.Add(c);
+            }
+
+            flowTimer -= dt;
+            if (flowTimer <= 0)
+            {
+                flowTimer = 0.35f;
+                RebuildFlow();
+            }
+
+            TickWaves(dt);
+            horde.Tick(dt);
+            for (int i = 0; i < units.Count; i++)
+                if (!units[i].dead) units[i].Tick(dt);
+            for (int i = units.Count - 1; i >= 0; i--)
+            {
+                if (!units[i].dead) continue;
+                ctrl.selected.Remove(units[i]);
+                units.RemoveAt(i);
+            }
+
+            for (int i = fireZones.Count - 1; i >= 0; i--)
+            {
+                var z = fireZones[i];
+                z.life -= dt;
+                if (z.life <= 0) { fireZones.RemoveAt(i); continue; }
+                float heat = Mathf.Clamp01(z.life / 3f);
+                if (Random.value < dt * 26f * heat)
+                {
+                    Vector2 o = Random.insideUnitCircle * z.radius;
+                    fx.Flame(z.pos + new Vector3(o.x, 0.4f, o.y), 1.8f);
+                }
+                if (Random.value < dt * 3f) fx.Smoke(z.pos + Vector3.up * 2f, 4f, 3f);
+                if (Random.value < dt * 5f) fx.Glow(z.pos, Palette.Fire, 30f * heat, 20f, 0.3f);
+            }
+        }
+
+        void TickWaves(float dt)
+        {
+            if (!waveActive)
+            {
+                waveTimer -= dt;
+                if (waveTimer <= 0) BeginWave();
+                return;
+            }
+            sinceSpawn += dt;
+            if (toSpawn > 0)
+            {
+                spawnCarry += spawnRate * dt;
+                while (spawnCarry >= 1f && toSpawn > 0 && horde.count < HordeCap)
+                {
+                    spawnCarry -= 1f;
+                    SpawnZombie();
+                }
+                if (spawnCarry > 40f) spawnCarry = 40f;
+            }
+            else if (horde.count <= 4 || sinceSpawn > 75f)
+            {
+                waveActive = false;
+                if (wave >= TotalWaves && horde.count <= 4)
+                {
+                    End(true);
+                    return;
+                }
+                if (wave >= TotalWaves) { waveActive = true; return; }
+                int bonus = 80 + wave * 25;
+                supply += bonus;
+                waveTimer = 26f;
+                sfx.Ui(sfx.buy, 0.7f, 0.8f);
+                hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. Next wave in 26 seconds.", Palette.Good, 3.2f);
+            }
+        }
+
+        public void CallNextWave()
+        {
+            if (state == GameState.Playing && !waveActive && waveTimer > 1.5f)
+            {
+                supply += Mathf.RoundToInt(waveTimer);
+                waveTimer = 0.01f;
+            }
+        }
+
+        void BeginWave()
+        {
+            wave++;
+            waveActive = true;
+            toSpawn = WaveSize[Mathf.Min(wave, WaveSize.Length) - 1];
+            spawnRate = toSpawn / (22f + wave * 5f);
+            spawnCarry = 12f;
+            sinceSpawn = 0;
+            sfx.Ui(sfx.horn, 0.8f);
+            string from = wave == 1 ? "From the north." : wave < 4 ? "North and east." : "All approaches.";
+            hud.Banner("WAVE " + wave + " OF " + TotalWaves, toSpawn + " hostiles. " + from, Palette.Danger, 3.4f);
+        }
+
+        void SpawnZombie()
+        {
+            List<int> gate = city.spawnNorth;
+            float r = Random.value;
+            if (wave >= 2 && r < 0.3f) gate = city.spawnEast;
+            else if (wave >= 4 && r < 0.55f) gate = city.spawnWest;
+            Vector3 p = MapGrid.Center(gate[Random.Range(0, gate.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
+            float speed = Random.Range(1.6f, 2.7f);
+            if (wave >= 3 && Random.value < 0.06f + wave * 0.012f) speed = Random.Range(3.6f, 4.6f);
+            if (horde.Spawn(p.x, p.z, 26f + wave * 2.5f, speed))
+            {
+                toSpawn--;
+                sinceSpawn = 0;
+            }
+        }
+    }
+}

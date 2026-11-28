@@ -1,0 +1,273 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+
+namespace Horde
+{
+    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish }
+
+    // Mouse and keyboard: box selection, move orders, placing defences and aiming support.
+    public class RtsController : MonoBehaviour
+    {
+        public readonly List<Unit> selected = new List<Unit>();
+        public OrderMode mode;
+
+        Game game;
+        Vector2 dragStart;
+        bool dragging, strikeAlongZ;
+        int lastPlacedCell = -1;
+        float lastClickTime;
+        Transform ghost;
+        MeshRenderer ghostRenderer;
+        Material ghostOk, ghostBad;
+
+        public void Init(Game g)
+        {
+            game = g;
+            var go = new GameObject("Ghost");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = g.meshCube;
+            ghostRenderer = go.AddComponent<MeshRenderer>();
+            ghostRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            ghostOk = Mats.Alpha(null, Palette.A(Palette.Accent, 0.22f));
+            ghostBad = Mats.Alpha(null, Palette.A(Palette.Danger, 0.25f));
+            ghost = go.transform;
+            go.SetActive(false);
+        }
+
+        public void Cancel()
+        {
+            mode = OrderMode.None;
+            dragging = false;
+            if (ghost != null) ghost.gameObject.SetActive(false);
+            game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
+        }
+
+        // 0 squad, 1 flamer, 2 humvee, 3 sandbags, 4 wire, 5 airstrike, 6 demolition
+        public void Command(int i)
+        {
+            if (game.state != GameState.Playing) return;
+            game.sfx.Ui(game.sfx.click, 0.5f);
+            switch (i)
+            {
+                case 0: game.Buy(UnitType.Rifle); break;
+                case 1: game.Buy(UnitType.Flamer); break;
+                case 2: game.Buy(UnitType.Humvee); break;
+                case 3: mode = mode == OrderMode.Sandbag ? OrderMode.None : OrderMode.Sandbag; break;
+                case 4: mode = mode == OrderMode.Wire ? OrderMode.None : OrderMode.Wire; break;
+                case 5: mode = mode == OrderMode.Airstrike ? OrderMode.None : OrderMode.Airstrike; break;
+                case 6: mode = mode == OrderMode.Demolish ? OrderMode.None : OrderMode.Demolish; break;
+            }
+            if (mode == OrderMode.None) ghost.gameObject.SetActive(false);
+            lastPlacedCell = -1;
+        }
+
+        void Select(Unit u, bool add)
+        {
+            if (!add) ClearSelection();
+            if (u == null || selected.Contains(u)) return;
+            selected.Add(u);
+            u.SetSelected(true);
+        }
+
+        void ClearSelection()
+        {
+            foreach (var u in selected) if (u != null) u.SetSelected(false);
+            selected.Clear();
+        }
+
+        void Update()
+        {
+            if (game == null) return;
+            var k = Keyboard.current;
+            var m = Mouse.current;
+            if (k == null || m == null) return;
+
+            if (game.state == GameState.Title)
+            {
+                if (k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) game.StartRun();
+                return;
+            }
+            if (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame)
+            {
+                if (mode != OrderMode.None && game.state == GameState.Playing) Cancel();
+                else game.TogglePause();
+            }
+            if (game.state != GameState.Playing) return;
+
+            if (k.digit1Key.wasPressedThisFrame) Command(0);
+            if (k.digit2Key.wasPressedThisFrame) Command(1);
+            if (k.digit3Key.wasPressedThisFrame) Command(2);
+            if (k.digit4Key.wasPressedThisFrame) Command(3);
+            if (k.digit5Key.wasPressedThisFrame) Command(4);
+            if (k.qKey.wasPressedThisFrame) Command(5);
+            if (k.eKey.wasPressedThisFrame) Command(6);
+            if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
+            if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 6f), 80f);
+            if (k.fKey.wasPressedThisFrame)
+            {
+                ClearSelection();
+                foreach (var u in game.units) Select(u, true);
+            }
+            if (k.rKey.wasPressedThisFrame) strikeAlongZ = !strikeAlongZ;
+
+            Vector2 mp = m.position.ReadValue();
+            bool overUi = game.hud.PointerOverUi();
+            bool hasGround = game.GroundPoint(mp, out Vector3 gp);
+
+            if (mode != OrderMode.None)
+            {
+                UpdateOrderMode(m, overUi, hasGround, gp);
+                return;
+            }
+
+            if (m.leftButton.wasPressedThisFrame && !overUi)
+            {
+                dragging = true;
+                dragStart = mp;
+            }
+            if (dragging)
+            {
+                bool box = (mp - dragStart).magnitude > 8f;
+                game.hud.SetSelectionBox(box, dragStart, mp);
+                if (m.leftButton.wasReleasedThisFrame)
+                {
+                    dragging = false;
+                    game.hud.SetSelectionBox(false, dragStart, mp);
+                    bool add = k.shiftKey.isPressed;
+                    if (box)
+                    {
+                        if (!add) ClearSelection();
+                        Rect r = Rect.MinMaxRect(Mathf.Min(dragStart.x, mp.x), Mathf.Min(dragStart.y, mp.y), Mathf.Max(dragStart.x, mp.x), Mathf.Max(dragStart.y, mp.y));
+                        foreach (var u in game.units)
+                        {
+                            Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
+                            if (sp.z > 0 && r.Contains(sp)) Select(u, true);
+                        }
+                    }
+                    else
+                    {
+                        Unit best = null;
+                        float bestD = 34f;
+                        foreach (var u in game.units)
+                        {
+                            Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
+                            float d = ((Vector2)sp - mp).magnitude - (u.type == UnitType.Humvee ? 20f : 0f);
+                            if (sp.z > 0 && d < bestD) { bestD = d; best = u; }
+                        }
+                        bool dbl = Time.unscaledTime - lastClickTime < 0.3f;
+                        lastClickTime = Time.unscaledTime;
+                        if (best != null && dbl)
+                        {
+                            ClearSelection();
+                            foreach (var u in game.units)
+                            {
+                                Vector3 vp = game.cam.WorldToViewportPoint(u.transform.position);
+                                if (u.type == best.type && vp.x > 0 && vp.x < 1 && vp.y > 0 && vp.y < 1) Select(u, true);
+                            }
+                        }
+                        else Select(best, add);
+                    }
+                    if (selected.Count > 0) game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+                }
+            }
+
+            if (m.rightButton.wasPressedThisFrame && !overUi && hasGround && selected.Count > 0)
+                MoveSelected(gp);
+        }
+
+        void MoveSelected(Vector3 dest)
+        {
+            Vector3 centre = Vector3.zero;
+            bool heavy = false;
+            foreach (var u in selected)
+            {
+                centre += u.transform.position;
+                heavy |= u.type == UnitType.Humvee;
+            }
+            centre /= selected.Count;
+            Vector3 fwd = dest - centre;
+            fwd.y = 0;
+            fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
+            Vector3 right = new Vector3(fwd.z, 0, -fwd.x);
+            int cols = Mathf.CeilToInt(Mathf.Sqrt(selected.Count));
+            float gap = heavy ? 4.2f : 1.7f;
+            for (int i = 0; i < selected.Count; i++)
+            {
+                int col = i % cols, row = i / cols;
+                Vector3 slot = dest + right * ((col - (cols - 1) * 0.5f) * gap) - fwd * (row * gap);
+                selected[i].MoveTo(slot);
+            }
+            game.fx.Ping(dest);
+            game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
+        }
+
+        void UpdateOrderMode(Mouse m, bool overUi, bool hasGround, Vector3 gp)
+        {
+            if (m.rightButton.wasPressedThisFrame)
+            {
+                Cancel();
+                return;
+            }
+            if (!hasGround || overUi)
+            {
+                ghost.gameObject.SetActive(false);
+                return;
+            }
+            ghost.gameObject.SetActive(true);
+            ghost.rotation = Quaternion.identity;
+            bool click = m.leftButton.wasPressedThisFrame;
+            switch (mode)
+            {
+                case OrderMode.Sandbag:
+                case OrderMode.Wire:
+                {
+                    int cx = MapGrid.CX(gp.x), cy = MapGrid.CY(gp.z);
+                    var t = mode == OrderMode.Sandbag ? StructType.Sandbag : StructType.Wire;
+                    int cost = mode == OrderMode.Sandbag ? Game.CostSandbag : Game.CostWire;
+                    bool ok = game.CanPlace(t, cx, cy) && game.supply >= cost;
+                    ghost.position = MapGrid.Center(cx, cy) + Vector3.up * 0.5f;
+                    ghost.localScale = new Vector3(2f, 1f, 2f);
+                    ghostRenderer.sharedMaterial = ok ? ghostOk : ghostBad;
+                    int cell = cy * MapGrid.N + cx;
+                    if (!m.leftButton.isPressed) lastPlacedCell = -1;
+                    else if (cell != lastPlacedCell)
+                    {
+                        lastPlacedCell = cell;
+                        if (!game.TryPlace(t, cx, cy) && click) game.sfx.Ui(game.sfx.deny, 0.4f);
+                    }
+                    break;
+                }
+                case OrderMode.Airstrike:
+                {
+                    bool ok = game.airstrikeReady <= 0 && game.supply >= Game.CostAirstrike;
+                    ghost.position = new Vector3(gp.x, 0.3f, gp.z);
+                    ghost.localScale = strikeAlongZ ? new Vector3(14f, 0.4f, 50f) : new Vector3(50f, 0.4f, 14f);
+                    ghostRenderer.sharedMaterial = ok ? ghostBad : ghostOk;
+                    if (click && game.CallAirstrike(gp, strikeAlongZ)) Cancel();
+                    break;
+                }
+                case OrderMode.Demolish:
+                {
+                    var b = game.BuildingAt(gp);
+                    if (b == null)
+                    {
+                        ghost.position = new Vector3(gp.x, 0.3f, gp.z);
+                        ghost.localScale = new Vector3(3f, 0.4f, 3f);
+                        ghostRenderer.sharedMaterial = ghostOk;
+                        if (click) game.sfx.Ui(game.sfx.deny, 0.4f);
+                    }
+                    else
+                    {
+                        ghost.position = b.center + Vector3.up * (b.height * 0.5f + 0.2f);
+                        ghost.localScale = new Vector3(b.width + 0.8f, b.height + 0.6f, b.depth + 0.8f);
+                        ghostRenderer.sharedMaterial = ghostBad;
+                        if (click && game.Demolish(b)) Cancel();
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}
