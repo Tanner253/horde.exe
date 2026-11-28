@@ -1,0 +1,178 @@
+{
+ "joints": 24,
+ "texWidth": 72,
+ "texHeight": 771,
+ "fps": 30.0,
+ "clips": [
+  {
+   "name": "idle",
+   "kind": "idle",
+   "start": 0,
+   "frames": 120,
+   "loop": true,
+   "pace": 0.0,
+   "end": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "aim",
+   "kind": "aim",
+   "start": 121,
+   "frames": 120,
+   "loop": true,
+   "pace": 0.0,
+   "end": [
+    0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "run",
+   "kind": "run",
+   "start": 242,
+   "frames": 15,
+   "loop": true,
+   "pace": 6.668550685602035,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "run_aim",
+   "kind": "run",
+   "start": 258,
+   "frames": 20,
+   "loop": true,
+   "pace": 2.1731505943062146,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "walk_aim",
+   "kind": "walk",
+   "start": 279,
+   "frames": 98,
+   "loop": true,
+   "pace": 0.2849950544936888,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "kneel_full",
+   "kind": "aim",
+   "start": 378,
+   "frames": 120,
+   "loop": false,
+   "pace": 0.0,
+   "end": [
+    -0.0,
+    0.0,
+    -0.0
+   ]
+  },
+  {
+   "name": "reload",
+   "kind": "reload",
+   "start": 499,
+   "frames": 99,
+   "loop": false,
+   "pace": 0.0,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "death",
+   "kind": "death",
+   "start": 599,
+   "frames": 105,
+   "loop": false,
+   "pace": 0.0,
+   "end": [
+    0.335,
+    -0.795,
+    -1.105
+   ]
+  },
+  {
+   "name": "death2",
+   "kind": "death",
+   "start": 705,
+   "frames": 65,
+   "loop": false,
+   "pace": 0.0,
+   "end": [
+    0.057,
+    -0.705,
+    0.979
+   ]
+  }
+ ],
+ "bodies": [
+  {
+   "name": "soldier",
+   "lods": [
+    {
+     "verts": 7746,
+     "tris": 9510,
+     "min": [
+      -0.5199999809265137,
+      0.0,
+      -0.2029999941587448
+     ],
+     "max": [
+      0.5199999809265137,
+      1.8200000524520874,
+      0.2029999941587448
+     ]
+    },
+    {
+     "verts": 3785,
+     "tris": 3804,
+     "min": [
+      -0.5199999809265137,
+      0.0,
+      -0.2029999941587448
+     ],
+     "max": [
+      0.5199999809265137,
+      1.8200000524520874,
+      0.20000000298023224
+     ]
+    },
+    {
+     "verts": 1516,
+     "tris": 1140,
+     "min": [
+      -0.5189999938011169,
+      0.0,
+      -0.1979999989271164
+     ],
+     "max": [
+      0.5180000066757202,
+      1.8200000524520874,
+      0.19900000095367432
+     ]
+    }
+   ],
+   "kind": "soldier",
+   "height": 1.8200000524520874,
+   "texture": "soldier.png",
+   "maxTranslation": 2.305
+  }
+ ]
+}

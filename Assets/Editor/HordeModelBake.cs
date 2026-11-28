@@ -73,7 +73,6 @@ namespace Horde.EditorTools
             BuildProp("Sandbags", 2.05f, 'x');
             BuildProp("Rifle", 0.92f, 'z');
 
-            BuildSoldier();
             BuildTruck();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -181,95 +180,6 @@ namespace Horde.EditorTools
         static List<AnimationClip> Clips(string path)
         {
             return AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview__")).ToList();
-        }
-
-        // Samples a clip on its own FBX and returns one static mesh per frame.
-        static Transform FindBone(Transform root, params string[] names)
-        {
-            foreach (string n in names)
-                foreach (var t in root.GetComponentsInChildren<Transform>())
-                    if (t.name.ToLowerInvariant().Contains(n)) return t;
-            return null;
-        }
-
-        static void BuildSoldier()
-        {
-            var src = AssetDatabase.LoadAssetAtPath<GameObject>(Models + "/Soldier.fbx");
-            if (src == null) { log.AppendLine("MISSING Soldier.fbx"); return; }
-            var tex = TexFor("Soldier", src);
-            var mats = new[] { MakeMat("Soldier", tex, new Color(1.5f, 1.5f, 1.45f)), MakeMat("SoldierFlamer", tex, new Color(1.0f, 0.95f, 0.9f)) };
-            var actions = Clips(Models + "/Soldier@Actions.fbx");
-            var run = Clips(Models + "/Soldier@Run.fbx");
-            var fire = Clips(Models + "/Soldier@Fire.fbx");
-            log.AppendLine("soldier clips: actions=[" + string.Join(", ", actions.Select(c => c.name)) + "] run=" + run.Count + " fire=[" + string.Join(", ", fire.Select(c => c.name)) + "]");
-            for (int k = 0; k < 2; k++)
-            {
-                var root = new GameObject(k == 0 ? "Soldier" : "Flamer");
-                var model = (GameObject)Object.Instantiate(src, root.transform);
-                model.name = "Model";
-                var smr = model.GetComponentInChildren<SkinnedMeshRenderer>();
-                smr.sharedMaterial = mats[k];
-                smr.updateWhenOffscreen = true;
-                var b = smr.bounds;
-                float s = 1.82f / Mathf.Max(0.001f, b.size.y);
-                model.transform.localScale = model.transform.localScale * s;
-                model.transform.localPosition = new Vector3(0, -b.min.y * s, 0);
-                if (k == 0) log.AppendLine("soldier raw bounds=" + b.size + " scale=" + s.ToString("0.000") + " bones=" + string.Join(",", smr.bones.Take(14).Select(x => x.name)));
-                var anim = model.GetComponent<Animation>();
-                if (anim == null) anim = model.AddComponent<Animation>();
-                var old = new List<AnimationClip>();
-                foreach (AnimationState st in anim) old.Add(st.clip);
-                foreach (var c in old) anim.RemoveClip(c);
-                if (actions.Count > 0) anim.AddClip(actions[0], "idle");
-                if (actions.Count > 1) anim.AddClip(actions[1], "run");
-                else if (run.Count > 0) anim.AddClip(run[0], "run");
-                if (actions.Count > 2) anim.AddClip(actions[2], "death");
-                if (fire.Count > 0) anim.AddClip(fire[0], "fire");
-                anim.clip = anim.GetClip("idle");
-                anim.playAutomatically = true;
-                anim.cullingType = AnimationCullingType.AlwaysAnimate;
-                var rig = model.AddComponent<SoldierRig>();
-                rig.anim = anim;
-                rig.hips = FindBone(model.transform, "hips", "pelvis", "root");
-                rig.chest = FindBone(model.transform, "spine2", "chest", "spine1", "spine");
-                // Weapon: a simple dark prop held in front of the chest.
-                var mb = new MeshBuilder();
-                if (k == 0)
-                {
-                    mb.Box(new Vector3(0, 0, 0.30f), new Vector3(0.055f, 0.09f, 0.62f));
-                    mb.Box(new Vector3(0, -0.10f, 0.12f), new Vector3(0.045f, 0.16f, 0.07f));
-                    mb.Box(new Vector3(0, -0.03f, -0.12f), new Vector3(0.05f, 0.11f, 0.26f));
-                    mb.Box(new Vector3(0, 0.0f, 0.70f), new Vector3(0.028f, 0.028f, 0.26f));
-                }
-                else
-                {
-                    mb.Box(new Vector3(0, 0, 0.35f), new Vector3(0.07f, 0.09f, 0.75f));
-                    mb.Box(new Vector3(0, 0.0f, 0.85f), new Vector3(0.045f, 0.045f, 0.35f));
-                    mb.Box(new Vector3(-0.12f, 0.05f, -0.48f), new Vector3(0.36f, 0.5f, 0.2f));
-                }
-                var wmesh = mb.Build(k == 0 ? "RifleProp" : "FlamerProp");
-                string wpath = Baked + "/" + wmesh.name + ".asset";
-                AssetDatabase.DeleteAsset(wpath);
-                AssetDatabase.CreateAsset(wmesh, wpath);
-                var w = new GameObject("Weapon");
-                w.transform.SetParent(root.transform, false);
-                var gun = MakeMat("Gun", null, new Color(0.09f, 0.095f, 0.09f));
-                var riflePrefab = k == 0 ? AssetDatabase.LoadAssetAtPath<GameObject>(Prefabs + "/Rifle.prefab") : null;
-                if (riflePrefab != null)
-                {
-                    var rifle = (GameObject)PrefabUtility.InstantiatePrefab(riflePrefab, w.transform);
-                    rifle.transform.localPosition = new Vector3(0, -0.14f, 0.22f);
-                }
-                else
-                {
-                    w.AddComponent<MeshFilter>().sharedMesh = wmesh;
-                    w.AddComponent<MeshRenderer>().sharedMaterial = gun;
-                }
-                rig.weapon = w.transform;
-                PrefabUtility.SaveAsPrefabAsset(root, Prefabs + "/" + root.name + ".prefab");
-                Object.DestroyImmediate(root);
-            }
-            log.AppendLine("soldier prefabs written, tex=" + AssetDatabase.GetAssetPath(tex));
         }
 
         static void BuildTruck()

@@ -1,0 +1,1798 @@
+{
+ "models": [
+  {
+   "name": "street_lamp_01",
+   "lods": [
+    {
+     "mesh": "street_lamp_01_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "street_lamp_01_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "street_lamp_01",
+     "albedo": "street_lamp_01_1_d.jpg",
+     "normal": "street_lamp_01_0_n.jpg",
+     "mask": "street_lamp_01_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "street_lamp_01_glass",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.704,
+    3.871,
+    0.386
+   ]
+  },
+  {
+   "name": "metal_trash_can",
+   "lods": [
+    {
+     "mesh": "metal_trash_can_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "metal_trash_can_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "metal_trash_can",
+     "albedo": "metal_trash_can_1_d.jpg",
+     "normal": "metal_trash_can_0_n.jpg",
+     "mask": "metal_trash_can_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "metal_trash_can_rust",
+     "albedo": "metal_trash_can_4_d.jpg",
+     "normal": "metal_trash_can_3_n.jpg",
+     "mask": "metal_trash_can_5_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.777,
+    0.906,
+    0.554
+   ]
+  },
+  {
+   "name": "trashbag",
+   "lods": [
+    {
+     "mesh": "trashbag_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "trashbag_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "trashbag",
+     "albedo": "trashbag_1_d.jpg",
+     "normal": "trashbag_0_n.jpg",
+     "mask": "trashbag_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.528,
+    0.575,
+    0.463
+   ]
+  },
+  {
+   "name": "utility_box_01",
+   "lods": [
+    {
+     "mesh": "utility_box_01_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "utility_box_01_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "utility_box_01",
+     "albedo": "utility_box_01_1_d.jpg",
+     "normal": "utility_box_01_0_n.jpg",
+     "mask": "utility_box_01_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.52,
+    1.12,
+    0.432
+   ]
+  },
+  {
+   "name": "cardboard_box_01",
+   "lods": [
+    {
+     "mesh": "cardboard_box_01_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "cardboard_box_01_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "cardboard_box_01",
+     "albedo": "cardboard_box_01_1_d.jpg",
+     "normal": "cardboard_box_01_0_n.jpg",
+     "mask": "cardboard_box_01_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.387,
+    0.342,
+    0.516
+   ]
+  },
+  {
+   "name": "concrete_road_barrier",
+   "lods": [
+    {
+     "mesh": "concrete_road_barrier_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "concrete_road_barrier_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "concrete_road_barrier",
+     "albedo": "concrete_road_barrier_1_d.jpg",
+     "normal": "concrete_road_barrier_0_n.jpg",
+     "mask": "concrete_road_barrier_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.544,
+    0.83,
+    0.639
+   ]
+  },
+  {
+   "name": "barrel_01",
+   "lods": [
+    {
+     "mesh": "barrel_01_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "barrel_01_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Barrel_01",
+     "albedo": "barrel_01_1_d.jpg",
+     "normal": "barrel_01_0_n.jpg",
+     "mask": "barrel_01_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.563,
+    0.88,
+    0.563
+   ]
+  },
+  {
+   "name": "barrel_03",
+   "lods": [
+    {
+     "mesh": "barrel_03_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "barrel_03_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "barrel_03",
+     "albedo": "barrel_03_1_d.jpg",
+     "normal": "barrel_03_0_n.jpg",
+     "mask": "barrel_03_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.634,
+    0.93,
+    0.639
+   ]
+  },
+  {
+   "name": "old_tyre",
+   "lods": [
+    {
+     "mesh": "old_tyre_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "old_tyre_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "old_tyre",
+     "albedo": "old_tyre_1_d.jpg",
+     "normal": "old_tyre_0_n.jpg",
+     "mask": "old_tyre_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.6,
+    0.6,
+    0.165
+   ]
+  },
+  {
+   "name": "wooden_military_crate",
+   "lods": [
+    {
+     "mesh": "wooden_military_crate_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "wooden_military_crate_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "wooden_military_crate",
+     "albedo": "wooden_military_crate_1_d.jpg",
+     "normal": "wooden_military_crate_0_n.jpg",
+     "mask": "wooden_military_crate_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.242,
+    0.465,
+    0.52
+   ]
+  },
+  {
+   "name": "old_military_crate",
+   "lods": [
+    {
+     "mesh": "old_military_crate_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "old_military_crate_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "military_crate_m_01",
+     "albedo": "old_military_crate_1_d.jpg",
+     "normal": "old_military_crate_0_n.jpg",
+     "mask": "old_military_crate_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.815,
+    0.301,
+    0.976
+   ]
+  },
+  {
+   "name": "portable_generator",
+   "lods": [
+    {
+     "mesh": "portable_generator_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "portable_generator_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "portable_generator",
+     "albedo": "portable_generator_2_d.jpg",
+     "normal": "portable_generator_1_n.jpg",
+     "mask": "portable_generator_3_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "portable_generator_glass",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.817,
+    0.575,
+    0.564
+   ]
+  },
+  {
+   "name": "propane_tank",
+   "lods": [
+    {
+     "mesh": "propane_tank_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "propane_tank_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "propane_tank",
+     "albedo": "propane_tank_1_d.jpg",
+     "normal": "propane_tank_0_n.jpg",
+     "mask": "propane_tank_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": false
+    }
+   ],
+   "size": [
+    0.337,
+    0.554,
+    0.337
+   ]
+  },
+  {
+   "name": "covered_car",
+   "lods": [
+    {
+     "mesh": "covered_car_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "covered_car_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "covered_car",
+     "albedo": "covered_car_1_d.jpg",
+     "normal": "covered_car_0_n.jpg",
+     "mask": "covered_car_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.788,
+    1.411,
+    4.38
+   ]
+  },
+  {
+   "name": "zil_wreck",
+   "lods": [
+    {
+     "mesh": "zil_wreck_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "zil_wreck_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "zil_wreck_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "tripo_material_25a085d1-5e12-4873-b13a-d9dd42dd3e84",
+     "albedo": "zil_wreck_0_d.jpg",
+     "normal": "zil_wreck_2_n.jpg",
+     "mask": "zil_wreck_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": false
+    }
+   ],
+   "size": [
+    6.6,
+    2.678,
+    2.607
+   ]
+  },
+  {
+   "name": "junk_heap",
+   "lods": [
+    {
+     "mesh": "junk_heap_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "junk_heap_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "junk_heap_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "tripo_material_4227e5a3-3029-483e-8322-7b1cb93b00ab",
+     "albedo": "junk_heap_0_d.jpg",
+     "normal": "junk_heap_2_n.jpg",
+     "mask": "junk_heap_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": false
+    }
+   ],
+   "size": [
+    2.283,
+    1.598,
+    3.0
+   ]
+  },
+  {
+   "name": "dry_branches_medium_01",
+   "lods": [
+    {
+     "mesh": "dry_branches_medium_01_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "dry_branches_medium_01_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "dry_branches_medium_01",
+     "albedo": "dry_branches_medium_01_1_d.jpg",
+     "normal": "dry_branches_medium_01_0_n.jpg",
+     "mask": "dry_branches_medium_01_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.058,
+    0.34,
+    1.296
+   ]
+  },
+  {
+   "name": "boulder_01",
+   "lods": [
+    {
+     "mesh": "boulder_01_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "boulder_01_lod1.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "boulder_01",
+     "albedo": "boulder_01_1_d.jpg",
+     "normal": "boulder_01_0_n.jpg",
+     "mask": "boulder_01_2_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.271,
+    1.003,
+    1.822
+   ]
+  },
+  {
+   "name": "breaker_box",
+   "lods": [
+    {
+     "mesh": "breaker_box_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "breaker_box_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "breaker_box_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "tripo_material_0fb851b1-7e93-495d-bd55-14dd9e18566d",
+     "albedo": "breaker_box_0_d.jpg",
+     "normal": "breaker_box_2_n.jpg",
+     "mask": "breaker_box_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": false
+    }
+   ],
+   "size": [
+    0.83,
+    1.7,
+    0.606
+   ]
+  },
+  {
+   "name": "valve_stand",
+   "lods": [
+    {
+     "mesh": "valve_stand_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "valve_stand_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "valve_stand_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "tripo_material_231db3db-fe10-4396-ab89-3d83ad8d3ae6",
+     "albedo": "valve_stand_0_d.jpg",
+     "normal": "valve_stand_2_n.jpg",
+     "mask": "valve_stand_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": false
+    }
+   ],
+   "size": [
+    0.605,
+    1.5,
+    0.828
+   ]
+  },
+  {
+   "name": "weapons_case",
+   "lods": [
+    {
+     "mesh": "weapons_case_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "weapons_case_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "weapons_case_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Material.004",
+     "albedo": "weapons_case_0_d.jpg",
+     "normal": "weapons_case_2_n.jpg",
+     "mask": "weapons_case_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.25,
+    0.433,
+    0.526
+   ]
+  },
+  {
+   "name": "fence_grey",
+   "lods": [
+    {
+     "mesh": "fence_grey_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "fence_grey_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "fence_grey_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Gray_T",
+     "albedo": "fence_grey_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    2.0,
+    1.096,
+    0.045
+   ]
+  },
+  {
+   "name": "tent_military",
+   "lods": [
+    {
+     "mesh": "tent_military_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "tent_military_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "tent_military_lod2.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "material",
+     "albedo": "tent_military_0_d.jpg",
+     "normal": "tent_military_2_n.jpg",
+     "mask": "tent_military_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "Glass",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    6.281,
+    3.916,
+    8.457
+   ]
+  },
+  {
+   "name": "parachute",
+   "lods": [
+    {
+     "mesh": "parachute_lod0.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "parachute_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "parachute_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "lambert1",
+     "albedo": "parachute_0_d.jpg",
+     "normal": "parachute_2_n.jpg",
+     "mask": "parachute_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    8.093,
+    12.0,
+    8.093
+   ]
+  },
+  {
+   "name": "police_car",
+   "lods": [
+    {
+     "mesh": "police_car_lod1.smesh",
+     "materials": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    {
+     "mesh": "police_car_lod2.smesh",
+     "materials": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "body",
+     "albedo": "police_car_0_d.jpg",
+     "normal": "",
+     "mask": "police_car_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.53125,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "glass",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "interior",
+     "albedo": "police_car_2_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.30625,
+      0.30625,
+      0.30625
+     ],
+     "metallic": 0.66875,
+     "roughness": 0.9125,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "roof_light_bar",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "roof_lights",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.35260612693710275,
+      0.35260612693710275,
+      0.35260612693710275
+     ],
+     "metallic": 1.0,
+     "roughness": 0.13125,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "wheel",
+     "albedo": "police_car_7_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.8875,
+      0.8875,
+      0.8875
+     ],
+     "metallic": 0.975,
+     "roughness": 0.45625,
+     "cutout": false,
+     "twoSided": false
+    }
+   ],
+   "size": [
+    1.996,
+    1.598,
+    5.404
+   ]
+  },
+  {
+   "name": "uaz_469",
+   "lods": [
+    {
+     "mesh": "uaz_469_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "uaz_469_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "uaz_469_lod2.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "UAZ-469",
+     "albedo": "uaz_469_0_d.jpg",
+     "normal": "uaz_469_3_n.jpg",
+     "mask": "uaz_469_1_m.png",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 1.0,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "Glass",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.826,
+    2.154,
+    4.133
+   ]
+  },
+  {
+   "name": "md500",
+   "lods": [
+    {
+     "mesh": "md500_lod0.smesh",
+     "materials": [
+      0,
+      1,
+      2
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Helicopter_Material",
+     "albedo": "md500_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.5835227273,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "Cockpit_Material",
+     "albedo": "md500_1_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.2077651515,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "Glass_Material",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    7.36,
+    3.103,
+    8.306
+   ]
+  },
+  {
+   "name": "apache",
+   "lods": [
+    {
+     "mesh": "apache_lod0.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Gunship_material",
+     "albedo": "apache_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    19.216,
+    8.281,
+    28.0
+   ]
+  },
+  {
+   "name": "heli_wreck",
+   "lods": [
+    {
+     "mesh": "heli_wreck_lod0.smesh",
+     "materials": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "mesh": "heli_wreck_lod1.smesh",
+     "materials": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "mesh": "heli_wreck_lod2.smesh",
+     "materials": [
+      0,
+      1,
+      2
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "material_0",
+     "albedo": "heli_wreck_0_d.jpg",
+     "normal": "heli_wreck_1_n.jpg",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.25,
+     "roughness": 0.8,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "material_1",
+     "albedo": "heli_wreck_3_d.jpg",
+     "normal": "heli_wreck_4_n.jpg",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.25,
+     "roughness": 0.8,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "material_2",
+     "albedo": "heli_wreck_6_d.jpg",
+     "normal": "heli_wreck_7_n.jpg",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.25,
+     "roughness": 0.8,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    9.407,
+    2.865,
+    14.795
+   ]
+  },
+  {
+   "name": "ash_a",
+   "lods": [
+    {
+     "mesh": "ash_a_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "ash_a_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "bark",
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "leaves",
+     "albedo": "leaf_ash.png",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.4,
+      0.42,
+      0.32
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "cutout": true,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    11.725,
+    15.0,
+    12.61
+   ]
+  },
+  {
+   "name": "birch_a",
+   "lods": [
+    {
+     "mesh": "birch_a_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "birch_a_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "bark",
+     "albedo": "tree_birch_d.jpg",
+     "normal": "tree_birch_n.jpg",
+     "mask": "tree_birch_m.png",
+     "color": [
+      0.91,
+      0.9,
+      0.88
+     ],
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "leaves",
+     "albedo": "leaf_aspen.png",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.46,
+      0.4,
+      0.3
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "cutout": true,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    7.38,
+    16.0,
+    7.083
+   ]
+  },
+  {
+   "name": "birch_b",
+   "lods": [
+    {
+     "mesh": "birch_b_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "birch_b_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "bark",
+     "albedo": "tree_birch_d.jpg",
+     "normal": "tree_birch_n.jpg",
+     "mask": "tree_birch_m.png",
+     "color": [
+      0.91,
+      0.9,
+      0.88
+     ],
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "leaves",
+     "albedo": "leaf_aspen.png",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.46,
+      0.4,
+      0.3
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "cutout": true,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    6.164,
+    14.0,
+    5.782
+   ]
+  },
+  {
+   "name": "oak_a",
+   "lods": [
+    {
+     "mesh": "oak_a_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "oak_a_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "bark",
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "leaves",
+     "albedo": "leaf_oak.png",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.4,
+      0.41,
+      0.32
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "cutout": true,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    11.208,
+    13.0,
+    10.673
+   ]
+  },
+  {
+   "name": "bush_a",
+   "lods": [
+    {
+     "mesh": "bush_a_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "bush_a_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "bark",
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "leaves",
+     "albedo": "leaf_ash.png",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.4,
+      0.42,
+      0.32
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "cutout": true,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    2.503,
+    2.484,
+    2.992
+   ]
+  },
+  {
+   "name": "bush_b",
+   "lods": [
+    {
+     "mesh": "bush_b_lod0.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    },
+    {
+     "mesh": "bush_b_lod1.smesh",
+     "materials": [
+      0,
+      1
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "bark",
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "metallic": 0.0,
+     "roughness": 0.95,
+     "cutout": false,
+     "twoSided": false
+    },
+    {
+     "name": "leaves",
+     "albedo": "leaf_aspen.png",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.46,
+      0.4,
+      0.3
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8,
+     "cutout": true,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.989,
+    1.803,
+    2.154
+   ]
+  },
+  {
+   "name": "ar15",
+   "lods": [
+    {
+     "mesh": "ar15_lod1.smesh",
+     "materials": [
+      0
+     ]
+    },
+    {
+     "mesh": "ar15_lod2.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "all",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.05,
+      0.05,
+      0.052
+     ],
+     "metallic": 0.35,
+     "roughness": 0.5,
+     "cutout": false,
+     "twoSided": false
+    }
+   ],
+   "size": [
+    0.086,
+    0.294,
+    0.818
+   ]
+  }
+ ]
+}

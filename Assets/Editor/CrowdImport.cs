@@ -9,18 +9,25 @@ namespace Horde.EditorTools
     // animation clips) into meshes, matrix textures, materials and one CrowdLibrary asset.
     public static class CrowdImport
     {
-        const string Gen = "Assets/Crowd/Gen", Tex = "Assets/Crowd/Tex", LibPath = "Assets/Resources/Crowd/Library.asset";
+        static string Gen, Tex, LibPath, Folder;
 
         [Serializable] class JLod { public int verts, tris; public float[] min, max; }
         [Serializable] class JBody { public string name, kind, texture; public JLod[] lods; public float height; }
         [Serializable] class JClip { public string name, kind; public int start, frames; public bool loop; public float pace; public float[] end; }
         [Serializable] class JTable { public int joints, texWidth, texHeight; public float fps; public JClip[] clips; public JBody[] bodies; }
 
-        static string Source => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "ArtSource", "crowd");
+        static string Source => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "ArtSource", Folder);
 
         [MenuItem("Horde/Import Crowd")]
         public static void Run()
         {
+            Import("crowd", "Assets/Crowd/Gen", "Assets/Crowd/Tex", "Assets/Resources/Crowd/Library.asset");
+            Import("soldiers", "Assets/Crowd/GenSoldiers", "Assets/Crowd/TexSoldiers", "Assets/Resources/Crowd/Soldiers.asset");
+        }
+
+        static void Import(string folder, string gen, string texDir, string libPath)
+        {
+            Folder = folder; Gen = gen; Tex = texDir; LibPath = libPath;
             string src = Source;
             string json = Path.Combine(src, "crowd.json");
             if (!File.Exists(json)) { Debug.LogError("Crowd import: no " + json); return; }
@@ -74,6 +81,13 @@ namespace Horde.EditorTools
                 var b = table.bodies[bi];
                 var body = new CrowdBody { name = b.name, kind = string.IsNullOrEmpty(b.kind) ? "zombie" : b.kind, height = b.height };
                 body.albedo = string.IsNullOrEmpty(b.texture) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(Tex + "/" + b.name + Path.GetExtension(b.texture));
+                string hands = Path.Combine(src, b.name + ".hands");
+                if (File.Exists(hands))
+                {
+                    byte[] hb = File.ReadAllBytes(hands);
+                    body.hands = new Vector3[hb.Length / 12];
+                    for (int i = 0; i < body.hands.Length; i++) body.hands[i] = new Vector3(BitConverter.ToSingle(hb, i * 12), BitConverter.ToSingle(hb, i * 12 + 4), BitConverter.ToSingle(hb, i * 12 + 8));
+                }
                 body.anim = ReadAnim(Path.Combine(src, b.name + ".anim"));
                 body.anim.name = b.name + "_anim";
                 AssetDatabase.CreateAsset(body.anim, Gen + "/" + b.name + "_anim.asset");

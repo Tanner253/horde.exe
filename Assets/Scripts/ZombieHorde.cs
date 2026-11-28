@@ -42,6 +42,7 @@ namespace Horde
         int[] zombieBodies, runSet, sprintSet, shambleSet, lameSet, attackSet, shotDeaths;
         int bruteBody, bruteWalk, clipHit, deathBlown, deathBurn, deathForward;
         float fps = 30f;
+        float[] stride;
 
         // Instances are gathered per body and detail level, 1023 at a time (the instancing limit per draw).
         class Chunk
@@ -95,6 +96,8 @@ namespace Horde
             }
             clips = lib.clips;
             fps = lib.fps;
+            stride = new float[lib.bodies.Length];
+            for (int b = 0; b < stride.Length; b++) stride[b] = lib.bodies[b].height / 1.78f;
             zombieBodies = lib.BodiesOfKind("zombie");
             bruteBody = lib.FindBody("big");
             if (bruteBody < 0) bruteBody = zombieBodies[0];
@@ -173,7 +176,7 @@ namespace Horde
                 {
                     walkClip[i] = (short)lameSet[Random.Range(0, lameSet.Length)];
                     float effort = Mathf.Lerp(0.68f, 1.0f, Mathf.InverseLerp(2f, 5f, speed)) * Random.Range(0.95f, 1.05f);
-                    spd[i] = clips[runClip[i]].pace * size[i] * effort;
+                    spd[i] = clips[runClip[i]].pace * size[i] * stride[body[i]] * effort;
                 }
                 else
                 {
@@ -439,7 +442,7 @@ namespace Horde
                 if (anim)
                 {
                     gait = running ? runClip[i] : walkClip[i];
-                    natural = Mathf.Max(0.05f, clips[gait].pace * size[i]);
+                    natural = Mathf.Max(0.05f, clips[gait].pace * size[i] * stride[body[i]]);
                     maxRate = running ? 1.3f : 1.9f;
                 }
                 float len = Mathf.Sqrt(mx * mx + mz * mz);

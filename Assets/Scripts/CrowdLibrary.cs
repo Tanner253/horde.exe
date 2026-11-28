@@ -26,6 +26,7 @@ namespace Horde
         public Material[] mats;
         public Texture2D anim, albedo;
         public float height;
+        public Vector3[] hands;   // per animation row: right hand, left hand, then the right elbow (model space)
     }
 
     // Everything the crowd renderer needs, built by Horde > Import Crowd from the baked files.

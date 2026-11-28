@@ -191,6 +191,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: 1121519a25460df4b9cffde278b55a26, type: 2}
     albedo: {fileID: 2800000, guid: bf2edc8ced54894438bab525eec108f3, type: 3}
     height: 1.78
+    hands: []
   - name: woman
     kind: zombie
     lods:
@@ -204,6 +205,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: 420d322991739c345946626e428c4983, type: 2}
     albedo: {fileID: 2800000, guid: 42e068a1074a4a04f93a5ede646adc5a, type: 3}
     height: 1.66
+    hands: []
   - name: worker
     kind: zombie
     lods:
@@ -217,6 +219,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: aa0f89199f77be24eb3171a40c597258, type: 2}
     albedo: {fileID: 2800000, guid: 5f5bece52e8d57c4089a0edb75fe4955, type: 3}
     height: 1.8
+    hands: []
   - name: nurse
     kind: zombie
     lods:
@@ -230,6 +233,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: 33d8217dac11082459a3c31e8bb5cdcc, type: 2}
     albedo: {fileID: 2800000, guid: d54eabf3eba4c1a4bbe6a58155546b6c, type: 3}
     height: 1.65
+    hands: []
   - name: big
     kind: zombie
     lods:
@@ -243,6 +247,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: 33e4e983549b9be449a0c6b183b1f219, type: 2}
     albedo: {fileID: 2800000, guid: ab0f2e7f03808cc4db3e9da4a0ac013d, type: 3}
     height: 1.86
+    hands: []
   - name: teen
     kind: zombie
     lods:
@@ -256,6 +261,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: 23dbc4eccc2c3b44f8c20811967723aa, type: 2}
     albedo: {fileID: 2800000, guid: 7aaec855b591ea64fb8b38c15d746702, type: 3}
     height: 1.72
+    hands: []
   - name: police
     kind: zombie
     lods:
@@ -269,6 +275,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: 215373625c7eadb4aa94d17f0dfa0d59, type: 2}
     albedo: {fileID: 2800000, guid: 771fc2d9a30b7f04dbfd22789a8a3aae, type: 3}
     height: 1.8
+    hands: []
   - name: patient
     kind: zombie
     lods:
@@ -282,6 +289,7 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: 4ea7403d7d6a12e4793967f17284e615, type: 2}
     albedo: {fileID: 2800000, guid: a14eede5be69cf04c9b8af025b8b9690, type: 3}
     height: 1.68
+    hands: []
   - name: hoodie
     kind: zombie
     lods:
@@ -295,3 +303,4 @@ MonoBehaviour:
     anim: {fileID: 2800000, guid: ff9f1b2e95625f042abf63bd9b1f1c46, type: 2}
     albedo: {fileID: 2800000, guid: a86f7048a4ed249478ea682cb3a5332d, type: 3}
     height: 1.78
+    hands: []

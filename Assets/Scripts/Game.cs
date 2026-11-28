@@ -132,18 +132,36 @@ namespace Horde
 
         void SetupLighting()
         {
+            // A low, warm sun with long shadows and a cool sky filling the shade: dark streets, bright figures.
+            var env = EnvLibrary.Get();
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            // Heavy overcast: dim, cool and hazy, as in the reference footage.
-            RenderSettings.ambientSkyColor = Palette.AmbientSky * 0.9f;
-            RenderSettings.ambientEquatorColor = Palette.AmbientEquator * 0.88f;
-            RenderSettings.ambientGroundColor = Palette.AmbientGround * 0.85f;
+            RenderSettings.ambientSkyColor = new Color(0.66f, 0.68f, 0.74f) * 1.35f;
+            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.57f, 0.54f) * 1.1f;
+            RenderSettings.ambientGroundColor = new Color(0.40f, 0.34f, 0.28f) * 0.7f;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = Palette.Haze * 0.72f;
-            RenderSettings.fogDensity = 0.0036f;
-            RenderSettings.skybox = null;
+            RenderSettings.fogColor = new Color(0.66f, 0.62f, 0.56f);
+            RenderSettings.fogDensity = 0.0017f;
             var c = Camera.main;
-            c.clearFlags = CameraClearFlags.SolidColor;
+            float sunYaw = -52f, sunPitch = 36f;
+            if (env != null && env.skyMaterial != null)
+            {
+                var sky = new Material(env.skyMaterial);
+                // Turn the sky so its sun sits where the light comes from.
+                sky.SetFloat("_Rotation", Mathf.Repeat(env.skySunAzimuth - 90f - (sunYaw + 180f), 360f));
+                sky.SetFloat("_Exposure", 0.85f);
+                sky.SetColor("_Tint", new Color(0.56f, 0.52f, 0.48f, 1f));
+                RenderSettings.skybox = sky;
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+                RenderSettings.customReflectionTexture = env.sky;
+                RenderSettings.reflectionIntensity = 0.55f;
+                c.clearFlags = CameraClearFlags.Skybox;
+            }
+            else
+            {
+                RenderSettings.skybox = null;
+                c.clearFlags = CameraClearFlags.SolidColor;
+            }
             c.backgroundColor = RenderSettings.fogColor;
             var data = c.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
@@ -152,14 +170,33 @@ namespace Horde
                 if (l.type == LightType.Directional) sun = l;
             if (sun == null)
             {
-                sun = new GameObject("Moon").AddComponent<Light>();
+                sun = new GameObject("Sun").AddComponent<Light>();
                 sun.type = LightType.Directional;
             }
-            sun.color = Color.Lerp(Palette.Sun, Palette.Haze, 0.55f);
-            sun.intensity = 1.3f;
+            sun.color = new Color(1f, 0.94f, 0.87f);
+            sun.intensity = 2.3f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.82f;
-            sun.transform.rotation = Quaternion.Euler(47f, -58f, 0);
+            sun.shadowStrength = 0.9f;
+            sun.transform.rotation = Quaternion.Euler(sunPitch, sunYaw, 0);
+            RenderSettings.sun = sun;
+
+            // Grade: filmic contrast, a little warmth, grain kept light.
+            var vol = FindFirstObjectByType<Volume>();
+            if (vol != null)
+            {
+                var prof = vol.profile;
+                if (prof.TryGet<ColorAdjustments>(out var ca))
+                {
+                    ca.postExposure.Override(0.35f);
+                    ca.contrast.Override(14f);
+                    ca.saturation.Override(-14f);
+                }
+                if (prof.TryGet<WhiteBalance>(out var wb)) wb.temperature.Override(3f);
+                if (prof.TryGet<Bloom>(out var bloom)) { bloom.intensity.Override(0.32f); bloom.threshold.Override(1.05f); }
+                if (prof.TryGet<Vignette>(out var vig)) vig.intensity.Override(0.22f);
+                if (prof.TryGet<FilmGrain>(out var grain)) grain.intensity.Override(0.12f);
+                if (prof.TryGet<ChromaticAberration>(out var chroma)) chroma.intensity.Override(0.02f);
+            }
         }
 
         void BuildHq()
@@ -177,8 +214,13 @@ namespace Horde
             go.transform.SetParent(world, false);
             go.transform.position = hq.pos;
             hq.go = go;
-            var tentPrefab = Resources.Load<GameObject>("Prefabs/Tent");
-            if (tentPrefab != null) Instantiate(tentPrefab, go.transform);
+            var tentPrefab = EnvLibrary.Model("tent_military");
+            if (tentPrefab != null)
+            {
+                var tentGo = Instantiate(tentPrefab, go.transform);
+                tentGo.transform.localRotation = Quaternion.Euler(0, 90, 0);
+                tentGo.transform.localScale = Vector3.one * 1.12f;
+            }
             else
             {
                 var tent = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -189,16 +231,24 @@ namespace Horde
                 tent.GetComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Tent, 0.1f);
             }
             var mb = new MeshBuilder();
-            mb.Box(new Vector3(-5.6f, 0.6f, 2.2f), new Vector3(1.2f, 1.2f, 1.2f), Quaternion.Euler(0, 12, 0), 0);
-            mb.Box(new Vector3(-5.9f, 0.5f, 0.6f), new Vector3(1.0f, 1.0f, 1.4f), Quaternion.Euler(0, -8, 0), 0);
-            mb.Box(new Vector3(-5.5f, 1.6f, 2.0f), new Vector3(0.9f, 0.8f, 0.9f), Quaternion.Euler(0, 30, 0), 0);
-            mb.Box(new Vector3(5.6f, 0.45f, -1.6f), new Vector3(1.6f, 0.9f, 1.0f), 0);
             mb.Box(new Vector3(4.2f, 4.5f, 2.4f), new Vector3(0.12f, 9f, 0.12f), 1);
             mb.Box(new Vector3(4.2f, 8.4f, 2.4f), new Vector3(1.4f, 0.08f, 0.08f), 1);
             var props = new GameObject("Props");
             props.transform.SetParent(go.transform, false);
             props.AddComponent<MeshFilter>().sharedMesh = mb.Build("HqProps");
-            props.AddComponent<MeshRenderer>().sharedMaterials = new[] { Mats.Lit(Palette.Uniform, 0.05f), Mats.Lit(Palette.Metal, 0.4f) };
+            props.AddComponent<MeshRenderer>().sharedMaterials = new[] { Mats.Lit(Palette.Metal, 0.4f), Mats.Lit(Palette.Metal, 0.4f) };
+            System.Action<string, float, float, float, float> put = (m, x, z, yaw, y) =>
+            {
+                var pf = EnvLibrary.Model(m);
+                if (pf == null) return;
+                var o = Instantiate(pf, go.transform);
+                o.transform.localPosition = new Vector3(x, y, z);
+                o.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+                o.transform.localScale = Vector3.one * 1.1f;
+            };
+            put("wooden_military_crate", -6.0f, 2.0f, 12, 0); put("wooden_military_crate", -6.1f, 2.1f, 20, 0.5f); put("weapons_case", -6.2f, 0.9f, -8, 0);
+            put("old_military_crate", -6.4f, -0.6f, 80, 0); put("portable_generator", 6.0f, -1.6f, 20, 0); put("barrel_03", 6.3f, 0.2f, 0, 0);
+            put("barrel_03", 6.9f, 0.5f, 60, 0); put("propane_tank", 5.8f, 0.9f, 0, 0); put("weapons_case", 5.6f, 2.3f, 70, 0);
             var beacon = new GameObject("Beacon");
             beacon.transform.SetParent(go.transform, false);
             beacon.transform.localPosition = new Vector3(4.2f, 9.1f, 2.4f);
@@ -668,19 +718,16 @@ namespace Horde
             if (state != GameState.Playing || b == null || b.destroyed || b.snipers) return false;
             if (!Spend(CostSnipers)) return false;
             b.snipers = true;
-            var prefab = Resources.Load<GameObject>("Prefabs/Soldier");
             Vector3 toHq = (hq.pos - b.center);
             toHq.y = 0;
             Vector3 edge = new Vector3(Mathf.Clamp(-toHq.x, -b.width * 0.4f, b.width * 0.4f), b.height + 0.6f, Mathf.Clamp(-toHq.z, -b.depth * 0.4f, b.depth * 0.4f));
-            if (prefab != null)
+            for (int i = 0; i < 2; i++)
             {
-                for (int i = 0; i < 2; i++)
-                {
-                    var s = Instantiate(prefab, b.go.transform);
-                    s.transform.localPosition = edge + new Vector3(i * 1.2f - 0.6f, 0, 0);
-                    var rigc = s.GetComponentInChildren<SoldierRig>();
-                    if (rigc != null) rigc.Play("fire", 0f);
-                }
+                var a = SoldierActor.Create(b.go.transform, false);
+                if (a == null) break;
+                a.transform.localPosition = edge + new Vector3(i * 1.2f - 0.6f, -0.55f, 0);
+                a.transform.localRotation = Quaternion.LookRotation(new Vector3(-toHq.x, 0, -toHq.z) + Vector3.forward * 0.01f);
+                a.Play("aim", 0f);
             }
             Flag(b.go.transform, new Vector3(b.width * 0.3f, b.height, b.depth * 0.3f), Palette.Good);
             sfx.Ui(sfx.buy, 0.7f, 1.2f);

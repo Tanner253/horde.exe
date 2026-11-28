@@ -73,7 +73,6 @@ namespace Horde
             var facB = TexGen.Facade(23, false, out glowB);
             Texture roofTex = Resources.Load<Texture2D>("Tex/roof");
             var roofMat = roofTex ? Mats.Lit(new Color(0.8f, 0.8f, 0.82f), 0.05f, roofTex) : Mats.Lit(Palette.Roof, 0.05f, TexGen.Roof(5));
-            photoFacades = new[] { Resources.Load<Texture2D>("Tex/facade_brick"), Resources.Load<Texture2D>("Tex/facade_concrete"), Resources.Load<Texture2D>("Tex/facade_stone") };
             var propMat = Mats.Lit(Palette.RoofProp, 0.2f);
 
             for (int by = 0; by < Blocks.Length; by++)
@@ -126,8 +125,116 @@ namespace Horde
             PlaceCars(grid, root, rnd);
             PlaceLamps(grid, info, root, rnd);
             PlaceTrees(grid, info, root, rnd);
+            PlaceProps(grid, info, root, rnd);
             BuildGround(grid, info, root);
             return info;
+        }
+
+        class Style
+        {
+            public string wall, trim, ground;
+            public Color wallTint, trimTint, groundTint, frame;
+            public float wallTile, winW, winH, sill;
+
+            public Material[] Materials(float shade, System.Random rnd)
+            {
+                Color[] cloth = { new Color(0.34f, 0.10f, 0.08f), new Color(0.10f, 0.20f, 0.15f), new Color(0.12f, 0.16f, 0.26f), new Color(0.42f, 0.34f, 0.18f) };
+                var m = new Material[FacadeBuilder.Subs];
+                m[FacadeBuilder.Wall] = EnvLibrary.Surface(wall, wallTint * shade, wallTile);
+                m[FacadeBuilder.Trim] = EnvLibrary.Surface(trim, trimTint * shade, 2.5f);
+                m[FacadeBuilder.Glass] = Mats.Lit(new Color(0.035f, 0.042f, 0.05f), 0.86f);
+                m[FacadeBuilder.Frame] = Mats.Lit(frame, 0.3f);
+                m[FacadeBuilder.Roof] = EnvLibrary.Surface("hangar_concrete_floor", new Color(1.5f, 1.5f, 1.52f) * (0.4f + shade * 0.6f), 5f);
+                m[FacadeBuilder.Base] = EnvLibrary.Surface(ground, groundTint * shade, 3f);
+                m[FacadeBuilder.Board] = EnvLibrary.Surface("weathered_planks", new Color(0.8f, 0.74f, 0.66f), 1.6f);
+                m[FacadeBuilder.Cloth] = Mats.Lit(cloth[rnd.Next(cloth.Length)], 0.08f);
+                return m;
+            }
+        }
+
+        static readonly Style[] Styles =
+        {
+            new Style { wall = "red_brick_03", wallTint = new Color(0.86f, 0.84f, 0.84f), wallTile = 2f, trim = "concrete_floor_worn_001", trimTint = new Color(1.09f, 1.06f, 0.99f), ground = "dirty_concrete", groundTint = new Color(0.62f, 0.58f, 0.54f), frame = new Color(0.07f, 0.07f, 0.07f), winW = 1.35f, winH = 1.75f, sill = 0.85f },
+            new Style { wall = "beige_wall_001", wallTint = new Color(0.72f, 0.72f, 0.72f), wallTile = 3f, trim = "concrete_floor_worn_001", trimTint = new Color(0.92f, 0.89f, 0.83f), ground = "red_brick_03", groundTint = new Color(0.7f, 0.62f, 0.58f), frame = new Color(0.36f, 0.34f, 0.3f), winW = 1.2f, winH = 1.6f, sill = 0.9f },
+            new Style { wall = "concrete_panels", wallTint = new Color(0.70f, 0.73f, 0.76f), wallTile = 4f, trim = "concrete_floor_worn_001", trimTint = new Color(0.83f, 0.80f, 0.77f), ground = "dirty_concrete", groundTint = new Color(0.6f, 0.58f, 0.56f), frame = new Color(0.1f, 0.1f, 0.11f), winW = 2.2f, winH = 1.5f, sill = 0.95f },
+            new Style { wall = "grey_plaster_02", wallTint = new Color(0.70f, 0.71f, 0.73f), wallTile = 3f, trim = "concrete_floor_worn_001", trimTint = new Color(1.13f, 1.09f, 1.03f), ground = "concrete_panels", groundTint = new Color(0.62f, 0.58f, 0.55f), frame = new Color(0.12f, 0.1f, 0.09f), winW = 1.3f, winH = 1.8f, sill = 0.8f },
+            new Style { wall = "white_bricks", wallTint = new Color(0.70f, 0.72f, 0.74f), wallTile = 2.2f, trim = "concrete_floor_worn_001", trimTint = new Color(1.03f, 1.00f, 0.94f), ground = "dirty_concrete", groundTint = new Color(0.55f, 0.52f, 0.5f), frame = new Color(0.08f, 0.1f, 0.09f), winW = 1.4f, winH = 1.7f, sill = 0.85f },
+            new Style { wall = "damaged_plaster", wallTint = new Color(0.66f, 0.68f, 0.70f), wallTile = 3f, trim = "concrete_floor_worn_001", trimTint = new Color(0.80f, 0.78f, 0.74f), ground = "damaged_plaster", groundTint = new Color(0.55f, 0.52f, 0.48f), frame = new Color(0.2f, 0.18f, 0.15f), winW = 1.25f, winH = 1.6f, sill = 0.9f }
+        };
+
+        static MeshRenderer AddShell(GameObject go, Mesh mesh, Material[] mats)
+        {
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = mats;
+            return r;
+        }
+
+        static GameObject Put(string model, Transform root, Vector3 pos, float yaw, float scale = 1f)
+        {
+            var pf = EnvLibrary.Model(model);
+            if (pf == null) return null;
+            var go = Object.Instantiate(pf, root);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            go.transform.localScale = Vector3.one * scale;
+            return go;
+        }
+
+        // Rubbish, bins, boxes and barriers along the pavements and in the alleys.
+        static void PlaceProps(MapGrid grid, CityInfo info, Transform root, System.Random rnd)
+        {
+            const int N = MapGrid.N;
+            System.Func<float, float, float> R = (lo, hi) => lo + (float)rnd.NextDouble() * (hi - lo);
+            for (int y = 2; y < N - 2; y++)
+            for (int x = 2; x < N - 2; x++)
+            {
+                int c = y * N + x;
+                if (grid.solid[c] != MapGrid.Open) continue;
+                bool walk = grid.ground[c] == MapGrid.Walk, lot = grid.ground[c] == MapGrid.Lot;
+                if (!walk && !lot) continue;
+                int wx = grid.buildingAt[c + 1] >= 0 ? 1 : grid.buildingAt[c - 1] >= 0 ? -1 : 0;
+                int wy = grid.buildingAt[c + N] >= 0 ? 1 : grid.buildingAt[c - N] >= 0 ? -1 : 0;
+                if (wx == 0 && wy == 0) continue;
+                if (rnd.NextDouble() > (lot ? 0.16 : 0.075)) continue;
+                // Against the wall, facing out.
+                Vector3 p = MapGrid.Center(x, y) + new Vector3(wx, 0, wx != 0 ? 0 : wy) * 0.62f;
+                Vector3 along = wx != 0 ? Vector3.forward : Vector3.right;
+                float yaw = wx != 0 ? (wx > 0 ? 270 : 90) : (wy > 0 ? 180 : 0);
+                int k = rnd.Next(100);
+                if (k < 30)
+                {
+                    int bags = 1 + rnd.Next(4);
+                    for (int i = 0; i < bags; i++) Put("trashbag", root, p + along * R(-0.9f, 0.9f) + new Vector3(R(-0.2f, 0.2f), 0, R(-0.2f, 0.2f)), R(0, 360), R(0.9f, 1.3f));
+                }
+                else if (k < 46) Put("metal_trash_can", root, p, R(0, 360), 1f);
+                else if (k < 62)
+                {
+                    for (int i = 0, m = 1 + rnd.Next(3); i < m; i++) Put("cardboard_box_01", root, p + along * R(-0.8f, 0.8f), R(0, 360), R(1.1f, 1.6f));
+                }
+                else if (k < 74) Put("utility_box_01", root, p, yaw, 1.15f);
+                else if (k < 84) Put(rnd.Next(2) == 0 ? "barrel_01" : "barrel_03", root, p, R(0, 360));
+                else if (k < 90) Put("old_tyre", root, p, R(0, 360));
+                else if (k < 94) Put("breaker_box", root, p, yaw);
+                else if (lot) Put("junk_heap", root, p, R(0, 360), 0.7f);
+                else Put("dry_branches_medium_01", root, p, R(0, 360));
+            }
+            // Old roadblocks: staggered concrete barriers the crowd has to flow around.
+            for (int i = 0; i < 26; i++)
+            {
+                bool vertical = rnd.Next(2) == 0;
+                int road = 12 + rnd.Next(7) * 30, along = 20 + rnd.Next(N - 40);
+                if (IsRoad(along)) continue;
+                if (!vertical ? (road < 46 && along > 74 && along < 136) : (along < 60 && road > 60 && road < 140)) continue;
+                for (int k = 0; k < 2; k++)
+                {
+                    int lane = road + 1 + rnd.Next(4), at = along + k * 2;
+                    int x = vertical ? lane : at, y = vertical ? at : lane;
+                    if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1 || grid.solid[y * N + x] != MapGrid.Open) continue;
+                    grid.solid[y * N + x] = MapGrid.Wall;
+                    Put("concrete_road_barrier", root, MapGrid.Center(x, y), (vertical ? 0 : 90) + R(-14f, 14f), 1.25f);
+                }
+            }
         }
 
         static List<int[]> Split(int a, int b, System.Random rnd)
@@ -158,107 +265,25 @@ namespace Horde
                 grid.solid[y * N + x] = MapGrid.Wall;
                 grid.buildingAt[y * N + x] = b.id;
             }
-            int ci = rnd.Next(Palette.Facade.Length);
-            bool office = rnd.NextDouble() < 0.5;
-            Material facade;
-            var photo = photoFacades != null ? photoFacades[rnd.Next(photoFacades.Length)] : null;
-            if (photo != null) facade = Mats.Lit(FacadeTints[rnd.Next(FacadeTints.Length)], 0.06f, photo);
-            else facade = Mats.Emissive(Palette.Facade[ci], Palette.WindowLit, 0.9f, office ? facA : facB, office ? glowA : glowB);
-
             b.go = new GameObject("Building " + b.id);
             b.go.transform.SetParent(root, false);
             b.go.transform.position = b.center;
-            b.go.isStatic = true;
-            var mf = b.go.AddComponent<MeshFilter>();
-            mf.sharedMesh = MeshGen.Building(b.width, h, b.depth, 0f);
-            var mr = b.go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = new[] { facade, roofMat };
-
-            // Parapet and rooftop clutter.
-            var mb = new MeshBuilder();
-            float hw = b.width * 0.5f, hd = b.depth * 0.5f;
-            mb.Box(new Vector3(0, h + 0.3f, -hd + 0.15f), new Vector3(b.width, 0.6f, 0.3f));
-            mb.Box(new Vector3(0, h + 0.3f, hd - 0.15f), new Vector3(b.width, 0.6f, 0.3f));
-            mb.Box(new Vector3(-hw + 0.15f, h + 0.3f, 0), new Vector3(0.3f, 0.6f, b.depth));
-            mb.Box(new Vector3(hw - 0.15f, h + 0.3f, 0), new Vector3(0.3f, 0.6f, b.depth));
-            int props = 1 + rnd.Next(4);
-            for (int i = 0; i < props; i++)
+            var st = Styles[rnd.Next(Styles.Length)];
+            var spec = new FacadeBuilder.Spec
             {
-                float pw = 1.2f + (float)rnd.NextDouble() * 3f, pd = 1.2f + (float)rnd.NextDouble() * 3f, ph = 0.8f + (float)rnd.NextDouble() * 2.2f;
-                float px = ((float)rnd.NextDouble() - 0.5f) * (b.width - pw - 1.5f), pz = ((float)rnd.NextDouble() - 0.5f) * (b.depth - pd - 1.5f);
-                mb.Box(new Vector3(px, h + ph * 0.5f, pz), new Vector3(pw, ph, pd));
-            }
-            // Depth on the shell: cornice, a band over the ground floor, a plinth, fire escapes,
-            // window units, awnings and a roof tank. Submesh 0 masonry, 1 dark metal, 2 awning cloth.
-            mb.Box(new Vector3(0, 1f, 0), new Vector3(0.1f, 0.1f, 0.1f), 1);
-            mb.Box(new Vector3(0, 1f, 0), new Vector3(0.1f, 0.1f, 0.1f), 2);
-            foreach (float by in new[] { h - 0.25f, 3.45f, 0.3f })
-            {
-                float o = by < 1f ? 0.14f : 0.3f, th = by < 1f ? 0.6f : 0.35f;
-                mb.Box(new Vector3(0, by, -hd - o * 0.5f), new Vector3(b.width + o * 2, th, o));
-                mb.Box(new Vector3(0, by, hd + o * 0.5f), new Vector3(b.width + o * 2, th, o));
-                mb.Box(new Vector3(-hw - o * 0.5f, by, 0), new Vector3(o, th, b.depth));
-                mb.Box(new Vector3(hw + o * 0.5f, by, 0), new Vector3(o, th, b.depth));
-            }
-            int floors = Mathf.RoundToInt(h / 3.2f);
-            if (rnd.NextDouble() < 0.6 && floors >= 3)
-            {
-                // Fire escape down one face: a landing per floor, rails and a zig-zag of stairs.
-                bool onX = rnd.NextDouble() < 0.5;
-                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
-                float along = ((float)rnd.NextDouble() - 0.5f) * ((onX ? b.depth : b.width) - 6f);
-                for (int f = 1; f < floors; f++)
-                {
-                    float y = f * 3.2f + 0.1f;
-                    Vector3 c = onX ? new Vector3(side * (hw + 0.6f), y, along) : new Vector3(along, y, side * (hd + 0.6f));
-                    Vector3 plat = onX ? new Vector3(1.1f, 0.08f, 3.2f) : new Vector3(3.2f, 0.08f, 1.1f);
-                    mb.Box(c, plat, 1);
-                    Vector3 rail = onX ? new Vector3(0.05f, 0.9f, 3.2f) : new Vector3(3.2f, 0.9f, 0.05f);
-                    Vector3 railOff = onX ? new Vector3(side * 0.55f, 0.5f, 0) : new Vector3(0, 0.5f, side * 0.55f);
-                    mb.Box(c + railOff, rail, 1);
-                    Vector3 stair = onX ? new Vector3(0.7f, 0.08f, 3.6f) : new Vector3(3.6f, 0.08f, 0.7f);
-                    Quaternion tilt = onX ? Quaternion.Euler((f % 2 == 0 ? 1 : -1) * 52f, 0, 0) : Quaternion.Euler(0, 0, (f % 2 == 0 ? 1 : -1) * 52f);
-                    if (f > 1) mb.Box(c + new Vector3(0, -1.6f, 0) + (onX ? new Vector3(side * 0.1f, 0, 0) : new Vector3(0, 0, side * 0.1f)), stair, tilt, 1);
-                }
-            }
-            int units = rnd.Next(2, 9);
-            for (int i = 0; i < units; i++)
-            {
-                // Window air-conditioners stuck on the facade grid.
-                bool onX = rnd.NextDouble() < 0.5;
-                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
-                float span = onX ? b.depth : b.width;
-                float along = (Mathf.Floor((float)rnd.NextDouble() * (span / 3.2f)) + 0.5f) * 3.2f - span * 0.5f;
-                float y = (rnd.Next(1, Mathf.Max(2, floors)) + 0.32f) * 3.2f;
-                if (Mathf.Abs(along) > span * 0.5f - 1f || y > h - 1f) continue;
-                Vector3 c = onX ? new Vector3(side * (hw + 0.22f), y, along) : new Vector3(along, y, side * (hd + 0.22f));
-                mb.Box(c, onX ? new Vector3(0.45f, 0.42f, 0.7f) : new Vector3(0.7f, 0.42f, 0.45f), 1);
-            }
-            if (rnd.NextDouble() < 0.45)
-            {
-                // Shop awning over the ground floor.
-                bool onX = rnd.NextDouble() < 0.5;
-                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
-                float span = (onX ? b.depth : b.width) * (0.35f + (float)rnd.NextDouble() * 0.4f);
-                Vector3 c = onX ? new Vector3(side * (hw + 0.75f), 2.85f, 0) : new Vector3(0, 2.85f, side * (hd + 0.75f));
-                Quaternion tilt = onX ? Quaternion.Euler(0, 0, -side * 18f) : Quaternion.Euler(side * 18f, 0, 0);
-                mb.Box(c, onX ? new Vector3(1.6f, 0.08f, span) : new Vector3(span, 0.08f, 1.6f), tilt, 2);
-            }
-            if (rnd.NextDouble() < 0.4 && b.width > 12 && b.depth > 12)
-            {
-                // Roof water tank on legs.
-                float tx = ((float)rnd.NextDouble() - 0.5f) * (b.width - 7f), tz = ((float)rnd.NextDouble() - 0.5f) * (b.depth - 7f);
-                mb.Box(new Vector3(tx, h + 3.1f, tz), new Vector3(2.6f, 2.6f, 2.6f), Quaternion.Euler(0, 45, 0), 1);
-                mb.Box(new Vector3(tx, h + 3.1f, tz), new Vector3(2.6f, 2.6f, 2.6f), 1);
-                foreach (float lx in new[] { -1f, 1f })
-                foreach (float lz in new[] { -1f, 1f })
-                    mb.Box(new Vector3(tx + lx, h + 0.9f, tz + lz), new Vector3(0.14f, 1.8f, 0.14f), 1);
-            }
-            var pgo = new GameObject("Roof");
-            pgo.transform.SetParent(b.go.transform, false);
-            pgo.AddComponent<MeshFilter>().sharedMesh = mb.Build("RoofProps");
-            Color[] cloth = { new Color(0.42f, 0.16f, 0.14f), new Color(0.16f, 0.27f, 0.2f), new Color(0.2f, 0.24f, 0.34f), new Color(0.5f, 0.45f, 0.32f) };
-            pgo.AddComponent<MeshRenderer>().sharedMaterials = new[] { propMat, Mats.Lit(Palette.Gear, 0.35f), Mats.Lit(cloth[rnd.Next(cloth.Length)], 0.05f) };
+                width = b.width, depth = b.depth, height = h, storey = 3.2f,
+                winW = st.winW, winH = st.winH, sill = st.sill, seed = b.id + 17,
+                shops = new[] { rnd.NextDouble() < 0.55, rnd.NextDouble() < 0.45, rnd.NextDouble() < 0.55, rnd.NextDouble() < 0.45 }
+            };
+            float shade = 0.86f + (float)rnd.NextDouble() * 0.2f;
+            var mats = st.Materials(Mathf.Round(shade * 20f) / 20f, rnd);
+            var mr = AddShell(b.go, FacadeBuilder.Build(spec, false)[0], mats);
+            var farGo = new GameObject("Far");
+            farGo.transform.SetParent(b.go.transform, false);
+            var fr = AddShell(farGo, FacadeBuilder.Build(spec, true)[0], mats);
+            var group = b.go.AddComponent<LODGroup>();
+            group.SetLODs(new[] { new LOD(0.2f, new Renderer[] { mr }), new LOD(0.004f, new Renderer[] { fr }) });
+            group.RecalculateBounds();
             info.buildings.Add(b);
         }
 
@@ -295,7 +320,7 @@ namespace Horde
                 var pf = Resources.Load<GameObject>(n);
                 if (pf != null) carPrefabs.Add(pf);
             }
-            for (int i = 0; i < 120; i++)
+            for (int i = 0; i < 420; i++)
             {
                 bool vertical = rnd.NextDouble() < 0.5;
                 int lane = 12 + rnd.Next(7) * 30 + (rnd.NextDouble() < 0.5 ? 0 : 5);
@@ -309,6 +334,14 @@ namespace Horde
                 if (y < 46 && x > 74 && x < 136) continue;
                 grid.solid[y * N + x] = MapGrid.Wall;
                 grid.solid[y2 * N + x2] = MapGrid.Wall;
+                int pick = rnd.Next(100);
+                string model = pick < 14 ? "covered_car" : pick < 24 ? "uaz_469" : pick < 32 ? "police_car" : pick < 37 ? "zil_wreck" : null;
+                if (model != null && EnvLibrary.Model(model) != null)
+                {
+                    float turn = model == "zil_wreck" ? 90 : 0;
+                    Put(model, root, (MapGrid.Center(x, y) + MapGrid.Center(x2, y2)) * 0.5f, (vertical ? 0 : 90) + turn + (float)rnd.NextDouble() * 10 - 5 + (rnd.Next(2) * 180), model == "police_car" ? 0.9f : 1f);
+                    continue;
+                }
                 var carPrefab = carPrefabs.Count > 0 ? carPrefabs[rnd.Next(carPrefabs.Count)] : null;
                 var go = carPrefab != null ? Object.Instantiate(carPrefab, root) : new GameObject("Car");
                 go.transform.SetParent(root, false);
@@ -343,6 +376,7 @@ namespace Horde
                     int cy = corner < 2 ? Blocks[by][0] : Blocks[by][1];
                     Vector3 p = MapGrid.Center(cx, cy);
                     bool lit = false; // daylight: lamps are off
+                    if (Put("street_lamp_01", root, p, corner * 90f, 1.45f) != null) continue;
                     var go = new GameObject("Lamp");
                     go.transform.SetParent(root, false);
                     go.transform.position = p;
@@ -365,34 +399,30 @@ namespace Horde
 
         static void PlaceTrees(MapGrid grid, CityInfo info, Transform root, System.Random rnd)
         {
-            var mb = new MeshBuilder();
-            mb.Box(new Vector3(0, 1.2f, 0), new Vector3(0.35f, 2.4f, 0.35f), 0);
-            mb.Box(new Vector3(0, 3.6f, 0), new Vector3(3.0f, 2.6f, 3.0f), Quaternion.Euler(0, 20, 0), 1);
-            mb.Box(new Vector3(0.3f, 4.9f, -0.2f), new Vector3(2.0f, 1.8f, 2.0f), Quaternion.Euler(8, 50, 6), 1);
-            mb.Box(new Vector3(-0.5f, 3.0f, 0.6f), new Vector3(1.8f, 1.6f, 1.8f), Quaternion.Euler(-6, 70, 10), 1);
-            var tree = mb.Build("Tree");
-            var mats = new[] { Mats.Lit(Palette.Trunk, 0.05f), Mats.Lit(Palette.Tree, 0.05f) };
             Vector3 hq = MapGrid.Center(info.hqX, info.hqY);
-            var treePrefab = Resources.Load<GameObject>("Prefabs/Tree");
-            for (int i = 0; i < 70; i++)
+            string[] kinds = { "ash_a", "birch_a", "birch_b", "oak_a" };
+            for (int i = 0; i < 90; i++)
             {
                 int x = 78 + rnd.Next(54), y = 18 + rnd.Next(24);
                 if (grid.ground[y * MapGrid.N + x] != MapGrid.Park) continue;
                 Vector3 p = MapGrid.Center(x, y) + new Vector3((float)rnd.NextDouble() - 0.5f, 0, (float)rnd.NextDouble() - 0.5f);
-                if ((p - hq).magnitude < 16f) continue;
-                bool edge = x < 81 || x > 128 || y < 21 || y > 38 || (x > 98 && x < 111);
-                if (!edge && rnd.NextDouble() < 0.7) continue;
-                var go = treePrefab != null ? Object.Instantiate(treePrefab, root) : new GameObject("Tree");
-                go.transform.SetParent(root, false);
-                go.transform.position = p;
-                float s = 0.8f + (float)rnd.NextDouble() * 0.7f;
-                go.transform.localScale = new Vector3(s, s * (0.9f + (float)rnd.NextDouble() * 0.4f), s);
-                go.transform.rotation = Quaternion.Euler(0, (float)rnd.NextDouble() * 360, 0);
-                if (treePrefab == null)
-                {
-                    go.AddComponent<MeshFilter>().sharedMesh = tree;
-                    go.AddComponent<MeshRenderer>().sharedMaterials = mats;
-                }
+                if ((p - hq).magnitude < 24f) continue;
+                // Trees stand round the rim of the parks so they frame the fight instead of covering it.
+                bool edge = x < 81 || x > 128 || y < 20 || (x > 100 && x < 109);
+                if (!edge && rnd.NextDouble() < 0.9) continue;
+                float yaw = (float)rnd.NextDouble() * 360f, s = 0.5f + (float)rnd.NextDouble() * 0.25f;
+                Put(kinds[rnd.Next(kinds.Length)], root, p, yaw, s);
+                for (int k = 0, m = rnd.Next(3); k < m; k++)
+                    Put(rnd.Next(2) == 0 ? "bush_a" : "bush_b", root, p + Quaternion.Euler(0, yaw + k * 130f, 0) * new Vector3(0, 0, 1.4f + (float)rnd.NextDouble() * 1.4f), yaw + k * 70f, 0.45f + (float)rnd.NextDouble() * 0.3f);
+            }
+            // Street trees in a line along some pavements.
+            for (int y = 4; y < MapGrid.N - 4; y++)
+            for (int x = 4; x < MapGrid.N - 4; x++)
+            {
+                int c = y * MapGrid.N + x;
+                if (grid.ground[c] != MapGrid.Walk || grid.solid[c] != MapGrid.Open || (x * 3 + y * 5) % 13 != 0) continue;
+                if (((x / 30) * 7 + (y / 30) * 3) % 5 > 1 || rnd.NextDouble() < 0.3) continue;
+                Put(rnd.Next(3) == 0 ? "birch_b" : "ash_a", root, MapGrid.Center(x, y), (float)rnd.NextDouble() * 360f, 0.36f + (float)rnd.NextDouble() * 0.12f);
             }
         }
 
@@ -402,7 +432,7 @@ namespace Horde
         {
             const int N = MapGrid.N;
             var builders = new GroundMesh[4];
-            float[] tile = { 7f, 4f, 9f, 5f };
+            float[] tile = { 6f, 3f, 5f, 4f };
             for (int i = 0; i < 4; i++) builders[i] = new GroundMesh(tile[i]);
             for (int y = 0; y < N; y++)
             {
@@ -417,15 +447,13 @@ namespace Horde
                     start = x;
                 }
             }
-            var asphalt = Resources.Load<Texture2D>("Tex/asphalt");
-            var pavement = Resources.Load<Texture2D>("Tex/pavement");
-            var grass = Resources.Load<Texture2D>("Tex/grass");
+            // Tints set the value structure: dark road, pale pavement, olive grass, worn back lots.
             Material[] mats =
             {
-                asphalt ? Mats.Lit(new Color(0.72f, 0.72f, 0.74f), 0.1f, asphalt) : Mats.Lit(Palette.Asphalt, 0.1f),
-                pavement ? Mats.Lit(new Color(0.9f, 0.9f, 0.88f), 0.08f, pavement) : Mats.Lit(Palette.Sidewalk, 0.08f),
-                grass ? Mats.Lit(new Color(0.85f, 0.9f, 0.8f), 0.02f, grass) : Mats.Lit(Palette.Grass, 0.02f),
-                asphalt ? Mats.Lit(new Color(0.95f, 0.93f, 0.9f), 0.06f, asphalt) : Mats.Lit(Color.Lerp(Palette.Asphalt, Palette.Sidewalk, 0.35f), 0.06f)
+                EnvLibrary.Surface("asphalt_02", new Color(0.50f, 0.50f, 0.51f), 1f),
+                EnvLibrary.Surface("concrete_tiles_02", new Color(1.0f, 1.0f, 1.0f), 1f),
+                EnvLibrary.Surface("grass_ground", new Color(0.72f, 0.86f, 0.66f), 1f),
+                EnvLibrary.Surface("concrete_floor_worn_001", new Color(0.66f, 0.64f, 0.62f), 1f)
             };
             string[] names = { "Roads", "Pavement", "Grass", "Lots" };
             for (int i = 0; i < 4; i++) builders[i].Create(names[i], root, mats[i]);
@@ -454,7 +482,7 @@ namespace Horde
                     }
                 }
             }
-            marks.Create("Markings", root, Mats.Lit(Palette.RoadLine, 0.15f));
+            marks.Create("Markings", root, Mats.Lit(new Color(0.36f, 0.345f, 0.31f), 0.15f));
 
             // Scattered paper and rubbish on the roads.
             var litter = new GroundMesh(1f);
@@ -464,10 +492,10 @@ namespace Horde
                 int lx = lr.Next(N), ly = lr.Next(N);
                 if (grid.ground[ly * N + lx] == MapGrid.Park || grid.solid[ly * N + lx] == MapGrid.Wall) continue;
                 Vector3 c = MapGrid.Center(lx, ly) + new Vector3((float)lr.NextDouble() * 2f - 1f, 0, (float)lr.NextDouble() * 2f - 1f);
-                float w = 0.12f + (float)lr.NextDouble() * 0.22f, h = 0.1f + (float)lr.NextDouble() * 0.2f;
+                float w = 0.06f + (float)lr.NextDouble() * 0.1f, h = 0.05f + (float)lr.NextDouble() * 0.08f;
                 litter.Quad(c.x - w, c.z - h, c.x + w, c.z + h, 0.014f);
             }
-            litter.Create("Litter", root, Mats.Lit(Palette.Tent, 0.05f));
+            litter.Create("Litter", root, Mats.Lit(new Color(0.42f, 0.40f, 0.36f), 0.05f));
 
             // Apron so the map edge falls into haze instead of the void.
             var apron = new GameObject("Apron");
@@ -484,6 +512,7 @@ namespace Horde
             readonly List<Vector3> v = new List<Vector3>();
             readonly List<Vector3> n = new List<Vector3>();
             readonly List<Vector2> uv = new List<Vector2>();
+            readonly List<Vector4> tan = new List<Vector4>();
             readonly List<int> t = new List<int>();
             readonly float tile;
 
@@ -493,7 +522,7 @@ namespace Horde
             {
                 int b = v.Count;
                 v.Add(new Vector3(x0, y, z0)); v.Add(new Vector3(x0, y, z1)); v.Add(new Vector3(x1, y, z1)); v.Add(new Vector3(x1, y, z0));
-                for (int i = 0; i < 4; i++) n.Add(Vector3.up);
+                for (int i = 0; i < 4; i++) { n.Add(Vector3.up); tan.Add(new Vector4(1f, 0f, 0f, -1f)); }
                 uv.Add(new Vector2(x0 / tile, z0 / tile)); uv.Add(new Vector2(x0 / tile, z1 / tile));
                 uv.Add(new Vector2(x1 / tile, z1 / tile)); uv.Add(new Vector2(x1 / tile, z0 / tile));
                 t.Add(b); t.Add(b + 1); t.Add(b + 2); t.Add(b); t.Add(b + 2); t.Add(b + 3);
@@ -507,6 +536,7 @@ namespace Horde
                 m.SetVertices(v);
                 m.SetNormals(n);
                 m.SetUVs(0, uv);
+                m.SetTangents(tan);
                 m.SetTriangles(t, 0);
                 m.RecalculateBounds();
                 var go = new GameObject(name);

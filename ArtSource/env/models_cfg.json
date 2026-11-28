@@ -1,0 +1,322 @@
+{
+ "glbDir": "C:/Users/perci/AppData/Local/Temp/claude/72b304099c7d2a2e/481095e7-eaa0-4ce8-815c-91556f71e185/scratchpad/env/glb",
+ "out": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/env",
+ "models": [
+  {
+   "name": "street_lamp_01",
+   "ground": true
+  },
+  {
+   "name": "metal_trash_can",
+   "ground": true
+  },
+  {
+   "name": "trashbag",
+   "ground": true
+  },
+  {
+   "name": "utility_box_01",
+   "ground": true
+  },
+  {
+   "name": "cardboard_box_01",
+   "ground": true
+  },
+  {
+   "name": "concrete_road_barrier",
+   "ground": true
+  },
+  {
+   "name": "barrel_01",
+   "ground": true
+  },
+  {
+   "name": "barrel_03",
+   "ground": true
+  },
+  {
+   "name": "old_tyre",
+   "ground": true
+  },
+  {
+   "name": "wooden_military_crate",
+   "ground": true
+  },
+  {
+   "name": "old_military_crate",
+   "ground": true
+  },
+  {
+   "name": "portable_generator",
+   "ground": true
+  },
+  {
+   "name": "propane_tank",
+   "ground": true
+  },
+  {
+   "name": "covered_car",
+   "ground": true
+  },
+  {
+   "name": "zil_wreck",
+   "ground": true
+  },
+  {
+   "name": "junk_heap",
+   "ground": true
+  },
+  {
+   "name": "dry_branches_medium_01",
+   "ground": true
+  },
+  {
+   "name": "boulder_01",
+   "ground": true
+  },
+  {
+   "name": "breaker_box",
+   "ground": true
+  },
+  {
+   "name": "valve_stand",
+   "ground": true
+  },
+  {
+   "name": "weapons_case",
+   "ground": true
+  },
+  {
+   "name": "fence_grey",
+   "ground": true
+  },
+  {
+   "name": "tent_military",
+   "ground": true
+  },
+  {
+   "name": "parachute",
+   "ground": true
+  },
+  {
+   "name": "police_car",
+   "ground": true,
+   "skip": 1
+  },
+  {
+   "name": "uaz_469",
+   "ground": true
+  },
+  {
+   "name": "md500",
+   "ground": true
+  },
+  {
+   "name": "apache",
+   "ground": true
+  },
+  {
+   "name": "heli_wreck",
+   "ground": true
+  },
+  {
+   "name": "ash_a",
+   "ground": true,
+   "byMesh": true,
+   "scale": 1.0,
+   "parts": {
+    "bark": {
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "roughness": 0.95
+    },
+    "leaves": {
+     "albedo": "leaf_ash.png",
+     "cutout": true,
+     "twoSided": true,
+     "color": [
+      0.4,
+      0.42,
+      0.32
+     ],
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "name": "birch_a",
+   "ground": true,
+   "byMesh": true,
+   "scale": 1.0,
+   "parts": {
+    "bark": {
+     "albedo": "tree_birch_d.jpg",
+     "normal": "tree_birch_n.jpg",
+     "mask": "tree_birch_m.png",
+     "color": [
+      0.91,
+      0.9,
+      0.88
+     ],
+     "roughness": 0.95
+    },
+    "leaves": {
+     "albedo": "leaf_aspen.png",
+     "cutout": true,
+     "twoSided": true,
+     "color": [
+      0.46,
+      0.4,
+      0.3
+     ],
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "name": "birch_b",
+   "ground": true,
+   "byMesh": true,
+   "scale": 1.0,
+   "parts": {
+    "bark": {
+     "albedo": "tree_birch_d.jpg",
+     "normal": "tree_birch_n.jpg",
+     "mask": "tree_birch_m.png",
+     "color": [
+      0.91,
+      0.9,
+      0.88
+     ],
+     "roughness": 0.95
+    },
+    "leaves": {
+     "albedo": "leaf_aspen.png",
+     "cutout": true,
+     "twoSided": true,
+     "color": [
+      0.46,
+      0.4,
+      0.3
+     ],
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "name": "oak_a",
+   "ground": true,
+   "byMesh": true,
+   "scale": 1.0,
+   "parts": {
+    "bark": {
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "roughness": 0.95
+    },
+    "leaves": {
+     "albedo": "leaf_oak.png",
+     "cutout": true,
+     "twoSided": true,
+     "color": [
+      0.4,
+      0.41,
+      0.32
+     ],
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "name": "bush_a",
+   "ground": true,
+   "byMesh": true,
+   "scale": 1.0,
+   "parts": {
+    "bark": {
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "roughness": 0.95
+    },
+    "leaves": {
+     "albedo": "leaf_ash.png",
+     "cutout": true,
+     "twoSided": true,
+     "color": [
+      0.4,
+      0.42,
+      0.32
+     ],
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "name": "bush_b",
+   "ground": true,
+   "byMesh": true,
+   "scale": 1.0,
+   "parts": {
+    "bark": {
+     "albedo": "tree_bark_d.jpg",
+     "normal": "tree_bark_n.jpg",
+     "mask": "tree_bark_m.png",
+     "color": [
+      0.72,
+      0.68,
+      0.63
+     ],
+     "roughness": 0.95
+    },
+    "leaves": {
+     "albedo": "leaf_aspen.png",
+     "cutout": true,
+     "twoSided": true,
+     "color": [
+      0.46,
+      0.4,
+      0.3
+     ],
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "name": "ar15",
+   "ground": false,
+   "yaw": -90,
+   "merge": true,
+   "byMesh": true,
+   "skip": 1,
+   "parts": {
+    "all": {
+     "color": [
+      0.05,
+      0.05,
+      0.052
+     ],
+     "metallic": 0.35,
+     "roughness": 0.5
+    }
+   }
+  }
+ ]
+}

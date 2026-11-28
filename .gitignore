@@ -146,3 +146,8 @@ ArtSource/crowd/*.mesh
 ArtSource/crowd/*.anim
 ArtSource/crowd/preview_*.jpg
 ArtSource/meshy/z2/lod/
+ArtSource/soldiers/*.mesh
+ArtSource/soldiers/*.anim
+ArtSource/soldiers/*.hands
+ArtSource/soldiers/preview_*.jpg
+ArtSource/env/*.smesh

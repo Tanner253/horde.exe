@@ -170,6 +170,20 @@ def main():
             b = int(round(t1 * fps)) + 1 if t1 else s["n"]
             s["q"], s["hips"] = s["q"][a:b], s["hips"][a:b]
             s["n"] = len(s["q"])
+        up = c.get("upper")
+        if up:
+            # everything above the hips comes from a second clip, re-timed to this one
+            if up["file"] not in cache:
+                g2 = glb.Glb(up["file"])
+                cache[up["file"]] = (g2, rig.Skeleton(g2))
+            g2, sk2 = cache[up["file"]]
+            s2 = rig.sample_clip(g2, next(x for x in g2.anims if x["name"] == up["anim"]), fps, sk2)
+            lo, hi = int(up.get("from", 0) * fps), int(up["to"] * fps) if "to" in up else s2["n"] - 1
+            upper = [j for j in range(NJ) if j not in (0,) and not any(k in rig.JOINTS[j] for k in ("UpLeg", "Leg", "Foot", "Toe"))]
+            for f in range(s["n"]):
+                k = min(hi, lo + int(round((hi - lo) * 0.5 * (1 - np.cos(2 * np.pi * f / max(1, s["n"] - 1)))))) if up.get("pingpong") else lo + int(round((hi - lo) * f / max(1, s["n"] - 1)))
+                for j in upper:
+                    s["q"][f, j] = s2["q"][k, j]
         loop = bool(c.get("loop", False))
         entry = {"name": c["name"], "kind": c.get("kind", ""), "loop": loop, "skel": sk, "s": s, "note": ""}
         if loop and c.get("kind") in ("walk", "run"):
@@ -226,6 +240,7 @@ def main():
             info["texture"] = b["name"] + ext
         tex = np.zeros((height, NJ, 3, 4), dtype=np.float32)
         rt_cache = {}
+        hands = np.zeros((height, 3, 3), dtype=np.float32)
         for e in clips:
             src = e["skel"]
             if id(src) not in rt_cache:
@@ -235,10 +250,17 @@ def main():
             for f in range(e["rows"]):
                 wr, wp = rt.frame(s["q"][f], s["hips"][f])
                 tex[e["start"] + f] = to_unity(sk.skin_matrices(wr, wp))
+                if b.get("hands"):
+                    for jn, axis in (("RightHand", 0.09), ("LeftHand", 0.07), ("RightForeArm", 0.0)):
+                        j = rig.JOINTS.index(jn)
+                        ppt = wp[j] + wr[j] @ np.array([0, axis, 0])
+                        hands[e["start"] + f, ("RightHand", "LeftHand", "RightForeArm").index(jn)] = [-ppt[0], ppt[1], ppt[2]]
         with open(os.path.join(out, b["name"] + ".anim"), "wb") as f:
             f.write(b"CANM")
             f.write(struct.pack("<ii", width, height))
             f.write(tex.reshape(height, width, 4).astype(np.float16).tobytes())
+        if b.get("hands"):
+            hands.tofile(os.path.join(out, b["name"] + ".hands"))
         info["maxTranslation"] = round(float(np.abs(tex[..., 3]).max()), 3)
         bodies.append(info)
         print("body %-10s lods %s height %.3f max|t| %.2f" % (b["name"], ["%dv/%dt" % (l["verts"], l["tris"]) for l in info["lods"]], info["height"], info["maxTranslation"]))

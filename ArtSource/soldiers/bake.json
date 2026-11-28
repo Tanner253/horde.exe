@@ -1,0 +1,92 @@
+{
+ "out": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/soldiers",
+ "fps": 30,
+ "clips": [
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Idle",
+   "name": "idle",
+   "kind": "idle",
+   "loop": true,
+   "upper": {
+    "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+    "anim": "Standing_Reload",
+    "to": 0.12,
+    "pingpong": true
+   }
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Idle",
+   "name": "aim",
+   "kind": "aim",
+   "loop": true,
+   "upper": {
+    "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+    "anim": "Run_and_Shoot",
+    "pingpong": true
+   }
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Rifle_Charge",
+   "name": "run",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Run_and_Shoot",
+   "name": "run_aim",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Walk_Forward_While_Shooting",
+   "name": "walk_aim",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Side_Shot",
+   "name": "kneel_full",
+   "kind": "aim",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Standing_Reload",
+   "name": "reload",
+   "kind": "reload",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Shot_and_Fall_Backward",
+   "name": "death",
+   "kind": "death",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/s_set.glb",
+   "anim": "Shot_and_Fall_Forward",
+   "name": "death2",
+   "kind": "death",
+   "loop": false
+  }
+ ],
+ "bodies": [
+  {
+   "name": "soldier",
+   "kind": "soldier",
+   "hands": true,
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/soldier.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/soldier_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/soldier_lod2.glb"
+   ]
+  }
+ ]
+}

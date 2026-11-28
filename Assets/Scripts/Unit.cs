@@ -19,10 +19,10 @@ namespace Horde
         List<Vector3> path = new List<Vector3>();
         int pathI;
         Transform body, turret, barRoot, barFill;
-        SoldierRig rig;
+        SoldierActor actor;
         GameObject ring;
         Vector3 muzzleLocal;
-        float cd, yaw, aimYaw, flameTick, bobT, barShow;
+        float cd, yaw, aimYaw, flameTick, bobT, barShow, combat;
         int burst;
         bool firing;
 
@@ -35,7 +35,8 @@ namespace Horde
             body = new GameObject("Body").transform;
             body.SetParent(transform, false);
             string prefabName = t == UnitType.Rifle ? "Prefabs/Soldier" : t == UnitType.Flamer ? "Prefabs/Flamer" : "Prefabs/Truck";
-            var prefab = Resources.Load<GameObject>(prefabName);
+            if (t != UnitType.Humvee) actor = SoldierActor.Create(body, t == UnitType.Flamer);
+            var prefab = actor != null ? null : Resources.Load<GameObject>(prefabName);
             MeshFilter mf = null;
             MeshRenderer mr = null;
             if (prefab != null)
@@ -43,9 +44,8 @@ namespace Horde
                 var model = Instantiate(prefab, body);
                 model.transform.localPosition = Vector3.zero;
                 model.transform.localRotation = Quaternion.identity;
-                rig = model.GetComponentInChildren<SoldierRig>();
             }
-            else
+            else if (actor == null)
             {
                 mf = body.gameObject.AddComponent<MeshFilter>();
                 mr = body.gameObject.AddComponent<MeshRenderer>();
@@ -159,12 +159,7 @@ namespace Horde
             {
                 game.fx.Blood(p + Vector3.up);
                 game.horde.AddBlood(p.x, p.z, 1.5f);
-                if (rig != null)
-                {
-                    rig.lockRoot = false;
-                    rig.Play("death", 0.08f);
-                    if (rig.weapon != null) rig.weapon.gameObject.SetActive(false);
-                }
+                if (actor != null) actor.Die();
                 else
                 {
                     body.localRotation = Quaternion.Euler(-88, 0, Random.Range(-30f, 30f));
@@ -247,7 +242,7 @@ namespace Horde
                     aimYaw = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
                     if (!moving) wantYaw = aimYaw;
                     Vector3 dir = new Vector3(dx, 0, dz);
-                    Vector3 muzzle = p + Quaternion.Euler(0, aimYaw, 0) * muzzleLocal;
+                    Vector3 muzzle = actor != null ? actor.Muzzle : p + Quaternion.Euler(0, aimYaw, 0) * muzzleLocal;
                     game.fx.FlameJet(muzzle, dir, dt);
                     if (flameTick <= 0)
                     {
@@ -283,7 +278,8 @@ namespace Horde
                     else
                     {
                         if (!moving) wantYaw = aimYaw;
-                        muzzle = p + Quaternion.Euler(0, aimYaw, 0) * muzzleLocal;
+                        muzzle = actor != null ? actor.Muzzle : p + Quaternion.Euler(0, aimYaw, 0) * muzzleLocal;
+                        if (actor != null) actor.Kick();
                         burst++;
                         if (burst >= 3) { burst = 0; cd = Random.Range(0.4f, 0.75f); }
                         else cd = 0.1f;
@@ -298,11 +294,12 @@ namespace Horde
 
             yaw = Mathf.MoveTowardsAngle(yaw, wantYaw, (type == UnitType.Humvee ? 150f : 540f) * dt);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
-            if (rig != null)
+            if (firing) combat = 1.1f;
+            combat -= dt;
+            if (actor != null)
             {
-                if (moving) rig.Play("run", 0.12f, speed / 4.2f);
-                else if (firing) rig.Play("fire", 0.1f);
-                else rig.Play("idle", 0.25f);
+                if (moving) actor.Move("run", speed);
+                else actor.Play(combat > 0 ? "aim" : "idle", 0.2f);
             }
             else if (type != UnitType.Humvee)
             {

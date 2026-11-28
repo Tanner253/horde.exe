@@ -8,9 +8,9 @@ namespace Horde
     // follows it from a fixed angle; zoom changes the follow distance, shake goes through Impulse.
     public class CameraRig : MonoBehaviour
     {
-        public float yaw = 35f, pitch = 50f;
+        public float yaw = 8f, pitch = 56f;
         public bool street;
-        float pitchTarget = 50f, savedDistance = 80f, fov = 30f;
+        float pitchTarget = 56f, savedDistance = 80f, fov = 30f;
         Transform vcamT;
         public float distance = 75f, minDistance = 24f, maxDistance = 210f;
         public bool inputEnabled;
@@ -83,7 +83,7 @@ namespace Horde
             }
             else
             {
-                pitchTarget = 50f;
+                pitchTarget = 56f;
                 minDistance = 24f;
                 targetDistance = Mathf.Max(60f, savedDistance);
             }
