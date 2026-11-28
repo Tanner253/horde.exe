@@ -1,0 +1,28 @@
+{
+  "schema_version": "meshy.cli/v1",
+  "command": "text-to-image.create",
+  "ok": true,
+  "result": {
+    "task": null,
+    "submission": {
+      "state": "accepted",
+      "operation_id": "43affebe-41e2-4853-ac2f-bfc78c104a75",
+      "task_id": "01a2239f-4432-70b1-bea9-f513636fc7c9",
+      "request_id": null
+    },
+    "downloads": {
+      "state": "not_requested",
+      "files": [],
+      "metadata_path": null
+    },
+    "saved_json": null,
+    "task_id": "01a2239f-4432-70b1-bea9-f513636fc7c9",
+    "next": {
+      "get": "meshy text-to-image get 01a2239f-4432-70b1-bea9-f513636fc7c9",
+      "wait": "meshy text-to-image wait 01a2239f-4432-70b1-bea9-f513636fc7c9",
+      "stream": "meshy text-to-image stream 01a2239f-4432-70b1-bea9-f513636fc7c9 --format ndjson"
+    }
+  },
+  "error": null,
+  "warnings": []
+}

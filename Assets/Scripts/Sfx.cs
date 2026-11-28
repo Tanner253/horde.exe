@@ -203,6 +203,11 @@ namespace Horde
             attacks = LoadSet(new[] { "z_attack", "z_attack_2", "z_attack_3", "z_attack_4" }, null);
             crackle = LoadSet(new[] { "fire_crack", "fire_crack_2", "fire_crack_3", "fire_crack_4" }, null);
 
+            foreach (var v in Resources.LoadAll<AudioClip>("Audio/Voice"))
+            {
+                if (v.name.EndsWith("_yes") || v.name.EndsWith("_go") || v.name.EndsWith("_omw")) ackClips.Add(v);
+                else if (v.name.EndsWith("_down") || v.name.EndsWith("_help")) lossClips.Add(v);
+            }
             for (int i = 0; i < 28; i++) pool.Add(NewSource("Sfx" + i));
             ambient = NewSource("Ambient");
             ambient.clip = ambientLoop;
@@ -233,7 +238,23 @@ namespace Horde
             return list.Count > 0 ? list.ToArray() : fallback;
         }
 
-        float lastDie, lastAttack, lastCrackle;
+        float lastDie, lastAttack, lastCrackle, lastAck, lastLoss;
+        readonly List<AudioClip> ackClips = new List<AudioClip>(), lossClips = new List<AudioClip>();
+
+        // Troops answer a move order, and call out when one of them goes down.
+        public void Ack()
+        {
+            if (ackClips.Count == 0 || Time.unscaledTime - lastAck < 1.4f) return;
+            lastAck = Time.unscaledTime;
+            Ui(ackClips[Random.Range(0, ackClips.Count)], 0.75f, Random.Range(0.96f, 1.04f));
+        }
+
+        public void Loss()
+        {
+            if (lossClips.Count == 0 || Time.unscaledTime - lastLoss < 5f) return;
+            lastLoss = Time.unscaledTime;
+            Ui(lossClips[Random.Range(0, lossClips.Count)], 0.8f);
+        }
 
         public void ZombieDie(Vector3 pos)
         {

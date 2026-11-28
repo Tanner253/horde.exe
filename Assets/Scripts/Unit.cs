@@ -171,6 +171,7 @@ namespace Horde
                     body.localPosition = new Vector3(0, 0.16f, 0);
                 }
                 game.sfx.Play(game.sfx.death, p, 0.8f, Random.Range(0.9f, 1.1f));
+                game.sfx.Loss();
             }
             game.OnUnitDied(this);
         }

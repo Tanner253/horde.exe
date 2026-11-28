@@ -1,0 +1,25 @@
+{
+  "resource": "text-to-image",
+  "task": {
+    "id": "01a2239f-4432-70b1-bea9-f513636fc7c9",
+    "type": "text-to-image",
+    "status": "SUCCEEDED",
+    "progress": 100,
+    "preceding_tasks": 0,
+    "created_at": 1795893970207,
+    "started_at": 1795893970225,
+    "finished_at": 1795893989034,
+    "expires_at": 1796153189034,
+    "image_urls": [
+      "https://assets.meshy.ai/ff8484c6-4eba-4414-b6b3-d6ebf669bbea/uploads/image_01a2239f-4432-70b1-bea9-f513636fc7c9_0.png?Expires=1796153189&Signature=fz8wLqeNfV9-3ZpScyS7szZ9OE-JndhxLZOxuyqBjO8wuKdWjmbZ28N0eay4IRRQ1w-Duqz64kzMyFiQfzaN4Aj7QvETZbMwNaPPmEvdpDkJtk12sr1vyPIdyG2odQcGeF8tbQJZzhz8JoXow~IwuWcF-TGtYAIcXlgEBtdArYt-iumMEgbZfXhTrrwvNaK21Nl5K7bKc-04ulbF7oj05xHZC04k809ijnCPnJjLFSjvSBqnJuMdq45QLd3-FURF8evJwoPUYy4-fAUuyBkxZh15x6tBFS~YX0QZGaMVy516FMGyuj8dv9K61brTqNWYjBubeOSxShkxW5d1U9246g__&Key-Pair-Id=K1VGYTHIYLM9UM"
+    ],
+    "consumed_credits": 9,
+    "ai_model": "nano-banana-pro",
+    "prompt": "A sheet of exactly twelve flat minimalist military strategy game UI icons, pure white solid glyphs on a pure black background, arranged in a strict even grid of four columns and three rows with generous equal spacing, each icon centered in its cell, bold simple silhouettes, consistent line weight, no text, no numbers, no borders, no frames. Row one: three infantry soldiers standing together; a flamethrower nozzle with a flame; an armored military truck side view; a stacked sandbag wall. Row two: a coil of barbed razor wire; a jet aircraft diving with a bomb; a bundle of dynamite sticks with a fuse; a heavy machine gun on a tripod. Row three: a city building with a flag on top; a sniper scope crosshair; a military tent with a flag; a wooden supply crate with a parachute."
+  },
+  "saved_files": [
+    "C:\\Users\\perci\\source\\repos\\Unity\\LastCordon\\ArtSource\\meshy\\ui\\sheet\\image_0.png"
+  ],
+  "skipped": [],
+  "downloaded_at": "2026-11-28T19:26:42.657Z"
+}

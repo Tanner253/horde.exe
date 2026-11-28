@@ -247,6 +247,7 @@ namespace Horde
             }
             game.fx.Ping(dest);
             game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
+            game.sfx.Ack();
         }
 
         void UpdateOrderMode(Mouse m, bool overUi, bool hasGround, Vector3 gp)

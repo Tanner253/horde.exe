@@ -461,6 +461,7 @@ namespace Horde
         }
 
         int killCredit, waveTotal;
+        public int WaveTotal { get { return waveTotal; } }
         public void OnZombieKilled(float x, float z)
         {
             // One supply for every two kills.
