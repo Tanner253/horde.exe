@@ -112,16 +112,16 @@ Shader "Horde/Crowd"
                 surfaceData.albedo = lerp(surfaceData.albedo, drab, _CrowdDull);
                 surfaceData.albedo *= tint.rgb;
                 // Blood spreads over a body as it takes damage.
-                float blotch = CrowdNoise(input.uv * 19.0) * 0.65 + CrowdNoise(input.uv * 47.0) * 0.35;
+                float blotch = CrowdNoise(input.uv * 34.0) * 0.55 + CrowdNoise(input.uv * 91.0) * 0.45;
                 float edge = 1.0 - gore * 0.62;
-                float blood = smoothstep(edge, edge + 0.10, blotch) * step(0.02, gore);
-                surfaceData.albedo = lerp(surfaceData.albedo, half3(0.085, 0.008, 0.007), blood * 0.9);
+                float blood = smoothstep(edge, edge + 0.22, blotch) * step(0.02, gore);
+                surfaceData.albedo = lerp(surfaceData.albedo, half3(0.06, 0.007, 0.006), blood * 0.85);
                 surfaceData.smoothness = lerp(surfaceData.smoothness, 0.6, blood);
                 // Burning: the body chars and embers crawl over it.
                 float burn = saturate(tint.a);
                 surfaceData.albedo = lerp(surfaceData.albedo, surfaceData.albedo * 0.16, burn);
                 float ember = CrowdNoise(input.uv * 37.0 + float2(0.0, _Time.y * 0.9));
-                surfaceData.emission += burn * half3(3.2, 0.9, 0.12) * smoothstep(0.52, 0.86, ember);
+                surfaceData.emission += burn * half3(1.1, 0.26, 0.03) * smoothstep(0.6, 1.0, ember);
 
                 InputData inputData;
                 InitializeInputData(input, surfaceData.normalTS, inputData);

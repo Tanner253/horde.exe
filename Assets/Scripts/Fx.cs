@@ -43,9 +43,11 @@ namespace Horde
             // Fire burns from a pale core through orange to a dull red before it dies, and swells as it rises.
             var burn = new Gradient();
             burn.SetKeys(
-                new[] { new GradientColorKey(new Color(1f, 0.95f, 0.75f), 0f), new GradientColorKey(new Color(1f, 0.6f, 0.2f), 0.3f), new GradientColorKey(new Color(0.7f, 0.18f, 0.05f), 0.7f), new GradientColorKey(new Color(0.15f, 0.05f, 0.03f), 1f) },
+                new[] { new GradientColorKey(new Color(1f, 0.95f, 0.75f), 0f), new GradientColorKey(new Color(1f, 0.74f, 0.3f), 0.35f), new GradientColorKey(new Color(1f, 0.42f, 0.08f), 0.72f), new GradientColorKey(new Color(0.4f, 0.08f, 0.02f), 1f) },
                 new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.08f), new GradientAlphaKey(0.9f, 0.55f), new GradientAlphaKey(0, 1) });
-            fire = Make("Fire", Mats.Additive(puff, grey), -0.25f, 0.55f, 1.35f, 6000, burn);
+            var flameMat = Mats.Additive(puff, new Color(1.7f, 1.45f, 1.15f, 0.5f));
+            flameMat.renderQueue += 20;   // flame glows through its own smoke
+            fire = Make("Fire", flameMat, -0.25f, 0.55f, 1.35f, 6000, burn);
             blood = Make("Blood", Mats.Alpha(puff, grey), 1.4f, 1f, 0.2f, 2500);
             spark = Make("Spark", Mats.Additive(puff, grey), 0.9f, 1f, 0f, 900);
             tracerMat = Mats.Unlit(Palette.Tracer, 3.2f);
@@ -235,7 +237,7 @@ namespace Horde
                 Emit(spark, p, v, Random.Range(0.12f, 0.3f), Random.Range(0.4f, 0.9f), Palette.FireCore);
             }
             Dust(p, radius * 0.7f, 6, radius * 0.6f, 1.8f);
-            Glow(p, Palette.Fire, 170f, radius * 6f, 0.6f);
+            Glow(p, Palette.Fire, 700f, radius * 8f, 0.8f);
             Scorch(p, radius * 0.9f);
             game.rig.Shake(Mathf.Clamp(radius * 0.12f, 0.2f, 1.2f), p);
             game.sfx.Play(game.sfx.explosion, p, 1f, Random.Range(0.85f, 1.1f), 0.08f);

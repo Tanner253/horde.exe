@@ -514,8 +514,8 @@ namespace Horde
         public int WaveTotal { get { return waveTotal; } }
         public void OnZombieKilled(float x, float z)
         {
-            // One supply for every two kills.
-            if (++killCredit >= (wave > 6 ? 3 : 2)) { killCredit = 0; supply += 1; }
+            // One supply for every three kills, every four once the waves grow.
+            if (++killCredit >= (wave > 6 ? 4 : 3)) { killCredit = 0; supply += 1; }
         }
 
         public void OnUnitDied(Unit u)
@@ -1269,9 +1269,20 @@ namespace Horde
             spawnRate = toSpawn / Mathf.Min(40f, 10f + wave * 1.5f);
             // Each wave breaks through at a few gates, so it arrives as a dense river.
             breach.Clear();
-            var all = new List<int>(city.spawnNorth);
-            if (wave >= 2) all.AddRange(city.spawnEast);
-            if (wave >= 4) all.AddRange(city.spawnWest);
+            // Breaches open on the roads just beyond sight, so a wave is on you within half a minute.
+            var all = new List<int>();
+            for (int y = 2; y < MapGrid.N - 2; y++)
+            for (int x = 2; x < MapGrid.N - 2; x++)
+            {
+                int c = y * MapGrid.N + x;
+                if (grid.ground[c] != MapGrid.Road || grid.solid[c] != MapGrid.Open) continue;
+                Vector3 to = MapGrid.Center(x, y) - hq.pos;
+                float d = to.magnitude;
+                if (d < 135f || d > 165f) continue;
+                bool north = to.z > Mathf.Abs(to.x) * 0.9f;
+                if (north || (wave >= 2 && to.x > 0 && to.z > -20f) || (wave >= 4 && to.x < 0 && to.z > -20f)) all.Add(c);
+            }
+            if (all.Count == 0) all.AddRange(city.spawnNorth);
             int roads = Mathf.Clamp(1 + wave / 3, 1, 5);
             for (int i = 0; i < roads; i++)
             {
@@ -1286,9 +1297,10 @@ namespace Horde
             bool n = false, e = false, w = false;
             foreach (int c in breach)
             {
-                if (c / MapGrid.N >= MapGrid.N - 3) n = true;
-                else if (c % MapGrid.N >= MapGrid.N - 3) e = true;
-                else if (c % MapGrid.N <= 2) w = true;
+                Vector3 to = MapGrid.Center(c % MapGrid.N, c / MapGrid.N) - hq.pos;
+                if (to.z > Mathf.Abs(to.x) * 0.9f) n = true;
+                else if (to.x > 0) e = true;
+                else w = true;
             }
             var sides = new List<string>();
             if (n) sides.Add("NORTH");
