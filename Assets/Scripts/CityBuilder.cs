@@ -188,10 +188,77 @@ namespace Horde
                 float px = ((float)rnd.NextDouble() - 0.5f) * (b.width - pw - 1.5f), pz = ((float)rnd.NextDouble() - 0.5f) * (b.depth - pd - 1.5f);
                 mb.Box(new Vector3(px, h + ph * 0.5f, pz), new Vector3(pw, ph, pd));
             }
+            // Depth on the shell: cornice, a band over the ground floor, a plinth, fire escapes,
+            // window units, awnings and a roof tank. Submesh 0 masonry, 1 dark metal, 2 awning cloth.
+            mb.Box(new Vector3(0, 1f, 0), new Vector3(0.1f, 0.1f, 0.1f), 1);
+            mb.Box(new Vector3(0, 1f, 0), new Vector3(0.1f, 0.1f, 0.1f), 2);
+            foreach (float by in new[] { h - 0.25f, 3.45f, 0.3f })
+            {
+                float o = by < 1f ? 0.14f : 0.3f, th = by < 1f ? 0.6f : 0.35f;
+                mb.Box(new Vector3(0, by, -hd - o * 0.5f), new Vector3(b.width + o * 2, th, o));
+                mb.Box(new Vector3(0, by, hd + o * 0.5f), new Vector3(b.width + o * 2, th, o));
+                mb.Box(new Vector3(-hw - o * 0.5f, by, 0), new Vector3(o, th, b.depth));
+                mb.Box(new Vector3(hw + o * 0.5f, by, 0), new Vector3(o, th, b.depth));
+            }
+            int floors = Mathf.RoundToInt(h / 3.2f);
+            if (rnd.NextDouble() < 0.6 && floors >= 3)
+            {
+                // Fire escape down one face: a landing per floor, rails and a zig-zag of stairs.
+                bool onX = rnd.NextDouble() < 0.5;
+                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                float along = ((float)rnd.NextDouble() - 0.5f) * ((onX ? b.depth : b.width) - 6f);
+                for (int f = 1; f < floors; f++)
+                {
+                    float y = f * 3.2f + 0.1f;
+                    Vector3 c = onX ? new Vector3(side * (hw + 0.6f), y, along) : new Vector3(along, y, side * (hd + 0.6f));
+                    Vector3 plat = onX ? new Vector3(1.1f, 0.08f, 3.2f) : new Vector3(3.2f, 0.08f, 1.1f);
+                    mb.Box(c, plat, 1);
+                    Vector3 rail = onX ? new Vector3(0.05f, 0.9f, 3.2f) : new Vector3(3.2f, 0.9f, 0.05f);
+                    Vector3 railOff = onX ? new Vector3(side * 0.55f, 0.5f, 0) : new Vector3(0, 0.5f, side * 0.55f);
+                    mb.Box(c + railOff, rail, 1);
+                    Vector3 stair = onX ? new Vector3(0.7f, 0.08f, 3.6f) : new Vector3(3.6f, 0.08f, 0.7f);
+                    Quaternion tilt = onX ? Quaternion.Euler((f % 2 == 0 ? 1 : -1) * 52f, 0, 0) : Quaternion.Euler(0, 0, (f % 2 == 0 ? 1 : -1) * 52f);
+                    if (f > 1) mb.Box(c + new Vector3(0, -1.6f, 0) + (onX ? new Vector3(side * 0.1f, 0, 0) : new Vector3(0, 0, side * 0.1f)), stair, tilt, 1);
+                }
+            }
+            int units = rnd.Next(2, 9);
+            for (int i = 0; i < units; i++)
+            {
+                // Window air-conditioners stuck on the facade grid.
+                bool onX = rnd.NextDouble() < 0.5;
+                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                float span = onX ? b.depth : b.width;
+                float along = (Mathf.Floor((float)rnd.NextDouble() * (span / 3.2f)) + 0.5f) * 3.2f - span * 0.5f;
+                float y = (rnd.Next(1, Mathf.Max(2, floors)) + 0.32f) * 3.2f;
+                if (Mathf.Abs(along) > span * 0.5f - 1f || y > h - 1f) continue;
+                Vector3 c = onX ? new Vector3(side * (hw + 0.22f), y, along) : new Vector3(along, y, side * (hd + 0.22f));
+                mb.Box(c, onX ? new Vector3(0.45f, 0.42f, 0.7f) : new Vector3(0.7f, 0.42f, 0.45f), 1);
+            }
+            if (rnd.NextDouble() < 0.45)
+            {
+                // Shop awning over the ground floor.
+                bool onX = rnd.NextDouble() < 0.5;
+                float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                float span = (onX ? b.depth : b.width) * (0.35f + (float)rnd.NextDouble() * 0.4f);
+                Vector3 c = onX ? new Vector3(side * (hw + 0.75f), 2.85f, 0) : new Vector3(0, 2.85f, side * (hd + 0.75f));
+                Quaternion tilt = onX ? Quaternion.Euler(0, 0, -side * 18f) : Quaternion.Euler(side * 18f, 0, 0);
+                mb.Box(c, onX ? new Vector3(1.6f, 0.08f, span) : new Vector3(span, 0.08f, 1.6f), tilt, 2);
+            }
+            if (rnd.NextDouble() < 0.4 && b.width > 12 && b.depth > 12)
+            {
+                // Roof water tank on legs.
+                float tx = ((float)rnd.NextDouble() - 0.5f) * (b.width - 7f), tz = ((float)rnd.NextDouble() - 0.5f) * (b.depth - 7f);
+                mb.Box(new Vector3(tx, h + 3.1f, tz), new Vector3(2.6f, 2.6f, 2.6f), Quaternion.Euler(0, 45, 0), 1);
+                mb.Box(new Vector3(tx, h + 3.1f, tz), new Vector3(2.6f, 2.6f, 2.6f), 1);
+                foreach (float lx in new[] { -1f, 1f })
+                foreach (float lz in new[] { -1f, 1f })
+                    mb.Box(new Vector3(tx + lx, h + 0.9f, tz + lz), new Vector3(0.14f, 1.8f, 0.14f), 1);
+            }
             var pgo = new GameObject("Roof");
             pgo.transform.SetParent(b.go.transform, false);
             pgo.AddComponent<MeshFilter>().sharedMesh = mb.Build("RoofProps");
-            pgo.AddComponent<MeshRenderer>().sharedMaterial = propMat;
+            Color[] cloth = { new Color(0.42f, 0.16f, 0.14f), new Color(0.16f, 0.27f, 0.2f), new Color(0.2f, 0.24f, 0.34f), new Color(0.5f, 0.45f, 0.32f) };
+            pgo.AddComponent<MeshRenderer>().sharedMaterials = new[] { propMat, Mats.Lit(Palette.Gear, 0.35f), Mats.Lit(cloth[rnd.Next(cloth.Length)], 0.05f) };
             info.buildings.Add(b);
         }
 
