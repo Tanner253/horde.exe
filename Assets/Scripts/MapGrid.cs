@@ -73,7 +73,7 @@ namespace Horde
                     int ni = ny * N + nx;
                     if (solid[ni] != Open) continue;
                     if (k >= 4 && (solid[y * N + nx] != Open || solid[ny * N + x] != Open)) continue;
-                    int nd = d + (k >= 4 ? 14 : 10) + (slow[ni] > 0 ? 12 : 0) + crowd[ni] * 3;
+                    int nd = d + (k >= 4 ? 14 : 10) + (slow[ni] > 0 ? 12 : 0) + crowd[ni] * 2;
                     if (nd >= dist[ni]) continue;
                     dist[ni] = nd;
                     if (!inQueue[ni]) { inQueue[ni] = true; queue[tail] = ni; tail = (tail + 1) % queue.Length; count++; }
@@ -98,6 +98,40 @@ namespace Horde
                 bestI = ni;
             }
             return bestI;
+        }
+
+        // Like FlowNext, but picks among every neighbour that is nearly as good as the best one,
+        // using a per-zombie number. Parallel lanes down a street are near-equal, so the horde
+        // fills the whole width instead of filing along one line.
+        public int FlowNextSpread(int x, int y, int pick)
+        {
+            int self = dist[y * N + x], best = self;
+            for (int k = 0; k < 8; k++)
+            {
+                int nx = x + DX[k], ny = y + DY[k];
+                if (!In(nx, ny)) continue;
+                int d = dist[ny * N + nx];
+                if (d < best) best = d;
+            }
+            if (best >= self) return -1;
+            int count = 0;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int want = pass == 1 ? (pick & 0x7fffffff) % count : -1, seen = 0;
+                for (int k = 0; k < 8; k++)
+                {
+                    int nx = x + DX[k], ny = y + DY[k];
+                    if (!In(nx, ny)) continue;
+                    int ni = ny * N + nx;
+                    int d = dist[ni];
+                    if (d >= self || d > best + 9) continue;
+                    if (k >= 4 && (solid[y * N + nx] == Wall || solid[ny * N + x] == Wall)) continue;
+                    if (pass == 0) count++;
+                    else if (seen++ == want) return ni;
+                }
+                if (count == 0) return FlowNext(x, y);
+            }
+            return FlowNext(x, y);
         }
 
         // Buildings block sight; sandbags and wire do not.

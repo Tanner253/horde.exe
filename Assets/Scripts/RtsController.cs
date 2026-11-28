@@ -117,6 +117,7 @@ namespace Horde
             if (k.qKey.wasPressedThisFrame) Command(5);
             if (k.eKey.wasPressedThisFrame) Command(6);
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
+            if (k.f10Key.wasPressedThisFrame) { game.autopilot = !game.autopilot; game.hud.Toast(game.autopilot ? "Autopilot on" : "Autopilot off"); }
             if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 13000);
             if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 6f), 80f);
             if (k.fKey.wasPressedThisFrame)

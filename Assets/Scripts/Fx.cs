@@ -38,10 +38,10 @@ namespace Horde
             splat = MeshGen.Splat(9);
             var puff = TexGen.Puff(4);
             var grey = new Color(0.5f, 0.5f, 0.5f, 0.5f);
-            smoke = Make("Smoke", Mats.Alpha(puff, grey), -0.02f, 0.5f, 1.7f, 1400);
+            smoke = Make("Smoke", Mats.Alpha(puff, grey), -0.02f, 0.5f, 1.7f, 3000);
             dust = Make("Dust", Mats.Alpha(puff, grey), 0.01f, 0.4f, 1.9f, 1600);
             fire = Make("Fire", Mats.Additive(puff, grey), -0.12f, 1f, 0.25f, 2200);
-            blood = Make("Blood", Mats.Alpha(puff, grey), 1.4f, 1f, 0.2f, 700);
+            blood = Make("Blood", Mats.Alpha(puff, grey), 1.4f, 1f, 0.2f, 2500);
             spark = Make("Spark", Mats.Additive(puff, grey), 0.9f, 1f, 0f, 900);
             tracerMat = Mats.Unlit(Palette.Tracer, 3.2f);
             scorchMat = Mats.Lit(Palette.Scorch, 0.3f);
@@ -151,9 +151,12 @@ namespace Horde
 
         public void Blood(Vector3 p)
         {
-            int n = Random.Range(3, 6);
+            // A dark red burst, then a mist that hangs over the fight for a moment.
+            int n = Random.Range(5, 9);
             for (int i = 0; i < n; i++)
-                Emit(blood, p, new Vector3(Random.Range(-2f, 2f), Random.Range(1f, 3.5f), Random.Range(-2f, 2f)), Random.Range(0.25f, 0.6f), Random.Range(0.35f, 0.6f), Palette.A(Palette.Blood * 1.6f, 0.9f));
+                Emit(blood, p, new Vector3(Random.Range(-2.5f, 2.5f), Random.Range(1f, 4f), Random.Range(-2.5f, 2.5f)), Random.Range(0.45f, 1.1f), Random.Range(0.45f, 0.8f), Palette.A(Palette.Blood * 1.25f, 0.9f));
+            if (Random.value < 0.4f)
+                Emit(smoke, p, new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(0.3f, 0.9f), Random.Range(-0.4f, 0.4f)), Random.Range(1.4f, 2.4f), Random.Range(1.4f, 2.4f), Palette.A(Palette.Blood * 0.9f, 0.32f));
         }
 
         public void Flame(Vector3 p, float size)

@@ -319,7 +319,8 @@ namespace Horde.EditorTools
             float scale = 1f, yMin = 0f;
             var set = ScriptableObject.CreateInstance<BakedAnimSet>();
             // Zombie@Actions holds, in order: stagger walk, injured walk, two-fisted lunge, fall-back death.
-            set.walk = BakeClip(Models + "/Zombie@Actions.fbx", 0, 16, true, "ZWalk", ref scale, ref yMin, true);
+            // A steady forward walk reads as a mass advancing; the stagger clip read as individuals wobbling.
+            set.walk = BakeClip(Models + "/Zombie@Walk.fbx", 0, 12, true, "ZWalk", ref scale, ref yMin, true);
             set.run = BakeClip(Models + "/Zombie@Run.fbx", 0, 12, true, "ZRun", ref scale, ref yMin, false);
             set.attack = BakeClip(Models + "/Zombie@Actions.fbx", 2, 12, true, "ZAttack", ref scale, ref yMin, false);
             set.death = BakeClip(Models + "/Zombie@Actions.fbx", 3, 14, false, "ZDeath", ref scale, ref yMin, false);

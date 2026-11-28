@@ -57,6 +57,8 @@ namespace Horde
             foreach (var s in game.structures)
                 if (s.type != StructType.HQ) Plot(MapGrid.CX(s.pos.x), MapGrid.CY(s.pos.z), white, 1);
             Plot(MapGrid.CX(game.hq.pos.x) - 2, MapGrid.CY(game.hq.pos.z) - 2, gold, 5);
+            if (Time.unscaledTime % 0.8f < 0.5f)
+                foreach (var d in game.dropPoints) Plot(MapGrid.CX(d.x) - 2, MapGrid.CY(d.z) - 2, gold, 5);
             foreach (var u in game.units)
             {
                 Vector3 p = u.transform.position;

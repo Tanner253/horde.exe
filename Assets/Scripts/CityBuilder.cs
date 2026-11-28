@@ -389,6 +389,19 @@ namespace Horde
             }
             marks.Create("Markings", root, Mats.Lit(Palette.RoadLine, 0.15f));
 
+            // Scattered paper and rubbish on the roads.
+            var litter = new GroundMesh(1f);
+            var lr = new System.Random(99);
+            for (int i = 0; i < 5200; i++)
+            {
+                int lx = lr.Next(N), ly = lr.Next(N);
+                if (grid.ground[ly * N + lx] == MapGrid.Park || grid.solid[ly * N + lx] == MapGrid.Wall) continue;
+                Vector3 c = MapGrid.Center(lx, ly) + new Vector3((float)lr.NextDouble() * 2f - 1f, 0, (float)lr.NextDouble() * 2f - 1f);
+                float w = 0.12f + (float)lr.NextDouble() * 0.22f, h = 0.1f + (float)lr.NextDouble() * 0.2f;
+                litter.Quad(c.x - w, c.z - h, c.x + w, c.z + h, 0.014f);
+            }
+            litter.Create("Litter", root, Mats.Lit(Palette.Tent, 0.05f));
+
             // Apron so the map edge falls into haze instead of the void.
             var apron = new GameObject("Apron");
             apron.transform.SetParent(root, false);

@@ -25,10 +25,6 @@ MonoBehaviour:
   - {fileID: 4300000, guid: 14c5dcf4c6bb2ca4fa82b9f1aa279497, type: 2}
   - {fileID: 4300000, guid: 84a76ca560bbfe840bf75bf726f65470, type: 2}
   - {fileID: 4300000, guid: 50bf91036fbbc5a44878dd9bf52d4c50, type: 2}
-  - {fileID: 4300000, guid: c011ae644d8ade24b82a9e6a29286701, type: 2}
-  - {fileID: 4300000, guid: de8bf2516e12c404788ee0d04c9e0782, type: 2}
-  - {fileID: 4300000, guid: 6ba59b5f96304d34587621bb883c2ca6, type: 2}
-  - {fileID: 4300000, guid: 5f1eef82a34f96d4b8c5cd6de32abfc0, type: 2}
   run:
   - {fileID: 4300000, guid: 6b52da238488a5e48a4db2c16f400343, type: 2}
   - {fileID: 4300000, guid: 08580a4e1d1504b4a9bcd02747a80edf, type: 2}
@@ -77,8 +73,6 @@ MonoBehaviour:
   - {fileID: 4300000, guid: 5f366378da0d9184791b30fd1d67f210, type: 2}
   - {fileID: 4300000, guid: 0ed307b24e2ec4143a767ff545af00e7, type: 2}
   - {fileID: 4300000, guid: dd802ca144157af46a1950e534b80460, type: 2}
-  - {fileID: 4300000, guid: 164b713ab37a9ae4f9d10a6e824850ca, type: 2}
-  - {fileID: 4300000, guid: 78234454b2f767a40becf841bf8d4273, type: 2}
   attackLo:
   - {fileID: 4300000, guid: 37ad2e6381f4c19408e6fde87d12f3ed, type: 2}
   - {fileID: 4300000, guid: 3b75a885707fa5641a12a04d01698867, type: 2}

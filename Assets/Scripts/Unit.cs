@@ -286,7 +286,7 @@ namespace Horde
                         burst++;
                         if (burst >= 3) { burst = 0; cd = Random.Range(0.4f, 0.75f); }
                         else cd = 0.1f;
-                        if (Random.value < 0.88f) horde.Damage(t, 15f);
+                        if (Random.value < 0.88f) horde.Damage(t, 14f);
                         else tp += new Vector3(Random.Range(-1f, 1f), -1f, Random.Range(-1f, 1f));
                         game.sfx.Play(game.sfx.shot, p, 0.3f, Random.Range(0.92f, 1.1f), 0.06f);
                     }

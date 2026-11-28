@@ -31,6 +31,7 @@ namespace Horde
         byte[] variant = new byte[Max];
         float[] size = new float[Max];
         int maxHi = MaxHi;
+        Material[] darkMats;
         // Distant zombies: simplified model, bucketed by tint and animation frame.
         Mesh[] loFrames;
         int walkLoN, atkLoN, loTotal;
@@ -92,6 +93,19 @@ namespace Horde
 
             if (Application.platform == RuntimePlatform.WebGLPlayer) maxHi = 320;
             set = Resources.Load<BakedAnimSet>("Baked/ZombieSet");
+            if (set != null && set.materials != null)
+            {
+                // Darken the horde so a packed street reads as one dark mass, as in the reference.
+                var dark = new Material[set.materials.Length];
+                for (int m = 0; m < dark.Length; m++)
+                {
+                    dark[m] = new Material(set.materials[m]);
+                    Color c = dark[m].GetColor("_BaseColor");
+                    dark[m].SetColor("_BaseColor", new Color(c.r * 0.9f, c.g * 0.86f, c.b * 0.82f, 1f));
+                    dark[m].enableInstancing = true;
+                }
+                darkMats = dark;
+            }
             if (set != null && (set.walk == null || set.walk.Length == 0 || set.death == null || set.death.Length == 0 || set.materials == null || set.materials.Length < 3)) set = null;
             if (set != null)
             {
@@ -162,7 +176,7 @@ namespace Horde
             cVar[corpseHead] = variant[i];
             corpseHead = (corpseHead + 1) % MaxCorpses;
             if (corpseCount < MaxCorpses) corpseCount++;
-            if (gore && Random.value < 0.7f) AddBlood(x + Random.Range(-0.5f, 0.5f), z + Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.7f));
+            if (gore) AddBlood(x + Random.Range(-0.5f, 0.5f), z + Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.7f));
             if (gore) game.fx.Blood(new Vector3(x, 1.1f, z));
             game.sfx.ZombieDie(new Vector3(x, 0, z));
             kills++;
@@ -251,7 +265,7 @@ namespace Horde
             for (int i = 0; i < count; i++)
             {
                 int c = MapGrid.CY(pz[i]) * N + MapGrid.CX(px[i]);
-                if (grid.crowd[c] < 12) grid.crowd[c]++;
+                if (grid.crowd[c] < 30) grid.crowd[c]++;
                 next[i] = head[c];
                 head[c] = i;
             }
@@ -301,13 +315,13 @@ namespace Horde
                     if (atk[i] <= 0)
                     {
                         atk[i] = 0.75f + Random.value * 0.35f;
-                        prey.Damage(size[i] > 1.3f ? 30f : 9f);
+                        prey.Damage((size[i] > 1.3f ? 34f : 12f) * (1f + game.wave * 0.04f));
                         game.sfx.ZombieAttack(new Vector3(x, 0, z));
                     }
                 }
                 else
                 {
-                    int ni = grid.FlowNext(cx, cy);
+                    int ni = grid.FlowNextSpread(cx, cy, (int)(phase[i] * 977f) + cx * 31 + cy * 17);
                     if (ni >= 0)
                     {
                         Vector3 t = MapGrid.Center(ni);
@@ -349,8 +363,8 @@ namespace Horde
                     {
                         // Far from any defender the horde covers ground quickly, then slows to a shamble.
                         int far = grid.dist[ci];
-                        float hurry = far > 400 && far != int.MaxValue ? Mathf.Lerp(1f, 3f, Mathf.Clamp01((far - 400) / 300f)) : 1f;
-                        float s = spd[i] * slowF * hurry * (0.85f + 0.3f * Mathf.Sin(phase[i] + Time.time * 3f));
+                        float hurry = far > 320 && far != int.MaxValue ? Mathf.Lerp(1f, 5f, Mathf.Clamp01((far - 320) / 350f)) : 1f;
+                        float s = spd[i] * slowF * hurry * game.rush * (0.85f + 0.3f * Mathf.Sin(phase[i] + Time.time * 3f));
                         vx = mx * s;
                         vz = mz * s;
                     }
@@ -372,9 +386,9 @@ namespace Horde
                             checks++;
                             float dx = x - px[j], dz = z - pz[j];
                             float d2 = dx * dx + dz * dz;
-                            if (d2 > 0.5f || d2 < 0.0001f) continue;
+                            if (d2 > 0.2f || d2 < 0.0001f) continue;
                             float d = Mathf.Sqrt(d2);
-                            float push = (0.707f - d) * 5f / d;
+                            float push = (0.447f - d) * 4f / d;
                             vx += dx * push;
                             vz += dz * push;
                         }
@@ -503,16 +517,16 @@ namespace Horde
             if (loFrames != null)
             {
                 // Past a few thousand on screen the shadows cost more than they add.
-                var lp = new RenderParams(set.materials[0]) { worldBounds = world, shadowCastingMode = loAll < 4500 ? shadows : ShadowCastingMode.Off, receiveShadows = true };
+                var lp = new RenderParams(darkMats[0]) { worldBounds = world, shadowCastingMode = loAll < 4500 ? shadows : ShadowCastingMode.Off, receiveShadows = true };
                 for (int b = 0; b < loN.Length; b++)
                 {
                     if (loN[b] == 0) continue;
-                    lp.material = set.materials[b / loTotal];
+                    lp.material = darkMats[b / loTotal];
                     for (int start = 0; start < loN[b]; start += 1023)
                         Graphics.RenderMeshInstanced(lp, loFrames[b % loTotal], 0, loM[b], Mathf.Min(1023, loN[b] - start), start);
                 }
                 lp.shadowCastingMode = ShadowCastingMode.Off;
-                lp.material = set.materials[1];
+                lp.material = darkMats[1];
                 for (int start = 0; start < farCorpses; start += 1023)
                     Graphics.RenderMeshInstanced(lp, set.corpseLo, 0, corpseFar, Mathf.Min(1023, farCorpses - start), start);
             }
@@ -521,13 +535,13 @@ namespace Horde
                 for (int b = 0; b < hiCount.Length; b++)
                 {
                     if (hiCount[b] == 0) continue;
-                    rp.material = set.materials[b / frameTotal];
+                    rp.material = darkMats[b / frameTotal];
                     Graphics.RenderMeshInstanced(rp, frames[b % frameTotal], 0, hi[b], hiCount[b], 0);
                 }
                 for (int v = 0; v < 3; v++)
                 {
                     if (deadFinalCount[v] == 0) continue;
-                    rp.material = set.materials[v];
+                    rp.material = darkMats[v];
                     Graphics.RenderMeshInstanced(rp, frames[frameTotal - 1], 0, deadFinal[v], deadFinalCount[v], 0);
                 }
             }
