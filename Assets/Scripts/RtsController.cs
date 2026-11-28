@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace Horde
 {
-    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Fob }
+    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Fob, Gunship }
 
     // Mouse and keyboard: box selection, move orders, placing defences and aiming support.
     public class RtsController : MonoBehaviour
@@ -32,8 +32,8 @@ namespace Horde
             go.AddComponent<MeshFilter>().sharedMesh = g.meshCube;
             ghostRenderer = go.AddComponent<MeshRenderer>();
             ghostRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            ghostOk = Mats.Alpha(null, Palette.A(Palette.Accent, 0.22f));
-            ghostBad = Mats.Alpha(null, Palette.A(Palette.Danger, 0.25f));
+            ghostOk = Mats.Alpha(null, Palette.A(Palette.Accent, 0.05f));
+            ghostBad = Mats.Alpha(null, Palette.A(Palette.Danger, 0.07f));
             ghost = go.transform;
             go.SetActive(false);
         }
@@ -49,8 +49,8 @@ namespace Horde
         }
 
         // Commands 0-7 recruit a unit type; the rest are orders, in this sequence.
-        public const int Recruits = 8;
-        public static readonly OrderMode[] Orders = { OrderMode.Sandbag, OrderMode.Wire, OrderMode.Nest, OrderMode.Airstrike, OrderMode.Demolish, OrderMode.Secure, OrderMode.Fob };
+        public const int Recruits = 9;
+        public static readonly OrderMode[] Orders = { OrderMode.Sandbag, OrderMode.Wire, OrderMode.Nest, OrderMode.Airstrike, OrderMode.Demolish, OrderMode.Secure, OrderMode.Fob, OrderMode.Gunship };
 
         public void Command(int i)
         {
@@ -94,15 +94,16 @@ namespace Horde
                 if (k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) game.StartRun();
                 return;
             }
-            if (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame)
+            if (k.escapeKey.wasPressedThisFrame)
             {
                 if (mode != OrderMode.None && game.state == GameState.Playing) Cancel();
                 else game.TogglePause();
             }
             if (game.state != GameState.Playing) return;
 
-            var cmd = new[] { k.zKey, k.xKey, k.cKey, k.vKey, k.bKey, k.nKey, k.mKey, k.commaKey, k.gKey, k.jKey, k.kKey, k.yKey, k.uKey, k.iKey, k.oKey };
+            var cmd = new[] { k.zKey, k.xKey, k.cKey, k.vKey, k.bKey, k.nKey, k.mKey, k.commaKey, k.periodKey, k.gKey, k.jKey, k.kKey, k.yKey, k.uKey, k.iKey, k.oKey, k.pKey };
             for (int i = 0; i < cmd.Length; i++) if (cmd[i].wasPressedThisFrame) Command(i);
+            if (k.lKey.wasPressedThisFrame) game.CycleSpeed();
             if (k.tabKey.wasPressedThisFrame) game.rig.ToggleStreet();
             if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
             UpdateGroups(k);
@@ -201,17 +202,15 @@ namespace Horde
             // Light up a building the selected troops could go into.
             if (under != null && mode == OrderMode.None)
             {
-                ghost.gameObject.SetActive(true);
-                ghost.rotation = Quaternion.identity;
-                ghost.position = under.center + Vector3.up * (under.height * 0.5f + 0.2f);
-                ghost.localScale = new Vector3(under.width + 0.6f, under.height + 0.6f, under.depth + 0.6f);
-                ghostRenderer.sharedMaterial = ghostOk;
+                if (ghost.gameObject.activeSelf) ghost.gameObject.SetActive(false);
+                Outline(under);
                 game.hud.Hover(under.garrison.Count + " / " + Building.MaxGarrison + "   Right-click to occupy");
             }
             else
             {
                 if (mode == OrderMode.None && ghost.gameObject.activeSelf) ghost.gameObject.SetActive(false);
                 game.hud.Hover(null);
+                Outline(null);
             }
 
             if (m.rightButton.wasPressedThisFrame && !overUi && selected.Count > 0)
@@ -231,6 +230,39 @@ namespace Horde
             ShowMarks(false);
             if (line) OrderLine();
             else MoveSelected(lineFrom);
+        }
+
+        Transform outline;
+        Building outlined;
+
+        // A thin frame round the roof and down the corners.
+        void Outline(Building b)
+        {
+            if (b == outlined) return;
+            outlined = b;
+            if (outline != null) Destroy(outline.gameObject);
+            outline = null;
+            if (b == null) return;
+            var mb = new MeshBuilder();
+            float w = b.width * 0.5f + 0.45f, d = b.depth * 0.5f + 0.45f, h = b.height + 0.95f, t = 0.14f;
+            foreach (float y in new[] { h, 0.1f })
+            {
+                mb.Box(new Vector3(0, y, d), new Vector3(w * 2 + t, t, t));
+                mb.Box(new Vector3(0, y, -d), new Vector3(w * 2 + t, t, t));
+                mb.Box(new Vector3(w, y, 0), new Vector3(t, t, d * 2));
+                mb.Box(new Vector3(-w, y, 0), new Vector3(t, t, d * 2));
+            }
+            foreach (float x in new[] { -w, w })
+            foreach (float z in new[] { -d, d })
+                mb.Box(new Vector3(x, h * 0.5f, z), new Vector3(t, h, t));
+            var go = new GameObject("Outline");
+            go.transform.SetParent(transform, false);
+            go.transform.position = b.center;
+            go.AddComponent<MeshFilter>().sharedMesh = mb.Build("Outline");
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = Mats.Unlit(Palette.Good, 1.5f);
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            outline = go.transform;
         }
 
         void PlanLine(Vector3 a, Vector3 b)
@@ -418,6 +450,18 @@ namespace Horde
                     ghost.localScale = strikeAlongZ ? new Vector3(14f, 0.4f, 50f) : new Vector3(50f, 0.4f, 14f);
                     ghostRenderer.sharedMaterial = ok ? ghostBad : ghostOk;
                     if (click && game.CallAirstrike(gp, strikeAlongZ)) Cancel();
+                    break;
+                }
+                case OrderMode.Gunship:
+                {
+                    ghost.position = new Vector3(gp.x, 0.3f, gp.z);
+                    ghost.localScale = new Vector3(44f, 0.3f, 44f);
+                    ghostRenderer.sharedMaterial = game.gunshipReady <= 0 && game.supply >= Game.CostGunship ? ghostOk : ghostBad;
+                    if (click)
+                    {
+                        if (game.CallGunship(gp)) Cancel();
+                        else game.sfx.Ui(game.sfx.deny, 0.4f);
+                    }
                     break;
                 }
                 case OrderMode.Secure:

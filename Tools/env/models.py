@@ -192,7 +192,7 @@ def main():
             start = 0
             for key in order:
                 grp = groups[key]
-                pos = np.concatenate(grp["pos"]) * scale @ rot.T
+                pos = (np.concatenate(grp["pos"]) - np.array(model.get("pivot", [0, 0, 0]))) * scale @ rot.T
                 nrm = np.concatenate(grp["nrm"]) @ rot.T
                 pos[:, 0] *= -1
                 nrm[:, 0] *= -1

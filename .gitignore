@@ -151,3 +151,9 @@ ArtSource/soldiers/*.anim
 ArtSource/soldiers/*.hands
 ArtSource/soldiers/preview_*.jpg
 ArtSource/env/*.smesh
+
+# Licensed for use in the game but not for redistribution as a model file (Sketchfab Standard licence)
+ArtSource/env/w_m32*
+Assets/Env/Models/w_m32*
+Assets/Resources/Env/Models/w_m32*
+Assets/Resources/UI/weapon_5*

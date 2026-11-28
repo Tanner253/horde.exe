@@ -111,6 +111,9 @@ namespace Horde
             bruteWalk = lib.Find("walk_monster");
             if (bruteWalk < 0) bruteWalk = shambleSet[0];
             clipHit = lib.Find("hit");
+            clipScream = lib.Find("scream");
+            bodyPolice = Mathf.Max(0, lib.FindBody("police"));
+            bodyPatient = Mathf.Max(0, lib.FindBody("patient"));
             deathBlown = lib.Find("death_blown");
             deathBurn = lib.Find("death_burn");
             deathForward = lib.Find("death_forward");
@@ -131,10 +134,22 @@ namespace Horde
             return list.Count > 0 ? list.ToArray() : fallback;
         }
 
-        public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f)
+        // What sort of infected: most are plain. Brutes are huge; bloaters burst; screamers drive the rest on;
+        // the armoured shrug off small arms.
+        public const int Plain = 0, Brute = 1, Bloater = 2, Screamer = 3, Armoured = 4;
+        readonly byte[] sort = new byte[Max];
+        readonly float[] rage = new float[Max], scream = new float[Max];
+        readonly List<Vector3> pops = new List<Vector3>();
+        int bodyPolice, bodyPatient, clipScream;
+
+        public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f, int what = Plain)
         {
             if (count >= Max) return false;
             int i = count++;
+            if (bodySize > 1.3f) what = Brute;
+            sort[i] = (byte)what;
+            rage[i] = 0;
+            scream[i] = Random.Range(3f, 8f);
             px[i] = x;
             pz[i] = z;
             hp[i] = health;
@@ -184,6 +199,16 @@ namespace Horde
                     spd[i] = clips[walkClip[i]].pace * size[i] * Random.Range(1.3f, 1.65f);
                 }
             }
+            if (what == Bloater)
+            {
+                body[i] = (byte)bruteBody;
+                size[i] = Random.Range(1.12f, 1.2f);
+                runner[i] = false;
+                walkClip[i] = (short)lameSet[Random.Range(0, lameSet.Length)];
+                spd[i] = clips[walkClip[i]].pace * size[i] * stride[bruteBody] * 1.8f;
+            }
+            else if (what == Armoured) body[i] = (byte)bodyPolice;
+            else if (what == Screamer) body[i] = (byte)bodyPatient;
             int start = runner[i] ? runClip[i] : walkClip[i];
             clipA[i] = clipB[i] = (short)start;
             timeA[i] = timeB[i] = Random.value * clips[start].frames;
@@ -197,7 +222,7 @@ namespace Horde
             px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last]; maxHp[i] = maxHp[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
             attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last];
-            body[i] = body[last]; seed[i] = seed[last];
+            body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
             clipA[i] = clipA[last]; clipB[i] = clipB[last]; walkClip[i] = walkClip[last]; runClip[i] = runClip[last]; atkClip[i] = atkClip[last];
             timeA[i] = timeA[last]; timeB[i] = timeB[last]; fade[i] = fade[last]; rate[i] = rate[last]; flinch[i] = flinch[last];
         }
@@ -219,6 +244,7 @@ namespace Horde
         void Kill(int i, bool gore, int cause = CauseShot, float fromX = 0, float fromZ = 0)
         {
             float x = px[i], z = pz[i];
+            if (sort[i] == Bloater) { pops.Add(new Vector3(x, 0, z)); cause = CauseBlast; gore = true; fromX = x; fromZ = z; }
             if (lib != null)
             {
                 int k = corpseHead;
@@ -266,9 +292,10 @@ namespace Horde
             if (bloodCount[k] < cap) bloodCount[k]++;
         }
 
-        public void Damage(int i, float dmg, bool gore = true)
+        public void Damage(int i, float dmg, bool gore = true, bool heavy = false)
         {
             if (i < 0 || i >= count) return;
+            if (sort[i] == Armoured && !heavy) dmg *= 0.35f;
             hp[i] -= dmg;
             if (hp[i] <= 0) { Kill(i, gore); return; }
             if (lib == null || size[i] > 1.3f) return;
@@ -327,7 +354,7 @@ namespace Horde
         static readonly float[] lineAt = new float[64];
 
         // A round that goes through the first few bodies along its path. `first` is always among them.
-        public void DamageLine(float x, float z, float dx, float dz, float length, float width, float dmg, int bodies, int first)
+        public void DamageLine(float x, float z, float dx, float dz, float length, float width, float dmg, int bodies, int first, bool heavy = false)
         {
             float m = Mathf.Sqrt(dx * dx + dz * dz);
             if (m < 1e-4f) return;
@@ -353,11 +380,11 @@ namespace Horde
             n = Mathf.Min(n, bodies);
             // Highest index first: a kill moves the last body into the hole it leaves.
             System.Array.Sort(lineHit, 0, n);
-            for (int k = n - 1; k >= 0; k--) Damage(lineHit[k], dmg);
+            for (int k = n - 1; k >= 0; k--) Damage(lineHit[k], dmg, true, heavy);
         }
 
         // A shotgun: the nearest few in a cone, hurt less with distance.
-        public void DamageBlast(float x, float z, float dirX, float dirZ, float range, float cosHalf, float dmg, int most)
+        public void DamageBlast(float x, float z, float dirX, float dirZ, float range, float cosHalf, float dmg, int most, float burnFor = 0)
         {
             int n = 0, r = Mathf.CeilToInt(range / MapGrid.Cell), cx = MapGrid.CX(x), cy = MapGrid.CY(z);
             float m = Mathf.Max(1e-4f, Mathf.Sqrt(dirX * dirX + dirZ * dirZ));
@@ -382,7 +409,8 @@ namespace Horde
                 // Knocked back by the blast.
                 float nx = px[j] + ox / d * 0.5f, nz = pz[j] + oz / d * 0.5f;
                 if (grid.solid[MapGrid.CY(nz) * N + MapGrid.CX(nx)] == MapGrid.Open) { px[j] = nx; pz[j] = nz; }
-                Damage(j, dmg * Mathf.Lerp(1.4f, 0.6f, d / range));
+                if (burnFor > 0) burn[j] = Mathf.Max(burn[j], burnFor);
+                Damage(j, dmg * Mathf.Lerp(1.4f, 0.6f, d / range), true, d < 4f);
             }
         }
 
@@ -443,6 +471,28 @@ namespace Horde
                     if (fdx * fdx + fdz * fdz < fz.radius * fz.radius) { burn[i] = 2.5f; break; }
                 }
 
+                if (rage[i] > 0) rage[i] -= dt;
+                if (sort[i] == Screamer && anim && flinch[i] <= 0)
+                {
+                    scream[i] -= dt;
+                    if (scream[i] <= 0 && grid.dist[ci] < 500)
+                    {
+                        // Stops, throws its head back, and everything round it comes on faster.
+                        scream[i] = Random.Range(7f, 10f);
+                        flinch[i] = 1.5f;
+                        SetClip(i, clipScream, false);
+                        timeA[i] = 12f;
+                        game.sfx.Scream(new Vector3(x, 0, z));
+                        game.fx.ShockRing(new Vector3(x, 0.2f, z), 13f);
+                        for (int oy = -6; oy <= 6; oy++)
+                        for (int ox = -6; ox <= 6; ox++)
+                        {
+                            int xx = cx + ox, yy = cy + oy;
+                            if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+                            for (int j = head[yy * N + xx]; j >= 0; j = next[j]) { if (j >= count) break; rage[j] = 6f; }
+                        }
+                    }
+                }
                 float slowF = 1f;
                 if (grid.slow[ci] > 0)
                 {
@@ -542,7 +592,8 @@ namespace Horde
                         float hurry = far > 320 && far != int.MaxValue ? Mathf.Lerp(1f, 1.45f, Mathf.Clamp01((far - 320) / 350f)) : 1f;
                         want = spd[i] * slowF * hurry * game.rush;
                         if (anim) want = Mathf.Min(want, natural * maxRate);
-                        if (flinch[i] > 0) want *= 0.3f;
+                        if (rage[i] > 0) want = Mathf.Min(want * 1.45f, natural * maxRate * 1.2f);
+                        if (flinch[i] > 0) want *= sort[i] == Screamer ? 0f : 0.3f;
                         vx = mx * want;
                         vz = mz * want;
                     }
@@ -589,7 +640,7 @@ namespace Horde
                 if (flinch[i] > 0)
                 {
                     flinch[i] -= dt;
-                    if (clipA[i] != clipHit) { SetClip(i, clipHit, false); timeA[i] = 3f; }
+                    if (clipA[i] != clipHit && clipA[i] != clipScream) { SetClip(i, clipHit, false); timeA[i] = 3f; }
                     targetRate = 1.5f;
                 }
                 else if (biting)
@@ -620,6 +671,14 @@ namespace Horde
                 }
             }
 
+            // Bloaters that died this step burst now, when nothing is walking the arrays.
+            for (int guard = 0; pops.Count > 0 && guard < 40; guard++)
+            {
+                Vector3 q = pops[pops.Count - 1];
+                pops.RemoveAt(pops.Count - 1);
+                game.Burst(q);
+                DamageRadius(q.x, q.z, 3.6f, 70f);
+            }
             msTick = (float)watch.Elapsed.TotalMilliseconds;
             groanTimer -= dt;
             if (groanTimer <= 0 && count > 0)
@@ -646,6 +705,17 @@ namespace Horde
             ch.anim[k] = anim;
             ch.tint[k] = tint;
             b.n++;
+        }
+
+        Vector4 Coat(int i, Vector4 t)
+        {
+            switch (sort[i])
+            {
+                case Bloater: return new Vector4(t.x * 0.75f, t.y * 1.25f, t.z * 0.5f, t.w);
+                case Armoured: return new Vector4(t.x * 0.55f, t.y * 0.62f, t.z * 0.8f, t.w);
+                case Screamer: return new Vector4(t.x * 2.0f, t.y * 1.75f, t.z * 1.7f, t.w);
+            }
+            return rage[i] > 0 ? new Vector4(t.x * 1.35f, t.y * 0.85f, t.z * 0.8f, t.w) : t;
         }
 
         static Vector4 TintFor(byte s, float burning)
@@ -679,7 +749,7 @@ namespace Horde
                     else { lod = 2; n2++; }
                     float f = fade[i] > 0 ? fade[i] * fade[i] * (3f - 2f * fade[i]) : 0f;
                     var anim = new Vector4(clips[clipA[i]].start + timeA[i], clips[clipB[i]].start + timeB[i], f, Mathf.Clamp01(1f - hp[i] / maxHp[i]) * 0.9f);
-                    Add(body[i], lod, x, z, face[i], size[i], anim, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f));
+                    Add(body[i], lod, x, z, face[i], size[i], anim, Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f)));
                 }
 
                 float now = Time.time;

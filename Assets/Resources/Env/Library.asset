@@ -215,6 +215,18 @@ MonoBehaviour:
   - name: w_akdrum
     prefab: {fileID: 4914304798802538395, guid: a4212099bd1407b408c859c091964a07, type: 3}
     size: {x: 0.122, y: 0.192, z: 0.17}
+  - name: w_m32
+    prefab: {fileID: 2498632580223002880, guid: 9f48b29a4ad9def41b4be2c69815a029, type: 3}
+    size: {x: 0.179, y: 0.319, z: 0.802}
+  - name: heli_body
+    prefab: {fileID: 5155056367316144857, guid: bbcde80ab9420c84a84d18048e535af4, type: 3}
+    size: {x: 9.082, y: 7.906, z: 26.24}
+  - name: heli_rotor
+    prefab: {fileID: 2964798216956820985, guid: ccdb65e67691fdf43ac31a76306deb64, type: 3}
+    size: {x: 19.216, y: 2.219, z: 19.209}
+  - name: heli_tail
+    prefab: {fileID: 166429731883091161, guid: 2cfaeaec89eab084db77eff079539589, type: 3}
+    size: {x: 1.2, y: 2.866, z: 4.752}
   sky: {fileID: 8900000, guid: e2fd7781611fd00499f14f193c69604d, type: 3}
   skyMaterial: {fileID: 2100000, guid: 60e3a898f0cbec546bb0574b3f8dee3c, type: 2}
   skySunAzimuth: 214.092

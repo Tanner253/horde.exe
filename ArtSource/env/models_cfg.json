@@ -357,6 +357,42 @@
    "name": "w_akdrum",
    "ground": false,
    "yaw": -90
+  },
+  {
+   "name": "w_m32",
+   "ground": false,
+   "yaw": -90
+  },
+  {
+   "name": "heli_body",
+   "ground": false,
+   "only": [
+    "apache_0"
+   ]
+  },
+  {
+   "name": "heli_rotor",
+   "ground": false,
+   "only": [
+    "apache_rotor_0"
+   ],
+   "pivot": [
+    0,
+    6.29,
+    0
+   ]
+  },
+  {
+   "name": "heli_tail",
+   "ground": false,
+   "only": [
+    "apache_tail_0"
+   ],
+   "pivot": [
+    -1.05,
+    6.85,
+    16.02
+   ]
   }
  ]
 }

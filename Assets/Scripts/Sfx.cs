@@ -10,7 +10,7 @@ namespace Horde
         const int Rate = 22050;
         public static float Master = 0.8f;
 
-        public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy;
+        public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy, rotor;
         AudioClip[] groans, dies, attacks, crackle;
         public AudioClip heavy, stone;
         AudioClip flameLoop, ambientLoop;
@@ -209,6 +209,7 @@ namespace Horde
                 else if (v.name.EndsWith("_down") || v.name.EndsWith("_help")) lossClips.Add(v);
             }
             for (int i = 0; i < 28; i++) pool.Add(NewSource("Sfx" + i));
+            rotor = Resources.Load<AudioClip>("Audio/rotor");
             ambient = NewSource("Ambient");
             ambient.clip = ambientLoop;
             ambient.loop = true;
@@ -316,6 +317,12 @@ namespace Horde
             s.volume = vol * Master;
             s.clip = clip;
             s.Play();
+        }
+
+        public void Scream(Vector3 at)
+        {
+            Groan(at);
+            ZombieDie(at);
         }
 
         public void Groan(Vector3 pos)

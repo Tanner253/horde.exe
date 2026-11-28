@@ -2051,6 +2051,250 @@
     0.192,
     0.17
    ]
+  },
+  {
+   "name": "w_m32",
+   "lods": [
+    {
+     "mesh": "w_m32_lod0.smesh",
+     "materials": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "wpn_p32_la_mike32_barrel_v0",
+     "albedo": "w_m32_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "wpn_p32_la_mike32_frame_v0",
+     "albedo": "w_m32_2_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "wpn_p32_la_mike32_cylinder_v0",
+     "albedo": "w_m32_4_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "att_ammo_grenade_40M",
+     "albedo": "w_m32_6_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "att_grip_vert03_v0",
+     "albedo": "w_m32_7_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "wpn_p32_la_mike32_scope_v0",
+     "albedo": "w_m32_9_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "att_lens_scope",
+     "albedo": "w_m32_11_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "att_stocktac02_v0",
+     "albedo": "w_m32_12_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.8211145618000169,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    0.179,
+    0.319,
+    0.802
+   ]
+  },
+  {
+   "name": "heli_body",
+   "lods": [
+    {
+     "mesh": "heli_body_lod0.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Gunship_material",
+     "albedo": "heli_body_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    9.082,
+    7.906,
+    26.24
+   ]
+  },
+  {
+   "name": "heli_rotor",
+   "lods": [
+    {
+     "mesh": "heli_rotor_lod0.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Gunship_material",
+     "albedo": "heli_rotor_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    19.216,
+    2.219,
+    19.209
+   ]
+  },
+  {
+   "name": "heli_tail",
+   "lods": [
+    {
+     "mesh": "heli_tail_lod0.smesh",
+     "materials": [
+      0
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Gunship_material",
+     "albedo": "heli_tail_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.0,
+     "roughness": 0.6,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    1.2,
+    2.866,
+    4.752
+   ]
   }
  ]
 }

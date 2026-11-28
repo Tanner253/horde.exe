@@ -50,6 +50,6 @@ def icon(parts, tilt):
 out = sys.argv[1]
 drum, tri = load("w_akdrum")
 drum = drum + np.array([0, -0.17, 0.06])
-for i, parts in enumerate([[load("ar15")], [load("w_mp7")], [load("w_m3")], [load("w_ak"), (drum, tri)], [load("w_barrett")], [load("w_frag")]]):
-    cv2.imwrite(os.path.join(out, "weapon_%d.png" % i), icon(parts, 22 if i < 5 else 0))
+for i, parts in enumerate([[load("ar15")], [load("w_mp7")], [load("w_m3")], [load("w_ak"), (drum, tri)], [load("w_barrett")], [load("w_m32")]]):
+    cv2.imwrite(os.path.join(out, "weapon_%d.png" % i), icon(parts, 22))
 print("icons written")

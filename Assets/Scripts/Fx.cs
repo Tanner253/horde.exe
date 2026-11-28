@@ -377,6 +377,62 @@ namespace Horde
             if (game.sfx.heavy != null) game.sfx.Play(game.sfx.heavy, p, 0.8f, R(0.45f, 0.6f), 0.08f);
         }
 
+        public void HealSpark(Vector3 p)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var c = New(p + Random.insideUnitSphere * 0.4f, R(0.5f, 0.8f), Tile(Dot));
+                c.kind = 3; c.v = Vector3.up * R(0.6f, 1.1f); c.r0 = 0.07f; c.r1 = 0.03f; c.glow = 1; c.c0 = new Vector3(0.5f, 2.6f, 0.9f); c.c1 = new Vector3(0.2f, 1.2f, 0.4f); c.drag = 0.5f;
+                Add(c);
+            }
+        }
+
+        // A scream seen: a ring thrown out along the ground.
+        public void ShockRing(Vector3 p, float radius)
+        {
+            var c = New(p, 0.7f, Tile(Hoop));
+            c.kind = 3; c.lies = 2; c.r0 = 0.5f; c.r1 = radius; c.swell = 2f; c.c0 = new Vector3(1.4f, 0.2f, 0.12f); c.c1 = new Vector3(0.6f, 0.05f, 0.03f); c.glow = 1; c.a = 0.4f; c.fadeOut = 0.3f;
+            Add(c);
+        }
+
+        // A bloater going: a burst of filth and a bank of gas that hangs.
+        public void Filth(Vector3 p)
+        {
+            var dark = new Vector3(0.10f, 0.11f, 0.02f);
+            for (int i = 0; i < 7; i++)
+            {
+                var c = New(p + Vector3.up, R(0.6f, 1f), Tile(Clod + Random.Range(0, 3)));
+                c.v = new Vector3(R(-4f, 4f), R(3f, 6f), R(-4f, 4f)); c.fall = 9.8f; c.r0 = 0.3f; c.r1 = R(0.9f, 1.6f); c.c0 = c.c1 = i % 2 == 0 ? dark : new Vector3(0.13f, 0.02f, 0.01f); c.thick = 3f; c.floor = 0; c.soft = 0.15f;
+                Add(c);
+            }
+            for (int i = 0; i < 9; i++)
+                Puff(p + Random.insideUnitSphere + Vector3.up * 0.8f, new Vector3(R(-2f, 2f), R(0.3f, 1.4f), R(-2f, 2f)), 0.6f, R(1.8f, 2.8f), R(2.4f, 4f), new Vector3(0.16f, 0.20f, 0.04f), new Vector3(0.22f, 0.24f, 0.10f), 0.5f, 1.8f, 0.02f);
+        }
+
+        // Smoke left behind by something flying.
+        public void Trail(Vector3 p)
+        {
+            Puff(p, Random.insideUnitSphere * 0.3f, 0.1f, 0.5f, 1.1f, Grey(0.45f), Grey(0.5f), 0.4f, 1f, -0.1f);
+        }
+
+        // Dust driven out along the ground under a rotor.
+        public void Wash(Vector3 p, Vector3 way)
+        {
+            Puff(p, way * R(7f, 12f) + Vector3.up * R(0.1f, 0.5f), 0.4f, R(1.2f, 2f), R(0.7f, 1.2f), Rgb(Palette.Dust, 0.6f), Rgb(Palette.Dust, 0.7f), 0.22f, 2.2f, 0f);
+        }
+
+        // A heavy round striking the street.
+        public void Spark(Vector3 p)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                var c = New(p, R(0.12f, 0.3f), Tile(Streak));
+                c.kind = 3; c.lies = 1; c.v = new Vector3(R(-7f, 7f), R(3f, 9f), R(-7f, 7f)); c.along = 0.02f; c.fall = 9.8f; c.r0 = 0.05f; c.r1 = 0.02f; c.glow = 1; c.c0 = new Vector3(7f, 4f, 1.4f); c.c1 = new Vector3(3f, 1f, 0.2f); c.thick = 2.5f; c.fadeIn = 0;
+                Add(c);
+            }
+            Puff(p, Vector3.up * R(1f, 2.5f), 0.15f, R(0.6f, 1f), R(0.5f, 0.9f), Rgb(Palette.Dust, 0.6f), Rgb(Palette.Dust, 0.8f), 0.55f, 2f, 0.1f);
+        }
+
         public void Ping(Vector3 p)
         {
             ping.position = new Vector3(p.x, 0.08f, p.z);
