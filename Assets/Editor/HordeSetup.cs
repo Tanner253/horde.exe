@@ -89,7 +89,7 @@ namespace Horde.EditorTools
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
-            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.FullWithStacktrace;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.nameFilesAsHashes = false;
             AssetDatabase.SaveAssets();
@@ -152,6 +152,8 @@ namespace Horde.EditorTools
             return p;
         }
 
+        public static bool devBuild;
+
         [MenuItem("Horde/Build Web")]
         public static void BuildWeb()
         {
@@ -161,7 +163,7 @@ namespace Horde.EditorTools
                 scenes = new[] { ScenePath },
                 locationPathName = outDir,
                 target = BuildTarget.WebGL,
-                options = BuildOptions.None
+                options = System.Environment.GetEnvironmentVariable("HORDE_DEV") == "1" || devBuild ? BuildOptions.Development : BuildOptions.None
             });
             if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
             {
