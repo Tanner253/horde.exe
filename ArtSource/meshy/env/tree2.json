@@ -1,0 +1,28 @@
+{
+  "schema_version": "meshy.cli/v1",
+  "command": "image-to-3d.create",
+  "ok": true,
+  "result": {
+    "task": null,
+    "submission": {
+      "state": "accepted",
+      "operation_id": "d3df2c71-1132-414c-b338-247713c11ded",
+      "task_id": "01a221d3-941e-74fe-9827-dd58c59111fd",
+      "request_id": null
+    },
+    "downloads": {
+      "state": "not_requested",
+      "files": [],
+      "metadata_path": null
+    },
+    "saved_json": null,
+    "task_id": "01a221d3-941e-74fe-9827-dd58c59111fd",
+    "next": {
+      "get": "meshy image-to-3d get 01a221d3-941e-74fe-9827-dd58c59111fd",
+      "wait": "meshy image-to-3d wait 01a221d3-941e-74fe-9827-dd58c59111fd",
+      "stream": "meshy image-to-3d stream 01a221d3-941e-74fe-9827-dd58c59111fd --format ndjson"
+    }
+  },
+  "error": null,
+  "warnings": []
+}

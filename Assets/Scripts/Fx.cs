@@ -40,7 +40,12 @@ namespace Horde
             var grey = new Color(0.5f, 0.5f, 0.5f, 0.5f);
             smoke = Make("Smoke", Mats.Alpha(puff, grey), -0.02f, 0.5f, 1.7f, 3000);
             dust = Make("Dust", Mats.Alpha(puff, grey), 0.01f, 0.4f, 1.9f, 1600);
-            fire = Make("Fire", Mats.Additive(puff, grey), -0.12f, 1f, 0.25f, 2200);
+            // Fire burns from a pale core through orange to a dull red before it dies, and swells as it rises.
+            var burn = new Gradient();
+            burn.SetKeys(
+                new[] { new GradientColorKey(new Color(1f, 0.95f, 0.75f), 0f), new GradientColorKey(new Color(1f, 0.6f, 0.2f), 0.3f), new GradientColorKey(new Color(0.7f, 0.18f, 0.05f), 0.7f), new GradientColorKey(new Color(0.15f, 0.05f, 0.03f), 1f) },
+                new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.08f), new GradientAlphaKey(0.9f, 0.55f), new GradientAlphaKey(0, 1) });
+            fire = Make("Fire", Mats.Additive(puff, grey), -0.25f, 0.55f, 1.35f, 6000, burn);
             blood = Make("Blood", Mats.Alpha(puff, grey), 1.4f, 1f, 0.2f, 2500);
             spark = Make("Spark", Mats.Additive(puff, grey), 0.9f, 1f, 0f, 900);
             tracerMat = Mats.Unlit(Palette.Tracer, 3.2f);
@@ -72,7 +77,7 @@ namespace Horde
             pg.SetActive(false);
         }
 
-        ParticleSystem Make(string name, Material mat, float gravity, float sizeStart, float sizeEnd, int max)
+        ParticleSystem Make(string name, Material mat, float gravity, float sizeStart, float sizeEnd, int max, Gradient custom = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform, false);
@@ -95,7 +100,7 @@ namespace Horde
             grad.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
                 new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.12f), new GradientAlphaKey(0.7f, 0.6f), new GradientAlphaKey(0, 1) });
-            col.color = grad;
+            col.color = custom ?? grad;
             var sol = ps.sizeOverLifetime;
             sol.enabled = true;
             sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0, sizeStart, 1, sizeEnd));
@@ -129,8 +134,12 @@ namespace Horde
 
         public void Muzzle(Vector3 p, float size)
         {
-            flashes[flashHead] = new Flash { p = p, t = 0.001f, size = size };
+            flashes[flashHead] = new Flash { p = p, t = 0.001f, size = size * 0.5f };
             flashHead = (flashHead + 1) % MaxFlashes;
+            // A quick lick of flame and a few sparks at the muzzle.
+            for (int i = 0; i < 2; i++)
+                Emit(fire, p + Random.insideUnitSphere * 0.08f, Random.insideUnitSphere * 1.5f, size * Random.Range(1.2f, 2.0f), Random.Range(0.05f, 0.09f), Color.white);
+            if (Random.value < 0.5f) Emit(spark, p, Random.onUnitSphere * Random.Range(3f, 7f), 0.07f, 0.25f, Palette.FireCore);
             if (Random.value < 0.3f) Glow(p, Palette.Tracer, 14f, 9f, 0.06f);
             if (Random.value < 0.25f) Emit(smoke, p, Vector3.up * 0.6f, 0.5f, 0.7f, Palette.A(Palette.Dust, 0.25f));
         }
@@ -161,22 +170,24 @@ namespace Horde
 
         public void Flame(Vector3 p, float size)
         {
-            Emit(fire, p + Random.insideUnitSphere * 0.3f, new Vector3(Random.Range(-0.4f, 0.4f), Random.Range(1.2f, 2.6f), Random.Range(-0.4f, 0.4f)), size * Random.Range(0.8f, 1.5f), Random.Range(0.35f, 0.7f), Color.Lerp(Palette.Fire, Palette.FireCore, Random.value * 0.6f));
+            Emit(fire, p + Random.insideUnitSphere * 0.3f, new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(1.5f, 3.4f), Random.Range(-0.5f, 0.5f)), size * Random.Range(1.1f, 2.0f), Random.Range(0.5f, 1.0f), Color.white);
+            if (Random.value < 0.3f)
+                Emit(smoke, p + Vector3.up * size, new Vector3(Random.Range(-0.6f, 0.6f), Random.Range(2f, 4f), Random.Range(-0.6f, 0.6f)), size * Random.Range(1.6f, 2.6f), Random.Range(2.2f, 4f), Palette.A(Palette.Smoke, 0.55f));
         }
 
         float jetCarry;
         public void FlameJet(Vector3 muzzle, Vector3 dir, float dt)
         {
-            jetCarry += dt * 70f;
+            jetCarry += dt * 120f;
             while (jetCarry >= 1f)
             {
                 jetCarry -= 1f;
                 Vector3 v = (dir + Random.insideUnitSphere * 0.13f) * Random.Range(17f, 24f);
                 v.y += Random.Range(0f, 1.5f);
-                Emit(fire, muzzle, v, Random.Range(0.7f, 1.3f) * 2.4f, Random.Range(0.38f, 0.55f), Color.Lerp(Palette.Fire, Palette.FireCore, Random.value));
+                Emit(fire, muzzle, v, Random.Range(0.7f, 1.3f) * 2.0f, Random.Range(0.42f, 0.6f), Color.white);
             }
-            if (Random.value < dt * 6f)
-                Emit(smoke, muzzle + dir * Random.Range(5f, 10f) + Vector3.up, Vector3.up * 2f, 2.5f, 1.6f, Palette.A(Palette.Smoke, 0.5f));
+            if (Random.value < dt * 14f)
+                Emit(smoke, muzzle + dir * Random.Range(5f, 11f) + Vector3.up, Vector3.up * 2.5f, Random.Range(2.5f, 4.5f), Random.Range(2f, 3.5f), Palette.A(Palette.Smoke, 0.55f));
         }
 
         public void Dust(Vector3 p, float spread, int count, float size, float life)
@@ -203,22 +214,28 @@ namespace Horde
 
         public void Explosion(Vector3 p, float radius)
         {
-            for (int i = 0; i < 16; i++)
+            // Fireball, then a column of black smoke that hangs, sparks and a ring of ground dust.
+            for (int i = 0; i < 34; i++)
             {
-                Vector3 v = Random.insideUnitSphere * radius * 1.6f;
-                v.y = Mathf.Abs(v.y) + 2f;
-                Emit(fire, p + Random.insideUnitSphere * radius * 0.3f, v, radius * Random.Range(0.5f, 1.1f), Random.Range(0.35f, 0.7f), Color.Lerp(Palette.Fire, Palette.FireCore, Random.value));
+                Vector3 v = Random.insideUnitSphere * radius * 1.9f;
+                v.y = Mathf.Abs(v.y) * 1.4f + 2f;
+                Emit(fire, p + Random.insideUnitSphere * radius * 0.35f, v, radius * Random.Range(0.7f, 1.5f), Random.Range(0.5f, 1.1f), Color.white);
             }
-            for (int i = 0; i < 9; i++)
-                Emit(smoke, p + Random.insideUnitSphere * radius * 0.5f, new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(2f, 5f), Random.Range(-1.5f, 1.5f)), radius * Random.Range(0.7f, 1.3f), Random.Range(1.6f, 3.2f), Palette.A(Palette.Smoke, 0.7f));
             for (int i = 0; i < 20; i++)
+                Emit(smoke, p + Random.insideUnitSphere * radius * 0.6f + Vector3.up * Random.Range(0f, radius), new Vector3(Random.Range(-1.8f, 1.8f), Random.Range(2.5f, 7f), Random.Range(-1.8f, 1.8f)), radius * Random.Range(1.0f, 2.0f), Random.Range(3f, 6f), Palette.A(Palette.Smoke, 0.75f));
+            for (int i = 0; i < 12; i++)
+            {
+                float a = i / 12f * Mathf.PI * 2f;
+                Emit(dust, p + new Vector3(Mathf.Cos(a), 0.2f, Mathf.Sin(a)) * radius * 0.4f, new Vector3(Mathf.Cos(a), 0.15f, Mathf.Sin(a)) * radius * 1.6f, radius * 0.7f, Random.Range(1.2f, 2f), Palette.A(Palette.Dust, 0.5f));
+            }
+            for (int i = 0; i < 36; i++)
             {
                 Vector3 v = Random.onUnitSphere * Random.Range(6f, 16f);
                 v.y = Mathf.Abs(v.y);
                 Emit(spark, p, v, Random.Range(0.12f, 0.3f), Random.Range(0.4f, 0.9f), Palette.FireCore);
             }
             Dust(p, radius * 0.7f, 6, radius * 0.6f, 1.8f);
-            Glow(p, Palette.Fire, 90f, radius * 5f, 0.45f);
+            Glow(p, Palette.Fire, 170f, radius * 6f, 0.6f);
             Scorch(p, radius * 0.9f);
             game.rig.Shake(Mathf.Clamp(radius * 0.12f, 0.2f, 1.2f), p);
             game.sfx.Play(game.sfx.explosion, p, 1f, Random.Range(0.85f, 1.1f), 0.08f);

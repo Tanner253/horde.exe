@@ -994,12 +994,12 @@ namespace Horde
                 z.life -= dt;
                 if (z.life <= 0) { fireZones.RemoveAt(i); continue; }
                 float heat = Mathf.Clamp01(z.life / 3f);
-                if (Random.value < dt * 26f * heat)
+                if (Random.value < dt * 48f * heat)
                 {
                     Vector2 o = Random.insideUnitCircle * z.radius;
-                    fx.Flame(z.pos + new Vector3(o.x, 0.4f, o.y), 1.8f);
+                    fx.Flame(z.pos + new Vector3(o.x, 0.4f, o.y), 2.3f);
                 }
-                if (Random.value < dt * 3f) fx.Smoke(z.pos + Vector3.up * 2f, 4f, 3f);
+                if (Random.value < dt * 8f) fx.Smoke(z.pos + new Vector3(Random.Range(-3f, 3f), 2.5f, Random.Range(-3f, 3f)), Random.Range(4f, 7f), Random.Range(3.5f, 5.5f));
                 if (Random.value < dt * 4f) sfx.Crackle(z.pos);
                 if (Random.value < dt * 5f) fx.Glow(z.pos, Palette.Fire, 30f * heat, 20f, 0.3f);
             }
