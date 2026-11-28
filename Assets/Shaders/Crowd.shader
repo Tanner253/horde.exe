@@ -1,0 +1,279 @@
+// Instanced, GPU-skinned characters lit by URP's own Lit code (shadows, fog, ambient occlusion, extra lights).
+// The vertex stage skins from a matrix texture (CrowdSkin.hlsl) and then hands over to the stock URP passes.
+Shader "Horde/Crowd"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Albedo", 2D) = "white" {}
+        [MainColor] _BaseColor("Color", Color) = (1,1,1,1)
+        _Smoothness("Smoothness", Range(0.0, 1.0)) = 0.18
+        _Metallic("Metallic", Range(0.0, 1.0)) = 0.0
+        _SpecColor("Specular", Color) = (0.2, 0.2, 0.2)
+        _BumpScale("Scale", Float) = 1.0
+        _OcclusionStrength("Strength", Range(0.0, 1.0)) = 1.0
+        [HDR] _EmissionColor("Emission", Color) = (0,0,0)
+        _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
+        [NoScaleOffset] _CrowdAnimTex("Animation", 2D) = "black" {}
+        _CrowdAnimTexel("Animation texel", Vector) = (0.0138, 0.001, 0, 0)
+        _CrowdAnim("Frame rows", Vector) = (0, 0, 0, 0)
+        _CrowdTint("Tint", Color) = (1, 1, 1, 0)
+        [HideInInspector] _Surface("__surface", Float) = 0.0
+        [HideInInspector] _Cull("__cull", Float) = 2.0
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "Lit" "IgnoreProjector" = "True" }
+        LOD 300
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex CrowdLitVertex
+            #pragma fragment CrowdLitFragment
+
+            #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
+            #pragma shader_feature_local_vertex _CROWD_BLEND
+
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
+            #pragma multi_compile _ _LIGHT_LAYERS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #pragma multi_compile_fragment _ DEBUG_DISPLAY
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+            #pragma multi_compile_instancing
+            #pragma instancing_options renderinglayer
+
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+            #include "CrowdSkin.hlsl"
+
+            struct CrowdAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 texcoord   : TEXCOORD0;
+                float4 bones      : TEXCOORD1;
+                float4 weights    : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings CrowdLitVertex(CrowdAttributes v)
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = v.positionOS.xyz;
+                float3 n = v.normalOS;
+                CrowdSkin(v.bones, v.weights, p, n);
+                Attributes a = (Attributes)0;
+                UNITY_TRANSFER_INSTANCE_ID(v, a);
+                a.positionOS = float4(p, 1.0);
+                a.normalOS = n;
+                a.tangentOS = float4(1.0, 0.0, 0.0, 1.0);
+                a.texcoord = v.texcoord;
+                return LitPassVertex(a);
+            }
+
+            void CrowdLitFragment(
+                Varyings input
+                , out half4 outColor : SV_Target0
+            #ifdef _WRITE_RENDERING_LAYERS
+                , out uint outRenderingLayers : SV_Target1
+            #endif
+            )
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                SurfaceData surfaceData;
+                InitializeStandardLitSurfaceData(input.uv, surfaceData);
+
+                float4 tint = UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdTint);
+                float gore = UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdAnim).w;
+                surfaceData.albedo *= tint.rgb;
+                // Blood spreads over a body as it takes damage.
+                float blotch = CrowdNoise(input.uv * 19.0) * 0.65 + CrowdNoise(input.uv * 47.0) * 0.35;
+                float edge = 1.0 - gore * 0.62;
+                float blood = smoothstep(edge, edge + 0.10, blotch) * step(0.02, gore);
+                surfaceData.albedo = lerp(surfaceData.albedo, half3(0.085, 0.008, 0.007), blood * 0.9);
+                surfaceData.smoothness = lerp(surfaceData.smoothness, 0.6, blood);
+                // Burning: the body chars and embers crawl over it.
+                float burn = saturate(tint.a);
+                surfaceData.albedo = lerp(surfaceData.albedo, surfaceData.albedo * 0.16, burn);
+                float ember = CrowdNoise(input.uv * 37.0 + float2(0.0, _Time.y * 0.9));
+                surfaceData.emission += burn * half3(3.2, 0.9, 0.12) * smoothstep(0.52, 0.86, ember);
+
+                InputData inputData;
+                InitializeInputData(input, surfaceData.normalTS, inputData);
+                SETUP_DEBUG_TEXTURE_DATA(inputData, UNDO_TRANSFORM_TEX(input.uv, _BaseMap));
+            #if defined(_DBUFFER)
+                ApplyDecalToSurfaceData(input.positionCS, surfaceData, inputData);
+            #endif
+                InitializeBakedGIData(input, inputData);
+
+                half4 color = UniversalFragmentPBR(inputData, surfaceData);
+                color.rgb = MixFog(color.rgb, inputData.fogCoord);
+                color.a = 1.0;
+                outColor = color;
+            #ifdef _WRITE_RENDERING_LAYERS
+                outRenderingLayers = EncodeMeshRenderingLayer();
+            #endif
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex CrowdShadowVertex
+            #pragma fragment ShadowPassFragment
+            #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
+            #pragma shader_feature_local_vertex _CROWD_BLEND
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            #include "CrowdSkin.hlsl"
+
+            struct CrowdAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 texcoord   : TEXCOORD0;
+                float4 bones      : TEXCOORD1;
+                float4 weights    : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings CrowdShadowVertex(CrowdAttributes v)
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = v.positionOS.xyz;
+                float3 n = v.normalOS;
+                CrowdSkin(v.bones, v.weights, p, n);
+                Attributes a = (Attributes)0;
+                UNITY_TRANSFER_INSTANCE_ID(v, a);
+                a.positionOS = float4(p, 1.0);
+                a.normalOS = n;
+                a.texcoord = v.texcoord;
+                return ShadowPassVertex(a);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex CrowdDepthVertex
+            #pragma fragment DepthOnlyFragment
+            #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
+            #pragma shader_feature_local_vertex _CROWD_BLEND
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+            #include "CrowdSkin.hlsl"
+
+            struct CrowdAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 texcoord   : TEXCOORD0;
+                float4 bones      : TEXCOORD1;
+                float4 weights    : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings CrowdDepthVertex(CrowdAttributes v)
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = v.positionOS.xyz;
+                float3 n = v.normalOS;
+                CrowdSkin(v.bones, v.weights, p, n);
+                Attributes a = (Attributes)0;
+                UNITY_TRANSFER_INSTANCE_ID(v, a);
+                a.position = float4(p, 1.0);
+                a.texcoord = v.texcoord;
+                return DepthOnlyVertex(a);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex CrowdDepthNormalsVertex
+            #pragma fragment DepthNormalsFragment
+            #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
+            #pragma shader_feature_local_vertex _CROWD_BLEND
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+            #pragma multi_compile_instancing
+
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
+            #include "CrowdSkin.hlsl"
+
+            struct CrowdAttributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS   : NORMAL;
+                float2 texcoord   : TEXCOORD0;
+                float4 bones      : TEXCOORD1;
+                float4 weights    : TEXCOORD2;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            Varyings CrowdDepthNormalsVertex(CrowdAttributes v)
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = v.positionOS.xyz;
+                float3 n = v.normalOS;
+                CrowdSkin(v.bones, v.weights, p, n);
+                Attributes a = (Attributes)0;
+                UNITY_TRANSFER_INSTANCE_ID(v, a);
+                a.positionOS = float4(p, 1.0);
+                a.normal = n;
+                a.tangentOS = float4(1.0, 0.0, 0.0, 1.0);
+                a.texcoord = v.texcoord;
+                return DepthNormalsVertex(a);
+            }
+            ENDHLSL
+        }
+    }
+
+    FallBack "Hidden/Universal Render Pipeline/FallbackError"
+}

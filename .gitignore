@@ -140,3 +140,9 @@ crashlytics-build.properties
 # Local build output and Vercel link
 /Builds/
 .vercel
+
+# Derived crowd data (rebuilt by Tools/crowd/bake.py and lods.mjs)
+ArtSource/crowd/*.mesh
+ArtSource/crowd/*.anim
+ArtSource/crowd/preview_*.jpg
+ArtSource/meshy/z2/lod/

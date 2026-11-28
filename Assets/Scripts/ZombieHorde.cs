@@ -1,86 +1,81 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace Horde
 {
-    // Every zombie lives in flat arrays and is drawn with GPU instancing, so thousands of them cost
-    // a handful of draw calls and no GameObjects. Corpses and blood stay where they fell.
+    // Every zombie lives in flat arrays: no GameObjects. Bodies are drawn with GPU instancing and skinned
+    // on the GPU from a matrix texture (see CrowdSkin.hlsl), so each one plays its own gait, at its own
+    // speed, with smooth interpolation, and thousands still cost a few dozen draw calls.
     public class ZombieHorde : MonoBehaviour
     {
         public const int Max = 20000;
         const int N = MapGrid.N;
-        const int MaxCorpses = 4092, MaxBlood = 3069, MaxHi = 900, HiPer = 160;
-
-        // Detailed, animated models for whatever is near the camera; the rest use a cheap stand-in.
-        BakedAnimSet set;
-        Mesh[] frames;
-        int frameTotal, walkN, runN, atkN, deathN;
-        Matrix4x4[][] hi;
-        int[] hiCount = new int[0];
-        readonly bool[] attacking = new bool[Max];
-        readonly float[] cX = new float[MaxCorpses], cZ = new float[MaxCorpses], cFace = new float[MaxCorpses], cBirth = new float[MaxCorpses];
-        readonly byte[] cVar = new byte[MaxCorpses];
-        readonly Matrix4x4[] corpseLo = new Matrix4x4[MaxCorpses];
-        readonly Matrix4x4[][] deadFinal = { new Matrix4x4[1023], new Matrix4x4[1023], new Matrix4x4[1023] };
-        readonly int[] deadFinalCount = new int[3];
+        const int MaxCorpses = 6000, MaxBlood = 3069, ChunkSize = 1023;
+        const int CauseShot = 0, CauseBlast = 1, CauseFire = 2;
 
         public int count;
         public int kills;
         public float[] px = new float[Max], pz = new float[Max], hp = new float[Max], spd = new float[Max];
-        float[] phase = new float[Max], atk = new float[Max], burn = new float[Max], face = new float[Max];
-        byte[] variant = new byte[Max];
-        float[] size = new float[Max];
-        int maxHi = MaxHi;
-        Material[] darkMats;
-        // Distant zombies: simplified model, bucketed by tint and animation frame.
-        Mesh[] loFrames;
-        int walkLoN, atkLoN, loTotal;
-        Matrix4x4[][] loM;
-        int[] loN = new int[0];
-        readonly Matrix4x4[] corpseFar = new Matrix4x4[MaxCorpses];
+        readonly float[] maxHp = new float[Max], phase = new float[Max], atk = new float[Max], burn = new float[Max], face = new float[Max], size = new float[Max];
+        readonly bool[] attacking = new bool[Max], lame = new bool[Max], runner = new bool[Max];
 
-        void AddLo(int b, Matrix4x4 m)
-        {
-            if (loN[b] == loM[b].Length) System.Array.Resize(ref loM[b], loM[b].Length * 2);
-            loM[b][loN[b]++] = m;
-        }
+        // Animation state per zombie: the clip it is in, the one it is fading out of, and how fast it plays.
+        readonly byte[] body = new byte[Max], seed = new byte[Max];
+        readonly short[] clipA = new short[Max], clipB = new short[Max], walkClip = new short[Max], runClip = new short[Max], atkClip = new short[Max];
+        readonly float[] timeA = new float[Max], timeB = new float[Max], fade = new float[Max], rate = new float[Max], flinch = new float[Max];
+
+        // The dead: each plays its death once and stays where it fell.
+        readonly float[] cX = new float[MaxCorpses], cZ = new float[MaxCorpses], cFace = new float[MaxCorpses], cBirth = new float[MaxCorpses], cScale = new float[MaxCorpses], cFrom = new float[MaxCorpses], cGore = new float[MaxCorpses];
+        readonly byte[] cBody = new byte[MaxCorpses], cSeed = new byte[MaxCorpses];
+        readonly short[] cClip = new short[MaxCorpses];
+        readonly bool[] cChar = new bool[MaxCorpses];
+        int corpseCount, corpseHead;
 
         readonly int[] head = new int[N * N];
         readonly int[] next = new int[Max];
 
         Game game;
         MapGrid grid;
-        Mesh mesh;
+        CrowdLibrary lib;
+        CrowdClip[] clips;
+        int[] zombieBodies, runSet, sprintSet, shambleSet, lameSet, attackSet, shotDeaths;
+        int bruteBody, bruteWalk, clipHit, deathBlown, deathBurn, deathForward;
+        float fps = 30f;
+
+        // Instances are gathered per body and detail level, 1023 at a time (the instancing limit per draw).
+        class Chunk
+        {
+            public readonly Matrix4x4[] m = new Matrix4x4[ChunkSize];
+            public readonly Vector4[] anim = new Vector4[ChunkSize], tint = new Vector4[ChunkSize];
+            public readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        }
+        class Bucket
+        {
+            public readonly List<Chunk> chunks = new List<Chunk>();
+            public int n;
+        }
+        Bucket[] buckets = new Bucket[0];
+        static readonly int AnimId = Shader.PropertyToID("_CrowdAnim"), TintId = Shader.PropertyToID("_CrowdTint");
+        public int drawn0, drawn1, drawn2;
+
         Mesh[] splats;
-        Material[] clothMats;
-        Material skinMat, corpseMat, bloodMat;
+        Material bloodMat;
         Material[] bloodMats;
         Mesh decalQuad;
-        readonly Matrix4x4[][] batch = new Matrix4x4[3][];
-        readonly int[] batchCount = new int[3];
-        readonly Matrix4x4[] corpses = new Matrix4x4[MaxCorpses];
         readonly Matrix4x4[][] blood = new Matrix4x4[3][];
         readonly int[] bloodCount = new int[3], bloodHead = new int[3];
-        int corpseCount, corpseHead;
-        ShadowCastingMode shadows;
         float groanTimer;
         Bounds world = new Bounds(Vector3.zero, new Vector3(700, 120, 700));
+        float lod0Range = 30f, lod1Range = 70f;
+        int max0 = 450, max1 = 1600;
 
         public void Init(Game g)
         {
             game = g;
             grid = g.grid;
-            mesh = MeshGen.Zombie();
             splats = new[] { MeshGen.Splat(1), MeshGen.Splat(2), MeshGen.Splat(3) };
-            clothMats = new Material[3];
-            for (int i = 0; i < 3; i++)
-            {
-                clothMats[i] = Mats.Lit(Palette.ZombieCloth[i], 0.05f);
-                batch[i] = new Matrix4x4[Max];
-                blood[i] = new Matrix4x4[MaxBlood / 3];
-            }
-            skinMat = Mats.Lit(Palette.ZombieSkin, 0.15f);
-            corpseMat = Mats.Lit(Palette.Corpse, 0.1f);
+            for (int i = 0; i < 3; i++) blood[i] = new Matrix4x4[MaxBlood / 3];
             bloodMat = Mats.Lit(Palette.Blood, 0.75f);
             if (Mats.HasDecal)
             {
@@ -88,53 +83,49 @@ namespace Horde
                 bloodMats = new Material[3];
                 for (int i = 0; i < 3; i++) bloodMats[i] = Mats.Decal(TexGen.Splatter(40 + i), Palette.A(Palette.Blood * 1.35f, 0.92f));
             }
-            shadows = ShadowCastingMode.On;
             for (int i = 0; i < head.Length; i++) head[i] = -1;
+            if (Application.platform == RuntimePlatform.WebGLPlayer) { lod0Range = 16f; lod1Range = 38f; max0 = 90; max1 = 420; }
 
-            if (Application.platform == RuntimePlatform.WebGLPlayer) maxHi = 320;
-            set = Resources.Load<BakedAnimSet>("Baked/ZombieSet");
-            if (set != null && set.materials != null)
+            lib = Resources.Load<CrowdLibrary>("Crowd/Library");
+            if (lib == null || lib.bodies == null || lib.bodies.Length == 0)
             {
-                // Darken the horde so a packed street reads as one dark mass, as in the reference.
-                var dark = new Material[set.materials.Length];
-                for (int m = 0; m < dark.Length; m++)
-                {
-                    dark[m] = new Material(set.materials[m]);
-                    Color c = dark[m].GetColor("_BaseColor");
-                    dark[m].SetColor("_BaseColor", new Color(c.r * 0.9f, c.g * 0.86f, c.b * 0.82f, 1f));
-                    dark[m].enableInstancing = true;
-                }
-                darkMats = dark;
+                Debug.LogError("ZombieHorde: no crowd library. Run Horde > Import Crowd.");
+                lib = null;
+                return;
             }
-            if (set != null && (set.walk == null || set.walk.Length == 0 || set.death == null || set.death.Length == 0 || set.materials == null || set.materials.Length < 3)) set = null;
-            if (set != null)
-            {
-                walkN = set.walk.Length;
-                runN = Mathf.Max(1, set.run.Length);
-                atkN = Mathf.Max(1, set.attack.Length);
-                deathN = set.death.Length;
-                frameTotal = walkN + runN + atkN + deathN;
-                frames = new Mesh[frameTotal];
-                for (int f = 0; f < walkN; f++) frames[f] = set.walk[f];
-                for (int f = 0; f < runN; f++) frames[walkN + f] = set.run.Length > 0 ? set.run[f] : set.walk[0];
-                for (int f = 0; f < atkN; f++) frames[walkN + runN + f] = set.attack.Length > 0 ? set.attack[f] : set.walk[0];
-                for (int f = 0; f < deathN; f++) frames[walkN + runN + atkN + f] = set.death[f];
-                if (set.walkLo != null && set.walkLo.Length > 0 && set.corpseLo != null)
-                {
-                    walkLoN = set.walkLo.Length;
-                    atkLoN = set.attackLo != null ? set.attackLo.Length : 0;
-                    loTotal = walkLoN + atkLoN;
-                    loFrames = new Mesh[loTotal];
-                    for (int f = 0; f < walkLoN; f++) loFrames[f] = set.walkLo[f];
-                    for (int f = 0; f < atkLoN; f++) loFrames[walkLoN + f] = set.attackLo[f];
-                    loM = new Matrix4x4[loTotal * 3][];
-                    loN = new int[loTotal * 3];
-                    for (int b = 0; b < loM.Length; b++) loM[b] = new Matrix4x4[256];
-                }
-                hi = new Matrix4x4[frameTotal * 3][];
-                hiCount = new int[frameTotal * 3];
-                for (int b = 0; b < hi.Length; b++) hi[b] = new Matrix4x4[HiPer];
-            }
+            clips = lib.clips;
+            fps = lib.fps;
+            zombieBodies = lib.BodiesOfKind("zombie");
+            bruteBody = lib.FindBody("big");
+            if (bruteBody < 0) bruteBody = zombieBodies[0];
+            int[] walks = lib.OfKind("walk"), runs = lib.OfKind("run");
+            runSet = Pick(runs, c => c.pace < 6.5f, runs);
+            sprintSet = runs;
+            shambleSet = Pick(walks, c => c.pace > 0.6f, walks);
+            lameSet = Pick(walks, c => c.name.Contains("limp") || c.name.Contains("stumble") || c.name.Contains("unsteady"), shambleSet);
+            attackSet = lib.OfKind("attack");
+            if (attackSet.Length == 0) attackSet = shambleSet;
+            bruteWalk = lib.Find("walk_monster");
+            if (bruteWalk < 0) bruteWalk = shambleSet[0];
+            clipHit = lib.Find("hit");
+            deathBlown = lib.Find("death_blown");
+            deathBurn = lib.Find("death_burn");
+            deathForward = lib.Find("death_forward");
+            int[] deaths = lib.OfKind("death");
+            shotDeaths = Pick(deaths, c => c.name != "death_blown" && c.name != "death_burn", deaths);
+            if (deathBlown < 0) deathBlown = shotDeaths[0];
+            if (deathBurn < 0) deathBurn = shotDeaths[0];
+            if (deathForward < 0) deathForward = shotDeaths[0];
+
+            buckets = new Bucket[lib.bodies.Length * 3];
+            for (int b = 0; b < buckets.Length; b++) buckets[b] = new Bucket();
+        }
+
+        int[] Pick(int[] from, System.Predicate<CrowdClip> keep, int[] fallback)
+        {
+            var list = new List<int>();
+            foreach (int c in from) if (keep(clips[c])) list.Add(c);
+            return list.Count > 0 ? list.ToArray() : fallback;
         }
 
         public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f)
@@ -144,13 +135,55 @@ namespace Horde
             px[i] = x;
             pz[i] = z;
             hp[i] = health;
-            spd[i] = speed;
+            maxHp[i] = health;
             phase[i] = Random.value * 10f;
             atk[i] = Random.value * 0.5f;
             burn[i] = 0;
             face[i] = Random.value * 360f;
-            variant[i] = (byte)Random.Range(0, 3);
+            seed[i] = (byte)Random.Range(0, 256);
+            attacking[i] = false;
+            lame[i] = false;
+            flinch[i] = 0;
+            fade[i] = 0;
+            rate[i] = 1f;
+            spd[i] = speed;
             size[i] = bodySize;
+            if (lib == null) return true;
+
+            bool brute = bodySize > 1.3f;
+            size[i] = bodySize * Random.Range(0.94f, 1.06f);
+            atkClip[i] = (short)attackSet[Random.Range(0, attackSet.Length)];
+            if (brute)
+            {
+                body[i] = (byte)bruteBody;
+                walkClip[i] = runClip[i] = (short)bruteWalk;
+                runner[i] = false;
+                spd[i] = clips[bruteWalk].pace * size[i] * Random.Range(1.25f, 1.45f);
+            }
+            else
+            {
+                body[i] = (byte)zombieBodies[Random.Range(0, zombieBodies.Length)];
+                // A few are shamblers from the start; the rest run. How hard a runner pushes comes from the
+                // speed asked for, mapped onto its own run cycle so its feet match the ground.
+                runner[i] = speed >= 1.9f && Random.value > 0.1f;
+                bool sprint = speed > 3.5f;
+                int[] set = sprint ? sprintSet : runSet;
+                runClip[i] = (short)set[Random.Range(0, set.Length)];
+                if (runner[i])
+                {
+                    walkClip[i] = (short)lameSet[Random.Range(0, lameSet.Length)];
+                    float effort = Mathf.Lerp(0.68f, 1.0f, Mathf.InverseLerp(2f, 5f, speed)) * Random.Range(0.95f, 1.05f);
+                    spd[i] = clips[runClip[i]].pace * size[i] * effort;
+                }
+                else
+                {
+                    walkClip[i] = (short)shambleSet[Random.Range(0, shambleSet.Length)];
+                    spd[i] = clips[walkClip[i]].pace * size[i] * Random.Range(1.3f, 1.65f);
+                }
+            }
+            int start = runner[i] ? runClip[i] : walkClip[i];
+            clipA[i] = clipB[i] = (short)start;
+            timeA[i] = timeB[i] = Random.value * clips[start].frames;
             return true;
         }
 
@@ -158,24 +191,60 @@ namespace Horde
         {
             int last = --count;
             if (i == last) return;
-            px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last];
-            phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last];
-            variant[i] = variant[last];
-            attacking[i] = attacking[last];
-            size[i] = size[last];
+            px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last]; maxHp[i] = maxHp[last];
+            phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
+            attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last];
+            body[i] = body[last]; seed[i] = seed[last];
+            clipA[i] = clipA[last]; clipB[i] = clipB[last]; walkClip[i] = walkClip[last]; runClip[i] = runClip[last]; atkClip[i] = atkClip[last];
+            timeA[i] = timeA[last]; timeB[i] = timeB[last]; fade[i] = fade[last]; rate[i] = rate[last]; flinch[i] = flinch[last];
         }
 
-        void Kill(int i, bool gore)
+        void SetClip(int i, int clip, bool keepPhase)
+        {
+            if (clipA[i] == clip) return;
+            var from = clips[clipA[i]];
+            var to = clips[clip];
+            clipB[i] = clipA[i];
+            timeB[i] = timeA[i];
+            fade[i] = 1f;
+            clipA[i] = (short)clip;
+            if (!to.loop) timeA[i] = 0;
+            else if (keepPhase && from.loop && from.frames > 0) timeA[i] = timeA[i] / from.frames * to.frames;
+            else timeA[i] = Random.value * to.frames;
+        }
+
+        void Kill(int i, bool gore, int cause = CauseShot, float fromX = 0, float fromZ = 0)
         {
             float x = px[i], z = pz[i];
-            corpses[corpseHead] = Matrix4x4.TRS(new Vector3(x, 0.13f, z), Quaternion.Euler(Random.value < 0.5f ? -90 : 90, face[i] + Random.Range(-40f, 40f), 0), new Vector3(1, 1, 1));
-            cX[corpseHead] = x;
-            cZ[corpseHead] = z;
-            cFace[corpseHead] = face[i];
-            cBirth[corpseHead] = Time.time;
-            cVar[corpseHead] = variant[i];
-            corpseHead = (corpseHead + 1) % MaxCorpses;
-            if (corpseCount < MaxCorpses) corpseCount++;
+            if (lib != null)
+            {
+                int k = corpseHead;
+                int clip;
+                float facing = face[i];
+                if (cause == CauseBlast)
+                {
+                    clip = deathBlown;
+                    // Thrown backwards, away from the blast.
+                    float dx = fromX - x, dz = fromZ - z;
+                    if (dx * dx + dz * dz > 0.04f) facing = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg + Random.Range(-25f, 25f);
+                }
+                else if (cause == CauseFire) clip = deathBurn;
+                else if (clips[clipA[i]].kind == "run" && Random.value < 0.6f) clip = deathForward;
+                else clip = shotDeaths[Random.Range(0, shotDeaths.Length)];
+                cX[k] = x;
+                cZ[k] = z;
+                cFace[k] = facing;
+                cBirth[k] = Time.time;
+                cBody[k] = body[i];
+                cSeed[k] = seed[i];
+                cScale[k] = size[i];
+                cClip[k] = (short)clip;
+                cFrom[k] = clips[clipA[i]].start + timeA[i];
+                cGore[k] = gore ? Mathf.Clamp01(0.3f + Random.value * 0.45f) : Mathf.Clamp01(1f - hp[i] / Mathf.Max(1f, maxHp[i])) * 0.5f;
+                cChar[k] = cause == CauseFire || burn[i] > 0;
+                corpseHead = (corpseHead + 1) % MaxCorpses;
+                if (corpseCount < MaxCorpses) corpseCount++;
+            }
             if (gore) AddBlood(x + Random.Range(-0.5f, 0.5f), z + Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.7f));
             if (gore) game.fx.Blood(new Vector3(x, 1.1f, z));
             game.sfx.ZombieDie(new Vector3(x, 0, z));
@@ -198,7 +267,15 @@ namespace Horde
         {
             if (i < 0 || i >= count) return;
             hp[i] -= dmg;
-            if (hp[i] <= 0) Kill(i, gore);
+            if (hp[i] <= 0) { Kill(i, gore); return; }
+            if (lib == null || size[i] > 1.3f) return;
+            // A hit that does not kill still shows: the body jerks, and a badly hurt runner goes lame.
+            if (flinch[i] <= 0 && clipHit >= 0 && Random.value < 0.45f) flinch[i] = Random.Range(0.3f, 0.5f);
+            if (!lame[i] && runner[i] && hp[i] < maxHp[i] * 0.55f && Random.value < 0.6f)
+            {
+                lame[i] = true;
+                spd[i] = clips[walkClip[i]].pace * size[i] * Random.Range(1.2f, 1.6f);
+            }
         }
 
         // Nearest zombie within range that the shooter can actually see. Returns -1 if none.
@@ -237,7 +314,8 @@ namespace Horde
                 hit++;
                 if (burnTime > 0) burn[i] = Mathf.Max(burn[i], burnTime);
                 hp[i] -= dmg * (1f - 0.5f * d / r2);
-                if (hp[i] <= 0) Kill(i, dmg < 500);
+                if (hp[i] <= 0) Kill(i, dmg < 500, CauseBlast, x, z);
+                else if (flinch[i] <= 0) flinch[i] = 0.5f;
             }
             return hit;
         }
@@ -254,7 +332,7 @@ namespace Horde
                 if ((dx * dirX + dz * dirZ) * inv < cosHalf) continue;
                 burn[i] = Mathf.Max(burn[i], burnTime);
                 hp[i] -= dmg;
-                if (hp[i] <= 0) Kill(i, false);
+                if (hp[i] <= 0) Kill(i, false, CauseFire);
             }
         }
 
@@ -272,6 +350,8 @@ namespace Horde
 
             var zones = game.fireZones;
             float lim = MapGrid.Half - 0.6f;
+            bool anim = lib != null;
+            float blendStep = dt / 0.22f, rateEase = 1f - Mathf.Exp(-dt * 9f);
             for (int i = count - 1; i >= 0; i--)
             {
                 float x = px[i], z = pz[i];
@@ -283,7 +363,7 @@ namespace Horde
                     burn[i] -= dt;
                     hp[i] -= 16f * dt;
                     if (Random.value < dt * 2.5f) game.fx.Flame(new Vector3(x, 1.2f, z), 0.7f);
-                    if (hp[i] <= 0) { Kill(i, false); continue; }
+                    if (hp[i] <= 0) { Kill(i, false, CauseFire); continue; }
                 }
                 for (int k = 0; k < zones.Count; k++)
                 {
@@ -351,22 +431,35 @@ namespace Horde
                     }
                 }
 
+                // The gait decides how fast this body can really go: a cycle only stretches so far before
+                // the feet stop matching the ground.
+                bool running = runner[i] && !lame[i];
+                float natural = 1f, maxRate = 1f;
+                int gait = 0;
+                if (anim)
+                {
+                    gait = running ? runClip[i] : walkClip[i];
+                    natural = Mathf.Max(0.05f, clips[gait].pace * size[i]);
+                    maxRate = running ? 1.3f : 1.9f;
+                }
                 float len = Mathf.Sqrt(mx * mx + mz * mz);
-                float vx = 0, vz = 0;
+                float vx = 0, vz = 0, want = 0;
                 if (len > 0.001f)
                 {
                     mx /= len;
                     mz /= len;
-                    float want = Mathf.Atan2(mx, mz) * Mathf.Rad2Deg;
-                    face[i] = Mathf.MoveTowardsAngle(face[i], want, 360f * dt);
+                    float heading = Mathf.Atan2(mx, mz) * Mathf.Rad2Deg;
+                    face[i] = Mathf.MoveTowardsAngle(face[i], heading, (running ? 300f : 200f) * dt);
                     if (!biting)
                     {
-                        // Far from any defender the horde covers ground quickly, then slows to a shamble.
+                        // Far from any defender the horde pushes harder, as far as its gait allows.
                         int far = grid.dist[ci];
-                        float hurry = far > 320 && far != int.MaxValue ? Mathf.Lerp(1f, 5f, Mathf.Clamp01((far - 320) / 350f)) : 1f;
-                        float s = spd[i] * slowF * hurry * game.rush * (0.85f + 0.3f * Mathf.Sin(phase[i] + Time.time * 3f));
-                        vx = mx * s;
-                        vz = mz * s;
+                        float hurry = far > 320 && far != int.MaxValue ? Mathf.Lerp(1f, 1.45f, Mathf.Clamp01((far - 320) / 350f)) : 1f;
+                        want = spd[i] * slowF * hurry * game.rush;
+                        if (anim) want = Mathf.Min(want, natural * maxRate);
+                        if (flinch[i] > 0) want *= 0.3f;
+                        vx = mx * want;
+                        vz = mz * want;
                     }
                 }
 
@@ -396,12 +489,50 @@ namespace Horde
                 }
 
                 float nx = Mathf.Clamp(x + vx * dt, -lim, lim), nz = Mathf.Clamp(z + vz * dt, -lim, lim);
+                float ox0 = x, oz0 = z;
                 if (grid.solid[MapGrid.CY(nz) * N + MapGrid.CX(nx)] == MapGrid.Open) { x = nx; z = nz; }
                 else if (grid.solid[cy * N + MapGrid.CX(nx)] == MapGrid.Open) x = nx;
                 else if (grid.solid[MapGrid.CY(nz) * N + cx] == MapGrid.Open) z = nz;
                 px[i] = x;
                 pz[i] = z;
                 attacking[i] = biting;
+
+                if (!anim) continue;
+                // Animation: pick the clip for what the body is doing and play it at the speed it is
+                // actually covering ground, so feet do not skate when the crowd jams.
+                float targetRate;
+                if (flinch[i] > 0)
+                {
+                    flinch[i] -= dt;
+                    if (clipA[i] != clipHit) { SetClip(i, clipHit, false); timeA[i] = 3f; }
+                    targetRate = 1.5f;
+                }
+                else if (biting)
+                {
+                    SetClip(i, atkClip[i], false);
+                    targetRate = 1.15f;
+                }
+                else
+                {
+                    SetClip(i, gait, true);
+                    float moved = dt > 0 ? Mathf.Sqrt((x - ox0) * (x - ox0) + (z - oz0) * (z - oz0)) / dt : 0f;
+                    targetRate = Mathf.Clamp(moved / natural, running ? 0.45f : 0.35f, maxRate);
+                }
+                rate[i] += (targetRate - rate[i]) * rateEase;
+                var ca = clips[clipA[i]];
+                float ta = timeA[i] + dt * fps * rate[i];
+                if (ca.loop) { if (ta >= ca.frames) ta -= ca.frames * Mathf.Floor(ta / ca.frames); }
+                else if (ta > ca.frames) ta = ca.frames;
+                timeA[i] = ta;
+                if (fade[i] > 0)
+                {
+                    fade[i] -= blendStep;
+                    var cb = clips[clipB[i]];
+                    float tb = timeB[i] + dt * fps * rate[i];
+                    if (cb.loop) { if (tb >= cb.frames) tb -= cb.frames * Mathf.Floor(tb / cb.frames); }
+                    else if (tb > cb.frames) tb = cb.frames;
+                    timeB[i] = tb;
+                }
             }
 
             groanTimer -= dt;
@@ -413,145 +544,104 @@ namespace Horde
             }
         }
 
+        void Add(int bodyIndex, int lod, float x, float z, float yawDeg, float scale, Vector4 anim, Vector4 tint)
+        {
+            var b = buckets[bodyIndex * 3 + lod];
+            int ci = b.n / ChunkSize, k = b.n % ChunkSize;
+            if (ci == b.chunks.Count) b.chunks.Add(new Chunk());
+            var ch = b.chunks[ci];
+            float r = yawDeg * Mathf.Deg2Rad, s = Mathf.Sin(r) * scale, c = Mathf.Cos(r) * scale;
+            Matrix4x4 m = default;
+            m.m00 = c; m.m02 = s; m.m03 = x;
+            m.m11 = scale;
+            m.m20 = -s; m.m22 = c; m.m23 = z;
+            m.m33 = 1f;
+            ch.m[k] = m;
+            ch.anim[k] = anim;
+            ch.tint[k] = tint;
+            b.n++;
+        }
+
+        static Vector4 TintFor(byte s, float burning)
+        {
+            // Small differences in brightness and warmth so a crowd of the same few bodies does not look cloned.
+            float v = 0.80f + (s & 15) * (0.26f / 15f);
+            float warm = ((s >> 4) & 7) * (0.07f / 7f) - 0.035f;
+            return new Vector4(v + warm, v, v - warm, burning);
+        }
+
         void LateUpdate()
         {
             if (game == null) return;
-            float x0 = game.viewMin.x - 3, x1 = game.viewMax.x + 3, z0 = game.viewMin.y - 3, z1 = game.viewMax.y + 3;
-            float time = Time.time;
-            Vector3 focus = game.rig.transform.position;
-            bool useHi = set != null && game.rig.distance < 170f;
-            float hiR = Mathf.Lerp(120f, 70f, Mathf.InverseLerp(40f, 170f, game.rig.distance));
-            float hiR2 = hiR * hiR;
-            int hiTotal = 0;
-            // From high up, bulk the stand-ins slightly so the horde reads as one dark mass.
-            float farScale = Mathf.Lerp(1f, 1.45f, Mathf.InverseLerp(90f, 210f, game.rig.distance));
-            float yaw = set != null ? set.yawOffset : 0f;
-            for (int b = 0; b < hiCount.Length; b++) hiCount[b] = 0;
-            for (int b = 0; b < loN.Length; b++) loN[b] = 0;
-            int loAll = 0, farCorpses = 0;
-            deadFinalCount[0] = deadFinalCount[1] = deadFinalCount[2] = 0;
-            batchCount[0] = batchCount[1] = batchCount[2] = 0;
-            for (int i = 0; i < count; i++)
+            float x0 = game.viewMin.x - 4, x1 = game.viewMax.x + 4, z0 = game.viewMin.y - 4, z1 = game.viewMax.y + 4;
+            if (lib != null)
             {
-                float x = px[i], z = pz[i];
-                if (x < x0 || x > x1 || z < z0 || z > z1) continue;
-                int v = variant[i];
-                if (useHi && hiTotal < maxHi)
+                for (int b = 0; b < buckets.Length; b++) buckets[b].n = 0;
+                Vector3 cp = game.cam.transform.position;
+                float r0 = lod0Range * lod0Range, r1 = lod1Range * lod1Range, cy2 = cp.y * cp.y;
+                int n0 = 0, n1 = 0, n2 = 0;
+                for (int i = 0; i < count; i++)
                 {
-                    float dx = x - focus.x, dz = z - focus.z;
-                    if (dx * dx + dz * dz < hiR2)
+                    float x = px[i], z = pz[i];
+                    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+                    float dx = x - cp.x, dz = z - cp.z;
+                    float d2 = dx * dx + dz * dz + cy2;
+                    int lod;
+                    if (d2 < r0 && n0 < max0) { lod = 0; n0++; }
+                    else if (d2 < r1 && n1 < max1) { lod = 1; n1++; }
+                    else { lod = 2; n2++; }
+                    float f = fade[i] > 0 ? fade[i] * fade[i] * (3f - 2f * fade[i]) : 0f;
+                    var anim = new Vector4(clips[clipA[i]].start + timeA[i], clips[clipB[i]].start + timeB[i], f, Mathf.Clamp01(1f - hp[i] / maxHp[i]) * 0.9f);
+                    Add(body[i], lod, x, z, face[i], size[i], anim, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f));
+                }
+
+                float now = Time.time;
+                for (int k = 0; k < corpseCount; k++)
+                {
+                    float x = cX[k], z = cZ[k];
+                    if (x < x0 - 5 || x > x1 + 5 || z < z0 - 5 || z > z1 + 5) continue;
+                    float dx = x - cp.x, dz = z - cp.z;
+                    float d2 = dx * dx + dz * dz + cy2;
+                    int lod;
+                    if (d2 < r0 && n0 < max0) { lod = 0; n0++; }
+                    else if (d2 < r1 && n1 < max1) { lod = 1; n1++; }
+                    else { lod = 2; n2++; }
+                    var c = clips[cClip[k]];
+                    float age = now - cBirth[k];
+                    float frame = Mathf.Min(c.frames, age * fps * 1.15f);
+                    float f = Mathf.Clamp01(1f - age / 0.16f);
+                    Vector4 tint = TintFor(cSeed[k], 0f);
+                    if (cChar[k])
                     {
-                        int f, off;
-                        if (attacking[i]) { off = walkN + runN; f = (int)(((phase[i] + time * 1.1f) % 1f) * atkN); }
-                        else if (spd[i] > 3.2f) { off = walkN; f = (int)(((phase[i] + time * 1.5f) % 1f) * runN); }
-                        else { off = 0; f = (int)(((phase[i] + time * spd[i] * 0.42f) % 1f) * walkN); }
-                        int b = v * frameTotal + off + f;
-                        if (hiCount[b] < HiPer)
-                        {
-                            hi[b][hiCount[b]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, face[i] + yaw, 0), Vector3.one * size[i]);
-                            hiTotal++;
-                            continue;
-                        }
+                        // Burnt bodies stay black; the embers die down over a few seconds.
+                        tint.x *= 0.3f; tint.y *= 0.27f; tint.z *= 0.25f;
+                        tint.w = Mathf.Clamp01(1f - age / 7f) * 0.8f;
+                    }
+                    Add(cBody[k], lod, x, z, cFace[k], cScale[k], new Vector4(c.start + frame, cFrom[k], f, cGore[k]), tint);
+                }
+                drawn0 = n0; drawn1 = n1; drawn2 = n2;
+
+                // Past several thousand bodies on screen the far ones' shadows cost more than they add.
+                bool farShadows = n2 < 9000;
+                for (int b = 0; b < buckets.Length; b++)
+                {
+                    var bk = buckets[b];
+                    if (bk.n == 0) continue;
+                    var bodyDef = lib.bodies[b / 3];
+                    int lod = Mathf.Min(b % 3, bodyDef.lods.Length - 1);
+                    var rp = new RenderParams(bodyDef.mats[lod]) { worldBounds = world, receiveShadows = true, shadowCastingMode = b % 3 < 2 || farShadows ? ShadowCastingMode.On : ShadowCastingMode.Off };
+                    for (int ci = 0, left = bk.n; left > 0; ci++, left -= ChunkSize)
+                    {
+                        var ch = bk.chunks[ci];
+                        ch.block.SetVectorArray(AnimId, ch.anim);
+                        ch.block.SetVectorArray(TintId, ch.tint);
+                        rp.matProps = ch.block;
+                        Graphics.RenderMeshInstanced(rp, bodyDef.lods[lod], 0, ch.m, Mathf.Min(ChunkSize, left));
                     }
                 }
-                if (loFrames != null)
-                {
-                    int lf = attacking[i] && atkLoN > 0 ? walkLoN + (int)(((phase[i] + time * 1.1f) % 1f) * atkLoN) : (int)(((phase[i] + time * spd[i] * 0.42f) % 1f) * walkLoN);
-                    AddLo(v * loTotal + lf, Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, face[i] + yaw, 0), Vector3.one * (size[i] * farScale)));
-                    loAll++;
-                    continue;
-                }
-                float ph = phase[i] + time * spd[i] * 2.6f;
-                float sway = Mathf.Sin(ph) * 7f;
-                batch[v][batchCount[v]++] = Matrix4x4.TRS(
-                    new Vector3(x, Mathf.Abs(Mathf.Sin(ph)) * 0.05f, z),
-                    Quaternion.Euler(4f + Mathf.Sin(ph * 0.5f) * 5f, face[i], sway),
-                    new Vector3(farScale, 0.94f + (phase[i] % 1f) * 0.14f, farScale) * size[i]);
             }
 
-            // Corpses: the ones near the camera play the death animation and keep its last frame.
-            int lo = 0;
-            for (int k = 0; k < corpseCount; k++)
-            {
-                float x = cX[k], z = cZ[k];
-                if (x < x0 || x > x1 || z < z0 || z > z1) continue;
-                if (useHi)
-                {
-                    float dx = x - focus.x, dz = z - focus.z;
-                    if (dx * dx + dz * dz < hiR2)
-                    {
-                        int v = cVar[k];
-                        float age = (time - cBirth[k]) / 1.15f;
-                        if (age < 1f)
-                        {
-                            int b = v * frameTotal + walkN + runN + atkN + Mathf.Min(deathN - 1, (int)(age * deathN));
-                            if (hiCount[b] < HiPer)
-                            {
-                                hi[b][hiCount[b]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, cFace[k] + yaw, 0), Vector3.one);
-                                continue;
-                            }
-                        }
-                        else if (deadFinalCount[v] < 1023)
-                        {
-                            deadFinal[v][deadFinalCount[v]++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, cFace[k] + yaw, 0), Vector3.one);
-                            continue;
-                        }
-                    }
-                }
-                if (loFrames != null) corpseFar[farCorpses++] = Matrix4x4.TRS(new Vector3(x, 0, z), Quaternion.Euler(0, cFace[k] + yaw, 0), Vector3.one);
-                else corpseLo[lo++] = corpses[k];
-            }
-
-            var rp = new RenderParams(skinMat) { worldBounds = world, shadowCastingMode = shadows, receiveShadows = true };
-            for (int v = 0; v < 3; v++)
-            {
-                for (int start = 0; start < batchCount[v]; start += 1023)
-                {
-                    int n = Mathf.Min(1023, batchCount[v] - start);
-                    rp.material = clothMats[v];
-                    Graphics.RenderMeshInstanced(rp, mesh, 0, batch[v], n, start);
-                    rp.material = skinMat;
-                    Graphics.RenderMeshInstanced(rp, mesh, 1, batch[v], n, start);
-                }
-            }
-            if (loFrames != null)
-            {
-                // Past a few thousand on screen the shadows cost more than they add.
-                var lp = new RenderParams(darkMats[0]) { worldBounds = world, shadowCastingMode = loAll < 4500 ? shadows : ShadowCastingMode.Off, receiveShadows = true };
-                for (int b = 0; b < loN.Length; b++)
-                {
-                    if (loN[b] == 0) continue;
-                    lp.material = darkMats[b / loTotal];
-                    for (int start = 0; start < loN[b]; start += 1023)
-                        Graphics.RenderMeshInstanced(lp, loFrames[b % loTotal], 0, loM[b], Mathf.Min(1023, loN[b] - start), start);
-                }
-                lp.shadowCastingMode = ShadowCastingMode.Off;
-                lp.material = darkMats[1];
-                for (int start = 0; start < farCorpses; start += 1023)
-                    Graphics.RenderMeshInstanced(lp, set.corpseLo, 0, corpseFar, Mathf.Min(1023, farCorpses - start), start);
-            }
-            if (set != null)
-            {
-                for (int b = 0; b < hiCount.Length; b++)
-                {
-                    if (hiCount[b] == 0) continue;
-                    rp.material = darkMats[b / frameTotal];
-                    Graphics.RenderMeshInstanced(rp, frames[b % frameTotal], 0, hi[b], hiCount[b], 0);
-                }
-                for (int v = 0; v < 3; v++)
-                {
-                    if (deadFinalCount[v] == 0) continue;
-                    rp.material = darkMats[v];
-                    Graphics.RenderMeshInstanced(rp, frames[frameTotal - 1], 0, deadFinal[v], deadFinalCount[v], 0);
-                }
-            }
-            var flat = new RenderParams(corpseMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
-            for (int start = 0; start < lo; start += 1023)
-            {
-                int n = Mathf.Min(1023, lo - start);
-                Graphics.RenderMeshInstanced(flat, mesh, 0, corpseLo, n, start);
-                Graphics.RenderMeshInstanced(flat, mesh, 1, corpseLo, n, start);
-            }
+            var flat = new RenderParams(bloodMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
             for (int k = 0; k < 3; k++)
             {
                 if (bloodCount[k] == 0) continue;

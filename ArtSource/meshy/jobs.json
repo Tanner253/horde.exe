@@ -1,0 +1,433 @@
+{
+ "anim-z-gaits": {
+  "resource": "animate",
+  "task_id": "01a223da-7feb-7646-b846-a7d4efb0a9db",
+  "args": [
+   "create",
+   "--rig-task-id",
+   "01a22162-2f0b-7786-bf5b-d00441e15ff7",
+   "--action-ids",
+   "112,119,123,555,558,562,15,16,509,512"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 30
+ },
+ "anim-z-actions": {
+  "resource": "animate",
+  "task_id": "01a223da-854a-729c-8a5e-165346672645",
+  "args": [
+   "create",
+   "--rig-task-id",
+   "01a22162-2f0b-7786-bf5b-d00441e15ff7",
+   "--action-ids",
+   "513,539,386,182,184,187,189,177,198,181"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 30
+ },
+ "anim-s-set": {
+  "resource": "animate",
+  "task_id": "01a223da-8a25-75e8-811b-0dde48872ad1",
+  "args": [
+   "create",
+   "--rig-task-id",
+   "01a22162-50cd-77cc-94d3-99a290352a2e",
+   "--action-ids",
+   "0,511,234,104,170,98,529,165,183,184"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 30
+ },
+ "img-office": {
+  "resource": "text-to-image",
+  "task_id": "01a223da-8f28-7691-b2f4-8cc724149bf6",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, adult man, office worker in a torn white dress shirt soaked with dark blood on the chest, loosened dark red tie, charcoal grey suit trousers, black leather shoes, short dark hair, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "img-woman": {
+  "resource": "text-to-image",
+  "task_id": "01a223da-9661-7641-a837-6f38cde44016",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, adult woman with long tangled dark hair, torn pale yellow t-shirt, ripped light blue jeans, white sneakers, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "img-worker": {
+  "resource": "text-to-image",
+  "task_id": "01a223da-9dde-7136-b9c5-aa3132645a3e",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, heavyset construction worker, bright orange high-visibility vest over a dirty light grey t-shirt, blue jeans, tan work boots, bald head, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "img-nurse": {
+  "resource": "text-to-image",
+  "task_id": "01a223da-a874-77e6-8a46-016e4a53639c",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, adult woman, hospital nurse in light teal scrubs top and teal scrubs trousers stained with blood, white shoes, hair tied in a bun, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "img-big": {
+  "resource": "text-to-image",
+  "task_id": "01a223da-b044-7219-b66d-998d254b1105",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, very large fat man in a stained white sleeveless undershirt and khaki cargo shorts, thick bare arms and legs, bare feet, balding, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "img-teen": {
+  "resource": "text-to-image",
+  "task_id": "01a223da-b79d-7542-a291-8b034d22e72f",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, teenage boy in a bright red hooded sweatshirt with the hood down, black track pants, grey sneakers, messy blond hair, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "img-police": {
+  "resource": "text-to-image",
+  "task_id": "01a223da-be78-7696-843d-81f8fb474217",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, man in a torn dark navy blue short-sleeved uniform shirt and navy trousers, plain black belt, black boots, short grey hair, no badges, no insignia, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "img-patient": {
+  "resource": "text-to-image",
+  "task_id": "01a223dc-cc13-749c-b0c4-2f62c0732612",
+  "args": [
+   "create",
+   "--ai-model",
+   "nano-banana-pro",
+   "--pose-mode",
+   "a-pose",
+   "--prompt",
+   "Full-body game character reference of a single zombie, realistic gritty style, thin elderly man in loose pale blue hospital pyjamas, shirt and trousers, bare feet, bald with wisps of white hair, pale grey decayed skin, dark dried blood stains on the clothes and around the mouth, gaunt face with dead white eyes, arms slightly away from the body in a clear A-pose, legs apart, whole figure visible head to feet, front view, plain light grey studio background, soft even lighting, no props, no text"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 9
+ },
+ "model-office": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-9d27-760a-b8e2-a2a53aab5e5a",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223da-8f28-7691-b2f4-8cc724149bf6",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "model-woman": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-a7a9-72a0-ae8a-1392983ef71c",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223da-9661-7641-a837-6f38cde44016",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "model-worker": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-b179-778a-b91c-2fdf1efb65b2",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223da-9dde-7136-b9c5-aa3132645a3e",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "model-nurse": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-bc5a-727f-9a45-518a5aa90c90",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223da-a874-77e6-8a46-016e4a53639c",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "model-big": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-c709-71d7-8d57-3988a38dabc9",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223da-b044-7219-b66d-998d254b1105",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "model-teen": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-d1bc-77b6-ab5b-a2ba7a217cf8",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223da-b79d-7542-a291-8b034d22e72f",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "model-police": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-dc0f-753f-92a6-4066e39fa29b",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223da-be78-7696-843d-81f8fb474217",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "model-patient": {
+  "resource": "image-to-3d",
+  "task_id": "01a223dd-e9b8-7162-9ed0-22cae5b3c7c9",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dc-cc13-749c-b0c4-2f62c0732612",
+   "--model-type",
+   "smart-topology",
+   "--target-polycount",
+   "12000",
+   "--texture-model",
+   "meshy-n1",
+   "--pose-mode",
+   "a-pose",
+   "--target-formats",
+   "glb"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 15
+ },
+ "rig-office": {
+  "resource": "rigging",
+  "task_id": "01a223e3-63e6-772c-bca6-45a4e61d7c49",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-9d27-760a-b8e2-a2a53aab5e5a",
+   "--height-meters",
+   "1.78"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ },
+ "rig-woman": {
+  "resource": "rigging",
+  "task_id": "01a223e3-7b76-76e1-86a6-b2bdd4443e2d",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-a7a9-72a0-ae8a-1392983ef71c",
+   "--height-meters",
+   "1.66"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ },
+ "rig-worker": {
+  "resource": "rigging",
+  "task_id": "01a223e3-91a2-70cb-a0a0-36aaed426264",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-b179-778a-b91c-2fdf1efb65b2",
+   "--height-meters",
+   "1.80"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ },
+ "rig-nurse": {
+  "resource": "rigging",
+  "task_id": "01a223e3-aab6-758d-913a-fe2089de4d40",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-bc5a-727f-9a45-518a5aa90c90",
+   "--height-meters",
+   "1.65"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ },
+ "rig-big": {
+  "resource": "rigging",
+  "task_id": "01a223e3-c086-7263-966a-35b3654bf33e",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-c709-71d7-8d57-3988a38dabc9",
+   "--height-meters",
+   "1.86"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ },
+ "rig-teen": {
+  "resource": "rigging",
+  "task_id": "01a223e3-dd92-75ae-8168-80491d28ab9f",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-d1bc-77b6-ab5b-a2ba7a217cf8",
+   "--height-meters",
+   "1.72"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ },
+ "rig-police": {
+  "resource": "rigging",
+  "task_id": "01a223e3-f3cd-7242-b350-d9f663043830",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-dc0f-753f-92a6-4066e39fa29b",
+   "--height-meters",
+   "1.80"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ },
+ "rig-patient": {
+  "resource": "rigging",
+  "task_id": "01a223e4-0acc-728e-a627-9ab2e7bcf609",
+  "args": [
+   "create",
+   "--input-task-id",
+   "01a223dd-e9b8-7162-9ed0-22cae5b3c7c9",
+   "--height-meters",
+   "1.68"
+  ],
+  "status": "SUCCEEDED",
+  "credits": 5
+ }
+}

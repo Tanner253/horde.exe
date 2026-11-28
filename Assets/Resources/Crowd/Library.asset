@@ -1,0 +1,297 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: abaddb612c6308446a671a167c53a3bb, type: 3}
+  m_Name: Library
+  m_EditorClassIdentifier: Assembly-CSharp::Horde.CrowdLibrary
+  fps: 30
+  texWidth: 72
+  texHeight: 1809
+  clips:
+  - name: walk_monster
+    kind: walk
+    start: 0
+    frames: 123
+    loop: 1
+    pace: 0.7236604
+    end: {x: -0, y: 0, z: 0}
+  - name: walk_orc
+    kind: walk
+    start: 124
+    frames: 165
+    loop: 1
+    pace: 0.31438226
+    end: {x: -0, y: 0, z: 0}
+  - name: walk_unsteady
+    kind: walk
+    start: 290
+    frames: 89
+    loop: 1
+    pace: 0.7666447
+    end: {x: -0, y: 0, z: 0}
+  - name: walk_limp1
+    kind: walk
+    start: 380
+    frames: 46
+    loop: 1
+    pace: 0.7335831
+    end: {x: -0, y: 0, z: 0}
+  - name: walk_limp
+    kind: walk
+    start: 427
+    frames: 105
+    loop: 1
+    pace: 0.83546084
+    end: {x: -0, y: 0, z: 0}
+  - name: walk_stumble
+    kind: walk
+    start: 533
+    frames: 78
+    loop: 1
+    pace: 1.1944627
+    end: {x: -0, y: 0, z: 0}
+  - name: walk_mummy
+    kind: walk
+    start: 612
+    frames: 145
+    loop: 1
+    pace: 0.3347726
+    end: {x: -0, y: 0, z: 0}
+  - name: run_3
+    kind: run
+    start: 758
+    frames: 24
+    loop: 1
+    pace: 4.5680456
+    end: {x: -0, y: 0, z: 0}
+  - name: run_fast
+    kind: run
+    start: 783
+    frames: 14
+    loop: 1
+    pace: 7
+    end: {x: -0, y: 0, z: 0}
+  - name: run_sprint
+    kind: run
+    start: 798
+    frames: 17
+    loop: 1
+    pace: 4.552846
+    end: {x: -0, y: 0, z: 0}
+  - name: run_charge_m
+    kind: run
+    start: 816
+    frames: 15
+    loop: 1
+    pace: 5.327779
+    end: {x: -0, y: 0, z: 0}
+  - name: run_charge_f
+    kind: run
+    start: 832
+    frames: 15
+    loop: 1
+    pace: 5.3163176
+    end: {x: -0, y: 0, z: 0}
+  - name: run_fast2
+    kind: run
+    start: 848
+    frames: 17
+    loop: 1
+    pace: 5.9403934
+    end: {x: -0, y: 0, z: 0}
+  - name: attack_slam
+    kind: attack
+    start: 866
+    frames: 104
+    loop: 1
+    pace: 0
+    end: {x: 0, y: -0, z: 0}
+  - name: attack_combo
+    kind: attack
+    start: 971
+    frames: 74
+    loop: 1
+    pace: 0
+    end: {x: 0, y: -0, z: -0}
+  - name: scream
+    kind: idle
+    start: 1046
+    frames: 84
+    loop: 1
+    pace: 0
+    end: {x: 0.001, y: -0, z: 0.001}
+  - name: hit
+    kind: hit
+    start: 1131
+    frames: 90
+    loop: 0
+    pace: 0
+    end: {x: -0.019, y: -0.012, z: -0.095}
+  - name: death_fallback
+    kind: death
+    start: 1222
+    frames: 105
+    loop: 0
+    pace: 0
+    end: {x: 0.314, y: -0.734, z: -1.034}
+  - name: death_blown
+    kind: death
+    start: 1328
+    frames: 80
+    loop: 0
+    pace: 0
+    end: {x: -0.008, y: -0.722, z: -4.324}
+  - name: death_forward
+    kind: death
+    start: 1409
+    frames: 65
+    loop: 0
+    pace: 0
+    end: {x: 0.049, y: -0.661, z: 0.905}
+  - name: death_knock
+    kind: death
+    start: 1475
+    frames: 75
+    loop: 0
+    pace: 0
+    end: {x: -0.042, y: -0.722, z: -0.707}
+  - name: death_back
+    kind: death
+    start: 1551
+    frames: 66
+    loop: 0
+    pace: 0
+    end: {x: 0.055, y: -0.742, z: -0.773}
+  - name: death_burn
+    kind: death
+    start: 1618
+    frames: 190
+    loop: 0
+    pace: 0
+    end: {x: 0.408, y: -0.748, z: 0.923}
+  bodies:
+  - name: office
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: fec3a28e0cc018a4c85003638813a7f9, type: 2}
+    - {fileID: 4300000, guid: 3f995a7632e78c842b33c629d480ad50, type: 2}
+    - {fileID: 4300000, guid: d67cd1b298c251547a662878f710fe86, type: 2}
+    mats:
+    - {fileID: 2100000, guid: 16b49a66be4a8824aaf2e79052590e9d, type: 2}
+    - {fileID: 2100000, guid: 9ab882420ff95a1478b716849f470ad7, type: 2}
+    - {fileID: 2100000, guid: 4753b09f7a763f64d998da4bf895d1b8, type: 2}
+    anim: {fileID: 2800000, guid: 1121519a25460df4b9cffde278b55a26, type: 2}
+    albedo: {fileID: 2800000, guid: bf2edc8ced54894438bab525eec108f3, type: 3}
+    height: 1.78
+  - name: woman
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: 62beff5984faabe41909feb2a84e442e, type: 2}
+    - {fileID: 4300000, guid: 170bb4eceaa27e4468e479c15f09f5b4, type: 2}
+    - {fileID: 4300000, guid: 974f597be153ee4499ad57ce75371213, type: 2}
+    mats:
+    - {fileID: 2100000, guid: b89274c70db60a14eb93d697cf7d49b2, type: 2}
+    - {fileID: 2100000, guid: bfe2015acd67fc442ab3e68a4be10c86, type: 2}
+    - {fileID: 2100000, guid: fc4fb937db3b7fa45971609922217df0, type: 2}
+    anim: {fileID: 2800000, guid: 420d322991739c345946626e428c4983, type: 2}
+    albedo: {fileID: 2800000, guid: 42e068a1074a4a04f93a5ede646adc5a, type: 3}
+    height: 1.66
+  - name: worker
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: a962431398544c94e9b6c5b1b869069b, type: 2}
+    - {fileID: 4300000, guid: bbcfb306b90a5c3429ffefe710ed901f, type: 2}
+    - {fileID: 4300000, guid: d5e622d9a3182e241b7438b5a853cef9, type: 2}
+    mats:
+    - {fileID: 2100000, guid: e7202213e8c297f429839222ffd01a9d, type: 2}
+    - {fileID: 2100000, guid: 0bc2ed7eca9c3dd4088a060b2ff2fff5, type: 2}
+    - {fileID: 2100000, guid: 31dec3c458c6dac4d8e8a8b434ea0180, type: 2}
+    anim: {fileID: 2800000, guid: aa0f89199f77be24eb3171a40c597258, type: 2}
+    albedo: {fileID: 2800000, guid: 5f5bece52e8d57c4089a0edb75fe4955, type: 3}
+    height: 1.8
+  - name: nurse
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: 40ad274ef74d9cd408b31c5d3149379f, type: 2}
+    - {fileID: 4300000, guid: 7cd2760b6a405d3479a95c060c9df4b1, type: 2}
+    - {fileID: 4300000, guid: a1026d2fe24b5e4439abfc9b1ca92153, type: 2}
+    mats:
+    - {fileID: 2100000, guid: 6d7162856708d8a4588e00353dab8552, type: 2}
+    - {fileID: 2100000, guid: 0c1fc094cf25a8c48a58747f11bbbc28, type: 2}
+    - {fileID: 2100000, guid: a92058cc9a4fc1745b0ca01459ee95f6, type: 2}
+    anim: {fileID: 2800000, guid: 33d8217dac11082459a3c31e8bb5cdcc, type: 2}
+    albedo: {fileID: 2800000, guid: d54eabf3eba4c1a4bbe6a58155546b6c, type: 3}
+    height: 1.65
+  - name: big
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: 9a12fd7e3a06c51418759174a52361d9, type: 2}
+    - {fileID: 4300000, guid: 5a932ca209c730c469856bbabe92065c, type: 2}
+    - {fileID: 4300000, guid: 1c5c65b06f62d614a9152e8d0e0e1e88, type: 2}
+    mats:
+    - {fileID: 2100000, guid: b0e3063355433da4f81f8d69d1bc46bf, type: 2}
+    - {fileID: 2100000, guid: 9a98cae7a0178244684d14afe0183830, type: 2}
+    - {fileID: 2100000, guid: 6aa1deea115348e4db5bfbbf82ce3a9c, type: 2}
+    anim: {fileID: 2800000, guid: 33e4e983549b9be449a0c6b183b1f219, type: 2}
+    albedo: {fileID: 2800000, guid: ab0f2e7f03808cc4db3e9da4a0ac013d, type: 3}
+    height: 1.86
+  - name: teen
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: dbe3b5db25f2a5b4882ec4a545941a76, type: 2}
+    - {fileID: 4300000, guid: eb80987fea9aa834bbe5a7a5e71e44d8, type: 2}
+    - {fileID: 4300000, guid: 41dee7a2864df3d4baf1e1b61a9e198a, type: 2}
+    mats:
+    - {fileID: 2100000, guid: 51dcd8755a814c74b85fa5294eeb7935, type: 2}
+    - {fileID: 2100000, guid: e78d8bb9ced3263459a3d9625e1fa85b, type: 2}
+    - {fileID: 2100000, guid: a78b3060391dc204d95a7eeee84ae1b4, type: 2}
+    anim: {fileID: 2800000, guid: 23dbc4eccc2c3b44f8c20811967723aa, type: 2}
+    albedo: {fileID: 2800000, guid: 7aaec855b591ea64fb8b38c15d746702, type: 3}
+    height: 1.72
+  - name: police
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: eb0b5371816fe8b45a622bf6406d1e36, type: 2}
+    - {fileID: 4300000, guid: 21dba5e9460a0864ab3b583d209ac3f8, type: 2}
+    - {fileID: 4300000, guid: 5b880907ad0ab444cb07a6015ecddeeb, type: 2}
+    mats:
+    - {fileID: 2100000, guid: 7cf515cd65b9fb54c95f208624b3bdfb, type: 2}
+    - {fileID: 2100000, guid: c8ba159277455154395b960770296c99, type: 2}
+    - {fileID: 2100000, guid: 7c0e593db1a9c5840a09be6e8dd24e2b, type: 2}
+    anim: {fileID: 2800000, guid: 215373625c7eadb4aa94d17f0dfa0d59, type: 2}
+    albedo: {fileID: 2800000, guid: 771fc2d9a30b7f04dbfd22789a8a3aae, type: 3}
+    height: 1.8
+  - name: patient
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: 14819ce47d0acdb4cad062d9bbc4d7f7, type: 2}
+    - {fileID: 4300000, guid: 33908faacb3e966498508c50e0067bbc, type: 2}
+    - {fileID: 4300000, guid: ac9bc6090a624ed4090e029accf1c388, type: 2}
+    mats:
+    - {fileID: 2100000, guid: 9142b822470c0d8488d93de865baab7a, type: 2}
+    - {fileID: 2100000, guid: 40e3461909853a046a9f3798049cb707, type: 2}
+    - {fileID: 2100000, guid: e038f29b007518a42b5d952583057189, type: 2}
+    anim: {fileID: 2800000, guid: 4ea7403d7d6a12e4793967f17284e615, type: 2}
+    albedo: {fileID: 2800000, guid: a14eede5be69cf04c9b8af025b8b9690, type: 3}
+    height: 1.68
+  - name: hoodie
+    kind: zombie
+    lods:
+    - {fileID: 4300000, guid: 4d8fa94314de6694d876b738197d6496, type: 2}
+    - {fileID: 4300000, guid: b829664054d449e4c81515b1c4d5fc02, type: 2}
+    - {fileID: 4300000, guid: aeeafbd9ec436fd43b8d8cfacd6408bf, type: 2}
+    mats:
+    - {fileID: 2100000, guid: 4a250a4cc55af524d9fc42f9f5ccd10c, type: 2}
+    - {fileID: 2100000, guid: ccd876d74896e544c83db27b7bcda794, type: 2}
+    - {fileID: 2100000, guid: f13ac7eceaf07c941ae1f05d9c51d3e3, type: 2}
+    anim: {fileID: 2800000, guid: ff9f1b2e95625f042abf63bd9b1f1c46, type: 2}
+    albedo: {fileID: 2800000, guid: a86f7048a4ed249478ea682cb3a5332d, type: 3}
+    height: 1.78

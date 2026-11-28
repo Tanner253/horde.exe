@@ -1,0 +1,250 @@
+{
+ "out": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/crowd",
+ "fps": 30,
+ "clips": [
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Monster_Walk",
+   "name": "walk_monster",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Slow_Orc_Walk",
+   "name": "walk_orc",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Unsteady_Walk",
+   "name": "walk_unsteady",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Limping_Walk_1",
+   "name": "walk_limp1",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Limping_Walk",
+   "name": "walk_limp",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Stumble_Walk",
+   "name": "walk_stumble",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_first.glb",
+   "anim": "Mummy_Stagger",
+   "name": "walk_mummy",
+   "kind": "walk",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Run_03",
+   "name": "run_3",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "RunFast",
+   "name": "run_fast",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Lean_Forward_Sprint",
+   "name": "run_sprint",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Male_Head_Down_Charge",
+   "name": "run_charge_m",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Female_Head_Down_Charge",
+   "name": "run_charge_f",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "run_fast_2",
+   "name": "run_fast2",
+   "kind": "run",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_first.glb",
+   "anim": "Punch_Forward_with_Both_Fists",
+   "name": "attack_slam",
+   "kind": "attack",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Punch_Combo",
+   "name": "attack_combo",
+   "kind": "attack",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Zombie_Scream",
+   "name": "scream",
+   "kind": "idle",
+   "loop": true
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Gunshot_Reaction",
+   "name": "hit",
+   "kind": "hit",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_first.glb",
+   "anim": "Shot_and_Fall_Backward",
+   "name": "death_fallback",
+   "kind": "death",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Shot_and_Blown_Back",
+   "name": "death_blown",
+   "kind": "death",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Shot_and_Fall_Forward",
+   "name": "death_forward",
+   "kind": "death",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Knock_Down",
+   "name": "death_knock",
+   "kind": "death",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "dying_backwards",
+   "name": "death_back",
+   "kind": "death",
+   "loop": false
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Electrocuted_Fall",
+   "name": "death_burn",
+   "kind": "death",
+   "loop": false
+  }
+ ],
+ "bodies": [
+  {
+   "name": "office",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/office.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/office_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/office_lod2.glb"
+   ]
+  },
+  {
+   "name": "woman",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/woman.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/woman_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/woman_lod2.glb"
+   ]
+  },
+  {
+   "name": "worker",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/worker.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/worker_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/worker_lod2.glb"
+   ]
+  },
+  {
+   "name": "nurse",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/nurse.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/nurse_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/nurse_lod2.glb"
+   ]
+  },
+  {
+   "name": "big",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/big.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/big_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/big_lod2.glb"
+   ]
+  },
+  {
+   "name": "teen",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/teen.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/teen_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/teen_lod2.glb"
+   ]
+  },
+  {
+   "name": "police",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/police.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/police_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/police_lod2.glb"
+   ]
+  },
+  {
+   "name": "patient",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/patient.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/patient_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/patient_lod2.glb"
+   ]
+  },
+  {
+   "name": "hoodie",
+   "kind": "zombie",
+   "glb": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/rig/hoodie.glb",
+   "lods": [
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/hoodie_lod1.glb",
+    "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/lod/hoodie_lod2.glb"
+   ]
+  }
+ ]
+}
