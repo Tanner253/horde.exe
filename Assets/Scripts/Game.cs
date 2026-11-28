@@ -25,7 +25,7 @@ namespace Horde
         public Structure arrival;          // the base reinforcements come in at
         public Spectre spectre;
         public float spectreReady;
-        public static float payEarly = 2f, payLate = 4f, waveScale = 1f;
+        public static float payEarly = 1f, payLate = 3.5f, waveScale = 1f;
         public static float nestDamage = 30f;
         public static int CostNest = 190;
         public const int CostSpectre = 500;
@@ -40,7 +40,7 @@ namespace Horde
         public static int HordeCap = 2600;
         public const int CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostSecure = 200, CostFob = 400;
         public const float AirstrikeCooldown = 40f;
-        static readonly int[] WaveSize = { 450, 900, 1500, 2300, 3200, 4200, 5400, 6800 };
+        static readonly int[] WaveSize = { 400, 750, 1250, 2000, 2900, 4000, 5300, 6800 };
 
         public MapGrid grid;
         public CityInfo city;
@@ -858,7 +858,7 @@ namespace Horde
         public int WaveTotal { get { return waveTotal; } }
         public void OnZombieKilled(float x, float z)
         {
-            // A supply for every couple of kills at first, every four once the waves grow.
+            // A supply for every kill at first, thinning out as the waves grow.
             float per = Mathf.Lerp(payEarly, payLate, Mathf.Clamp01((wave - 1) / 7f));
             killPay += up.killPay;
             if (up.chain && bursts.Count < 12 && Random.value < 0.033f) bursts.Enqueue(new Vector3(x, 0, z));
@@ -947,12 +947,14 @@ namespace Horde
             botTimer = 1f;
             int lineY = city.hqY + 13, x0 = city.hqX - 13, x1 = city.hqX + 13;
             // Sandbag line across the north of the park, patched whenever it is chewed through.
-            for (int x = x0; x <= x1 && supply >= CostSandbag + 150; x++) TryPlaceQuiet(StructType.Sandbag, x, lineY);
+            // Men first: walls only once there is an army to stand behind them.
+            bool manned = units.Count >= Mathf.Min(PopCap - 4, 14 + wave * 7);
+            for (int x = x0; x <= x1 && manned && supply >= CostSandbag + 150; x++) TryPlaceQuiet(StructType.Sandbag, x, lineY);
             int nests = 0;
             var have = new int[UnitSpec.Count];
             foreach (var st in structures) if (st.type == StructType.Nest) nests++;
             foreach (var u in units) have[(int)u.type]++;
-            if (nests < Mathf.Min(7, 2 + wave / 2) && supply >= CostNest)
+            if (manned && nests < Mathf.Min(7, 2 + wave / 2) && supply >= CostNest)
             {
                 int slot = x0 + 3 + (nests * 5) % (x1 - x0 - 4);
                 TryPlaceQuiet(StructType.Nest, slot, lineY - 1);

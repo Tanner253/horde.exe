@@ -52,4 +52,4 @@ Copied from the Zona project (the AR-15 is credited above).
 - This work is based on "FPS AK-74m animations" (https://sketchfab.com/3d-models/fps-ak-74m-animations-94be8385c402474cacd39bc096c6ca14) by Cransh (https://sketchfab.com/ccransh) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: AK)
 - This work is based on "Benelli M3 Tactical" (https://sketchfab.com/3d-models/benelli-m3-tactical-1eaea0239fdf43ad92eb276fbf9c60dd) by Amapsis (https://sketchfab.com/Amapsis) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: shotgun)
 - M32 MGL (old version) by ardickasaretas (https://sketchfab.com/ardickasaretas), Sketchfab Standard licence (here: launcher; its files are kept out of this repository)
-- Helicopter rotor: "UH-60 Black Hawk helicopter hover loop 1" by qubodup, https://freesound.org/s/854493/ (licence as recorded in Zona)
+- Helicopter rotor: "UH-60 Black Hawk helicopter hover loop 1" by qubodup, https://freesound.org/s/854493/ (CC0 on its page, read 2026-11-28)
