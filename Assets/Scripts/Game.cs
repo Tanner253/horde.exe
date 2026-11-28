@@ -401,6 +401,8 @@ namespace Horde
         public void DamageStructure(Structure s, float d)
         {
             if (s == null || s.dead) return;
+            // The command post is hardened: a swarm takes long enough to chew through it that you can respond.
+            if (s == hq) d *= 0.3f;
             s.hp -= d;
             if (s == hq && hqAlarm <= 0)
             {
