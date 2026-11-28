@@ -15,9 +15,9 @@ namespace Horde
         Game game;
         Phase phase;
         Vector3 centre, vel, lastVel, exit;
-        float t, work, side, gun, burst, rocket, yaw, yawRate, pitch, roll, spin, wash, height, weave;
+        float t, work, side, gun, burst, rocket, yaw, yawRate, pitch, roll, wash, height, weave;
         int rockets, aimAt = -1;
-        Transform body, rotor, tail, disc, tailDisc;
+        Transform body, disc, tailDisc;
         AudioSource voice;
 
         public static void Call(Game g, Vector3 at)
@@ -61,10 +61,8 @@ namespace Horde
             frame.localRotation = Quaternion.Euler(0, 180f, 0);
             frame.localPosition = new Vector3(0, -4.4f * Scale, 0);
             Part("heli_body", frame, Vector3.zero);
-            rotor = Part("heli_rotor", frame, Hub);
-            tail = Part("heli_tail", frame, Tail);
-            disc = Disc(frame, Hub, 9.6f, 4, Vector3.up);
-            tailDisc = Disc(frame, Tail, 2.3f, 4, Vector3.right);
+            disc = HeliBody.Rotor(frame, Hub, 9.6f, 4, Vector3.up);
+            tailDisc = HeliBody.Rotor(frame, Tail, 2.3f, 4, Vector3.right);
 
             if (game.sfx.rotor != null)
             {
@@ -75,31 +73,6 @@ namespace Horde
                 voice.volume = 0f;
                 voice.Play();
             }
-        }
-
-        // What an eye sees of blades turning too fast to follow: a faint disc, denser toward its rim.
-        static Transform Disc(Transform parent, Vector3 at, float radius, int blades, Vector3 axis)
-        {
-            const int n = 128;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f, r = Mathf.Sqrt(u * u + v * v);
-                float streak = Mathf.Pow(Mathf.Abs(Mathf.Cos(Mathf.Atan2(v, u) * blades * 0.5f)), 6f);
-                float a = r > 1f ? 0f : Mathf.SmoothStep(0f, 1f, (1f - r) * 14f) * (0.10f + 0.20f * streak) * Mathf.Clamp01(r * 4f);
-                tex.SetPixel(x, y, new Color(0.10f, 0.10f, 0.10f, a));
-            }
-            tex.Apply();
-            var go = new GameObject("Disc");
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = at;
-            go.transform.localRotation = Quaternion.FromToRotation(Vector3.up, axis);
-            go.AddComponent<MeshFilter>().sharedMesh = MeshGen.GroundQuad(radius * 2f);
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = Mats.Alpha(tex, new Color(0.5f, 0.5f, 0.5f, 0.5f));
-            mr.shadowCastingMode = ShadowCastingMode.Off;
-            return go.transform;
         }
 
         void Update()
@@ -186,12 +159,9 @@ namespace Horde
 
         void Spin(float dt)
         {
-            spin += dt * 1150f;
-            if (rotor != null) rotor.localRotation = Quaternion.Euler(0, spin, 0);
-            if (tail != null) tail.localRotation = Quaternion.Euler(spin * 2.3f, 0, 0);
             // The disc turns slowly backward, the way blurred blades seem to.
-            if (disc != null) disc.localRotation = Quaternion.Euler(0, -t * 60f, 0);
-            if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(t * 95f, 0, 0) * Quaternion.FromToRotation(Vector3.up, Vector3.right);
+            if (disc != null) disc.localRotation = Quaternion.Euler(0, t * 1010f, 0);
+            if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, t * 600f, 0);
         }
 
         void Wash(float dt)

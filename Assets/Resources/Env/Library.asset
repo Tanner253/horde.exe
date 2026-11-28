@@ -227,6 +227,9 @@ MonoBehaviour:
   - name: heli_tail
     prefab: {fileID: 166429731883091161, guid: 2cfaeaec89eab084db77eff079539589, type: 3}
     size: {x: 1.2, y: 2.866, z: 4.752}
+  - name: bird_body
+    prefab: {fileID: 1987879122039673169, guid: 03bb882fe9493af44a4e59fe25b7943c, type: 3}
+    size: {x: 3.4, y: 3.103, z: 6.932}
   sky: {fileID: 8900000, guid: e2fd7781611fd00499f14f193c69604d, type: 3}
   skyMaterial: {fileID: 2100000, guid: 60e3a898f0cbec546bb0574b3f8dee3c, type: 2}
   skySunAzimuth: 214.092

@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace Horde
 {
-    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Fob, Gunship }
+    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Fob, Gunship, Spectre }
 
     // Mouse and keyboard: box selection, move orders, placing defences and aiming support.
     public class RtsController : MonoBehaviour
@@ -49,8 +49,8 @@ namespace Horde
         }
 
         // Commands 0-7 recruit a unit type; the rest are orders, in this sequence.
-        public const int Recruits = 9;
-        public static readonly OrderMode[] Orders = { OrderMode.Sandbag, OrderMode.Wire, OrderMode.Nest, OrderMode.Airstrike, OrderMode.Demolish, OrderMode.Secure, OrderMode.Fob, OrderMode.Gunship };
+        public const int Recruits = 10;
+        public static readonly OrderMode[] Orders = { OrderMode.Sandbag, OrderMode.Wire, OrderMode.Nest, OrderMode.Airstrike, OrderMode.Demolish, OrderMode.Secure, OrderMode.Fob, OrderMode.Gunship, OrderMode.Spectre };
 
         public void Command(int i)
         {
@@ -72,6 +72,13 @@ namespace Horde
             if (u == null || selected.Contains(u)) return;
             selected.Add(u);
             u.SetSelected(true);
+            game.didSelect = true;
+        }
+
+        public void SelectOnly(List<Unit> us)
+        {
+            ClearSelection();
+            foreach (var u in us) Select(u, true);
         }
 
         void ClearSelection()
@@ -94,6 +101,7 @@ namespace Horde
                 if (k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) game.StartRun();
                 return;
             }
+            if (game.spectre != null) return;
             if (k.escapeKey.wasPressedThisFrame)
             {
                 if (mode != OrderMode.None && game.state == GameState.Playing) Cancel();
@@ -101,7 +109,7 @@ namespace Horde
             }
             if (game.state != GameState.Playing) return;
 
-            var cmd = new[] { k.zKey, k.xKey, k.cKey, k.vKey, k.bKey, k.nKey, k.mKey, k.commaKey, k.periodKey, k.gKey, k.jKey, k.kKey, k.yKey, k.uKey, k.iKey, k.oKey, k.pKey };
+            var cmd = new[] { k.zKey, k.xKey, k.cKey, k.vKey, k.bKey, k.nKey, k.mKey, k.commaKey, k.periodKey, k.slashKey, k.gKey, k.jKey, k.kKey, k.yKey, k.uKey, k.iKey, k.oKey, k.pKey, k.semicolonKey };
             for (int i = 0; i < cmd.Length; i++) if (cmd[i].wasPressedThisFrame) Command(i);
             if (k.lKey.wasPressedThisFrame) game.CycleSpeed();
             if (k.tabKey.wasPressedThisFrame) game.rig.ToggleStreet();
@@ -277,7 +285,11 @@ namespace Horde
             foreach (var u in selected) { centre += u.transform.position; widest = Mathf.Max(widest, u.radius); }
             centre /= selected.Count;
             Vector3 fwd = new Vector3(-dir.z, 0, dir.x);
-            if (Vector3.Dot(fwd, (a + b) * 0.5f - centre) < 0) fwd = -fwd;
+            // A line faces away from the base it stands in front of. Men falling back still face the enemy.
+            Vector3 mid = (a + b) * 0.5f, home = game.hq.pos;
+            foreach (var st in game.structures)
+                if (st.type == StructType.Fob && (st.pos - mid).sqrMagnitude < (home - mid).sqrMagnitude) home = st.pos;
+            if (Vector3.Dot(fwd, mid - home) < 0) fwd = -fwd;
             lineYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
             float tight = widest > 1f ? 4.4f : 1.15f;
             int perRow = Mathf.Max(1, Mathf.Min(selected.Count, Mathf.FloorToInt(len / tight) + 1));
@@ -332,6 +344,7 @@ namespace Horde
         // Each place goes to the nearest man still without one, so nobody crosses the line.
         void OrderLine()
         {
+            game.didLine = true;
             var left = new List<Unit>(selected);
             foreach (var s in slots)
             {
@@ -445,18 +458,26 @@ namespace Horde
                 }
                 case OrderMode.Airstrike:
                 {
-                    bool ok = game.airstrikeReady <= 0 && game.supply >= Game.CostAirstrike;
+                    bool ok = game.airstrikeReady <= 0 && game.supply >= game.AirstrikePrice;
                     ghost.position = new Vector3(gp.x, 0.3f, gp.z);
                     ghost.localScale = strikeAlongZ ? new Vector3(14f, 0.4f, 50f) : new Vector3(50f, 0.4f, 14f);
                     ghostRenderer.sharedMaterial = ok ? ghostBad : ghostOk;
                     if (click && game.CallAirstrike(gp, strikeAlongZ)) Cancel();
                     break;
                 }
+                case OrderMode.Spectre:
+                {
+                    ghost.position = new Vector3(gp.x, 0.3f, gp.z);
+                    ghost.localScale = new Vector3(70f, 0.3f, 70f);
+                    ghostRenderer.sharedMaterial = game.spectreReady <= 0 && game.supply >= game.SpectrePrice ? ghostOk : ghostBad;
+                    if (click && !game.CallSpectre(gp)) game.sfx.Ui(game.sfx.deny, 0.4f);
+                    break;
+                }
                 case OrderMode.Gunship:
                 {
                     ghost.position = new Vector3(gp.x, 0.3f, gp.z);
                     ghost.localScale = new Vector3(44f, 0.3f, 44f);
-                    ghostRenderer.sharedMaterial = game.gunshipReady <= 0 && game.supply >= Game.CostGunship ? ghostOk : ghostBad;
+                    ghostRenderer.sharedMaterial = game.gunshipReady <= 0 && game.supply >= game.GunshipPrice ? ghostOk : ghostBad;
                     if (click)
                     {
                         if (game.CallGunship(gp)) Cancel();
@@ -467,6 +488,19 @@ namespace Horde
                 case OrderMode.Secure:
                 case OrderMode.Fob:
                 {
+                    if (mode == OrderMode.Fob)
+                    {
+                        bool can = game.CanFob(gp, out Building rb, out _, out _);
+                        ghost.position = rb != null ? rb.center + Vector3.up * 0.8f : MapGrid.Center(MapGrid.CX(gp.x), MapGrid.CY(gp.z)) + new Vector3(1f, 0.8f, 0);
+                        ghost.localScale = rb != null ? new Vector3(rb.width, 1.6f, rb.depth) : new Vector3(12f, 1.6f, 10f);
+                        ghostRenderer.sharedMaterial = can && game.supply >= Game.CostFob ? ghostOk : ghostBad;
+                        if (click)
+                        {
+                            if (can && game.BuildFobAt(gp)) Cancel();
+                            else game.sfx.Ui(game.sfx.deny, 0.4f);
+                        }
+                        break;
+                    }
                     var b = mode == OrderMode.Fob ? game.BuildingAny(gp) : game.BuildingUnder(game.cam.ScreenPointToRay(m.position.ReadValue()));
                     bool ok = b != null && (mode == OrderMode.Fob ? b.rubble && b.fob == null : !b.destroyed && !b.secured);
                     if (b == null)

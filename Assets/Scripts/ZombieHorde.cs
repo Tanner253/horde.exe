@@ -136,11 +136,16 @@ namespace Horde
 
         // What sort of infected: most are plain. Brutes are huge; bloaters burst; screamers drive the rest on;
         // the armoured shrug off small arms.
-        public const int Plain = 0, Brute = 1, Bloater = 2, Screamer = 3, Armoured = 4;
+        public const int Plain = 0, Brute = 1, Bloater = 2, Screamer = 3, Armoured = 4, Thrower = 5;
         readonly byte[] sort = new byte[Max];
         readonly float[] rage = new float[Max], scream = new float[Max];
         readonly List<Vector3> pops = new List<Vector3>();
         int bodyPolice, bodyPatient, clipScream;
+
+        public float Facing(int i) { return face[i]; }
+        public float Pace(int i) { return attacking[i] || flinch[i] > 0 ? 0f : spd[i]; }
+
+        public void Wipe() { count = 0; }
 
         public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f, int what = Plain)
         {
@@ -208,6 +213,7 @@ namespace Horde
                 spd[i] = clips[walkClip[i]].pace * size[i] * stride[bruteBody] * 1.8f;
             }
             else if (what == Armoured) body[i] = (byte)bodyPolice;
+            else if (what == Thrower) { body[i] = (byte)Mathf.Max(0, lib.FindBody("worker")); size[i] = Random.Range(1.15f, 1.22f); }
             else if (what == Screamer) body[i] = (byte)bodyPatient;
             int start = runner[i] ? runClip[i] : walkClip[i];
             clipA[i] = clipB[i] = (short)start;
@@ -414,9 +420,13 @@ namespace Horde
             }
         }
 
-        public void DamageCone(float x, float z, float dirX, float dirZ, float range, float cosHalf, float dmg, float burnTime)
+        readonly List<int> conePick = new List<int>();
+
+        // Flame: the nearest few in the cone take it and shield those behind them.
+        public void DamageCone(float x, float z, float dirX, float dirZ, float range, float cosHalf, float dmg, float burnTime, int most)
         {
             float r2 = range * range;
+            conePick.Clear();
             for (int i = count - 1; i >= 0; i--)
             {
                 float dx = px[i] - x, dz = pz[i] - z;
@@ -424,6 +434,17 @@ namespace Horde
                 if (d > r2 || d < 0.01f) continue;
                 float inv = 1f / Mathf.Sqrt(d);
                 if ((dx * dirX + dz * dirZ) * inv < cosHalf) continue;
+                conePick.Add(i);
+            }
+            if (conePick.Count > most)
+            {
+                conePick.Sort((p, q) => ((px[p] - x) * (px[p] - x) + (pz[p] - z) * (pz[p] - z)).CompareTo((px[q] - x) * (px[q] - x) + (pz[q] - z) * (pz[q] - z)));
+                conePick.RemoveRange(most, conePick.Count - most);
+            }
+            // Highest first: killing one moves the last of the horde into its place.
+            conePick.Sort((p, q) => q.CompareTo(p));
+            foreach (int i in conePick)
+            {
                 burn[i] = Mathf.Max(burn[i], burnTime);
                 hp[i] -= dmg;
                 if (hp[i] <= 0) Kill(i, false, CauseFire);
@@ -490,6 +511,32 @@ namespace Horde
                             int xx = cx + ox, yy = cy + oy;
                             if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
                             for (int j = head[yy * N + xx]; j >= 0; j = next[j]) { if (j >= count) break; rage[j] = 6f; }
+                        }
+                    }
+                }
+                if (sort[i] == Thrower && anim)
+                {
+                    // Anything it cannot reach, it throws at: helicopters, and men on roofs. Above 50 it is winding up.
+                    scream[i] -= dt;
+                    if (scream[i] > 50f)
+                    {
+                        if (scream[i] < 100f)
+                        {
+                            game.ThrowRock(new Vector3(x, 1.7f * size[i], z));
+                            scream[i] = Random.Range(4f, 6.5f);
+                        }
+                    }
+                    else if (scream[i] <= 0)
+                    {
+                        Unit high = game.HighTarget(x, z, 34f);
+                        scream[i] = 0.8f;
+                        if (high != null)
+                        {
+                            Vector3 hp2 = high.transform.position;
+                            face[i] = Mathf.Atan2(hp2.x - x, hp2.z - z) * Mathf.Rad2Deg;
+                            flinch[i] = 0.9f;
+                            scream[i] = 100.4f;
+                            SetClip(i, atkClip[i], false);
                         }
                     }
                 }
@@ -593,7 +640,7 @@ namespace Horde
                         want = spd[i] * slowF * hurry * game.rush;
                         if (anim) want = Mathf.Min(want, natural * maxRate);
                         if (rage[i] > 0) want = Mathf.Min(want * 1.45f, natural * maxRate * 1.2f);
-                        if (flinch[i] > 0) want *= sort[i] == Screamer ? 0f : 0.3f;
+                        if (flinch[i] > 0) want *= sort[i] == Screamer || sort[i] == Thrower ? 0f : 0.3f;
                         vx = mx * want;
                         vz = mz * want;
                     }
@@ -640,7 +687,7 @@ namespace Horde
                 if (flinch[i] > 0)
                 {
                     flinch[i] -= dt;
-                    if (clipA[i] != clipHit && clipA[i] != clipScream) { SetClip(i, clipHit, false); timeA[i] = 3f; }
+                    if (clipA[i] != clipHit && clipA[i] != clipScream && sort[i] != Thrower) { SetClip(i, clipHit, false); timeA[i] = 3f; }
                     targetRate = 1.5f;
                 }
                 else if (biting)
@@ -713,6 +760,7 @@ namespace Horde
             {
                 case Bloater: return new Vector4(t.x * 0.75f, t.y * 1.25f, t.z * 0.5f, t.w);
                 case Armoured: return new Vector4(t.x * 0.55f, t.y * 0.62f, t.z * 0.8f, t.w);
+                case Thrower: return new Vector4(t.x * 1.15f, t.y * 0.8f, t.z * 0.6f, t.w);
                 case Screamer: return new Vector4(t.x * 2.0f, t.y * 1.75f, t.z * 1.7f, t.w);
             }
             return rage[i] > 0 ? new Vector4(t.x * 1.35f, t.y * 0.85f, t.z * 0.8f, t.w) : t;
@@ -728,7 +776,7 @@ namespace Horde
 
         void LateUpdate()
         {
-            if (game == null) return;
+            if (game == null || Bench.Blind) return;
             watch.Restart();
             float x0 = game.viewMin.x - 4, x1 = game.viewMax.x + 4, z0 = game.viewMin.y - 4, z1 = game.viewMax.y + 4;
             if (lib != null)
@@ -767,12 +815,13 @@ namespace Horde
                     else { lod = age * fps * 1.15f > c.frames ? 3 : 2; n2++; }
                     float frame = Mathf.Min(c.frames, age * fps * 1.15f);
                     float f = Mathf.Clamp01(1f - age / 0.16f);
-                    Vector4 tint = TintFor(cSeed[k], 0f);
+                    // Below zero: how cold the body has gone, for the thermal sight.
+                    Vector4 tint = TintFor(cSeed[k], -Mathf.Clamp01(0.25f + age / 14f));
                     if (cChar[k])
                     {
                         // Burnt bodies stay black; the embers die down over a few seconds.
                         tint.x *= 0.3f; tint.y *= 0.27f; tint.z *= 0.25f;
-                        tint.w = Mathf.Clamp01(1f - age / 5f) * 0.35f;
+                        if (age < 5f) tint.w = Mathf.Clamp01(1f - age / 5f) * 0.35f;
                     }
                     Add(cBody[k], lod, x, z, cFace[k], cScale[k], new Vector4(c.start + frame, cFrom[k], f, cGore[k]), tint);
                 }

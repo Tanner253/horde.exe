@@ -63,6 +63,7 @@ Shader "Horde/Crowd"
             #include "CrowdSkin.hlsl"
 
             float _CrowdDull;
+            float _HordeThermal;
 
             struct CrowdAttributes
             {
@@ -133,6 +134,13 @@ Shader "Horde/Crowd"
 
                 half4 color = UniversalFragmentPBR(inputData, surfaceData);
                 color.rgb = MixFog(color.rgb, inputData.fogCoord);
+                if (_HordeThermal > 0.5)
+                {
+                    // White hot: the infected glow, a little unevenly; our own men carry strobes.
+                    half rim = 0.75 + 0.25 * saturate(dot(inputData.normalWS, inputData.viewDirectionWS));
+                    half heat = _CrowdDull > 0.5 ? lerp(1.35, 0.10, saturate(-tint.a)) * rim : (frac(_Time.y * 1.6) < 0.35 ? 5.0 : 0.9);
+                    color.rgb = heat.xxx * lerp(0.8, 1.0, saturate(tint.r));
+                }
                 color.a = 1.0;
                 outColor = color;
             #ifdef _WRITE_RENDERING_LAYERS

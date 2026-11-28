@@ -2295,6 +2295,71 @@
     2.866,
     4.752
    ]
+  },
+  {
+   "name": "bird_body",
+   "lods": [
+    {
+     "mesh": "bird_body_lod0.smesh",
+     "materials": [
+      0,
+      1,
+      2
+     ]
+    }
+   ],
+   "materials": [
+    {
+     "name": "Helicopter_Material",
+     "albedo": "bird_body_0_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.5835227273,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "Cockpit_Material",
+     "albedo": "bird_body_1_d.jpg",
+     "normal": "",
+     "mask": "",
+     "color": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "metallic": 0.2077651515,
+     "roughness": 1.0,
+     "cutout": false,
+     "twoSided": true
+    },
+    {
+     "name": "Glass_Material",
+     "albedo": "",
+     "normal": "",
+     "mask": "",
+     "color": [
+      0.045,
+      0.055,
+      0.065
+     ],
+     "metallic": 0.0,
+     "roughness": 0.08,
+     "cutout": false,
+     "twoSided": true
+    }
+   ],
+   "size": [
+    3.4,
+    3.103,
+    6.932
+   ]
   }
  ]
 }

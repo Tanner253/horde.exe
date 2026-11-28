@@ -170,6 +170,7 @@ namespace Horde
 
         void LateUpdate()
         {
+            if (Bench.Blind) return;
             if (body == null) return;
             float d = Time.deltaTime * lib.fps * rate;
             timeA = Step(lib.clips[clipA], timeA, d);

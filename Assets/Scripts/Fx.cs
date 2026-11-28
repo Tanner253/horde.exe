@@ -391,7 +391,7 @@ namespace Horde
         public void ShockRing(Vector3 p, float radius)
         {
             var c = New(p, 0.7f, Tile(Hoop));
-            c.kind = 3; c.lies = 2; c.r0 = 0.5f; c.r1 = radius; c.swell = 2f; c.c0 = new Vector3(1.4f, 0.2f, 0.12f); c.c1 = new Vector3(0.6f, 0.05f, 0.03f); c.glow = 1; c.a = 0.4f; c.fadeOut = 0.3f;
+            c.kind = 3; c.lies = 2; c.r0 = 0.5f; c.r1 = radius; c.swell = 2f; c.c0 = new Vector3(1.4f, 0.2f, 0.12f); c.c1 = new Vector3(0.6f, 0.05f, 0.03f); c.glow = 1; c.a = 0.16f; c.fadeOut = 0.3f;
             Add(c);
         }
 
@@ -413,6 +413,13 @@ namespace Horde
         public void Trail(Vector3 p)
         {
             Puff(p, Random.insideUnitSphere * 0.3f, 0.1f, 0.5f, 1.1f, Grey(0.45f), Grey(0.5f), 0.4f, 1f, -0.1f);
+        }
+
+        public void Heat(Vector3 p, float radius, float life)
+        {
+            var c = New(new Vector3(p.x, p.y + 0.05f, p.z), life, Tile(Dot));
+            c.kind = 3; c.lies = 2; c.r0 = radius * 0.8f; c.r1 = radius; c.glow = 1; c.c0 = Vector3.one * 1.1f; c.c1 = Vector3.one * 0.25f; c.a = 0.6f; c.thick = 1.2f; c.fadeIn = 0; c.fadeOut = 0.85f;
+            Add(c);
         }
 
         // Dust driven out along the ground under a rotor.
@@ -554,6 +561,7 @@ namespace Horde
 
         void LateUpdate()
         {
+            if (Bench.Blind) return;
             if (game == null) return;
             float dt = Time.deltaTime;
             DrawCards(dt);

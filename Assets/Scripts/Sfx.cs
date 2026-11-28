@@ -10,7 +10,7 @@ namespace Horde
         const int Rate = 22050;
         public static float Master = 0.8f;
 
-        public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy, rotor;
+        public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy, rotor, boom, drone;
         AudioClip[] groans, dies, attacks, crackle;
         public AudioClip heavy, stone;
         AudioClip flameLoop, ambientLoop;
@@ -170,6 +170,23 @@ namespace Horde
             return d;
         }
 
+        // Four turboprops, a little out of step with each other.
+        float[] Props(float dur)
+        {
+            var d = new float[(int)(dur * Rate)];
+            float lp = 0;
+            float[] hz = { 67.4f, 68.1f, 68.9f, 69.4f };
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate, v = 0;
+                foreach (float f in hz)
+                    v += Mathf.Sin(t * f * 6.2832f) * 0.5f + Mathf.Sin(t * f * 12.566f + f) * 0.3f + Mathf.Sin(t * f * 18.85f + f * 2f) * 0.13f;
+                lp += (White() - lp) * 0.12f;
+                d[i] = v * 0.4f + lp * 0.8f;
+            }
+            return d;
+        }
+
         public void Init(Game g)
         {
             game = g;
@@ -186,6 +203,8 @@ namespace Horde
             win = Bake("win", Tone(1.6f, new[] { 261.6f, 329.6f, 392f, 523.3f }, 0.2f, false, 3f));
             lose = Bake("lose", Tone(2.0f, new[] { 196f, 155.6f, 116.5f, 77.8f }, 0.3f, true, 2.2f));
             jet = Bake("jet", Jet(2.6f));
+            boom = Bake("boom", Rumble(2.4f, 1.9f, 0.004f, 46f));
+            drone = Bake("drone", Props(6f), true);
             death = Bake("death", Groan(180f, 0.45f));
             groans = new[] { Bake("groan0", Groan(74f, 1.0f)), Bake("groan1", Groan(96f, 0.8f)), Bake("groan2", Groan(58f, 1.3f)), Bake("groan3", Groan(120f, 0.6f)) };
             flameLoop = Bake("flame", Noise(1.4f, 0.22f, 0), true);

@@ -32,6 +32,7 @@ Shader "Horde/FxCard"
             TEXTURE2D(_Sheet);  SAMPLER(sampler_Sheet);
             TEXTURE2D(_Muzzle); SAMPLER(sampler_Muzzle);
             TEXTURE2D(_Ripple); SAMPLER(sampler_Ripple);
+            float _HordeThermal;
             CBUFFER_START(UnityPerMaterial)
                 float _Day;
             CBUFFER_END
@@ -110,6 +111,8 @@ Shader "Horde/FxCard"
                     float g = min(t.g / max(t.r, 0.001), 0.56) * lerp(0.34, 0.80, warm * warm);
                     float3 flame = float3(red, red * g, red * (0.02 + 0.12 * heat * saturate(i.kind.z - 1.0)));
                     float3 soot = float3(0.045, 0.036, 0.03) * _Day + float3(0.35, 0.05, 0.0) * heat * warm;
+                    // Soot that looks black to the eye is still hot to the thermal sight, and cools with the fire.
+                    if (_HordeThermal > 0.5) { soot = (0.25 + 1.6 * heat) * (0.25 + 0.75 * warm); flame = red * 1.2; }
                     body = lerp(soot, flame, burns);
                     alpha = t.a * edge * fade * lerp(0.3, 1.0, thin) * smoothstep(0.02, 0.24, t.a) * lerp(0.6, 1.0, max(warm, 1.0 - burns));
                     light = body * 0.25 * burns;
@@ -122,6 +125,8 @@ Shader "Horde/FxCard"
                     float dense = smoothstep(0.15, 0.85, d);
                     body = i.tint.rgb * lerp(1.0, i.more.y, dense) * _Day * i.more.z + float3(1.0, 0.36, 0.04) * i.kind.z * (0.12 + 0.88 * dense * dense);
                     body = lerp(body, i.tint.rgb, i.kind.y);
+                    // The thermal sight sees through smoke and dust.
+                    if (_HordeThermal > 0.5 && i.kind.y < 0.5) alpha *= 0.28;
                     covers = alpha * (1.0 - i.kind.y);
                 }
                 clip(alpha - 0.003);

@@ -29,11 +29,24 @@ namespace Horde
         bool firing, leaving;
         Post post;
 
-        public bool Moving { get { return pathI < path.Count; } }
+        public bool Moving { get { return pathI < path.Count || (Air && !dead && (new Vector3(airGoal.x - transform.position.x, 0, airGoal.z - transform.position.z)).sqrMagnitude > 9f); } }
         // Out of reach of anything on the ground.
-        public bool Sheltered { get { return post == Post.Inside || post == Post.Roof || post == Post.Leaving; } }
+        public bool Sheltered { get { return post == Post.Inside || post == Post.Roof || post == Post.Leaving || Air; } }
+        // Taken off the field without dying.
+        public void Discharge()
+        {
+            if (house != null) house.garrison.Remove(this);
+            dead = true;
+            Destroy(gameObject);
+        }
+
+        public Vector3 DoorStep { get { return doorPos; } }
         public bool OnRoof { get { return post == Post.Roof; } }
-        public bool Infantry { get { return type != UnitType.Humvee; } }
+        public bool Infantry { get { return type < UnitType.Humvee; } }
+        public bool Air { get { return type == UnitType.Heli; } }
+        HeliBody heli;
+        Vector3 airGoal;
+        float crash;
 
         public void Init(Game g, UnitType t)
         {
@@ -50,6 +63,12 @@ namespace Horde
             body.SetParent(transform, false);
             float height = 1.8f;
             if (Infantry) actor = SoldierActor.Create(body, spec);
+            else if (Air)
+            {
+                heli = HeliBody.Create(g, transform);
+                airGoal = transform.position;
+                height = 2.5f;
+            }
             else
             {
                 var prefab = Resources.Load<GameObject>("Prefabs/Truck");
@@ -102,6 +121,7 @@ namespace Horde
         public void MoveTo(Vector3 dest, float faceYaw = float.NaN)
         {
             holdYaw = faceYaw;
+            if (Air) { airGoal = new Vector3(dest.x, 0, dest.z); return; }
             if (post == Post.Roof || post == Post.Inside)
             {
                 leaveTo = dest;
@@ -165,8 +185,8 @@ namespace Horde
         }
 
         // Numbers as the upgrades taken have made them.
-        float Reach { get { return range * game.up.reach[(int)type]; } }
-        float Power { get { return spec.damage * game.up.damage[(int)type]; } }
+        float Reach { get { return range * game.up.reach[(int)type] * (OnRoof && game.up.roof > 1f ? 1.25f : 1f); } }
+        float Power { get { return spec.damage * game.up.damage[(int)type] * (OnRoof ? game.up.roof : 1f) * (game.up.lastMan && game.units.Count <= 10 ? 2f : 1f); } }
         public float healT, kills;
 
         public void Heal(float amount)
@@ -175,6 +195,8 @@ namespace Horde
             hp = Mathf.Min(maxHp, hp + amount);
             barShow = 1.5f;
         }
+
+        int healMark = -1;
 
         void TickCare(float dt)
         {
@@ -185,17 +207,22 @@ namespace Horde
             healT = 0.5f;
             if (game.up.regen > 0 && combat < -2f) Heal(game.up.regen * 0.5f);
             if (type != UnitType.Medic) return;
-            Unit worst = null;
-            float low = 0.995f;
-            foreach (var u in game.units)
+            // The three worst hurt at once.
+            for (int n = 0; n < 3; n++)
             {
-                if (u.dead || !u.Infantry || u.hp / u.maxHp >= low || (u.transform.position - transform.position).sqrMagnitude > 64f) continue;
-                low = u.hp / u.maxHp;
-                worst = u;
+                Unit worst = null;
+                float low = 0.995f;
+                foreach (var u in game.units)
+                {
+                    if (u.dead || !u.Infantry || u.healMark == Time.frameCount || u.hp / u.maxHp >= low || (u.transform.position - transform.position).sqrMagnitude > 81f) continue;
+                    low = u.hp / u.maxHp;
+                    worst = u;
+                }
+                if (worst == null) return;
+                worst.healMark = Time.frameCount;
+                worst.Heal(spec.heal);
+                game.fx.HealSpark(worst.transform.position + Vector3.up * 1.4f);
             }
-            if (worst == null) return;
-            worst.Heal(9f);
-            game.fx.HealSpark(worst.transform.position + Vector3.up * 1.4f);
         }
 
         public void Damage(float d)
@@ -211,6 +238,7 @@ namespace Horde
             house = null;
             ring.SetActive(false);
             barRoot.gameObject.SetActive(false);
+            if (heli != null) heli.Off();
             if (!Infantry)
             {
                 game.fx.Explosion(p + Vector3.up, 5f);
@@ -238,6 +266,7 @@ namespace Horde
         public void Tick(float dt)
         {
             TickCare(dt);
+            if (Air) { TickAir(dt); Bar(dt); return; }
             if (post == Post.Inside || post == Post.Leaving)
             {
                 postT -= dt;
@@ -264,6 +293,34 @@ namespace Horde
             if (post == Post.Roof) TickRoof(dt);
             else TickStreet(dt);
             Bar(dt);
+        }
+
+        void TickAir(float dt)
+        {
+            Vector3 p = transform.position;
+            float reach = Reach;
+            int t = game.horde.FindNearest(p.x, p.z, reach, false);
+            Vector3 at = t >= 0 ? new Vector3(game.horde.px[t], 0.8f, game.horde.pz[t]) : Vector3.zero;
+            bool travelling = Moving;
+            heli.Fly(dt, airGoal, t >= 0 && !travelling, at, speed);
+            cd -= dt;
+            if (reloading > 0)
+            {
+                if ((reloading -= dt) <= 0) ammo = spec.magazine;
+                return;
+            }
+            if (t < 0 || cd > 0) return;
+            Vector3 to = at - p;
+            if (Vector3.Angle(new Vector3(to.x, 0, to.z), transform.forward) > 70f) return;
+            cd = spec.interval;
+            ammo--;
+            Vector3 gun = p + transform.right * (ammo % 2 == 0 ? 0.9f : -0.9f) - Vector3.up * 0.9f + transform.forward * 0.6f;
+            at += new Vector3(Random.Range(-0.8f, 0.8f), 0, Random.Range(-0.8f, 0.8f));
+            game.horde.DamageRadius(at.x, at.z, spec.blast, Power);
+            game.fx.Tracer(gun, at);
+            if (ammo % 2 == 0) game.fx.Muzzle(gun, 0.8f, (at - gun).normalized);
+            if (ammo % 4 == 0) game.sfx.Play(game.sfx.mg, p, 0.25f, Random.Range(1.15f, 1.3f), 0.05f);
+            if (ammo <= 0) StartReload();
         }
 
         // Places along the parapet on the side that faces the threat.
@@ -422,7 +479,13 @@ namespace Horde
             if (type == UnitType.Grenadier)
             {
                 if (cd > 0) { if (combat > 0.4f) wantYaw = aimYaw; return; }
-                if (!game.Thickest(p, 8f, reach, out Vector3 spot)) { cd = 0.3f; return; }
+                if (!game.Thickest(p, 4f, reach, out Vector3 spot))
+                {
+                    // No crowd: one man is worth a shell when nothing better offers.
+                    int one = horde.FindNearest(p.x, p.z, reach, false);
+                    if (one < 0) { cd = 0.2f; return; }
+                    spot = new Vector3(horde.px[one], 0, horde.pz[one]);
+                }
                 aimYaw = Mathf.Atan2(spot.x - p.x, spot.z - p.z) * Mathf.Rad2Deg;
                 wantYaw = aimYaw;
                 firing = true;
@@ -430,7 +493,7 @@ namespace Horde
                 cd = spec.interval;
                 ammo--;
                 Vector3 mzl = actor != null ? actor.Muzzle : p + Vector3.up * 1.4f;
-                game.LaunchShell(mzl, spot, Power);
+                game.LaunchShell(mzl, game.Lead(spot, 0.35f + (spot - mzl).magnitude * 0.026f), Power, spec.blast);
                 game.fx.Muzzle(mzl, 0.7f, transform.forward);
                 if (actor != null) actor.Kick();
                 game.sfx.Play(game.sfx.heavy ?? game.sfx.shot, p, 0.35f, 1.7f, 0.05f);
@@ -452,7 +515,8 @@ namespace Horde
                 if (flameTick <= 0)
                 {
                     flameTick = 0.1f;
-                    horde.DamageCone(p.x, p.z, to.x, to.z, reach + 1.5f, 0.9f, 9f * game.up.fire, 3f * game.up.fire);
+                    horde.DamageCone(p.x, p.z, to.x, to.z, reach + 1.5f, 0.9f, Power * game.up.fire, spec.burn * game.up.fire, spec.pierce);
+                    if (--ammo <= 0) StartReload();
                     game.fx.Glow(mz + jet * 4f, Palette.Fire, 26f, 15f, 0.16f);
                 }
                 game.sfx.flameHeat = 1f;
@@ -505,7 +569,7 @@ namespace Horde
 
         void StartReload()
         {
-            reloading = spec.reloadTime * game.up.reload * Random.Range(0.9f, 1.1f);
+            reloading = spec.reloadTime * game.up.reload * (game.NearBase(transform.position) ? 0.65f : 1f) * Random.Range(0.9f, 1.1f);
             cd = 0;
         }
 
