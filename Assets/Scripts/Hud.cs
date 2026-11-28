@@ -13,7 +13,7 @@ namespace Horde
     // Type is Anton for display, Oswald for numbers and labels, Roboto for body text.
     public class Hud : MonoBehaviour
     {
-        const int Commands = 11, MaxCards = 30;
+        const int Commands = 11, Types = 3;
 
         Game game;
         RectTransform canvasRect, hudRoot, titleRoot, pauseRoot, endRoot, selBox, hqFill, waveFill, bannerRoot, tipRoot, hintRoot;
@@ -22,13 +22,19 @@ namespace Horde
         Image flash, fade, hqFillImage, waveFillImage;
         TMP_FontAsset anton, oswald, roboto;
         readonly Sprite[] icons = new Sprite[12];
-        Sprite gradient;
 
         readonly Image[] cmdIcon = new Image[Commands], cmdRim = new Image[Commands];
         readonly TextMeshProUGUI[] cmdCost = new TextMeshProUGUI[Commands];
         readonly CanvasGroup[] cmdGroup = new CanvasGroup[Commands];
-        readonly GameObject[] cards = new GameObject[MaxCards];
-        readonly Image[] cardIcon = new Image[MaxCards], cardHp = new Image[MaxCards];
+        readonly GameObject[] cards = new GameObject[Types];
+        readonly Image[] cardHp = new Image[Types], cmdCool = new Image[Commands];
+        readonly TextMeshProUGUI[] cardCount = new TextMeshProUGUI[Types];
+        Sprite panelSprite, slotSprite, fadeSprite;
+        static readonly Color Ink = new Color(0.035f, 0.037f, 0.036f, 0.86f), Bone = new Color(0.87f, 0.84f, 0.76f), Dim = new Color(0.62f, 0.60f, 0.54f), Amber = new Color(0.93f, 0.66f, 0.25f);
+        // Recruit, fortify, support: the order the slots are shown in, and where a group starts.
+        static readonly int[] SlotOrder = { 0, 1, 2, 3, 4, 7, 5, 6, 9, 8, 10 };
+        static readonly string[] GroupName = { "REINFORCE", "FORTIFY", "SUPPORT" };
+        static readonly int[] GroupStart = { 0, 3, 6 };
         readonly List<TextMeshProUGUI> alerts = new List<TextMeshProUGUI>();
         readonly List<float> alertLife = new List<float>();
         float shownSupply, shownHq = 1f, refresh;
@@ -137,16 +143,49 @@ namespace Horde
             }
         }
 
+        // A rectangle with cut corners and a hairline edge, drawn once and nine-sliced everywhere.
+        static Sprite Cut(int cut, float fill, float edge)
+        {
+            const int n = 48;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = Mathf.Min(x, n - 1 - x), dy = Mathf.Min(y, n - 1 - y);
+                // Only the upper-right and lower-left corners are cut.
+                bool cutCorner = (x > n / 2) == (y > n / 2);
+                float d = Mathf.Min(dx, dy);
+                if (cutCorner) d = Mathf.Min(d, (dx + dy - cut) * 0.7071f);
+                float inside = Mathf.Clamp01(d + 1f), line = Mathf.Clamp01(1.6f - Mathf.Abs(d - 0.6f));
+                float v = Mathf.Lerp(fill, edge, line);
+                t.SetPixel(x, y, new Color(v, v, v, inside * Mathf.Lerp(1f, 1f, line)));
+            }
+            t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.one * 20);
+        }
+
+        RectTransform Panel(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, bool raycast = true)
+        {
+            var rt = Box(parent, name, Color.white, anchor, pivot, pos, size, raycast);
+            var img = rt.GetComponent<Image>();
+            img.sprite = panelSprite;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(1, 1, 1, 0.88f);
+            return rt;
+        }
+
         Button MakeButton(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick, float fontSize = 26)
         {
-            var rt = Box(parent, label, Palette.A(Palette.UiPanelLight, 0.96f), anchor, new Vector2(0.5f, 0.5f), pos, size, true);
-            Frame(rt, Palette.A(Palette.Accent, 0.55f));
+            var rt = Panel(parent, label, anchor, new Vector2(0.5f, 0.5f), pos, size);
             var b = rt.gameObject.AddComponent<Button>();
             var colors = b.colors;
             colors.normalColor = Color.white;
-            colors.highlightedColor = Color.Lerp(Color.white, Palette.Accent, 0.6f);
-            colors.pressedColor = Palette.Accent;
-            colors.selectedColor = Color.white;
+            colors.normalColor = new Color(1f, 1f, 1f, 1f);
+            colors.colorMultiplier = 3f;
+            colors.normalColor = Color.white * 0.34f + Color.black * 0.66f;
+            colors.highlightedColor = new Color(1f, 0.72f, 0.3f, 1f);
+            colors.pressedColor = new Color(0.7f, 0.5f, 0.2f, 1f);
+            colors.selectedColor = colors.normalColor;
             colors.fadeDuration = 0.08f;
             b.colors = colors;
             b.onClick.AddListener(onClick);
@@ -166,14 +205,12 @@ namespace Horde
                 var tex = Resources.Load<Texture2D>("UI/icon_" + i);
                 if (tex != null) icons[i] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
             }
+            panelSprite = Cut(14, 0.055f, 0.30f);
+            slotSprite = Cut(10, 0.075f, 0.34f);
             var grad = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < 32; y++)
-            {
-                float k = y / 31f;
-                grad.SetPixel(0, y, Color.Lerp(Palette.UiPanel, Palette.UiPanelLight, k * k * 0.8f));
-            }
+            for (int y = 0; y < 32; y++) grad.SetPixel(0, y, new Color(0.02f, 0.02f, 0.02f, Mathf.Pow(y / 31f, 1.6f)));
             grad.Apply();
-            gradient = Sprite.Create(grad, new Rect(0, 0, 1, 32), new Vector2(0.5f, 0.5f));
+            fadeSprite = Sprite.Create(grad, new Rect(0, 0, 1, 32), new Vector2(0.5f, 0.5f));
 
             var canvasGo = new GameObject("Canvas", typeof(RectTransform));
             canvasGo.transform.SetParent(transform, false);
@@ -203,84 +240,95 @@ namespace Horde
             OnStateChanged(false);
         }
 
-        RectTransform Bar(Transform parent, string name, bool top, float height)
-        {
-            var rt = Strip(parent, name, Color.white, top, height, true);
-            var img = rt.GetComponent<Image>();
-            img.sprite = gradient;
-            img.color = new Color(1, 1, 1, 0.94f);
-            Strip(rt, "Rule", Palette.A(Palette.Accent, 0.85f), !top, 2);
-            return rt;
-        }
-
         void BuildHud()
         {
             hudRoot = Stretch(canvasRect, "Hud", Color.clear, false);
+            // Only a soft shade behind the type: the battlefield runs to the edges of the screen.
+            foreach (bool top in new[] { true, false })
+            {
+                var shade = Strip(hudRoot, "Shade", Color.white, top, top ? 120 : 190);
+                var img = shade.GetComponent<Image>();
+                img.sprite = fadeSprite;
+                img.color = new Color(1, 1, 1, top ? 0.62f : 0.55f);
+                if (!top) shade.localScale = new Vector3(1, -1, 1);
+                if (!top) shade.pivot = new Vector2(0.5f, 1f);
+            }
 
-            // ---- top bar ----
-            var top = Bar(hudRoot, "TopBar", true, 66);
-            Icon(top, 11, 40, Palette.Accent, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(26, 2));
-            Label(top, "SUPPLY", roboto, 13, Palette.UiDim, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(78, -8), new Vector2(120, 16), 14f);
-            supplyText = Label(top, "0", oswald, 36, Palette.Accent, TextAlignmentOptions.Left, new Vector2(0, 0), new Vector2(0, 0), new Vector2(78, 4), new Vector2(130, 42), 2f);
-            incomeText = Label(top, "", roboto, 16, Palette.Good, TextAlignmentOptions.Left, new Vector2(0, 0), new Vector2(0, 0), new Vector2(196, 12), new Vector2(110, 22));
-            Box(top, "Sep", Palette.A(Palette.UiDim, 0.35f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(312, 1), new Vector2(1, 40));
-            Icon(top, 0, 34, Palette.UiText, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(332, 2));
-            Label(top, "FORCE", roboto, 13, Palette.UiDim, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(378, -8), new Vector2(120, 16), 14f);
-            forceText = Label(top, "0 / 60", oswald, 30, Palette.UiText, TextAlignmentOptions.Left, new Vector2(0, 0), new Vector2(0, 0), new Vector2(378, 6), new Vector2(160, 38), 2f);
+            // ---- resources, top left ----
+            Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), bl = Vector2.zero, mid = new Vector2(0.5f, 0.5f);
+            Icon(hudRoot, 11, 34, Amber, tl, tl, new Vector2(30, -20));
+            supplyText = Label(hudRoot, "0", oswald, 40, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(74, -12), new Vector2(150, 50));
+            incomeText = Label(hudRoot, "", roboto, 15, Palette.Good, TextAlignmentOptions.Left, tl, tl, new Vector2(76, -60), new Vector2(150, 20), 1f);
+            Icon(hudRoot, 0, 30, Dim, tl, tl, new Vector2(226, -22));
+            forceText = Label(hudRoot, "0 / 60", oswald, 30, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(266, -17), new Vector2(160, 40));
 
-            waveText = Label(top, "", anton, 34, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -2), new Vector2(520, 40), 10f);
-            var wb = Box(top, "WaveBar", Palette.A(Palette.Shadow, 0.9f), new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(-250, 12), new Vector2(300, 6));
-            waveFill = Box(wb, "Fill", Palette.Danger, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(300, 6));
+            // ---- wave, top centre ----
+            Vector2 tc = new Vector2(0.5f, 1);
+            waveText = Label(hudRoot, "", anton, 32, Bone, TextAlignmentOptions.Center, tc, tc, new Vector2(0, -8), new Vector2(520, 42), 10f);
+            var wb = Box(hudRoot, "WaveBar", new Color(0, 0, 0, 0.6f), tc, new Vector2(0, 1), new Vector2(-210, -54), new Vector2(420, 5));
+            waveFill = Box(wb, "Fill", Palette.Danger, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(420, 5));
             waveFillImage = waveFill.GetComponent<Image>();
-            waveSub = Label(top, "", roboto, 14, Palette.UiDim, TextAlignmentOptions.Left, new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(64, 5), new Vector2(330, 20), 4f);
+            for (int i = 1; i < 10; i++) Box(wb, "Tick", new Color(0, 0, 0, 0.85f), new Vector2(0, 0.5f), mid, new Vector2(i * 42, 0), new Vector2(2, 5));
+            waveSub = Label(hudRoot, "", roboto, 15, Dim, TextAlignmentOptions.Center, tc, tc, new Vector2(0, -64), new Vector2(520, 22), 3f);
 
-            Label(top, "KILLS", roboto, 13, Palette.UiDim, TextAlignmentOptions.Right, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-330, -8), new Vector2(120, 16), 14f);
-            killsText = Label(top, "0", oswald, 30, Palette.UiText, TextAlignmentOptions.Right, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-330, 6), new Vector2(160, 38), 2f);
-            Box(top, "Sep", Palette.A(Palette.UiDim, 0.35f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-308, 1), new Vector2(1, 40));
-            hqText = Label(top, "COMMAND POST", roboto, 13, Palette.UiDim, TextAlignmentOptions.Left, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-26, -10), new Vector2(264, 16), 10f);
-            var hb = Box(top, "HqBar", Palette.A(Palette.Shadow, 0.9f), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-26, 14), new Vector2(264, 16));
-            Frame(hb, Palette.A(Palette.UiDim, 0.5f));
-            hqFill = Box(hb, "Fill", Palette.Good, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(2, 0), new Vector2(260, 12));
+            // ---- command post and kills, top right ----
+            hqText = Label(hudRoot, "COMMAND POST", roboto, 14, Dim, TextAlignmentOptions.Right, tr, tr, new Vector2(-30, -16), new Vector2(300, 18), 4f);
+            var hb = Box(hudRoot, "HqBar", new Color(0, 0, 0, 0.6f), tr, tr, new Vector2(-30, -40), new Vector2(264, 10));
+            hqFill = Box(hb, "Fill", Palette.Good, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(2, 0), new Vector2(260, 6));
             hqFillImage = hqFill.GetComponent<Image>();
+            killsText = Label(hudRoot, "0", oswald, 30, Bone, TextAlignmentOptions.Right, tr, tr, new Vector2(-324, -17), new Vector2(160, 40));
+            Label(hudRoot, "KILLS", roboto, 13, Dim, TextAlignmentOptions.Right, tr, tr, new Vector2(-324, -56), new Vector2(120, 16), 4f);
 
-            // ---- bottom console ----
-            var console = Bar(hudRoot, "Console", false, 214);
-            var mapFrame = Box(console, "MapFrame", Palette.A(Palette.Shadow, 1f), new Vector2(0, 0), new Vector2(0, 0), new Vector2(14, 10), new Vector2(194, 194), true);
-            Frame(mapFrame, Palette.A(Palette.Accent, 0.6f));
-            var mapBox = Box(mapFrame, "Minimap", Color.clear, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(188, 188));
+            // ---- tactical map, bottom left ----
+            var mapFrame = Panel(hudRoot, "MapFrame", bl, bl, new Vector2(22, 22), new Vector2(232, 232));
+            var mapBox = Box(mapFrame, "Minimap", Color.clear, mid, mid, Vector2.zero, new Vector2(208, 208));
             var raw = mapBox.gameObject.AddComponent<RawImage>();
             mapBox.gameObject.AddComponent<Minimap>().Init(game, raw);
 
-            var sel = Box(console, "Selection", Palette.A(Palette.Shadow, 0.55f), new Vector2(0, 0), new Vector2(0, 0), new Vector2(222, 10), new Vector2(640, 194), true);
-            Frame(sel, Palette.A(Palette.UiDim, 0.35f));
-            selTitle = Label(sel, "", oswald, 22, Palette.Accent, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -10), new Vector2(608, 28), 5f);
-            selIdle = Label(sel, "", roboto, 16, Palette.UiDim, TextAlignmentOptions.TopLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -44), new Vector2(608, 140), 1f);
-            selIdle.lineSpacing = 22;
-            for (int i = 0; i < MaxCards; i++)
-            {
-                var card = Box(sel, "Card", Palette.A(Palette.UiPanelLight, 0.95f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16 + (i % 10) * 61, -46 - (i / 10) * 48), new Vector2(56, 43));
-                Frame(card, Palette.A(Palette.UiDim, 0.4f));
-                cardIcon[i] = Icon(card, 0, 28, Palette.UiText, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 4));
-                Box(card, "HpBack", Palette.A(Palette.Shadow, 1f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 3), new Vector2(48, 4));
-                cardHp[i] = Box(card, "Hp", Palette.Good, new Vector2(0, 0), new Vector2(0, 0), new Vector2(4, 3), new Vector2(48, 4)).GetComponent<Image>();
-                cards[i] = card.gameObject;
-                card.gameObject.SetActive(false);
-            }
-
-            float bw = 104, bh = 60, gap = 6;
-            var grid = Box(console, "Commands", Color.clear, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 10), new Vector2(4 * bw + 3 * gap, 3 * bh + 2 * gap));
-            for (int i = 0; i < Commands; i++)
+            // ---- what is selected: one card per kind of unit, click to keep only that kind ----
+            string[] kind = { "RIFLES", "FLAMERS", "TRUCKS" };
+            for (int i = 0; i < Types; i++)
             {
                 int idx = i;
-                var rt = Box(grid, CmdName[i], Palette.A(Palette.UiPanelLight, 0.96f), new Vector2(0, 1), new Vector2(0, 1), new Vector2((i % 4) * (bw + gap), -(i / 4) * (bh + gap)), new Vector2(bw, bh), true);
-                cmdGroup[i] = rt.gameObject.AddComponent<CanvasGroup>();
-                Frame(rt, i == 5 || i == 6 ? Palette.A(Palette.Danger, 0.7f) : Palette.A(Palette.UiDim, 0.45f));
-                cmdRim[i] = Box(rt, "Active", Palette.Accent, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(bw, 3)).GetComponent<Image>();
+                var card = Panel(hudRoot, "Card" + kind[i], bl, bl, new Vector2(266, 22 + i * 62), new Vector2(196, 56));
+                Icon(card, i, 34, Bone, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 2));
+                cardCount[i] = Label(card, "", oswald, 28, Bone, TextAlignmentOptions.Left, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(56, 4), new Vector2(50, 36));
+                Label(card, kind[i], roboto, 14, Dim, TextAlignmentOptions.Right, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 3), new Vector2(100, 20), 3f);
+                Box(card, "HpBack", new Color(0, 0, 0, 0.7f), bl, bl, new Vector2(12, 6), new Vector2(172, 4));
+                cardHp[i] = Box(card, "Hp", Palette.Good, bl, bl, new Vector2(12, 6), new Vector2(172, 4)).GetComponent<Image>();
+                card.gameObject.AddComponent<Button>().onClick.AddListener(() => KeepOnly((UnitType)idx));
+                cards[i] = card.gameObject;
+                cards[i].SetActive(false);
+            }
+            selTitle = Label(hudRoot, "", roboto, 15, Dim, TextAlignmentOptions.BottomLeft, bl, bl, new Vector2(270, 24), new Vector2(190, 60));
+
+            // ---- command bar, bottom centre ----
+            const float slot = 78, gap = 6, groupGap = 26;
+            float total = Commands * slot + (Commands - 3) * gap + 2 * groupGap;
+            Vector2 bc = new Vector2(0.5f, 0);
+            float at = -total * 0.5f + 60f;
+            int group = 0;
+            for (int k = 0; k < Commands; k++)
+            {
+                int idx = SlotOrder[k];
+                if (group < 3 && GroupStart[group] == k)
+                {
+                    if (k > 0) at += groupGap - gap;
+                    Label(hudRoot, GroupName[group], roboto, 13, Dim, TextAlignmentOptions.Left, bc, new Vector2(0, 0), new Vector2(at + 2, 106), new Vector2(200, 18), 6f);
+                    group++;
+                }
+                var rt = Box(hudRoot, CmdName[idx], Color.white, bc, new Vector2(0, 0), new Vector2(at, 22), new Vector2(slot, slot + 2), true);
+                at += slot + gap;
+                var img = rt.GetComponent<Image>();
+                img.sprite = slotSprite;
+                img.type = Image.Type.Sliced;
+                cmdGroup[idx] = rt.gameObject.AddComponent<CanvasGroup>();
                 var b = rt.gameObject.AddComponent<Button>();
                 var colors = b.colors;
-                colors.highlightedColor = Color.Lerp(Color.white, Palette.Accent, 0.45f);
-                colors.pressedColor = Palette.Accent;
-                colors.selectedColor = Color.white;
+                colors.colorMultiplier = 3f;
+                colors.normalColor = colors.selectedColor = new Color(0.34f, 0.34f, 0.34f, 0.3f);
+                colors.highlightedColor = new Color(1f, 0.74f, 0.34f, 0.34f);
+                colors.pressedColor = new Color(0.6f, 0.42f, 0.16f, 0.34f);
                 colors.fadeDuration = 0.06f;
                 b.colors = colors;
                 b.onClick.AddListener(() => game.ctrl.Command(idx));
@@ -291,40 +339,35 @@ namespace Horde
                 exit.callback.AddListener(_ => { if (hovered == idx) hovered = -1; });
                 trig.triggers.Add(enter);
                 trig.triggers.Add(exit);
-                cmdIcon[i] = Icon(rt, i, 38, Palette.UiText, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 5));
-                var chip = Box(rt, "Key", Palette.A(Palette.Accent, 0.95f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(3, -3), new Vector2(20, 18));
-                Label(chip, CmdKey[i], oswald, 14, Palette.Shadow, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(20, 18));
-                cmdCost[i] = Label(rt, CmdCost[i].ToString(), oswald, 15, Palette.Accent, TextAlignmentOptions.Right, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-6, 2), new Vector2(90, 18), 1f);
+                cmdIcon[idx] = Icon(rt, idx, 40, Bone, mid, mid, new Vector2(0, 7));
+                cmdCool[idx] = Box(rt, "Cool", new Color(0, 0, 0, 0.65f), bc, bc, new Vector2(0, 2), new Vector2(slot - 4, 0)).GetComponent<Image>();
+                cmdRim[idx] = Box(rt, "Active", Amber, bc, bc, Vector2.zero, new Vector2(slot - 10, 3)).GetComponent<Image>();
+                Label(rt, CmdKey[idx], oswald, 15, Dim, TextAlignmentOptions.Left, tl, tl, new Vector2(7, -3), new Vector2(24, 20));
+                cmdCost[idx] = Label(rt, CmdCost[idx].ToString(), oswald, 17, Amber, TextAlignmentOptions.Center, bc, bc, new Vector2(0, 4), new Vector2(slot, 22));
             }
 
-            // Tooltip above the command card.
-            tipRoot = Box(hudRoot, "Tooltip", Palette.A(Palette.UiPanel, 0.96f), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 224), new Vector2(4 * bw + 3 * gap, 118));
-            Frame(tipRoot, Palette.A(Palette.Accent, 0.6f));
-            tipTitle = Label(tipRoot, "", oswald, 24, Palette.UiText, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -8), new Vector2(300, 30), 4f);
-            tipMeta = Label(tipRoot, "", oswald, 18, Palette.Accent, TextAlignmentOptions.Right, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -11), new Vector2(200, 24), 2f);
-            tipBody = Label(tipRoot, "", roboto, 15, Palette.UiDim, TextAlignmentOptions.TopLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -44), new Vector2(4 * bw + 3 * gap - 28, 66), 0.5f);
-            tipBody.lineSpacing = 12;
+            // Tooltip, right above the bar.
+            tipRoot = Panel(hudRoot, "Tooltip", bc, bc, new Vector2(60, 136), new Vector2(560, 92), false);
+            tipTitle = Label(tipRoot, "", oswald, 24, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(18, -8), new Vector2(340, 32));
+            tipMeta = Label(tipRoot, "", oswald, 19, Amber, TextAlignmentOptions.Right, tr, tr, new Vector2(-18, -11), new Vector2(200, 26));
+            tipBody = Label(tipRoot, "", roboto, 15, Dim, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(18, -42), new Vector2(524, 46));
+            tipBody.lineSpacing = 8;
             tipRoot.gameObject.SetActive(false);
 
             // Order-mode instruction pill and the alert feed.
-            hintRoot = Box(hudRoot, "Hint", Palette.A(Palette.UiPanel, 0.9f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-100, 230), new Vector2(900, 38));
-            Frame(hintRoot, Palette.A(Palette.Accent, 0.5f));
+            hintRoot = Panel(hudRoot, "Hint", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(60, 236), new Vector2(760, 40), false);
             hintText = Label(hintRoot, "", roboto, 16, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 30), 1f);
             hintRoot.gameObject.SetActive(false);
             for (int i = 0; i < 5; i++)
             {
-                alerts.Add(Label(hudRoot, "", roboto, 18, Palette.UiText, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -92 - i * 28), new Vector2(700, 24), 2f));
+                alerts.Add(Label(hudRoot, "", roboto, 18, Palette.UiText, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(30, -108 - i * 26), new Vector2(700, 24), 1f));
                 alertLife.Add(0);
             }
 
-            bannerRoot = Box(hudRoot, "Banner", Palette.A(Palette.UiPanel, 0.72f), new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(0, 150));
-            bannerRoot.anchorMin = new Vector2(0, 0.7f);
-            bannerRoot.anchorMax = new Vector2(1, 0.7f);
-            bannerRoot.sizeDelta = new Vector2(0, 150);
-            Strip(bannerRoot, "Top", Palette.A(Palette.Accent, 0.7f), true, 2);
-            Strip(bannerRoot, "Bottom", Palette.A(Palette.Accent, 0.7f), false, 2);
-            bannerTitle = Label(bannerRoot, "", anton, 80, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -8), new Vector2(1700, 92), 16f);
-            bannerSub = Label(bannerRoot, "", roboto, 22, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(1700, 30), 4f);
+            // Wave announcements: plain type high on the screen, nothing covering the field.
+            bannerRoot = Box(hudRoot, "Banner", Color.clear, new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 120));
+            bannerTitle = Label(bannerRoot, "", anton, 64, Bone, TextAlignmentOptions.Center, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(1400, 76), 12f);
+            bannerSub = Label(bannerRoot, "", roboto, 21, Bone, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(1400, 30), 2f);
             bannerRoot.gameObject.SetActive(false);
 
             selBox = Box(canvasRect, "SelectionBox", Palette.A(Palette.Accent, 0.1f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), Vector2.zero, Vector2.zero);
@@ -334,20 +377,41 @@ namespace Horde
 
         void BuildTitle()
         {
-            titleRoot = Stretch(canvasRect, "Title", Palette.A(Palette.Shadow, 0.5f), true);
-            Label(titleRoot, "HORDE.EXE", anton, 210, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0.63f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1800, 230), 14f);
-            Label(titleRoot, "HOLD THE CORDON  /  ENDLESS SIEGE  /  NO RELIEF", oswald, 26, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.49f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600, 40), 18f);
-            MakeButton(titleRoot, "DEPLOY", new Vector2(0.5f, 0.37f), Vector2.zero, new Vector2(420, 74), () => game.StartRun(), 34);
+            titleRoot = Stretch(canvasRect, "Title", new Color(0, 0, 0, 0.12f), true);
+            // A dark column down the left carries the menu; the live city fills the rest.
+            var col = Box(titleRoot, "Column", Color.white, new Vector2(0, 0.5f), mid0, new Vector2(520, 0), new Vector2(1300, 1500));
+            col.GetComponent<Image>().sprite = fadeSprite;
+            col.GetComponent<Image>().color = new Color(1, 1, 1, 0.96f);
+            col.sizeDelta = new Vector2(2400, 1400);
+            col.localRotation = Quaternion.Euler(0, 0, 90);
+            col.anchoredPosition = new Vector2(560, 0);
+            Vector2 l = new Vector2(0, 0.5f);
+            Label(titleRoot, "HORDE.EXE", anton, 150, Bone, TextAlignmentOptions.Left, l, l, new Vector2(110, 190), new Vector2(1100, 180), 4f);
+            Label(titleRoot, "Hold the cordon. They do not stop coming.", roboto, 24, Dim, TextAlignmentOptions.Left, l, l, new Vector2(116, 92), new Vector2(900, 36));
+            MakeButton(titleRoot, "DEPLOY", l, new Vector2(286, -6), new Vector2(340, 72), () => game.StartRun(), 32);
             if (Application.platform != RuntimePlatform.WebGLPlayer)
-                MakeButton(titleRoot, "QUIT", new Vector2(0.5f, 0.37f), new Vector2(0, -92), new Vector2(420, 54), () => Application.Quit(), 22);
-            promptText = Label(titleRoot, "OR PRESS ENTER", roboto, 16, Palette.UiDim, TextAlignmentOptions.Center, new Vector2(0.5f, 0.2f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600, 24), 12f);
-            var help = Box(titleRoot, "Help", Palette.A(Palette.UiPanel, 0.82f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 28), new Vector2(1500, 96));
-            Frame(help, Palette.A(Palette.UiDim, 0.4f));
-            var h = Label(help,
-                "<color=#E8B84A>DRAG</color> select    <color=#E8B84A>RIGHT-CLICK</color> move    <color=#E8B84A>WASD</color> pan    <color=#E8B84A>WHEEL</color> zoom    <color=#E8B84A>[ ]</color> rotate    <color=#E8B84A>V</color> street view    <color=#E8B84A>T</color> cut away buildings    <color=#E8B84A>F</color> select all\n" +
-                "<color=#E8B84A>CTRL+1-9</color> set group    <color=#E8B84A>1-9</color> recall    <color=#E8B84A>H</color> command post    <color=#E8B84A>SPACE</color> call the wave    <color=#E8B84A>ESC</color> pause    Hover the command card for everything else.",
-                roboto, 16, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1460, 70), 1f);
-            h.lineSpacing = 26;
+                MakeButton(titleRoot, "QUIT", l, new Vector2(286, -92), new Vector2(340, 56), () => Application.Quit(), 22);
+            promptText = Label(titleRoot, "or press Enter", roboto, 16, Dim, TextAlignmentOptions.Left, l, l, new Vector2(480, -6), new Vector2(300, 24));
+            string[] keys = { "Drag", "select troops", "Right-click", "move", "W A S D", "pan", "Wheel", "zoom", "[  ]", "rotate view", "V", "street view", "T", "cut away buildings", "F", "select everyone", "Ctrl + 1-9", "store a group", "Space", "call the next wave" };
+            for (int i = 0; i < keys.Length / 2; i++)
+            {
+                float x = 116 + (i / 5) * 330, y = -210 - (i % 5) * 32;
+                Label(titleRoot, keys[i * 2], roboto, 17, Amber, TextAlignmentOptions.Left, l, l, new Vector2(x, y), new Vector2(130, 26));
+                Label(titleRoot, keys[i * 2 + 1], roboto, 17, Bone, TextAlignmentOptions.Left, l, l, new Vector2(x + 126, y), new Vector2(220, 26));
+            }
+        }
+
+        static readonly Vector2 mid0 = new Vector2(0.5f, 0.5f);
+
+        void KeepOnly(UnitType t)
+        {
+            var sel = game.ctrl.selected;
+            for (int i = sel.Count - 1; i >= 0; i--)
+            {
+                if (sel[i] != null && sel[i].type == t) continue;
+                if (sel[i] != null) sel[i].SetSelected(false);
+                sel.RemoveAt(i);
+            }
         }
 
         void BuildPause()
@@ -445,7 +509,7 @@ namespace Horde
                 alerts[i].text = alerts[i - 1].text;
                 alertLife[i] = alertLife[i - 1];
             }
-            alerts[0].text = "<color=#E8B84A>></color>  " + text.ToUpperInvariant();
+            alerts[0].text = text;
             alertLife[0] = 5f;
         }
 
@@ -492,72 +556,62 @@ namespace Horde
             forceText.text = game.Population + " / " + Game.PopCap;
             killsText.text = game.horde.kills.ToString("N0");
             incomeText.text = game.incomeRate > 0 ? "+" + game.incomeRate.ToString("0.#") + " / s" : "";
-            hqText.text = "COMMAND POST   " + Mathf.RoundToInt(hq * 100) + "%";
+            hqText.text = "COMMAND POST  " + Mathf.RoundToInt(hq * 100) + "%";
             if (game.waveActive)
             {
                 int left = game.horde.count + game.toSpawn;
                 waveText.text = "WAVE " + game.wave;
-                waveSub.text = left.ToString("N0") + " HOSTILES";
+                waveSub.text = left.ToString("N0") + " hostiles";
                 waveSub.color = Palette.Danger;
                 waveFillImage.color = Palette.Danger;
-                waveFill.sizeDelta = new Vector2(300f * Mathf.Clamp01(left / Mathf.Max(1f, game.WaveTotal)), 6);
+                waveFill.sizeDelta = new Vector2(420f * Mathf.Clamp01(left / Mathf.Max(1f, game.WaveTotal)), 5);
             }
             else
             {
                 float tl = Mathf.Max(0, game.waveTimer);
                 waveText.text = game.wave == 0 ? "PREPARE" : "WAVE " + game.wave + " CLEARED";
-                waveSub.text = "NEXT IN " + Mathf.CeilToInt(tl) + "   SPACE TO CALL";
+                waveSub.text = "Next wave in " + Mathf.CeilToInt(tl) + " s.  Space calls it now.";
                 waveSub.color = Palette.UiDim;
                 waveFillImage.color = Palette.Accent;
-                waveFill.sizeDelta = new Vector2(300f * Mathf.Clamp01(tl / 30f), 6);
+                waveFill.sizeDelta = new Vector2(420f * Mathf.Clamp01(tl / 30f), 5);
             }
 
-            // Selected-unit cards.
+            // One card per selected kind, stacked from the bottom.
             var sel = game.ctrl.selected;
-            int shown = 0, r = 0, fl = 0, tr = 0;
-            for (int i = 0; i < sel.Count; i++)
+            int[] num = new int[Types];
+            float[] health = new float[Types];
+            foreach (var u in sel)
             {
-                var u = sel[i];
                 if (u == null || u.dead) continue;
-                if (u.type == UnitType.Rifle) r++; else if (u.type == UnitType.Flamer) fl++; else tr++;
-                if (shown >= MaxCards) continue;
-                if (!cards[shown].activeSelf) cards[shown].SetActive(true);
-                int icon = u.type == UnitType.Rifle ? 0 : u.type == UnitType.Flamer ? 1 : 2;
-                cardIcon[shown].sprite = icons[icon];
-                float f = Mathf.Clamp01(u.hp / u.maxHp);
-                cardHp[shown].rectTransform.sizeDelta = new Vector2(48f * f, 4);
-                cardHp[shown].color = Color.Lerp(Palette.Danger, Palette.Good, f);
-                shown++;
+                num[(int)u.type]++;
+                health[(int)u.type] += Mathf.Clamp01(u.hp / u.maxHp);
             }
-            for (int i = shown; i < MaxCards; i++)
-                if (cards[i].activeSelf) cards[i].SetActive(false);
-            if (shown == 0)
+            int row = 0;
+            for (int i = 0; i < Types; i++)
             {
-                selTitle.text = "NO UNITS SELECTED";
-                selTitle.color = Palette.UiDim;
-                selIdle.text = "Drag a box over your troops, or press F to select everyone.\nRight-click the ground to move.  Ctrl + number stores a group.";
+                bool on = num[i] > 0;
+                if (cards[i].activeSelf != on) cards[i].SetActive(on);
+                if (!on) continue;
+                ((RectTransform)cards[i].transform).anchoredPosition = new Vector2(266, 22 + row++ * 62);
+                cardCount[i].text = num[i].ToString();
+                float f = health[i] / num[i];
+                cardHp[i].rectTransform.sizeDelta = new Vector2(172f * f, 4);
+                cardHp[i].color = Color.Lerp(Palette.Danger, Palette.Good, f);
             }
-            else
-            {
-                string t = "";
-                if (r > 0) t += r + (r == 1 ? " RIFLEMAN   " : " RIFLEMEN   ");
-                if (fl > 0) t += fl + (fl == 1 ? " FLAMETHROWER   " : " FLAMETHROWERS   ");
-                if (tr > 0) t += tr + (tr == 1 ? " GUN TRUCK" : " GUN TRUCKS");
-                selTitle.text = t;
-                selTitle.color = Palette.Accent;
-                selIdle.text = "";
-            }
+            selTitle.text = row == 0 ? "Drag a box over troops,\nor press F for everyone." : "";
 
             var mode = game.ctrl.mode;
             for (int i = 0; i < Commands; i++)
             {
                 bool afford = game.supply >= CmdCost[i];
                 bool ready = i != 5 || game.airstrikeReady <= 0;
-                cmdGroup[i].alpha = afford && ready ? 1f : 0.38f;
+                cmdGroup[i].alpha = afford && ready ? 1f : 0.5f;
+                cmdCost[i].color = afford ? Amber : Palette.Danger;
+                cmdCool[i].rectTransform.sizeDelta = new Vector2(74, ready ? 0 : 76f * Mathf.Clamp01(game.airstrikeReady / Game.AirstrikeCooldown));
                 bool active = (i == 3 && mode == OrderMode.Sandbag) || (i == 4 && mode == OrderMode.Wire) || (i == 5 && mode == OrderMode.Airstrike) || (i == 6 && mode == OrderMode.Demolish) ||
                               (i == 7 && mode == OrderMode.Nest) || (i == 8 && mode == OrderMode.Secure) || (i == 9 && mode == OrderMode.Snipers) || (i == 10 && mode == OrderMode.Fob);
                 cmdRim[i].enabled = active;
-                cmdIcon[i].color = active ? Palette.Accent : Palette.UiText;
+                cmdIcon[i].color = active ? Amber : Bone;
                 cmdCost[i].text = i == 5 && game.airstrikeReady > 0 ? Mathf.CeilToInt(game.airstrikeReady) + "s" : CmdCost[i].ToString();
             }
 

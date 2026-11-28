@@ -68,8 +68,8 @@ namespace Horde
         readonly int[] bloodCount = new int[3], bloodHead = new int[3];
         float groanTimer;
         Bounds world = new Bounds(Vector3.zero, new Vector3(700, 120, 700));
-        float lod0Range = 30f, lod1Range = 70f;
-        int max0 = 450, max1 = 1600;
+        float lod0Range = 26f, lod1Range = 48f;
+        int max0 = 300, max1 = 900;
 
         public void Init(Game g)
         {
@@ -632,7 +632,9 @@ namespace Horde
                     if (bk.n == 0) continue;
                     var bodyDef = lib.bodies[b / 3];
                     int lod = Mathf.Min(b % 3, bodyDef.lods.Length - 1);
-                    var rp = new RenderParams(bodyDef.mats[lod]) { worldBounds = world, receiveShadows = true, shadowCastingMode = b % 3 < 2 || farShadows ? ShadowCastingMode.On : ShadowCastingMode.Off };
+                    var rp = new RenderParams(bodyDef.mats[lod]) { worldBounds = world, receiveShadows = true, shadowCastingMode = lod == 2 && farShadows ? ShadowCastingMode.On : ShadowCastingMode.Off };
+                    // Nearer bodies throw the shadow of the cheap mesh: nobody can tell, and it costs a tenth.
+                    var sp = new RenderParams(bodyDef.mats[2]) { worldBounds = world, shadowCastingMode = ShadowCastingMode.ShadowsOnly };
                     for (int ci = 0, left = bk.n; left > 0; ci++, left -= ChunkSize)
                     {
                         var ch = bk.chunks[ci];
@@ -640,6 +642,9 @@ namespace Horde
                         ch.block.SetVectorArray(TintId, ch.tint);
                         rp.matProps = ch.block;
                         Graphics.RenderMeshInstanced(rp, bodyDef.lods[lod], 0, ch.m, Mathf.Min(ChunkSize, left));
+                        if (lod == 2) continue;
+                        sp.matProps = ch.block;
+                        Graphics.RenderMeshInstanced(sp, bodyDef.lods[2], 0, ch.m, Mathf.Min(ChunkSize, left));
                     }
                 }
             }

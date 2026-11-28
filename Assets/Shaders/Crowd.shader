@@ -17,6 +17,7 @@ Shader "Horde/Crowd"
         _CrowdAnimTexel("Animation texel", Vector) = (0.0138, 0.001, 0, 0)
         _CrowdAnim("Frame rows", Vector) = (0, 0, 0, 0)
         _CrowdTint("Tint", Color) = (1, 1, 1, 0)
+        _CrowdDull("Dulling", Range(0, 1)) = 0
         [HideInInspector] _Surface("__surface", Float) = 0.0
         [HideInInspector] _Cull("__cull", Float) = 2.0
     }
@@ -61,6 +62,8 @@ Shader "Horde/Crowd"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             #include "CrowdSkin.hlsl"
 
+            float _CrowdDull;
+
             struct CrowdAttributes
             {
                 float4 positionOS : POSITION;
@@ -102,6 +105,11 @@ Shader "Horde/Crowd"
 
                 float4 tint = UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdTint);
                 float gore = UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdAnim).w;
+                // Weeks of dirt: clothes lose most of their colour and brightness, whites most of all.
+                half lum = dot(surfaceData.albedo, half3(0.3, 0.59, 0.11));
+                half3 drab = lerp(surfaceData.albedo, lum.xxx * half3(1.04, 0.97, 0.88), 0.62);
+                drab = drab / (1.0 + drab * 1.5);
+                surfaceData.albedo = lerp(surfaceData.albedo, drab, _CrowdDull);
                 surfaceData.albedo *= tint.rgb;
                 // Blood spreads over a body as it takes damage.
                 float blotch = CrowdNoise(input.uv * 19.0) * 0.65 + CrowdNoise(input.uv * 47.0) * 0.35;

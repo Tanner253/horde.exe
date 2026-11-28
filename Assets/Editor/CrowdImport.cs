@@ -105,6 +105,7 @@ namespace Horde.EditorTools
                     mat.SetTexture("_CrowdAnimTex", body.anim);
                     mat.SetVector("_CrowdAnimTexel", new Vector4(1f / table.texWidth, 1f / table.texHeight, table.texWidth, table.texHeight));
                     mat.SetFloat("_Smoothness", 0.16f);
+                    mat.SetFloat("_CrowdDull", body.kind == "zombie" ? 1f : 0f);
                     // Detailed bodies blend between two clips; the cheapest uses one bone per vertex.
                     if (k == 0) mat.EnableKeyword("_CROWD_BLEND");
                     else if (k == 1) { mat.EnableKeyword("_CROWD_BLEND"); mat.EnableKeyword("_CROWD_BONES_2"); }
