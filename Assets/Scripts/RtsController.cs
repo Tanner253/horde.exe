@@ -5,239 +5,929 @@ using UnityEngine.Rendering;
 
 namespace Horde
 {
-    public enum OrderMode { None, Sandbag, Wire, Airstrike, Demolish, Nest, Secure, Fob, Gunship, Spectre }
+    public enum OrderMode { None, Build, Airstrike, Gunship, Spectre, Rally }
+    public enum TouchTool { None, Box, Line }
 
-    // Mouse and keyboard: box selection, move orders, placing defences and aiming support.
+    // What a mouse, a keyboard or fingers do: picking squads, sending them, drawing lines of men or of wall, and
+    // aiming support. A mouse gives orders with its right button. Fingers move the view; a tap picks, and with
+    // something picked a tap sends it.
     public class RtsController : MonoBehaviour
     {
         public readonly List<Unit> selected = new List<Unit>();
+        public readonly List<Structure> picked = new List<Structure>();
+        public Building house;
         public OrderMode mode;
+        public StructType placing;
+        public TouchTool tool;
+        public Vector2 pointer;
+        public string tip;
+        public bool tipBad, didMove;
 
         Game game;
-        Vector2 dragStart;
-        bool dragging, strikeAlongZ;
-        int lastPlacedCell = -1;
-        float lastClickTime, lastGroupTime;
+        float lastClickT, lastGroupT;
+        Unit lastClicked;
         int lastGroup = -1;
         readonly List<Unit>[] groups = new List<Unit>[9];
-        Transform ghost;
-        MeshRenderer ghostRenderer;
-        Material ghostOk, ghostBad;
 
         public void Init(Game g)
         {
             game = g;
-            var go = new GameObject("Ghost");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = g.meshCube;
-            ghostRenderer = go.AddComponent<MeshRenderer>();
-            ghostRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            ghostOk = Mats.Alpha(null, Palette.A(Palette.Accent, 0.05f));
-            ghostBad = Mats.Alpha(null, Palette.A(Palette.Danger, 0.07f));
-            ghost = go.transform;
-            go.SetActive(false);
+            ghostOk = Mats.Alpha(null, Palette.A(Palette.Accent, 0.06f));
+            ghostBad = Mats.Alpha(null, Palette.A(Palette.Danger, 0.09f));
+            softOk = Mats.Alpha(null, Palette.A(Palette.Accent, 0.04f));
+            softBad = Mats.Alpha(null, Palette.A(Palette.Danger, 0.05f));
+            markMat = Mats.Unlit(Palette.Good, 1.5f);
+            ringMat = Mats.Unlit(Palette.Accent, 1.3f);
         }
 
-        public void Cancel()
-        {
-            mode = OrderMode.None;
-            dragging = false;
-            rightDown = false;
-            ShowMarks(false);
-            if (ghost != null) ghost.gameObject.SetActive(false);
-            game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
-        }
+        // ---- what is picked ----------------------------------------------------------------------
 
-        // Commands 0-7 recruit a unit type; the rest are orders, in this sequence.
-        public const int Recruits = 10;
-        public static readonly OrderMode[] Orders = { OrderMode.Sandbag, OrderMode.Wire, OrderMode.Nest, OrderMode.Airstrike, OrderMode.Demolish, OrderMode.Secure, OrderMode.Fob, OrderMode.Gunship, OrderMode.Spectre };
-
-        public void Command(int i)
-        {
-            if (game.state != GameState.Playing) return;
-            game.sfx.Ui(game.sfx.click, 0.5f);
-            if (i < Recruits) game.Buy((UnitType)i);
-            else
-            {
-                var m = Orders[i - Recruits];
-                mode = mode == m ? OrderMode.None : m;
-            }
-            if (mode == OrderMode.None) ghost.gameObject.SetActive(false);
-            lastPlacedCell = -1;
-        }
+        public int Foot { get { int n = 0; foreach (var u in selected) if (u != null && u.Infantry && !u.dead && !u.Sheltered) n++; return n; } }
 
         void Select(Unit u, bool add)
         {
             if (!add) ClearSelection();
-            if (u == null || selected.Contains(u)) return;
+            if (u == null || u.dead || selected.Contains(u)) return;
             selected.Add(u);
             u.SetSelected(true);
             game.didSelect = true;
         }
 
+        void SelectSquad(Unit u, bool add)
+        {
+            if (!add) ClearSelection();
+            foreach (var o in game.units) if (o.squad == u.squad && !o.dead) Select(o, true);
+        }
+
         public void SelectOnly(List<Unit> us)
         {
             ClearSelection();
+            Unpick();
             foreach (var u in us) Select(u, true);
         }
 
-        void ClearSelection()
+        public void SelectAll()
+        {
+            if (mode != OrderMode.None) Cancel();
+            ClearSelection();
+            Unpick();
+            foreach (var u in game.units) Select(u, true);
+            game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+        }
+
+        public void SelectType(UnitType t)
+        {
+            var k = Keyboard.current;
+            bool add = k != null && k.shiftKey.isPressed;
+            if (mode != OrderMode.None) Cancel();
+            if (!add) ClearSelection();
+            Unpick();
+            foreach (var u in game.units) if (u.type == t) Select(u, true);
+            game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+        }
+
+        public void JumpTo(UnitType t)
+        {
+            Vector3 c = Vector3.zero;
+            int n = 0;
+            foreach (var u in game.units) if (u.type == t && !u.dead) { c += u.transform.position; n++; }
+            if (n > 0) game.rig.MoveTo(c / n);
+        }
+
+        public void ClearSelection()
         {
             foreach (var u in selected) if (u != null) u.SetSelected(false);
             selected.Clear();
-            rightDown = false;
-            ShowMarks(false);
         }
+
+        public void ClearAll()
+        {
+            ClearSelection();
+            Unpick();
+            tool = TouchTool.None;
+        }
+
+        public void Pick(Structure s)
+        {
+            Unpick();
+            picked.AddRange(game.Run(s));
+        }
+
+        public void Pick(Building b)
+        {
+            Unpick();
+            house = b;
+        }
+
+        public void Unpick()
+        {
+            picked.Clear();
+            house = null;
+        }
+
+        // ---- modes -------------------------------------------------------------------------------
+
+        bool aimed;
+        Vector3 aim;
+        float aimYaw, wallYaw;
+
+        public void Cancel()
+        {
+            mode = OrderMode.None;
+            tool = TouchTool.None;
+            boxing = lining = rightDown = laying = false;
+            aimed = false;
+            tip = null;
+            game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
+            HideGhosts();
+            ShowSlots(false);
+        }
+
+        public void SetTool(TouchTool t)
+        {
+            var want = tool == t ? TouchTool.None : t;
+            if (mode != OrderMode.None) Cancel();
+            tool = want;
+        }
+
+        public void Place(StructType t)
+        {
+            bool off = mode == OrderMode.Build && placing == t;
+            Cancel();
+            Unpick();
+            if (off) return;
+            mode = OrderMode.Build;
+            placing = t;
+        }
+
+        public void SetMode(OrderMode m)
+        {
+            bool off = mode == m;
+            Cancel();
+            if (off) return;
+            mode = m;
+            aimYaw = Mathf.Round(game.rig.yaw / 45f) * 45f;
+        }
+
+        public bool CanTurn { get { return mode == OrderMode.Airstrike || mode == OrderMode.Build && StructSpec.Of(placing).wall; } }
+        public bool NeedsConfirm { get { return Ui.Touch && aimed && (mode == OrderMode.Airstrike || mode == OrderMode.Gunship || mode == OrderMode.Spectre); } }
+
+        public void Turn()
+        {
+            if (mode == OrderMode.Airstrike) aimYaw = Mathf.Repeat(aimYaw + 45f, 180f);
+            else wallYaw = Mathf.Repeat(wallYaw + 45f, 180f);
+            game.sfx.Ui(game.sfx.click, 0.4f, 1.2f);
+        }
+
+        public void Confirm()
+        {
+            if (!aimed) return;
+            Call();
+        }
+
+        public string Prompt
+        {
+            get
+            {
+                bool t = Ui.Touch;
+                if (t && laying && !string.IsNullOrEmpty(tip)) return tip;
+                switch (mode)
+                {
+                    case OrderMode.Build:
+                        if (StructSpec.Of(placing).wall) return t ? "Drag to draw a line. Two fingers move the view." : "Click, or drag to draw a line.";
+                        return placing == StructType.Fob ? (t ? "Touch open ground or rubble." : "Click open ground or rubble.") : t ? "Touch where it should go." : "Click where it should go.";
+                    case OrderMode.Airstrike: return t ? "Touch where the bombs should fall." : "Click to call it. Hold and drag to turn the line.";
+                    case OrderMode.Gunship: return t ? "Touch where it should hunt." : "Click where it should hunt.";
+                    case OrderMode.Spectre: return t ? "Touch where to begin." : "Click where to begin. You can fly anywhere from there.";
+                    case OrderMode.Rally: return t ? "Touch where new troops should go." : "Click where new troops should go.";
+                }
+                return "";
+            }
+        }
+
+        void Call()
+        {
+            bool ok = false;
+            var m = mode;
+            if (m == OrderMode.Airstrike) ok = game.CallAirstrike(aim, Quaternion.Euler(0, aimYaw, 0) * Vector3.right);
+            else if (m == OrderMode.Gunship) ok = game.CallGunship(aim);
+            else if (m == OrderMode.Spectre) ok = game.CallSpectre(aim);
+            if (ok) Cancel();
+            else game.sfx.Ui(game.sfx.deny, 0.4f);
+        }
+
+        // ---- every frame -------------------------------------------------------------------------
 
         void Update()
         {
             if (game == null) return;
             var k = Keyboard.current;
-            var m = Mouse.current;
-            if (k == null || m == null) return;
-
             if (game.state == GameState.Title)
             {
-                if (k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) game.StartRun();
+                if (k != null && (k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)) game.StartRun();
                 return;
             }
             if (game.spectre != null) return;
-            if (k.escapeKey.wasPressedThisFrame)
+            tip = null;
+            tipBad = false;
+            if (k != null) Keys(k);
+            if (game.state != GameState.Playing || game.Drafting)
             {
-                if (mode != OrderMode.None && game.state == GameState.Playing) Cancel();
+                HideGhosts();
+                ShowSlots(false);
+                fingers.Clear();
+                gesture = Gesture.None;
+                return;
+            }
+            for (int i = picked.Count - 1; i >= 0; i--) if (picked[i].dead) picked.RemoveAt(i);
+            if (house != null && house.destroyed && !house.rubble) house = null;
+            for (int i = selected.Count - 1; i >= 0; i--) if (selected[i] == null || selected[i].dead) selected.RemoveAt(i);
+            if (Ui.Touch) UpdateTouch();
+            else if (Mouse.current != null) UpdateMouse(Mouse.current, k);
+            ShowPicked();
+            ShowGoals();
+        }
+
+        void Keys(Keyboard k)
+        {
+            if (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame)
+            {
+                if (game.state != GameState.Playing || k.pKey.wasPressedThisFrame) game.TogglePause();
+                else if (game.Drafting) game.OpenDraft(false);
+                else if (mode != OrderMode.None) Cancel();
+                else if (picked.Count > 0 || house != null) Unpick();
                 else game.TogglePause();
             }
             if (game.state != GameState.Playing) return;
-
-            var cmd = new[] { k.zKey, k.xKey, k.cKey, k.vKey, k.bKey, k.nKey, k.mKey, k.commaKey, k.periodKey, k.slashKey, k.gKey, k.jKey, k.kKey, k.yKey, k.uKey, k.iKey, k.oKey, k.pKey, k.semicolonKey };
-            for (int i = 0; i < cmd.Length; i++) if (cmd[i].wasPressedThisFrame) Command(i);
+            var digits = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key, k.digit0Key };
+            if (game.Drafting)
+            {
+                for (int i = 0; i < 3; i++) if (digits[i].wasPressedThisFrame) { game.TakeOffer(i); return; }
+                return;
+            }
+            bool ctrlKey = k.ctrlKey.isPressed;
+            if (k.rKey.wasPressedThisFrame && !ctrlKey) { if (CanTurn) Turn(); else game.hud.OpenDeck(0, true); }
+            if (k.bKey.wasPressedThisFrame) game.hud.OpenDeck(1, true);
+            if (k.vKey.wasPressedThisFrame) game.hud.OpenDeck(2, true);
             if (k.lKey.wasPressedThisFrame) game.CycleSpeed();
             if (k.tabKey.wasPressedThisFrame) game.rig.ToggleStreet();
             if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
-            UpdateGroups(k);
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
+            if (k.xKey.wasPressedThisFrame) StopAll();
+            if (k.gKey.wasPressedThisFrame) FallBack();
+            if (k.zKey.wasPressedThisFrame) game.Undo();
+            if (k.fKey.wasPressedThisFrame) SelectAll();
+            if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 14f), 118f);
+            if (k.deleteKey.wasPressedThisFrame && picked.Count > 0 && picked[0].type != StructType.HQ && picked[0].type != StructType.Fob) { game.Salvage(picked); Unpick(); }
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
-            bool debugKeys = Application.platform != RuntimePlatform.WebGLPlayer;
-            if (debugKeys && k.f10Key.wasPressedThisFrame) { game.autopilot = !game.autopilot; game.hud.Toast(game.autopilot ? "Autopilot on" : "Autopilot off"); }
-            if (debugKeys && k.f9Key.wasPressedThisFrame) game.DebugWave(100, 13000);
-            if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 6f), 80f);
-            if (k.fKey.wasPressedThisFrame)
+            if (Application.platform != RuntimePlatform.WebGLPlayer)
             {
-                ClearSelection();
-                foreach (var u in game.units) Select(u, true);
+                if (k.f10Key.wasPressedThisFrame) { game.autopilot = !game.autopilot; game.hud.Toast(game.autopilot ? "Autopilot on" : "Autopilot off"); }
+                if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 13000);
             }
-            if (k.rKey.wasPressedThisFrame) strikeAlongZ = !strikeAlongZ;
+            for (int i = 0; i < 10; i++)
+            {
+                if (!digits[i].wasPressedThisFrame) continue;
+                // Shift as well: in a browser Ctrl with a number changes tab.
+                if (i < 9 && (ctrlKey || k.shiftKey.isPressed))
+                {
+                    groups[i] = new List<Unit>(selected);
+                    game.hud.Toast("Group " + (i + 1) + " set");
+                }
+                else if (!game.hud.DeckKey(i) && i < 9) Recall(i);
+            }
+        }
 
-            Vector2 mp = m.position.ReadValue();
-            bool overUi = game.hud.PointerOverUi();
+        void Recall(int i)
+        {
+            if (groups[i] == null) return;
+            groups[i].RemoveAll(u => u == null || u.dead);
+            if (groups[i].Count == 0) return;
+            SelectOnly(groups[i]);
+            if (lastGroup == i && Time.unscaledTime - lastGroupT < 0.35f)
+            {
+                Vector3 c = Vector3.zero;
+                foreach (var u in groups[i]) c += u.transform.position;
+                game.rig.MoveTo(c / groups[i].Count);
+            }
+            lastGroup = i;
+            lastGroupT = Time.unscaledTime;
+        }
+
+        // ---- the mouse ---------------------------------------------------------------------------
+
+        bool boxing, lining, rightDown, laying;
+        Vector2 downAt, rightAt;
+        Vector3 lineFrom;
+
+        void UpdateMouse(Mouse m, Keyboard k)
+        {
+            Vector2 mp = pointer = m.position.ReadValue();
+            bool overUi = Ui.Over(mp), shift = k != null && k.shiftKey.isPressed, alt = k != null && k.altKey.isPressed;
             bool hasGround = game.GroundPoint(mp, out Vector3 gp);
-
             if (mode != OrderMode.None)
             {
-                UpdateOrderMode(m, overUi, hasGround, gp);
+                Outline(null);
+                if (m.rightButton.wasPressedThisFrame && !overUi) { Cancel(); return; }
+                Aim(gp, hasGround && !overUi, m.leftButton.wasPressedThisFrame && !overUi, m.leftButton.isPressed, m.leftButton.wasReleasedThisFrame, true);
                 return;
             }
+            HideGhosts();
 
             if (m.leftButton.wasPressedThisFrame && !overUi)
             {
-                dragging = true;
-                dragStart = mp;
+                boxing = true;
+                downAt = mp;
+                game.hud.Disarm();
             }
-            if (dragging)
+            if (boxing)
             {
-                bool box = (mp - dragStart).magnitude > 8f;
-                game.hud.SetSelectionBox(box, dragStart, mp);
-                if (m.leftButton.wasReleasedThisFrame)
+                bool box = (mp - downAt).magnitude > Ui.Px(7f);
+                game.hud.SetSelectionBox(box, downAt, mp);
+                if (!m.leftButton.isPressed)
                 {
-                    dragging = false;
-                    game.hud.SetSelectionBox(false, dragStart, mp);
-                    bool add = k.shiftKey.isPressed;
-                    if (box)
-                    {
-                        if (!add) ClearSelection();
-                        Rect r = Rect.MinMaxRect(Mathf.Min(dragStart.x, mp.x), Mathf.Min(dragStart.y, mp.y), Mathf.Max(dragStart.x, mp.x), Mathf.Max(dragStart.y, mp.y));
-                        foreach (var u in game.units)
-                        {
-                            Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
-                            if (sp.z > 0 && r.Contains(sp)) Select(u, true);
-                        }
-                    }
-                    else
-                    {
-                        Unit best = null;
-                        float bestD = 34f;
-                        foreach (var u in game.units)
-                        {
-                            Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
-                            float d = ((Vector2)sp - mp).magnitude - (u.type == UnitType.Humvee ? 20f : 0f);
-                            if (sp.z > 0 && d < bestD) { bestD = d; best = u; }
-                        }
-                        bool dbl = Time.unscaledTime - lastClickTime < 0.3f;
-                        lastClickTime = Time.unscaledTime;
-                        if (best != null && dbl)
-                        {
-                            ClearSelection();
-                            foreach (var u in game.units)
-                            {
-                                Vector3 vp = game.cam.WorldToViewportPoint(u.transform.position);
-                                if (u.type == best.type && vp.x > 0 && vp.x < 1 && vp.y > 0 && vp.y < 1) Select(u, true);
-                            }
-                        }
-                        else Select(best, add);
-                    }
-                    if (selected.Count > 0) game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+                    boxing = false;
+                    game.hud.SetSelectionBox(false, downAt, mp);
+                    if (box) BoxSelect(downAt, mp, shift);
+                    else Click(mp, hasGround, gp, shift, alt);
                 }
             }
 
-            UpdateRight(m, overUi, hasGround, gp, mp);
+            bool foot = Foot > 0;
+            var under = !overUi && !boxing ? game.BuildingUnder(game.cam.ScreenPointToRay(mp)) : null;
+            Outline(house ?? (foot && !rightDown ? under : null));
+            if (foot && under != null && !rightDown)
+            {
+                tipBad = under.garrison.Count >= Building.MaxGarrison;
+                tip = tipBad ? "Full" : "Right-click: occupy   " + under.garrison.Count + " / " + Building.MaxGarrison;
+            }
+            if (m.rightButton.wasPressedThisFrame && !overUi)
+            {
+                game.hud.Disarm();
+                if (selected.Count == 0) Unpick();
+                else if (hasGround)
+                {
+                    rightDown = true;
+                    lineFrom = gp;
+                    rightAt = mp;
+                }
+            }
+            if (!rightDown) { ShowSlots(false); return; }
+            bool line = (mp - rightAt).magnitude > Ui.Px(12f) && hasGround;
+            if (line) PlanLine(lineFrom, gp);
+            ShowSlots(line);
+            if (m.rightButton.isPressed) return;
+            rightDown = false;
+            ShowSlots(false);
+            if (line) OrderLine();
+            else if (foot && under != null) { game.OrderGarrison(under, selected); didMove = true; }
+            else Send(lineFrom, shift);
         }
 
-        // ---- right button: a click moves (or sends troops into a building); held and dragged, it
-        // draws the line they will form, facing away from where they stand now.
-        bool rightDown;
-        Vector3 lineFrom;
-        Vector2 rightAt;
-        readonly List<Vector3> slots = new List<Vector3>();
-        readonly List<Transform> marks = new List<Transform>();
-        Transform arrow;
+        // ---- fingers -----------------------------------------------------------------------------
+
+        enum Gesture { None, Wait, Pan, Box, Line, Aim, Two, Dead }
+        class Finger { public int id; public Vector2 start, pos, was; public float t; public bool ui, live; }
+        readonly List<Finger> fingers = new List<Finger>();
+        Gesture gesture;
+
+        void UpdateTouch()
+        {
+            Outline(house);
+            var ts = Touchscreen.current;
+            if (ts == null) return;
+            foreach (var f in fingers) f.live = false;
+            foreach (var t in ts.touches)
+            {
+                if (!t.press.isPressed) continue;
+                int id = t.touchId.ReadValue();
+                Vector2 p = t.position.ReadValue();
+                var f = fingers.Find(x => x.id == id);
+                if (f == null)
+                {
+                    f = new Finger { id = id, start = p, pos = p, was = p, t = Time.unscaledTime, ui = Ui.Over(p) };
+                    fingers.Add(f);
+                }
+                f.was = f.pos;
+                f.pos = p;
+                f.live = true;
+            }
+            Finger a = null, b = null;
+            foreach (var f in fingers)
+            {
+                if (f.ui) continue;
+                if (a == null) a = f; else if (b == null) b = f;
+            }
+            if (b != null && a.live && b.live)
+            {
+                if (gesture != Gesture.Two)
+                {
+                    StopGesture();
+                    gesture = Gesture.Two;
+                    a.was = a.pos;
+                    b.was = b.pos;
+                }
+                Vector2 d0 = b.was - a.was, d1 = b.pos - a.pos;
+                if (d0.magnitude > 1f && d1.magnitude > 1f)
+                {
+                    game.rig.ZoomBy(d0.magnitude / d1.magnitude);
+                    game.rig.TurnBy(Vector2.SignedAngle(d0, d1));
+                }
+                game.rig.PanBy((a.was + b.was) * 0.5f, (a.pos + b.pos) * 0.5f);
+            }
+            else if (a != null) One(a);
+            for (int i = fingers.Count - 1; i >= 0; i--) if (!fingers[i].live) fingers.RemoveAt(i);
+            bool any = false;
+            foreach (var f in fingers) if (!f.ui) any = true;
+            if (!any) gesture = Gesture.None;
+            else if (gesture == Gesture.Two && (a == null || b == null || !a.live || !b.live)) gesture = Gesture.Dead;
+            if (mode == OrderMode.None) HideGhosts();
+            else if (gesture != Gesture.Aim) Aim(aim, aimed, false, false, false, false);
+            if (gesture != Gesture.Line) ShowSlots(false);
+        }
+
+        void StopGesture()
+        {
+            if (gesture == Gesture.Box) game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
+            if (gesture == Gesture.Aim && mode == OrderMode.Build) { laying = false; aimed = false; HideGhosts(); }
+            boxing = lining = false;
+        }
+
+        void One(Finger f)
+        {
+            pointer = f.pos;
+            bool hasGround = game.GroundPoint(f.pos, out Vector3 gp);
+            bool up = !f.live;
+            if (gesture == Gesture.None)
+            {
+                game.hud.Disarm();
+                if (mode != OrderMode.None) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); }
+                else if (tool == TouchTool.Box) gesture = Gesture.Box;
+                else if (tool == TouchTool.Line && selected.Count > 0) { gesture = Gesture.Line; lineFrom = gp; }
+                else gesture = Gesture.Wait;
+            }
+            float moved = (f.pos - f.start).magnitude, slop = Ui.Px(10f);
+            switch (gesture)
+            {
+                case Gesture.Wait:
+                    if (up)
+                    {
+                        Tap(f.pos, hasGround, gp);
+                        break;
+                    }
+                    if (moved > slop) { gesture = Gesture.Pan; f.was = f.pos; }
+                    else if (Time.unscaledTime - f.t > 0.38f)
+                    {
+                        // Held still: the next thing it draws is a box, or a line for whoever is picked.
+                        gesture = selected.Count > 0 ? Gesture.Line : Gesture.Box;
+                        lineFrom = gp;
+                        game.fx.Ping(gp);
+                        game.sfx.Ui(game.sfx.click, 0.4f, 1.5f);
+                    }
+                    break;
+                case Gesture.Pan:
+                    game.rig.PanBy(f.was, f.pos);
+                    break;
+                case Gesture.Box:
+                    game.hud.SetSelectionBox(!up && moved > slop, f.start, f.pos);
+                    if (!up) break;
+                    if (moved > slop) BoxSelect(f.start, f.pos, false);
+                    tool = TouchTool.None;
+                    break;
+                case Gesture.Line:
+                {
+                    if (!game.GroundPoint(f.start, out lineFrom)) break;
+                    bool line = moved > slop && hasGround;
+                    if (line) PlanLine(lineFrom, gp);
+                    ShowSlots(line && !up);
+                    if (!up) break;
+                    if (line) OrderLine();
+                    tool = TouchTool.None;
+                    break;
+                }
+                case Gesture.Aim:
+                    Aim(gp, hasGround, false, !up, up, false);
+                    break;
+            }
+        }
+
+        // With troops picked a tap sends them; otherwise it picks whatever is there.
+        void Tap(Vector2 at, bool hasGround, Vector3 gp)
+        {
+            var u = UnitAt(at, 26f);
+            if (u != null)
+            {
+                bool dbl = lastClicked != null && lastClicked.type == u.type && Time.unscaledTime - lastClickT < 0.4f;
+                lastClickT = Time.unscaledTime;
+                lastClicked = u;
+                Unpick();
+                if (dbl) foreach (var o in game.units) { if (o.type == u.type && OnScreen(o)) Select(o, true); }
+                else SelectSquad(u, false);
+                game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+                return;
+            }
+            var b = game.BuildingUnder(game.cam.ScreenPointToRay(at));
+            var s = hasGround ? game.StructureAt(gp) : null;
+            if (selected.Count > 0)
+            {
+                if (b != null && Foot > 0) { game.OrderGarrison(b, selected); didMove = true; return; }
+                if (s != null && s.type != StructType.Wire) { Pick(s); return; }
+                if (hasGround && b == null) Send(gp, false);
+                return;
+            }
+            if (s != null) Pick(s);
+            else if (b != null) Pick(b);
+            else if (hasGround && game.BuildingAny(gp) is Building r && r.rubble && r.fob == null) Pick(r);
+            else Unpick();
+        }
+
+        // ---- picking -----------------------------------------------------------------------------
+
+        Unit UnitAt(Vector2 at, float reach)
+        {
+            Unit best = null;
+            float bd = Ui.Px(reach);
+            foreach (var u in game.units)
+            {
+                if (u.dead || u.Sheltered && !u.OnRoof && !u.Air) continue;
+                Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
+                float d = ((Vector2)sp - at).magnitude - (u.Infantry ? 0f : Ui.Px(14f));
+                if (sp.z > 0 && d < bd) { bd = d; best = u; }
+            }
+            return best;
+        }
+
+        bool OnScreen(Unit u)
+        {
+            Vector3 vp = game.cam.WorldToViewportPoint(u.transform.position);
+            return vp.z > 0 && vp.x > 0 && vp.x < 1 && vp.y > 0 && vp.y < 1;
+        }
+
+        void BoxSelect(Vector2 a, Vector2 b, bool add)
+        {
+            if (!add) ClearSelection();
+            Unpick();
+            Rect r = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+            foreach (var u in game.units)
+            {
+                Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
+                if (sp.z > 0 && r.Contains(sp)) Select(u, true);
+            }
+            if (selected.Count > 0) game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+        }
+
+        void Click(Vector2 at, bool hasGround, Vector3 gp, bool shift, bool alt)
+        {
+            var u = UnitAt(at, 18f);
+            if (u != null)
+            {
+                bool dbl = lastClicked != null && lastClicked.type == u.type && Time.unscaledTime - lastClickT < 0.35f;
+                lastClickT = Time.unscaledTime;
+                lastClicked = u;
+                Unpick();
+                if (dbl)
+                {
+                    if (!shift) ClearSelection();
+                    foreach (var o in game.units) if (o.type == u.type && OnScreen(o)) Select(o, true);
+                }
+                else if (alt) Select(u, shift);
+                else SelectSquad(u, shift);
+                game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+                return;
+            }
+            lastClicked = null;
+            var s = hasGround ? game.StructureAt(gp) : null;
+            if (s == null && hasGround) s = game.StructureAt(gp - Quaternion.Euler(0, game.rig.yaw, 0) * Vector3.forward * 2f) is Structure n && (n.type == StructType.HQ || n.type == StructType.Fob) ? n : null;
+            var b = game.BuildingUnder(game.cam.ScreenPointToRay(at));
+            if (s != null && b == null) { if (!shift) ClearSelection(); Pick(s); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); }
+            else if (b != null) { Pick(b); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); }
+            else if (hasGround && game.BuildingAny(gp) is Building r && r.rubble && r.fob == null) Pick(r);
+            else { if (!shift) ClearSelection(); Unpick(); }
+        }
+
+        // ---- orders ------------------------------------------------------------------------------
+
+        // Who stands in front: short reach first, long reach behind, the medic at the back.
+        static readonly int[] Rank = { 2, 1, 0, 3, 5, 4, 0, 6, 7, 8 };
+
+        List<Unit> Sorted(bool foot)
+        {
+            var l = selected.FindAll(u => u != null && !u.dead && u.Infantry == foot);
+            l.Sort((x, y) => Rank[(int)x.type] - Rank[(int)y.type]);
+            return l;
+        }
+
+        void Send(Vector3 dest, bool after)
+        {
+            if (selected.Count == 0) return;
+            Vector3 c = Vector3.zero;
+            foreach (var u in selected) c += u.transform.position;
+            c /= selected.Count;
+            Vector3 fwd = dest - c;
+            fwd.y = 0;
+            fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
+            Vector3 right = new Vector3(fwd.z, 0, -fwd.x);
+            float back = 0;
+            foreach (bool foot in new[] { true, false })
+            {
+                var l = Sorted(foot);
+                int cols = foot ? Mathf.CeilToInt(Mathf.Sqrt(l.Count)) : Mathf.Max(1, Mathf.Min(4, l.Count));
+                float gap = foot ? 1.7f : 5f;
+                if (!foot && back > 0) back += 2.5f;
+                for (int i = 0; i < l.Count; i++)
+                {
+                    int col = i % cols, row = i / cols, inRow = Mathf.Min(cols, l.Count - row * cols);
+                    Vector3 slot = dest + right * ((col - (inRow - 1) * 0.5f) * gap) - fwd * (back + row * gap);
+                    if (after) l[i].Follow(slot); else l[i].MoveTo(slot);
+                }
+                if (l.Count > 0) back += Mathf.CeilToInt(l.Count / (float)cols) * gap;
+            }
+            didMove = true;
+            game.fx.Ping(dest);
+            game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
+            game.sfx.Ack();
+        }
+
+        public void Fetch(Vector3 p)
+        {
+            var who = selected.Count > 0 ? new List<Unit>(selected) : game.NearestSquad(p, false);
+            if (who.Count == 0) return;
+            if (selected.Count == 0) SelectOnly(who);
+            Send(p, false);
+            game.hud.Toast("On the way to the supply drop");
+        }
+
+        public void StopAll() { foreach (var u in selected) if (u != null) u.Stop(); }
+
+        public void ComeOut()
+        {
+            foreach (var u in new List<Unit>(selected)) if (u != null && u.house != null) u.MoveTo(u.DoorStep);
+        }
+
+        public void FallBack()
+        {
+            if (selected.Count == 0) return;
+            Vector3 c = Vector3.zero;
+            foreach (var u in selected) c += u.transform.position;
+            Vector3 at = game.NearestBase(c / selected.Count);
+            Send(at + (c / selected.Count - at).normalized * 9f, false);
+        }
+
+        public void OccupyNearest()
+        {
+            var foot = selected.FindAll(u => u != null && u.Infantry && !u.dead && !u.Sheltered && u.house == null);
+            if (foot.Count == 0) return;
+            Vector3 c = Vector3.zero;
+            foreach (var u in foot) c += u.transform.position;
+            var b = game.NearestBuilding(c / foot.Count, Mathf.Min(foot.Count, Building.MaxGarrison)) ?? game.NearestBuilding(c / foot.Count, 1);
+            if (b != null) game.OrderGarrison(b, foot);
+            else game.sfx.Ui(game.sfx.deny, 0.5f);
+        }
+
+        // ---- a line of men -----------------------------------------------------------------------
+
+        class Slot { public Vector3 p; public Unit u; }
+        readonly List<Slot> slots = new List<Slot>();
         float lineYaw;
 
-        void UpdateRight(Mouse m, bool overUi, bool hasGround, Vector3 gp, Vector2 mp)
+        void PlanLine(Vector3 a, Vector3 b)
         {
-            bool infantry = false;
-            foreach (var u in selected) if (u != null && u.Infantry && !u.dead) { infantry = true; break; }
-            var under = infantry && !overUi && !rightDown && !dragging ? game.BuildingUnder(game.cam.ScreenPointToRay(mp)) : null;
-            // Light up a building the selected troops could go into.
-            if (under != null && mode == OrderMode.None)
+            slots.Clear();
+            a.y = b.y = 0;
+            Vector3 dir = b - a;
+            float len = Mathf.Max(0.5f, dir.magnitude);
+            dir /= len;
+            Vector3 fwd = new Vector3(-dir.z, 0, dir.x);
+            // A line faces away from the base it stands in front of. Men falling back still face the enemy.
+            Vector3 mid = (a + b) * 0.5f;
+            if (Vector3.Dot(fwd, mid - game.NearestBase(mid)) < 0) fwd = -fwd;
+            lineYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+            float back = 0;
+            foreach (bool foot in new[] { true, false })
             {
-                if (ghost.gameObject.activeSelf) ghost.gameObject.SetActive(false);
-                Outline(under);
-                game.hud.Hover(under.garrison.Count + " / " + Building.MaxGarrison + "   Right-click to occupy");
+                var l = Sorted(foot);
+                if (l.Count == 0) continue;
+                float tight = foot ? 1.15f : 5f;
+                int perRow = Mathf.Max(1, Mathf.Min(l.Count, Mathf.FloorToInt(len / tight) + 1));
+                if (!foot && back > 0) back += 2.5f;
+                for (int i = 0; i < l.Count; i++)
+                {
+                    int row = i / perRow, col = i % perRow, inRow = Mathf.Min(perRow, l.Count - row * perRow);
+                    float t = inRow == 1 ? 0.5f : col / (float)(inRow - 1);
+                    slots.Add(new Slot { p = a + dir * (len * t) - fwd * (back + row * (tight + 0.4f)), u = l[i] });
+                }
+                // Within a rank each place goes to the nearest man, so nobody crosses the line.
+                for (int r = 0; r < l.Count; r += perRow)
+                {
+                    int end = Mathf.Min(l.Count, r + perRow), first = slots.Count - l.Count;
+                    var men = l.GetRange(r, end - r);
+                    for (int i = r; i < end; i++)
+                    {
+                        Unit best = null;
+                        float bd = float.MaxValue;
+                        foreach (var u in men)
+                        {
+                            float d = (u.transform.position - slots[first + i].p).sqrMagnitude;
+                            if (d < bd) { bd = d; best = u; }
+                        }
+                        men.Remove(best);
+                        slots[first + i].u = best;
+                    }
+                }
+                back += Mathf.CeilToInt(l.Count / (float)perRow) * (tight + 0.4f);
             }
-            else
-            {
-                if (mode == OrderMode.None && ghost.gameObject.activeSelf) ghost.gameObject.SetActive(false);
-                game.hud.Hover(null);
-                Outline(null);
-            }
+        }
 
-            if (m.rightButton.wasPressedThisFrame && !overUi && selected.Count > 0)
+        void OrderLine()
+        {
+            game.didLine = didMove = true;
+            foreach (var s in slots) if (s.u != null) s.u.MoveTo(s.p, lineYaw);
+            game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
+            game.sfx.Ack();
+        }
+
+        // ---- placing and aiming ------------------------------------------------------------------
+
+        readonly List<Vector2Int> cells = new List<Vector2Int>();
+        readonly List<float> yaws = new List<float>();
+        Vector2Int layFrom;
+
+        void Aim(Vector3 gp, bool hasGround, bool press, bool held, bool release, bool mouse)
+        {
+            if (mode == OrderMode.Build) { AimBuild(gp, hasGround, press, held, release); return; }
+            if (mode == OrderMode.Rally)
             {
-                if (under != null) { game.OrderGarrison(under, selected); return; }
+                HideGhosts();
                 if (!hasGround) return;
-                rightDown = true;
-                lineFrom = gp;
-                rightAt = mp;
+                if (mouse || held) { aim = gp; aimed = true; }
+                if (press && mouse || release)
+                {
+                    game.rally = aim;
+                    game.hasRally = true;
+                    game.hud.Toast("New troops will go here");
+                    game.sfx.Ui(game.sfx.click, 0.6f);
+                    Cancel();
+                }
+                return;
             }
-            if (!rightDown) return;
-            bool line = (mp - rightAt).magnitude > 14f && hasGround;
-            if (line) PlanLine(lineFrom, gp);
-            ShowMarks(line);
-            if (!m.rightButton.wasReleasedThisFrame) return;
-            rightDown = false;
-            ShowMarks(false);
-            if (line) OrderLine();
-            else MoveSelected(lineFrom);
+            int price = mode == OrderMode.Airstrike ? game.AirstrikePrice : mode == OrderMode.Gunship ? game.GunshipPrice : game.SpectrePrice;
+            float wait = mode == OrderMode.Airstrike ? game.airstrikeReady : mode == OrderMode.Gunship ? game.gunshipReady : game.spectreReady;
+            tipBad = wait > 0 || game.supply < price;
+            tip = wait > 0 ? "Ready in " + Mathf.CeilToInt(wait) + " s" : price.ToString();
+            if (mouse)
+            {
+                if (!hasGround && !laying) { HideGhosts(); return; }
+                if (press) { laying = true; aim = gp; aimed = true; }
+                if (laying && held && mode == OrderMode.Airstrike)
+                {
+                    Vector3 d = gp - aim;
+                    if (d.magnitude > 5f) aimYaw = Mathf.Repeat(Mathf.Atan2(-d.z, d.x) * Mathf.Rad2Deg, 180f);
+                }
+                else if (!laying) aim = gp;
+                if (laying && !held)
+                {
+                    laying = false;
+                    Call();
+                    if (mode == OrderMode.None) return;
+                }
+            }
+            else if (held && hasGround) { aim = gp; aimed = true; }
+            if (!mouse && !aimed) { HideGhosts(); return; }
+            HideGhosts();
+            if (mode == OrderMode.Airstrike)
+            {
+                var g = Ghost(0, tipBad);
+                ghosts[0].sharedMaterial = tipBad ? softBad : softOk;
+                g.position = aim + Vector3.up * 0.3f;
+                g.rotation = Quaternion.Euler(0, aimYaw, 0);
+                g.localScale = new Vector3((game.up.strikes - 1) * 6.2f + 14f, 0.4f, 15f);
+            }
+            else Circle(0, aim, mode == OrderMode.Gunship ? Gunship.Reach : 46f);
+        }
+
+        void AimBuild(Vector3 gp, bool hasGround, bool press, bool held, bool release)
+        {
+            HideGhosts();
+            if (!hasGround && !laying) return;
+            var spec = StructSpec.Of(placing);
+            int price = Game.PriceOf(placing);
+            if (placing == StructType.Fob)
+            {
+                if (press) laying = true;
+                if (!hasGround) return;
+                bool can = game.CanFob(gp, out Building rb, out _, out _), rich = game.supply >= price;
+                Vector3 at = rb != null ? rb.center : MapGrid.Center(MapGrid.CX(gp.x), MapGrid.CY(gp.z)) + new Vector3(1f, 0, 0);
+                if (rb == null || rb.rubble)
+                {
+                    var g = Ghost(0, !can || !rich);
+                    g.position = at + Vector3.up * 0.8f;
+                    g.rotation = Quaternion.identity;
+                    g.localScale = rb != null ? new Vector3(rb.width, 1.6f, rb.depth) : new Vector3(12f, 1.6f, 10f);
+                    Circle(0, at, spec.range);
+                }
+                tipBad = !can || !rich;
+                tip = !can ? (rb != null && !rb.rubble ? "Demolish it first" : "Not enough room") : price.ToString();
+                if (laying && !held)
+                {
+                    laying = false;
+                    if (can && game.BuildFobAt(gp)) Cancel();
+                    else game.sfx.Ui(game.sfx.deny, 0.4f);
+                }
+                return;
+            }
+            var cell = new Vector2Int(MapGrid.CX(gp.x), MapGrid.CY(gp.z));
+            if (press) { laying = true; layFrom = cell; }
+            if (!laying && !held && Ui.Touch) return;
+            Run(laying ? layFrom : cell, cell, spec.wall);
+            int ok = 0, paid = game.supply / Mathf.Max(1, price);
+            for (int i = 0; i < cells.Count; i++)
+            {
+                bool can = game.CanPlace(placing, cells[i].x, cells[i].y);
+                if (can) ok++;
+                var g = Ghost(i, !can || ok > paid);
+                float h = placing == StructType.Wire ? 0.9f : placing == StructType.Mortar || placing == StructType.Nest ? 1.3f : 1.05f;
+                bool slant = Mathf.Abs(Mathf.Repeat(yaws[i], 90f) - 45f) < 10f;
+                g.position = MapGrid.Center(cells[i].x, cells[i].y) + Vector3.up * h * 0.5f;
+                g.rotation = Quaternion.Euler(0, yaws[i], 0);
+                g.localScale = spec.wall ? new Vector3(slant ? 2.8f : 2f, h, 0.9f) : new Vector3(2f, h, 2f);
+            }
+            if (spec.range > 0 && cells.Count > 0) Circle(0, MapGrid.Center(cells[0].x, cells[0].y), spec.range);
+            int buy = Mathf.Min(ok, paid);
+            tipBad = buy < cells.Count;
+            tip = ok == 0 ? "Blocked" : paid == 0 ? price + "   not enough supply" : buy > 1 ? buy + "  x  " + price + "  =  " + buy * price : price.ToString();
+            if (laying && !held)
+            {
+                laying = false;
+                game.PlaceRun(placing, cells, yaws);
+            }
+        }
+
+        // The cells from one towards another, along whichever of the eight directions is nearest, so that pieces meet.
+        void Run(Vector2Int a, Vector2Int b, bool wall)
+        {
+            cells.Clear();
+            yaws.Clear();
+            int dx = b.x - a.x, dy = b.y - a.y;
+            if (!wall || (dx == 0 && dy == 0))
+            {
+                cells.Add(b);
+                yaws.Add(wall ? wallYaw : Mathf.Round(game.rig.yaw / 90f) * 90f);
+                return;
+            }
+            int ax = Mathf.Abs(dx), ay = Mathf.Abs(dy), n = Mathf.Min(60, Mathf.Max(ax, ay));
+            int sx = ay > ax * 2 ? 0 : System.Math.Sign(dx), sy = ax > ay * 2 ? 0 : System.Math.Sign(dy);
+            float yaw = Mathf.Atan2(-sy, sx) * Mathf.Rad2Deg;
+            for (int i = 0; i <= n; i++)
+            {
+                cells.Add(new Vector2Int(a.x + sx * i, a.y + sy * i));
+                yaws.Add(yaw);
+            }
+            wallYaw = Mathf.Repeat(yaw, 180f);
+        }
+
+        // ---- what is drawn on the ground ---------------------------------------------------------
+
+        Material ghostOk, ghostBad, softOk, softBad, markMat, ringMat;
+        readonly List<MeshRenderer> ghosts = new List<MeshRenderer>();
+        readonly Dictionary<int, Mesh> rings = new Dictionary<int, Mesh>();
+        readonly List<MeshRenderer> circles = new List<MeshRenderer>();
+        readonly List<Transform> marks = new List<Transform>(), plots = new List<Transform>();
+        Transform arrow;
+
+        MeshRenderer Piece(string n, Mesh m, Material mat)
+        {
+            var go = new GameObject(n);
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            return r;
+        }
+
+        Transform Ghost(int i, bool bad)
+        {
+            while (ghosts.Count <= i) ghosts.Add(Piece("Ghost", game.meshCube, ghostOk));
+            var g = ghosts[i];
+            g.sharedMaterial = bad ? ghostBad : ghostOk;
+            if (!g.gameObject.activeSelf) g.gameObject.SetActive(true);
+            return g.transform;
+        }
+
+        void Circle(int i, Vector3 at, float radius)
+        {
+            while (circles.Count <= i) circles.Add(Piece("Circle", null, ringMat));
+            int key = Mathf.RoundToInt(radius);
+            if (!rings.TryGetValue(key, out Mesh m)) rings[key] = m = MeshGen.Ring(radius - 0.45f, radius, 72);
+            circles[i].GetComponent<MeshFilter>().sharedMesh = m;
+            circles[i].transform.position = new Vector3(at.x, 0.16f, at.z);
+            if (!circles[i].gameObject.activeSelf) circles[i].gameObject.SetActive(true);
+        }
+
+        void HideGhosts()
+        {
+            foreach (var g in ghosts) if (g.gameObject.activeSelf) g.gameObject.SetActive(false);
+            foreach (var c in circles) if (c.gameObject.activeSelf) c.gameObject.SetActive(false);
         }
 
         Transform outline;
@@ -252,7 +942,7 @@ namespace Horde
             outline = null;
             if (b == null) return;
             var mb = new MeshBuilder();
-            float w = b.width * 0.5f + 0.45f, d = b.depth * 0.5f + 0.45f, h = b.height + 0.95f, t = 0.14f;
+            float w = b.width * 0.5f + 0.45f, d = b.depth * 0.5f + 0.45f, h = (b.rubble ? 1.5f : b.height) + 0.95f, t = 0.14f;
             foreach (float y in new[] { h, 0.1f })
             {
                 mb.Box(new Vector3(0, y, d), new Vector3(w * 2 + t, t, t));
@@ -263,286 +953,66 @@ namespace Horde
             foreach (float x in new[] { -w, w })
             foreach (float z in new[] { -d, d })
                 mb.Box(new Vector3(x, h * 0.5f, z), new Vector3(t, h, t));
-            var go = new GameObject("Outline");
-            go.transform.SetParent(transform, false);
-            go.transform.position = b.center;
-            go.AddComponent<MeshFilter>().sharedMesh = mb.Build("Outline");
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Mats.Unlit(Palette.Good, 1.5f);
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            outline = go.transform;
+            outline = Piece("Outline", mb.Build("Outline"), markMat).transform;
+            outline.position = b.center;
         }
 
-        void PlanLine(Vector3 a, Vector3 b)
+        // Where each man of the line will stand, and which way it faces.
+        void ShowSlots(bool on)
         {
-            slots.Clear();
-            a.y = b.y = 0;
-            Vector3 dir = b - a;
-            float len = Mathf.Max(0.5f, dir.magnitude);
-            dir /= len;
-            Vector3 centre = Vector3.zero;
-            float widest = 0.45f;
-            foreach (var u in selected) { centre += u.transform.position; widest = Mathf.Max(widest, u.radius); }
-            centre /= selected.Count;
-            Vector3 fwd = new Vector3(-dir.z, 0, dir.x);
-            // A line faces away from the base it stands in front of. Men falling back still face the enemy.
-            Vector3 mid = (a + b) * 0.5f, home = game.hq.pos;
-            foreach (var st in game.structures)
-                if (st.type == StructType.Fob && (st.pos - mid).sqrMagnitude < (home - mid).sqrMagnitude) home = st.pos;
-            if (Vector3.Dot(fwd, mid - home) < 0) fwd = -fwd;
-            lineYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-            float tight = widest > 1f ? 4.4f : 1.15f;
-            int perRow = Mathf.Max(1, Mathf.Min(selected.Count, Mathf.FloorToInt(len / tight) + 1));
-            for (int i = 0; i < selected.Count; i++)
-            {
-                int row = i / perRow, col = i % perRow, inRow = Mathf.Min(perRow, selected.Count - row * perRow);
-                float t = inRow == 1 ? 0.5f : col / (float)(inRow - 1);
-                slots.Add(a + dir * (len * t) - fwd * (row * (tight + 0.4f)));
-            }
-        }
-
-        void ShowMarks(bool on)
-        {
-            while (on && marks.Count < slots.Count)
-            {
-                var go = new GameObject("Mark");
-                go.transform.SetParent(transform, false);
-                go.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(0.3f, 0.42f);
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = Mats.Unlit(Palette.Good, 1.6f);
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                marks.Add(go.transform);
-            }
-            for (int i = 0; i < marks.Count; i++)
-            {
-                bool show = on && i < slots.Count;
-                if (marks[i].gameObject.activeSelf != show) marks[i].gameObject.SetActive(show);
-                if (show) marks[i].position = slots[i] + Vector3.up * 0.1f;
-            }
+            lining = on;
             if (arrow == null)
             {
                 var mb = new MeshBuilder();
                 mb.Box(new Vector3(0, 0, 1.1f), new Vector3(0.16f, 0.05f, 2.2f));
                 mb.Box(new Vector3(0.35f, 0, 1.95f), new Vector3(0.16f, 0.05f, 1.1f), Quaternion.Euler(0, -45, 0));
                 mb.Box(new Vector3(-0.35f, 0, 1.95f), new Vector3(0.16f, 0.05f, 1.1f), Quaternion.Euler(0, 45, 0));
-                arrow = new GameObject("Facing").transform;
-                arrow.SetParent(transform, false);
-                arrow.gameObject.AddComponent<MeshFilter>().sharedMesh = mb.Build("Arrow");
-                var r = arrow.gameObject.AddComponent<MeshRenderer>();
-                r.sharedMaterial = Mats.Unlit(Palette.Good, 1.6f);
-                r.shadowCastingMode = ShadowCastingMode.Off;
+                arrow = Piece("Facing", mb.Build("Arrow"), markMat).transform;
             }
             if (arrow.gameObject.activeSelf != on) arrow.gameObject.SetActive(on);
             if (!on || slots.Count == 0) return;
             Vector3 mid = Vector3.zero;
-            int front = 0;
-            foreach (var s in slots) { mid += s; front++; }
-            arrow.position = mid / front + Vector3.up * 0.15f;
+            foreach (var s in slots) mid += s.p;
+            arrow.position = mid / slots.Count + Vector3.up * 0.15f;
             arrow.rotation = Quaternion.Euler(0, lineYaw, 0);
         }
 
-        // Each place goes to the nearest man still without one, so nobody crosses the line.
-        void OrderLine()
+        // Small rings where the picked troops are headed, or will stand.
+        void ShowGoals()
         {
-            game.didLine = true;
-            var left = new List<Unit>(selected);
-            foreach (var s in slots)
-            {
-                Unit best = null;
-                float bd = float.MaxValue;
-                foreach (var u in left)
-                {
-                    float d = (u.transform.position - s).sqrMagnitude;
-                    if (d < bd) { bd = d; best = u; }
-                }
-                if (best == null) break;
-                left.Remove(best);
-                best.MoveTo(s, lineYaw);
-            }
-            game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
-            game.sfx.Ack();
+            int n = 0;
+            if (lining) foreach (var s in slots) n = MarkAt(n, s.p);
+            else foreach (var u in selected) if (u.Goal(out Vector3 g)) n = MarkAt(n, g);
+            for (int i = n; i < marks.Count; i++) if (marks[i].gameObject.activeSelf) marks[i].gameObject.SetActive(false);
         }
 
-        // Ctrl+1..9 stores the selection, 1..9 recalls it, a double tap jumps the camera to it.
-        void UpdateGroups(Keyboard k)
+        int MarkAt(int n, Vector3 p)
         {
-            var keys = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key };
-            for (int i = 0; i < 9; i++)
-            {
-                if (!keys[i].wasPressedThisFrame) continue;
-                if (k.ctrlKey.isPressed)
-                {
-                    groups[i] = new List<Unit>(selected);
-                    game.hud.Toast("Group " + (i + 1) + " set");
-                    continue;
-                }
-                if (groups[i] == null) continue;
-                groups[i].RemoveAll(u => u == null || u.dead);
-                if (groups[i].Count == 0) continue;
-                ClearSelection();
-                foreach (var u in groups[i]) Select(u, true);
-                if (lastGroup == i && Time.unscaledTime - lastGroupTime < 0.35f)
-                {
-                    Vector3 c = Vector3.zero;
-                    foreach (var u in groups[i]) c += u.transform.position;
-                    game.rig.MoveTo(c / groups[i].Count);
-                }
-                lastGroup = i;
-                lastGroupTime = Time.unscaledTime;
-            }
+            if (n >= 100) return n;
+            if (marks.Count <= n) marks.Add(Piece("Mark", MeshGen.Ring(0.3f, 0.42f), markMat).transform);
+            if (!marks[n].gameObject.activeSelf) marks[n].gameObject.SetActive(true);
+            marks[n].position = new Vector3(p.x, 0.1f, p.z);
+            return n + 1;
         }
 
-        void MoveSelected(Vector3 dest)
+        // A plate of light under every piece of what is picked, and the reach of a gun.
+        void ShowPicked()
         {
-            Vector3 centre = Vector3.zero;
-            bool heavy = false;
-            foreach (var u in selected)
+            int n = 0;
+            foreach (var s in picked)
             {
-                centre += u.transform.position;
-                heavy |= u.type == UnitType.Humvee;
+                if (n >= 120) break;
+                if (plots.Count <= n) plots.Add(Piece("Plot", game.meshCube, ghostOk).transform);
+                var t = plots[n++];
+                if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                bool post = s.type == StructType.HQ || s.type == StructType.Fob;
+                t.position = s.pos + Vector3.up * 0.1f;
+                t.localScale = post ? new Vector3(Mathf.Max(10f, 0), 0.2f, 7f) : new Vector3(2.1f, 0.2f, 2.1f);
             }
-            centre /= selected.Count;
-            Vector3 fwd = dest - centre;
-            fwd.y = 0;
-            fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
-            Vector3 right = new Vector3(fwd.z, 0, -fwd.x);
-            int cols = Mathf.CeilToInt(Mathf.Sqrt(selected.Count));
-            float gap = heavy ? 4.2f : 1.7f;
-            for (int i = 0; i < selected.Count; i++)
-            {
-                int col = i % cols, row = i / cols;
-                Vector3 slot = dest + right * ((col - (cols - 1) * 0.5f) * gap) - fwd * (row * gap);
-                selected[i].MoveTo(slot);
-            }
-            game.fx.Ping(dest);
-            game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
-            game.sfx.Ack();
-        }
-
-        void UpdateOrderMode(Mouse m, bool overUi, bool hasGround, Vector3 gp)
-        {
-            if (m.rightButton.wasPressedThisFrame)
-            {
-                Cancel();
-                return;
-            }
-            if (!hasGround || overUi)
-            {
-                ghost.gameObject.SetActive(false);
-                return;
-            }
-            ghost.gameObject.SetActive(true);
-            ghost.rotation = Quaternion.identity;
-            bool click = m.leftButton.wasPressedThisFrame;
-            switch (mode)
-            {
-                case OrderMode.Sandbag:
-                case OrderMode.Wire:
-                case OrderMode.Nest:
-                {
-                    int cx = MapGrid.CX(gp.x), cy = MapGrid.CY(gp.z);
-                    var t = mode == OrderMode.Sandbag ? StructType.Sandbag : mode == OrderMode.Nest ? StructType.Nest : StructType.Wire;
-                    int cost = mode == OrderMode.Sandbag ? Game.CostSandbag : mode == OrderMode.Nest ? Game.CostNest : Game.CostWire;
-                    bool ok = game.CanPlace(t, cx, cy) && game.supply >= cost;
-                    ghost.position = MapGrid.Center(cx, cy) + Vector3.up * 0.5f;
-                    ghost.localScale = new Vector3(2f, 1f, 2f);
-                    ghostRenderer.sharedMaterial = ok ? ghostOk : ghostBad;
-                    int cell = cy * MapGrid.N + cx;
-                    if (!m.leftButton.isPressed) lastPlacedCell = -1;
-                    else if (cell != lastPlacedCell)
-                    {
-                        lastPlacedCell = cell;
-                        if (!game.TryPlace(t, cx, cy) && click) game.sfx.Ui(game.sfx.deny, 0.4f);
-                    }
-                    break;
-                }
-                case OrderMode.Airstrike:
-                {
-                    bool ok = game.airstrikeReady <= 0 && game.supply >= game.AirstrikePrice;
-                    ghost.position = new Vector3(gp.x, 0.3f, gp.z);
-                    ghost.localScale = strikeAlongZ ? new Vector3(14f, 0.4f, 50f) : new Vector3(50f, 0.4f, 14f);
-                    ghostRenderer.sharedMaterial = ok ? ghostBad : ghostOk;
-                    if (click && game.CallAirstrike(gp, strikeAlongZ)) Cancel();
-                    break;
-                }
-                case OrderMode.Spectre:
-                {
-                    ghost.position = new Vector3(gp.x, 0.3f, gp.z);
-                    ghost.localScale = new Vector3(70f, 0.3f, 70f);
-                    ghostRenderer.sharedMaterial = game.spectreReady <= 0 && game.supply >= game.SpectrePrice ? ghostOk : ghostBad;
-                    if (click && !game.CallSpectre(gp)) game.sfx.Ui(game.sfx.deny, 0.4f);
-                    break;
-                }
-                case OrderMode.Gunship:
-                {
-                    ghost.position = new Vector3(gp.x, 0.3f, gp.z);
-                    ghost.localScale = new Vector3(44f, 0.3f, 44f);
-                    ghostRenderer.sharedMaterial = game.gunshipReady <= 0 && game.supply >= game.GunshipPrice ? ghostOk : ghostBad;
-                    if (click)
-                    {
-                        if (game.CallGunship(gp)) Cancel();
-                        else game.sfx.Ui(game.sfx.deny, 0.4f);
-                    }
-                    break;
-                }
-                case OrderMode.Secure:
-                case OrderMode.Fob:
-                {
-                    if (mode == OrderMode.Fob)
-                    {
-                        bool can = game.CanFob(gp, out Building rb, out _, out _);
-                        ghost.position = rb != null ? rb.center + Vector3.up * 0.8f : MapGrid.Center(MapGrid.CX(gp.x), MapGrid.CY(gp.z)) + new Vector3(1f, 0.8f, 0);
-                        ghost.localScale = rb != null ? new Vector3(rb.width, 1.6f, rb.depth) : new Vector3(12f, 1.6f, 10f);
-                        ghostRenderer.sharedMaterial = can && game.supply >= Game.CostFob ? ghostOk : ghostBad;
-                        if (click)
-                        {
-                            if (can && game.BuildFobAt(gp)) Cancel();
-                            else game.sfx.Ui(game.sfx.deny, 0.4f);
-                        }
-                        break;
-                    }
-                    var b = mode == OrderMode.Fob ? game.BuildingAny(gp) : game.BuildingUnder(game.cam.ScreenPointToRay(m.position.ReadValue()));
-                    bool ok = b != null && (mode == OrderMode.Fob ? b.rubble && b.fob == null : !b.destroyed && !b.secured);
-                    if (b == null)
-                    {
-                        ghost.position = new Vector3(gp.x, 0.3f, gp.z);
-                        ghost.localScale = new Vector3(3f, 0.4f, 3f);
-                    }
-                    else
-                    {
-                        float h = mode == OrderMode.Fob ? 2f : b.height;
-                        ghost.position = b.center + Vector3.up * (h * 0.5f + 0.2f);
-                        ghost.localScale = new Vector3(b.width + 0.8f, h + 0.6f, b.depth + 0.8f);
-                    }
-                    ghostRenderer.sharedMaterial = ok ? ghostOk : ghostBad;
-                    if (click)
-                    {
-                        bool done = ok && (mode == OrderMode.Secure ? game.Secure(b) : game.BuildFob(b));
-                        if (done) Cancel();
-                        else if (!ok) game.sfx.Ui(game.sfx.deny, 0.4f);
-                    }
-                    break;
-                }
-                case OrderMode.Demolish:
-                {
-                    var b = game.BuildingUnder(game.cam.ScreenPointToRay(m.position.ReadValue()));
-                    if (b == null)
-                    {
-                        ghost.position = new Vector3(gp.x, 0.3f, gp.z);
-                        ghost.localScale = new Vector3(3f, 0.4f, 3f);
-                        ghostRenderer.sharedMaterial = ghostOk;
-                        if (click) game.sfx.Ui(game.sfx.deny, 0.4f);
-                    }
-                    else
-                    {
-                        ghost.position = b.center + Vector3.up * (b.height * 0.5f + 0.2f);
-                        ghost.localScale = new Vector3(b.width + 0.8f, b.height + 0.6f, b.depth + 0.8f);
-                        ghostRenderer.sharedMaterial = ghostBad;
-                        if (click && game.Demolish(b)) Cancel();
-                    }
-                    break;
-                }
-            }
+            for (int i = n; i < plots.Count; i++) if (plots[i].gameObject.activeSelf) plots[i].gameObject.SetActive(false);
+            if (mode != OrderMode.None || picked.Count == 0) return;
+            float r = StructSpec.Of(picked[0].type).range;
+            if (r > 0) Circle(0, picked[0].pos, r);
         }
     }
 }

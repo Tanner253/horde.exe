@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Horde
+{
+    // Marks over things in the world: buildings you hold or could hold, and, pinned to the edge of the screen when
+    // they are out of sight, where the next wave will come from, supply drops and trouble.
+    public partial class Hud
+    {
+        class Mark { public Btn el; public Label text, tag; public VisualElement bar; public Building house; }
+        class Pin { public Btn el; public Glyph arrow; public Label text; public Action act; }
+
+        readonly List<Mark> marks = new List<Mark>();
+        readonly List<Pin> pins = new List<Pin>();
+
+        void BuildMarks()
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                var m = new Mark();
+                m.el = Ui.Button(markLayer, "", "mark", () => ClickMark(m));
+                Ui.Icon(m.el, icons[16], "");
+                m.text = Ui.Text(m.el, "", "mark-text name");
+                m.tag = Ui.Text(m.el, "", "mark-tag sh");
+                m.bar = Ui.Box(m.el, "mark-bar");
+                Ui.Show(m.el, false);
+                marks.Add(m);
+            }
+            for (int i = 0; i < 12; i++)
+            {
+                var p = new Pin();
+                p.el = new Btn("", () => { if (p.act != null) p.act(); });
+                p.el.AddToClassList("edge-mark");
+                markLayer.Add(p.el);
+                p.arrow = new Glyph("arrow", 20);
+                p.arrow.AddToClassList("edge-arrow");
+                p.el.Add(p.arrow);
+                p.text = Ui.Text(p.el, "", "edge-text name sh");
+                Ui.Show(p.el, false);
+                pins.Add(p);
+            }
+        }
+
+        // Selected troops go in; with nobody selected, whoever is inside is picked up.
+        void ClickMark(Mark m)
+        {
+            if (m.house == null) return;
+            var send = new List<Unit>();
+            foreach (var u in ctrl.selected) if (u != null && u.Infantry && u.house != m.house && !u.Sheltered) send.Add(u);
+            if (send.Count > 0 && m.house.garrison.Count < Building.MaxGarrison) game.OrderGarrison(m.house, send);
+            else if (m.house.garrison.Count > 0) ctrl.SelectOnly(new List<Unit>(m.house.garrison));
+            else ctrl.Pick(m.house);
+        }
+
+        readonly List<Building> near = new List<Building>();
+
+        // The part of the screen the marks may use, in units: clear of the bars.
+        Rect Field()
+        {
+            float top = Ui.Shown(coach) || Ui.Shown(banner) ? 1f : 0f;
+            return Ui.Compact ? Rect.MinMaxRect(126, 84 + top * 44, Ui.Size.x - Ui.Safe.x - Ui.Safe.y - 112, Ui.Size.y - 74)
+                : Rect.MinMaxRect(70, 140 + top * 50, Ui.Size.x - 70, Ui.Size.y - 262);
+        }
+
+        void UpdateMarks()
+        {
+            if (game.Drafting) { markLayer.visible = false; return; }
+            markLayer.visible = true;
+            bool foot = false;
+            Vector3 at = Vector3.zero;
+            int c = 0, n = 0;
+            foreach (var u in ctrl.selected) if (u != null && u.Infantry && !u.dead && !u.OnRoof) { foot = true; at += u.transform.position; c++; }
+            if (c > 0) at /= c;
+            near.Clear();
+            foreach (var b in game.city.buildings)
+            {
+                if (b.destroyed) continue;
+                // Occupied buildings always say so; empty ones only near the troops you could send.
+                if (b.garrison.Count > 0 || (foot && ctrl.mode == OrderMode.None && game.rig.distance < 150f && (b.center - at).magnitude < 34f + b.Radius)) near.Add(b);
+            }
+            near.Sort((x, y) => (y.garrison.Count > 0).CompareTo(x.garrison.Count > 0) * 1000 + (x.center - at).sqrMagnitude.CompareTo((y.center - at).sqrMagnitude));
+            int free = 0;
+            foreach (var b in near)
+            {
+                if (n >= marks.Count) break;
+                bool held = b.garrison.Count > 0;
+                if (!held && ++free > 5) continue;
+                var m = marks[n];
+                Vector3 sp = game.cam.WorldToScreenPoint(b.center + Vector3.up * (b.height + 2.5f));
+                if (sp.z < 0) continue;
+                Vector2 p = Local(sp);
+                var f0 = Field();
+                if (p.x < f0.xMin || p.x > f0.xMax || p.y < f0.yMin || p.y > f0.yMax + 60) continue;
+                n++;
+                m.house = b;
+                Ui.Show(m.el, true);
+                m.el.style.translate = new Translate(p.x, p.y);
+                Ui.Set(m.text, b.garrison.Count + " / " + Building.MaxGarrison);
+                m.text.style.color = held ? Bone : Dim;
+                float f = Mathf.Clamp01(b.door / Building.DoorHp);
+                Ui.Set(m.tag, held && f < 0.98f ? "DOOR " + Mathf.CeilToInt(f * 100) + "%" : held ? "" : "OCCUPY");
+                m.tag.style.color = held ? Red : Amber;
+                m.bar.style.width = held ? 82f * f : 0f;
+                m.bar.style.backgroundColor = Color.Lerp(Red, Green, f);
+            }
+            for (int i = n; i < marks.Count; i++) Ui.Show(marks[i].el, false);
+
+            int k = 0;
+            bool coming = !game.waveActive || game.toSpawn > game.WaveTotal * 0.5f;
+            if (coming)
+                foreach (var g in game.gates)
+                    k = PinAt(k, g, game.waveActive ? "BREACH" : "WAVE " + (game.wave + 1), Red, 0, g);
+            for (int i = 0; i < game.dropPoints.Count; i++)
+            {
+                Vector3 d = game.dropPoints[i];
+                k = PinAt(k, d, "SUPPLY +250   " + Mathf.CeilToInt(game.DropLife(i)) + " s", Amber, 1, d);
+            }
+            foreach (var a in game.alarms) k = PinAt(k, a.pos, a.text, Red, 2, a.pos);
+            if (game.hasRally) k = PinAt(k, game.rally, "RALLY", Green, 3, game.rally);
+            for (int i = k; i < pins.Count; i++) Ui.Show(pins[i].el, false);
+        }
+
+        Vector2 Local(Vector3 screen) { return Ui.ToPanel(screen) - new Vector2(Ui.Safe.x, Ui.Safe.z); }
+
+        int PinAt(int k, Vector3 world, string text, Color ink, int kind, Vector3 target)
+        {
+            if (k >= pins.Count) return k;
+            Vector3 sp = game.cam.WorldToScreenPoint(world + Vector3.up * 2f);
+            Vector2 p = Local(sp);
+            var f = Field();
+            Vector2 mid = f.center;
+            if (sp.z < 0) p = mid - (p - mid) * 50f;
+            bool off = !f.Contains(p);
+            if (off && kind == 3) return k;
+            float turn = 180f;
+            if (off)
+            {
+                Vector2 d = p - mid;
+                float s = Mathf.Min(f.width * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.x)), f.height * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.y)));
+                p = mid + d * s;
+                turn = Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg;
+            }
+            var pin = pins[k];
+            Ui.Show(pin.el, true);
+            pin.el.style.translate = new Translate(p.x, p.y);
+            pin.arrow.style.rotate = new Rotate(turn);
+            pin.arrow.Ink(ink);
+            Ui.Set(pin.text, text);
+            pin.text.style.color = ink;
+            float beat = kind == 2 || kind == 0 && !game.waveActive ? 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * (kind == 2 ? 9f : 3.5f)) : 1f;
+            pin.el.style.opacity = beat;
+            pin.act = () =>
+            {
+                game.sfx.Ui(game.sfx.click, 0.5f);
+                if (kind == 1) ctrl.Fetch(target);
+                else game.rig.MoveTo(target);
+            };
+            return k + 1;
+        }
+    }
+}

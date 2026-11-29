@@ -7,7 +7,9 @@ namespace Horde
     // go, rears up to stop, leans into turns, and hangs facing what it is shooting at, drifting round it.
     public class Gunship : MonoBehaviour
     {
-        const float Scale = 0.62f, Stay = 24f, Height = 25f, Ring = 27f;
+        const float Scale = 0.62f, Stay = 30f, Height = 27f, Ring = 44f;
+        // How far round the marked point it hunts.
+        public const float Reach = 58f;
         static readonly Vector3 Hub = new Vector3(0f, 6.29f, 0f), Tail = new Vector3(1.05f, 6.85f, 16.02f);
 
         enum Phase { In, Work, Out }
@@ -45,7 +47,7 @@ namespace Horde
             Vector3 from = game.hq.pos - centre;
             from.y = 0;
             from = from.sqrMagnitude < 1f ? Vector3.back : from.normalized;
-            transform.position = centre + from * 190f + Vector3.up * 46f;
+            transform.position = centre + from * 210f + Vector3.up * 46f;
             exit = Quaternion.Euler(0, Random.Range(-40f, 40f), 0) * -from;
             vel = -from * 42f;
             yaw = Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg;
@@ -92,7 +94,7 @@ namespace Horde
                 voice.volume = Sfx.Master * 0.75f * Mathf.Clamp01(1.15f - d / 190f);
                 voice.panStereo = Mathf.Clamp(game.cam.transform.InverseTransformPoint(transform.position).x / 80f, -0.8f, 0.8f);
             }
-            if (phase == Phase.Out && (transform.position - centre).magnitude > 230f) Destroy(gameObject);
+            if (phase == Phase.Out && (transform.position - centre).magnitude > 250f) Destroy(gameObject);
         }
 
         void Fly(float dt)
@@ -116,7 +118,7 @@ namespace Horde
                 work += dt;
                 if (work % 8f < dt && work > 4f) side = -side;
                 Vector3 inward = -flat.normalized, along = new Vector3(inward.z, 0, -inward.x) * side;
-                float pace = 8.5f + 3f * Mathf.Sin(weave * 0.7f);
+                float pace = 12.5f + 4f * Mathf.Sin(weave * 0.7f);
                 want = along * pace - inward * (Ring - flat.magnitude) * 0.9f;
                 wantHeight = Height + Mathf.Sin(weave * 0.55f) * 1.6f;
                 Vector3 look = aimAt >= 0 && aimAt < game.horde.count ? new Vector3(game.horde.px[aimAt] - p.x, 0, game.horde.pz[aimAt] - p.z) : inward;
@@ -187,7 +189,8 @@ namespace Horde
             Vector3 chin = transform.position + transform.forward * 4.2f - transform.up * 2.4f;
             if (aimAt < 0 || aimAt >= h.count || burst <= -0.5f)
             {
-                aimAt = h.FindNearest(centre.x + Random.Range(-15f, 15f), centre.z + Random.Range(-15f, 15f), 18f, false);
+                Vector2 spread = Random.insideUnitCircle * (Reach - 24f);
+                aimAt = h.FindNearest(centre.x + spread.x, centre.z + spread.y, 28f, false);
                 burst = Random.Range(0.7f, 1.3f);
             }
             if (aimAt >= 0 && aimAt < h.count && burst > 0 && gun <= 0)
@@ -206,7 +209,7 @@ namespace Horde
                     pitch -= 0.35f;
                 }
             }
-            if (rocket <= 0 && game.Thickest(centre, 0f, 24f, out Vector3 spot))
+            if (rocket <= 0 && game.Thickest(centre, 0f, Reach, out Vector3 spot))
             {
                 // A pair, one from each stub wing.
                 rockets++;

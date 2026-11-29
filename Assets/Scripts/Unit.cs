@@ -16,6 +16,7 @@ namespace Horde
         public bool selected, dead;
         public Unit nextInCell;
         public Building house;
+        public int squad;
 
         Game game;
         List<Vector3> path = new List<Vector3>();
@@ -26,6 +27,8 @@ namespace Horde
         Vector3 muzzleLocal, doorPos, leaveTo;
         float cd, yaw, aimYaw, flameTick, barShow, combat, reloading, postT, throwCd, throwT, holdYaw = float.NaN, recheck, ram;
         Vector3 throwAt;
+        float stuck;
+        int tries;
         bool firing, leaving;
         Post post;
 
@@ -118,7 +121,40 @@ namespace Horde
 
         // ---- orders ----------------------------------------------------------------------------
 
+        readonly List<Vector3> then = new List<Vector3>();
+
+        // Where it is headed: the last place it was told to go.
+        public bool Goal(out Vector3 g)
+        {
+            g = Air ? airGoal : path.Count > 0 ? path[path.Count - 1] : transform.position;
+            if (then.Count > 0) g = then[then.Count - 1];
+            return !dead && (Air || !Sheltered) && (Moving || then.Count > 0);
+        }
+
+        // Go there after whatever it is doing now.
+        public void Follow(Vector3 dest)
+        {
+            if (!Moving && then.Count == 0) MoveTo(dest);
+            else if (then.Count < 8) then.Add(dest);
+        }
+
+        public void Stop()
+        {
+            then.Clear();
+            if (Air) { airGoal = new Vector3(transform.position.x, 0, transform.position.z); return; }
+            if (Sheltered) return;
+            if (post == Post.Walking) LeaveHouse();
+            path.Clear();
+            pathI = 0;
+        }
+
         public void MoveTo(Vector3 dest, float faceYaw = float.NaN)
+        {
+            then.Clear();
+            Go(dest, faceYaw);
+        }
+
+        void Go(Vector3 dest, float faceYaw = float.NaN)
         {
             holdYaw = faceYaw;
             if (Air) { airGoal = new Vector3(dest.x, 0, dest.z); return; }
@@ -142,6 +178,7 @@ namespace Horde
             if (!Infantry || dead || b == null || b.destroyed) return false;
             if (house == b && post != Post.None) return true;
             if (Sheltered || b.garrison.Count >= Building.MaxGarrison) return false;
+            then.Clear();
             if (!game.DoorOf(b, transform.position, out Vector3 door)) return false;
             LeaveHouse();
             house = b;
@@ -266,6 +303,7 @@ namespace Horde
         public void Tick(float dt)
         {
             TickCare(dt);
+            if (then.Count > 0 && !Moving && (post == Post.None || post == Post.Roof)) { Vector3 d = then[0]; then.RemoveAt(0); Go(d); }
             if (Air) { TickAir(dt); Bar(dt); return; }
             if (post == Post.Inside || post == Post.Leaving)
             {
@@ -286,7 +324,7 @@ namespace Horde
                     Vector3 go = leaveTo;
                     LeaveHouse();
                     Show(true);
-                    MoveTo(go, holdYaw);
+                    Go(go, holdYaw);
                 }
                 return;
             }
@@ -425,7 +463,19 @@ namespace Horde
             }
             if (!grid.WalkableWorld(p.x, p.z))
             {
-                if (grid.WalkableWorld(old.x, old.z)) p = old;
+                if (grid.WalkableWorld(old.x, old.z))
+                {
+                    p = old;
+                    // Something was built across its way: go round, or stop here if there is no way.
+                    if (moving && (stuck += dt) > 0.35f)
+                    {
+                        stuck = 0;
+                        Vector3 end = path[path.Count - 1];
+                        path = grid.FindPath(p, end);
+                        pathI = 0;
+                        if (post == Post.None && (++tries > 2 || path.Count == 0)) { path.Clear(); tries = 0; }
+                    }
+                }
                 else
                 {
                     int c = grid.NearestOpen(MapGrid.CX(p.x), MapGrid.CY(p.z));

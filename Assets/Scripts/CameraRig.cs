@@ -12,7 +12,7 @@ namespace Horde
         public bool street;
         float pitchTarget = 56f, savedDistance = 80f, fov = 30f;
         Transform vcamT;
-        public float distance = 75f, minDistance = 24f, maxDistance = 210f;
+        public float distance = 75f, minDistance = 24f, maxDistance = 240f;
         public bool inputEnabled;
         public bool drift;
 
@@ -89,6 +89,16 @@ namespace Horde
             }
         }
 
+        // What fingers ask for.
+        public void ZoomBy(float k) { targetDistance = distance = Mathf.Clamp(distance * k, minDistance, street ? 80f : maxDistance); }
+        public void TurnBy(float degrees) { yaw -= degrees; }
+        public void PanBy(Vector2 from, Vector2 to)
+        {
+            if (!inputEnabled || !game.GroundPoint(from, out Vector3 a) || !game.GroundPoint(to, out Vector3 b)) return;
+            Vector3 d = Vector3.ClampMagnitude(a - b, distance);
+            transform.position += new Vector3(d.x, 0, d.z);
+        }
+
         public void MoveTo(Vector3 p)
         {
             transform.position = new Vector3(p.x, 0, p.z);
@@ -125,7 +135,7 @@ namespace Horde
                     if (k.qKey.isPressed) yaw -= 80f * dt;
                     if (k.eKey.isPressed) yaw += 80f * dt;
                 }
-                if (m != null)
+                if (m != null && !Ui.Touch)
                 {
                     Vector2 mp = m.position.ReadValue();
                     bool inside = mp.x >= 0 && mp.y >= 0 && mp.x <= Screen.width && mp.y <= Screen.height;

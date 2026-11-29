@@ -29,14 +29,15 @@ namespace Horde
             new Gun { name = "105 MM", clip = 1, rate = 0.5f, reload = 5.5f, flight = 1.1f, radius = 11f, damage = 1600f, show = 6f, lens = 20f }
         };
 
-        const float Orbit = 118f, Altitude = 165f;
+        const float Orbit = 150f, Altitude = 205f;
+        public const float Wide = 34f;
         const int Friends = 70;
         float stay;
         readonly List<Round> rounds = new List<Round>();
         Game game;
-        Vector3 centre, look, glide, recoil;
+        Vector3 came, centre, look, glide, recoil;
         Vector2 sight;
-        float t, angle, fov = 26f, zoom = 15f, flash = 1f, chainT, hitT, dangerT, shout;
+        float t, angle, fov = 30f, zoom = 15f, flash = 1f, chainT, hitT, dangerT, shout;
         int pick, kills, chain, best, hurt;
         bool black, ending;
         CinemachineBrain brain;
@@ -46,11 +47,13 @@ namespace Horde
 
         Canvas canvas;
         RawImage snow, lines, negative;
-        RectTransform cross, tape;
+        RectTransform cross;
+        CanvasScaler scaler;
         readonly RectTransform[] ticks = new RectTransform[4], corners = new RectTransform[8], hit = new RectTransform[4];
-        TextMeshProUGUI timeText, killText, chainText, dangerText, dataText, sightText, modeText, voice;
-        readonly TextMeshProUGUI[] gunText = new TextMeshProUGUI[3], tapeText = new TextMeshProUGUI[9];
-        readonly Image[] gunBar = new Image[3];
+        TextMeshProUGUI chainText, sightText;
+        string voice = "";
+        bool holding;
+        readonly Hud.SightState panel = new Hud.SightState();
         readonly RectTransform[] friend = new RectTransform[Friends];
         AudioSource drone;
 
@@ -75,10 +78,16 @@ namespace Horde
             guns[1].clip = Mathf.RoundToInt(guns[1].clip * up.bofors); guns[1].rate /= Mathf.Sqrt(up.bofors);
             guns[2].reload *= up.autoload;
             foreach (var g in guns) { g.left = g.clip; g.radius *= Mathf.Sqrt(up.blast); }
-            angle = Random.value * 6.283f;
+            // North up to begin with, as the player was looking; the view is given back afterwards.
+            float facing = game.rig.yaw * Mathf.Deg2Rad;
+            angle = Mathf.Atan2(-Mathf.Cos(facing), -Mathf.Sin(facing));
+            came = game.rig.transform.position;
             game.ctrl.Cancel();
             game.rig.inputEnabled = false;
             game.hud.ShowHud(false);
+            game.hud.onGun = Choose;
+            game.hud.onSwap = Swap;
+            game.hud.onLeave = End;
             brain = game.cam.GetComponent<CinemachineBrain>();
             if (brain != null) brain.enabled = false;
             oldFov = game.cam.fieldOfView;
@@ -159,9 +168,9 @@ namespace Horde
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 50;
             var sc = go.AddComponent<CanvasScaler>();
-            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            sc.referenceResolution = new Vector2(1920, 1080);
-            sc.matchWidthOrHeight = 0.5f;
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            sc.scaleFactor = Ui.Scale * 0.8f;
+            scaler = sc;
             var root = (RectTransform)go.transform;
             var white = new Color(1, 1, 1, 0.9f);
             Vector2 c = new Vector2(0.5f, 0.5f), bl = Vector2.zero, tc = new Vector2(0.5f, 1), bc = new Vector2(0.5f, 0);
@@ -184,13 +193,6 @@ namespace Horde
             for (int y = 0; y < 4; y++) lt.SetPixel(0, y, new Color(0, 0, 0, y < 2 ? 1f : 0f));
             lt.Apply();
             lines = Sheet(root, lt, new Color(1, 1, 1, 0.08f));
-
-            foreach (var a in new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) })
-            {
-                var off = new Vector2(a.x < 0.5f ? 60 : -60, a.y < 0.5f ? 50 : -50);
-                Bar(root, a, a, off, new Vector2(120, 3), white);
-                Bar(root, a, a, off, new Vector2(3, 80), white);
-            }
 
             // Own troops: a small open box on each.
             var ft = new Texture2D(16, 16, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
@@ -228,34 +230,13 @@ namespace Horde
             Bar(cross, c, c, Vector2.zero, new Vector2(4, 4), white);
             sightText = Text(cross, "", 18, TextAlignmentOptions.Center, c, new Vector2(0, -150), new Vector2(400, 26));
             chainText = Text(cross, "", 54, TextAlignmentOptions.Center, c, new Vector2(0, 130), new Vector2(500, 70));
-            dangerText = Text(root, "DANGER CLOSE", 40, TextAlignmentOptions.Center, c, new Vector2(0, -250), new Vector2(600, 56));
-
-            for (int i = 0; i < 3; i++)
-            {
-                gunText[i] = Text(root, "", 30, TextAlignmentOptions.Left, bl, new Vector2(110, 250 - i * 66), new Vector2(420, 40));
-                Bar(root, bl, bl, new Vector2(110, 238 - i * 66), new Vector2(240, 6), new Color(1, 1, 1, 0.22f));
-                gunBar[i] = Bar(root, bl, bl, new Vector2(110, 238 - i * 66), new Vector2(240, 6), white).GetComponent<Image>();
-            }
-            timeText = Text(root, "", 40, TextAlignmentOptions.Right, new Vector2(1, 1), new Vector2(-110, -90), new Vector2(400, 50));
-            killText = Text(root, "", 30, TextAlignmentOptions.Right, new Vector2(1, 1), new Vector2(-110, -140), new Vector2(400, 40));
-            modeText = Text(root, "WHT HOT", 24, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(110, -90), new Vector2(300, 34));
-            dataText = Text(root, "", 20, TextAlignmentOptions.BottomRight, new Vector2(1, 0), new Vector2(-110, 96), new Vector2(420, 150));
-            voice = Text(root, "", 24, TextAlignmentOptions.Center, bc, new Vector2(0, 108), new Vector2(1100, 34));
-            // The heading tape.
-            tape = (RectTransform)new GameObject("Tape", typeof(RectTransform)).transform;
-            tape.SetParent(root, false);
-            tape.anchorMin = tape.anchorMax = tc;
-            tape.anchoredPosition = new Vector2(0, -70);
-            for (int i = 0; i < 9; i++) tapeText[i] = Text(tape, "", 20, TextAlignmentOptions.Center, c, Vector2.zero, new Vector2(80, 26));
-            Bar(root, tc, tc, new Vector2(0, -96), new Vector2(3, 14), white);
-            Text(root, "Hold left mouse to fire     1 2 3 or Q E: change gun     Wheel: zoom     W A S D or screen edge: move     T: polarity     Esc: leave", 18, TextAlignmentOptions.Center, bc, new Vector2(0, 56), new Vector2(1500, 30));
         }
 
         void Last() { if (negative != null) negative.transform.SetAsLastSibling(); }
 
         void Say(string s)
         {
-            voice.text = s;
+            voice = s;
             shout = 2.6f;
         }
 
@@ -267,7 +248,8 @@ namespace Horde
             if (game.state == GameState.Ended) { End(); return; }
             bool run = game.state == GameState.Playing;
             float dt = Mathf.Min(Time.deltaTime, 0.05f), real = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            Cursor.visible = !run;
+            if (!run) Cursor.visible = true;
+            else if (Ui.Touch) Cursor.visible = false;
             drone.volume = run ? Sfx.Master * 0.5f * Mathf.Clamp01(t * 0.8f) * Mathf.Clamp01((stay - t) * 0.8f) : 0f;
             if (run) Work(dt, real);
             if (ending) return;
@@ -281,6 +263,8 @@ namespace Horde
             game.rig.transform.position = look;
             if (run) Show(real);
         }
+
+        void Swap() { black = !black; flash = 0.4f; game.sfx.Ui(game.sfx.click, 0.5f, 1.3f); }
 
         void Choose(int i)
         {
@@ -310,33 +294,34 @@ namespace Horde
                 if (k.digit3Key.wasPressedThisFrame) Choose(2);
                 if (k.eKey.wasPressedThisFrame) Choose((pick + 1) % 3);
                 if (k.qKey.wasPressedThisFrame) Choose((pick + 2) % 3);
-                if (k.tKey.wasPressedThisFrame) { black = !black; flash = 0.4f; game.sfx.Ui(game.sfx.click, 0.5f, 1.3f); }
+                if (k.tKey.wasPressedThisFrame) Swap();
                 if (k.escapeKey.wasPressedThisFrame) { End(); return; }
                 if (k.wKey.isPressed) move += f;
                 if (k.sKey.isPressed) move -= f;
                 if (k.dKey.isPressed) move += r;
                 if (k.aKey.isPressed) move -= r;
             }
-            if (m != null)
+            holding = false;
+            if (Ui.Touch) trigger = Fingers();
+            else if (m != null)
             {
                 sight = m.position.ReadValue();
                 bool inside = sight.x >= 0 && sight.y >= 0 && sight.x <= Screen.width && sight.y <= Screen.height;
                 sight = new Vector2(Mathf.Clamp(sight.x, 0, Screen.width), Mathf.Clamp(sight.y, 0, Screen.height));
                 float s = m.scroll.ReadValue().y;
-                if (Mathf.Abs(s) > 0.01f) zoom = Mathf.Clamp(zoom * (s > 0 ? 0.85f : 1.18f), 6f, 26f);
-                trigger = m.leftButton.isPressed;
+                if (Mathf.Abs(s) > 0.01f) zoom = Mathf.Clamp(zoom * (s > 0 ? 0.85f : 1.18f), 5f, Wide);
+                trigger = m.leftButton.isPressed && !Ui.Over(sight);
                 // Near the edge of the glass the whole sight slews.
                 if (Application.isFocused && inside)
                 {
                     float ex = sight.x / Screen.width * 2f - 1f, ey = sight.y / Screen.height * 2f - 1f;
                     move += r * Mathf.Sign(ex) * Mathf.InverseLerp(0.82f, 1f, Mathf.Abs(ex)) + f * Mathf.Sign(ey) * Mathf.InverseLerp(0.82f, 1f, Mathf.Abs(ey));
                 }
+                Cursor.visible = Ui.Over(sight);
             }
-            glide = Vector3.Lerp(glide, Vector3.ClampMagnitude(move, 1f) * (14f + fov * 1.5f), 1f - Mathf.Exp(-real * 5f));
+            glide = Vector3.Lerp(glide, Vector3.ClampMagnitude(move, 1f) * (22f + fov * 2f), 1f - Mathf.Exp(-real * 5f));
             look += glide * real;
-            // It covers the ground it was called to, and some way round it.
-            Vector3 away = Vector3.ClampMagnitude(look - centre, 110f);
-            look = centre + away;
+            // It covers the whole city.
             float lim = MapGrid.Half - 20f;
             look = new Vector3(Mathf.Clamp(look.x, -lim, lim), 0, Mathf.Clamp(look.z, -lim, lim));
 
@@ -379,6 +364,42 @@ namespace Horde
                 rounds.RemoveAt(i);
                 Land(q);
             }
+        }
+
+        // One thumb drags the ground under the sight, two fingers zoom, and the other thumb holds the trigger.
+        readonly Dictionary<int, int> role = new Dictionary<int, int>();
+        readonly List<Vector2> was = new List<Vector2>(), now = new List<Vector2>();
+
+        bool Fingers()
+        {
+            sight = new Vector2(Screen.width, Screen.height) * 0.5f;
+            var ts = Touchscreen.current;
+            bool fire = false;
+            was.Clear();
+            now.Clear();
+            if (ts == null) return false;
+            foreach (var t in ts.touches)
+            {
+                int id = t.touchId.ReadValue();
+                if (!t.press.isPressed) { role.Remove(id); continue; }
+                Vector2 p = t.position.ReadValue();
+                if (!role.TryGetValue(id, out int what))
+                {
+                    var e = Ui.Under(p);
+                    role[id] = what = game.hud.IsFire(e) ? 1 : Ui.Over(p) ? 2 : 0;
+                }
+                if (what == 1) fire = true;
+                else if (what == 0) { now.Add(p); was.Add(p - t.delta.ReadValue()); }
+            }
+            if (now.Count >= 2)
+            {
+                float a = (was[0] - was[1]).magnitude, b = (now[0] - now[1]).magnitude;
+                if (a > 1f && b > 1f) zoom = fov = Mathf.Clamp(zoom * a / b, 5f, Wide);
+            }
+            else if (now.Count == 1 && game.GroundPoint(was[0], out Vector3 p0) && game.GroundPoint(now[0], out Vector3 p1))
+                look += new Vector3(p0.x - p1.x, 0, p0.z - p1.z);
+            holding = fire;
+            return fire;
         }
 
         // Where the sight falls: the street, or the roof in the way.
@@ -469,24 +490,22 @@ namespace Horde
             snow.uvRect = new Rect(Random.value, Random.value, Screen.width / 384f, Screen.height / 384f);
             lines.uvRect = new Rect(0, Time.unscaledTime * 0.6f, 1, Screen.height / 4f);
             if (negative != null && negative.gameObject.activeSelf != black) negative.gameObject.SetActive(black);
-            modeText.text = black ? "BLK HOT" : "WHT HOT";
-
-            float left = stay - t;
-            timeText.text = "STATION  " + Mathf.CeilToInt(left) + " s";
-            timeText.alpha = left < 8f && Mathf.Repeat(Time.unscaledTime, 0.5f) < 0.2f ? 0.3f : 0.95f;
-            killText.text = "KILLS  " + kills;
-            voice.alpha = Mathf.Clamp01(shout * 2f);
-
+            panel.mode = black ? "BLK HOT" : "WHT HOT";
+            panel.time = stay - t;
+            panel.kills = kills;
+            panel.voice = voice;
+            panel.voiceA = Mathf.Clamp01(shout * 2f);
+            panel.pick = pick;
+            panel.firing = holding;
             for (int i = 0; i < 3; i++)
             {
                 var g = guns[i];
-                bool on = i == pick;
-                gunText[i].text = (i + 1) + "   " + g.name + "    " + (g.loading > 0 ? "LOADING" : g.left.ToString());
-                gunText[i].color = new Color(1, 1, 1, on ? 1f : 0.45f);
-                float v = g.loading > 0 ? 1f - g.loading / g.reload : g.left / (float)g.clip;
-                gunBar[i].rectTransform.sizeDelta = new Vector2(240f * Mathf.Clamp01(v), on ? 8 : 5);
+                panel.name[i] = g.name;
+                panel.left[i] = g.loading > 0 ? "LOADING" : g.left.ToString();
+                panel.fill[i] = Mathf.Clamp01(g.loading > 0 ? 1f - g.loading / g.reload : g.left / (float)g.clip);
             }
 
+            scaler.scaleFactor = Ui.Scale * 0.8f;
             float sf = canvas.scaleFactor;
             cross.anchoredPosition = sight / sf;
             bool valid = Aim(out Vector3 at, out bool roof);
@@ -540,19 +559,14 @@ namespace Horde
                 box.sizeDelta = Vector2.one * Mathf.Clamp((u.Infantry ? 300f : 760f) / fov, 14f, 110f);
             }
             for (int i = n; i < Friends; i++) if (friend[i].gameObject.activeSelf) friend[i].gameObject.SetActive(false);
-            dangerText.alpha = danger && !game.up.safe ? (Mathf.Repeat(Time.unscaledTime, 0.4f) < 0.25f ? 1f : 0.25f) : 0f;
+            panel.dangerA = danger && !game.up.safe ? (Mathf.Repeat(Time.unscaledTime, 0.4f) < 0.25f ? 1f : 0.25f) : 0f;
 
             Vector3 cp = game.cam.transform.position;
             float head = game.cam.transform.eulerAngles.y, slant = (at - cp).magnitude, el = -Mathf.Asin((cp.y - at.y) / Mathf.Max(1f, slant)) * Mathf.Rad2Deg;
-            dataText.text = "ALT  " + Mathf.RoundToInt(cp.y * 32.8f) + " FT\nRNG  " + Mathf.RoundToInt(slant * 10f) + " M\nEL  " + el.ToString("0.0") +
+            panel.data = "ALT  " + Mathf.RoundToInt(cp.y * 32.8f) + " FT\nRNG  " + Mathf.RoundToInt(slant * 10f) + " M\nEL  " + el.ToString("0.0") +
                 "\nGRID  " + Mathf.RoundToInt(5000 + at.x * 10).ToString("0000") + " " + Mathf.RoundToInt(5000 + at.z * 10).ToString("0000") + "\nLENS  " + (26f / fov).ToString("0.0") + "x";
-            for (int i = 0; i < tapeText.Length; i++)
-            {
-                float d = Mathf.Round(head / 10f) * 10f + (i - 4) * 10f;
-                tapeText[i].rectTransform.anchoredPosition = new Vector2((d - head) * 8f, 0);
-                tapeText[i].text = Mathf.RoundToInt(Mathf.Repeat(d, 360f)).ToString("000");
-                tapeText[i].alpha = 0.9f - Mathf.Abs(d - head) * 0.017f;
-            }
+            panel.head = head;
+            game.hud.ShowSight(panel);
         }
 
         void Restore()
@@ -576,7 +590,7 @@ namespace Horde
             Restore();
             game.cam.fieldOfView = oldFov;
             if (brain != null) brain.enabled = true;
-            game.rig.MoveTo(look);
+            game.rig.MoveTo(came);
             game.rig.inputEnabled = game.state == GameState.Playing;
             game.hud.ShowHud(true);
             if (game.state == GameState.Playing)

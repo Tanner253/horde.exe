@@ -1,26 +1,30 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
+using UnityEngine.UIElements;
 
 namespace Horde
 {
     // One pixel per map cell: terrain and buildings as a fixed backdrop, with the horde, your
     // forces and the camera's view redrawn a few times a second. Click or drag to move the camera.
-    public class Minimap : MonoBehaviour, IPointerDownHandler, IDragHandler
+    public class Minimap : VisualElement
     {
         const int S = MapGrid.N;
-        Game game;
+        readonly Game game;
+        float timer;
+        bool down;
         Texture2D tex;
         Color32[] basePx, px;
-        RectTransform rect;
-        float timer;
 
-        public void Init(Game g, RawImage image)
+        public Minimap(Game g)
         {
             game = g;
-            rect = (RectTransform)transform;
+            AddToClassList("map-in");
             tex = new Texture2D(S, S, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            image.texture = tex;
+            style.backgroundImage = tex;
+            schedule.Execute(Redraw).Every(60);
+            RegisterCallback<PointerDownEvent>(e => { down = true; this.CapturePointer(e.pointerId); Jump(e.localPosition); e.StopPropagation(); });
+            RegisterCallback<PointerMoveEvent>(e => { if (down) Jump(e.localPosition); });
+            RegisterCallback<PointerUpEvent>(e => { down = false; this.ReleasePointer(e.pointerId); });
+            RegisterCallback<PointerCancelEvent>(e => down = false);
             basePx = new Color32[S * S];
             px = new Color32[S * S];
             Color32 road = Palette.Asphalt * 0.8f, walk = Palette.Sidewalk * 0.55f, park = Palette.Grass * 0.7f, lot = Palette.Asphalt, wall = Palette.RoofProp;
@@ -44,16 +48,18 @@ namespace Horde
             }
         }
 
-        void Update()
+        void Redraw()
         {
             if (game == null || game.state == GameState.Title) return;
-            timer -= Time.unscaledDeltaTime;
-            if (timer > 0) return;
-            timer = 0.2f;
+            if (Time.unscaledTime < timer) return;
+            timer = Time.unscaledTime + 0.2f;
             System.Array.Copy(basePx, px, px.Length);
             Color32 red = Palette.Danger, green = Palette.Good, gold = Palette.Accent, white = Palette.UiText;
             var h = game.horde;
             for (int i = 0; i < h.count; i++) Plot(MapGrid.CX(h.px[i]), MapGrid.CY(h.pz[i]), red, 2);
+            // Where the next wave will come from.
+            if ((!game.waveActive || game.toSpawn > 0) && Time.unscaledTime % 0.9f < 0.6f)
+                foreach (var g in game.gates) Plot(MapGrid.CX(g.x) - 4, MapGrid.CY(g.z) - 4, red, 9);
             foreach (var s in game.structures)
                 if (s.type != StructType.HQ) Plot(MapGrid.CX(s.pos.x), MapGrid.CY(s.pos.z), white, 1);
             Plot(MapGrid.CX(game.hq.pos.x) - 2, MapGrid.CY(game.hq.pos.z) - 2, gold, 5);
@@ -72,16 +78,11 @@ namespace Horde
             tex.Apply(false);
         }
 
-        void Jump(PointerEventData e)
+        void Jump(Vector2 p)
         {
-            if (game == null || game.state != GameState.Playing) return;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, e.position, e.pressEventCamera, out Vector2 lp)) return;
-            Rect r = rect.rect;
-            float nx = Mathf.Clamp01((lp.x - r.xMin) / r.width), ny = Mathf.Clamp01((lp.y - r.yMin) / r.height);
+            if (game.state != GameState.Playing || layout.width < 1) return;
+            float nx = Mathf.Clamp01(p.x / layout.width), ny = 1f - Mathf.Clamp01(p.y / layout.height);
             game.rig.MoveTo(new Vector3(-MapGrid.Half + nx * MapGrid.Half * 2f, 0, -MapGrid.Half + ny * MapGrid.Half * 2f));
         }
-
-        public void OnPointerDown(PointerEventData e) { Jump(e); }
-        public void OnDrag(PointerEventData e) { Jump(e); }
     }
 }

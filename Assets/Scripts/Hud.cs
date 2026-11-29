@@ -1,738 +1,554 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem.UI;
-using UnityEngine.UI;
+using UnityEngine.UIElements;
 
 namespace Horde
 {
-    // The interface: a top status bar, a bottom console (tactical map, selected-unit cards, an
-    // icon command card with tooltips), an alert feed, banners, and the title, pause and end screens.
-    // Type is Anton for display, Oswald for numbers and labels, Roboto for body text.
-    public class Hud : MonoBehaviour
+    // The interface during play: what you have along the top, the army and the deck of things to buy along the
+    // bottom, and words on the field. The same parts are arranged differently on a desktop and on a phone; the
+    // sizes are all in Resources/UI/Hud.uss. Menus, marks in the world and the gunner's screen are in the other parts.
+    public partial class Hud : MonoBehaviour
     {
-        const int Commands = 19, Types = 10;
+        static readonly Color Bone = new Color(0.87f, 0.84f, 0.76f), Dim = new Color(0.66f, 0.64f, 0.57f), Amber = new Color(0.94f, 0.675f, 0.26f),
+            Red = new Color(0.91f, 0.345f, 0.26f), Green = new Color(0.57f, 0.745f, 0.415f);
 
         Game game;
-        RectTransform canvasRect, hudRoot, titleRoot, pauseRoot, endRoot, selBox, hqFill, waveFill, bannerRoot, tipRoot, hintRoot;
-        TextMeshProUGUI supplyText, incomeText, forceText, waveText, waveSub, killsText, hqText, hintText, bannerTitle, bannerSub,
-            promptText, endTitle, endStats, volText, selTitle, selIdle, tipTitle, tipMeta, tipBody;
-        Image flash, fade, hqFillImage, waveFillImage;
-        TMP_FontAsset anton, oswald, roboto;
-        readonly Sprite[] icons = new Sprite[21];
+        RtsController ctrl;
+        readonly Texture2D[] icons = new Texture2D[21];
+        VisualElement root, play, markLayer, top, bottom, mid, baseRow, tabs, deck, deckBody, flash, fade, boxSel, armySlot;
+        Slide cardSlide, armySlide;
+        float refresh, shownSupply, shownHq = 1f;
 
-        readonly Image[] cmdIcon = new Image[Commands], cmdRim = new Image[Commands];
-        readonly TextMeshProUGUI[] cmdCost = new TextMeshProUGUI[Commands];
-        readonly CanvasGroup[] cmdGroup = new CanvasGroup[Commands];
-        readonly GameObject[] cards = new GameObject[Types];
-        readonly Image[] cardHp = new Image[Types], cmdCool = new Image[Commands];
-        readonly TextMeshProUGUI[] cardCount = new TextMeshProUGUI[Types];
-        Sprite panelSprite, slotSprite, fadeSprite;
-        TextMeshProUGUI speedText;
-        RectTransform draftRoot;
-        readonly Image[] draftIcon = new Image[3];
-        readonly TextMeshProUGUI[] draftName = new TextMeshProUGUI[3], draftText = new TextMeshProUGUI[3];
-        readonly GameObject[] draftCard = new GameObject[3];
-        readonly TextMeshProUGUI[] draftRank = new TextMeshProUGUI[3];
-        readonly Image[] draftEdge = new Image[3];
-        TextMeshProUGUI rerollText;
-        static readonly string[] Ranks = { "STANDARD", "RARE", "ELITE", "BARGAIN" };
-        static readonly Color[] RankInk = { new Color(0.62f, 0.62f, 0.58f), new Color(0.45f, 0.68f, 0.95f), new Color(1f, 0.72f, 0.28f), new Color(0.92f, 0.33f, 0.26f) };
-        static readonly Color Ink = new Color(0.035f, 0.037f, 0.036f, 0.86f), Bone = new Color(0.87f, 0.84f, 0.76f), Dim = new Color(0.62f, 0.60f, 0.54f), Amber = new Color(0.93f, 0.66f, 0.25f);
-        static readonly int[] SlotOrder = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 };
-        static readonly string[] GroupName = { "REINFORCE", "FORTIFY", "SUPPORT" };
-        static readonly int[] GroupStart = { 0, 10, 13 };
-        readonly List<TextMeshProUGUI> alerts = new List<TextMeshProUGUI>();
-        readonly List<float> alertLife = new List<float>();
-        float shownSupply, shownHq = 1f, refresh;
-        int hovered = -1;
-        Coroutine bannerCo;
-
-        static readonly string[] CmdKey = { "Z", "X", "C", "V", "B", "N", "M", "<", ">", "/", "G", "J", "K", "Y", "U", "I", "O", "P", ";" };
-        static readonly string[] CmdName = { "", "", "", "", "", "", "", "", "", "", "Sandbags", "Razor Wire", "MG Nest", "Airstrike", "Demolition", "Secure Building", "Forward Base", "Gunship", "AC-130" };
-        static readonly int[] CmdCost = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Game.CostSandbag, Game.CostWire, Game.CostNest, Game.CostAirstrike, Game.CostDemolish, Game.CostSecure, Game.CostFob, Game.CostGunship, Game.CostSpectre };
-        static readonly string[] CmdText =
-        {
-            "", "", "", "", "", "", "", "", "", "",
-            "A barricade the horde must chew through. Troops fire over it. Drag to build a line.",
-            "Slows and cuts whatever walks through it. Wears out under a crowd.",
-            "A dug-in machine gun that fires on its own at anything in sight.",
-            "A line of bombs that leaves the ground burning. R rotates. Keep your own troops clear.",
-            "Bring a building down on everything around it. Leaves rubble you can build on.",
-            "Hold a standing building next to your troops as a depot: +1.5 supply per second.",
-            "Build on open ground or rubble. Its own gun, heals and rearms everyone near, +6 force, +2 supply a second. Recruits arrive here, and it takes over if the command post falls.",
-            "A helicopter circles the spot for twenty seconds with cannon and rockets.",
-            "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm."
-        };
-
-        // Icons: weapons 0-7 come from renders of the models; the rest from the drawn sheet.
-        static readonly int[] CmdIcon = { 0, 1, 2, 3, 4, 5, 6, 17, 7, 18, 8, 9, 10, 11, 12, 13, 14, 19, 20 };
-        static readonly string[] CmdShort = { "RIFLES", "SMG", "SHOTGUN", "MG", "SNIPER", "LAUNCH", "FLAME", "MEDIC", "TRUCK", "HELI", "BAGS", "WIRE", "NEST", "STRIKE", "DEMO", "DEPOT", "BASE", "GUNSHIP", "AC-130" };
-        const int SupplyIcon = 15, ForceIcon = 16;
-
-        string hoverText;
-        public void Hover(string text) { hoverText = text; }
-
-        public bool PointerOverUi()
-        {
-            return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        }
-
-        // ---- builders ------------------------------------------------------------------------
-
-        RectTransform Box(Transform parent, string name, Color c, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, bool raycast = false)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = anchor;
-            rt.pivot = pivot;
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            if (c.a > 0)
-            {
-                var img = go.AddComponent<Image>();
-                img.color = c;
-                img.raycastTarget = raycast;
-            }
-            return rt;
-        }
-
-        RectTransform Stretch(Transform parent, string name, Color c, bool raycast)
-        {
-            var rt = Box(parent, name, c, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, raycast);
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            return rt;
-        }
-
-        RectTransform Strip(Transform parent, string name, Color c, bool top, float height, bool raycast = false)
-        {
-            var rt = Box(parent, name, c, Vector2.zero, new Vector2(0.5f, top ? 1 : 0), Vector2.zero, Vector2.zero, raycast);
-            rt.anchorMin = new Vector2(0, top ? 1 : 0);
-            rt.anchorMax = new Vector2(1, top ? 1 : 0);
-            rt.sizeDelta = new Vector2(0, height);
-            return rt;
-        }
-
-        TextMeshProUGUI Label(Transform parent, string text, TMP_FontAsset font, float size, Color c, TextAlignmentOptions align, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 box, float spacing = 0f)
-        {
-            var rt = Box(parent, "Text", Color.clear, anchor, pivot, pos, box);
-            var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            if (font != null) t.font = font;
-            t.text = text;
-            t.fontSize = size;
-            t.color = c;
-            t.alignment = align;
-            t.characterSpacing = spacing;
-            t.raycastTarget = false;
-            t.textWrappingMode = TextWrappingModes.Normal;
-            t.overflowMode = TextOverflowModes.Overflow;
-            return t;
-        }
-
-        Image Icon(Transform parent, int index, float size, Color c, Vector2 anchor, Vector2 pivot, Vector2 pos)
-        {
-            var rt = Box(parent, "Icon", Color.white, anchor, pivot, pos, new Vector2(size, size));
-            var img = rt.GetComponent<Image>();
-            img.sprite = icons[index];
-            img.color = icons[index] != null ? c : Color.clear;
-            img.preserveAspect = true;
-            return img;
-        }
-
-        // Thin rule on each edge of a panel.
-        void Frame(RectTransform rt, Color c, float w = 1f)
-        {
-            for (int side = 0; side < 4; side++)
-            {
-                var e = Box(rt, "Edge", c, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-                bool horizontal = side < 2;
-                float at = side % 2;
-                e.anchorMin = horizontal ? new Vector2(0, at) : new Vector2(at, 0);
-                e.anchorMax = horizontal ? new Vector2(1, at) : new Vector2(at, 1);
-                e.pivot = horizontal ? new Vector2(0.5f, at) : new Vector2(at, 0.5f);
-                e.sizeDelta = horizontal ? new Vector2(0, w) : new Vector2(w, 0);
-            }
-        }
-
-        // A rectangle with cut corners and a hairline edge, drawn once and nine-sliced everywhere.
-        static Sprite Cut(int cut, float fill, float edge)
-        {
-            const int n = 48;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float dx = Mathf.Min(x, n - 1 - x), dy = Mathf.Min(y, n - 1 - y);
-                // Only the upper-right and lower-left corners are cut.
-                bool cutCorner = (x > n / 2) == (y > n / 2);
-                float d = Mathf.Min(dx, dy);
-                if (cutCorner) d = Mathf.Min(d, (dx + dy - cut) * 0.7071f);
-                float inside = Mathf.Clamp01(d + 1f), line = Mathf.Clamp01(1.6f - Mathf.Abs(d - 0.6f));
-                float v = Mathf.Lerp(fill, edge, line);
-                t.SetPixel(x, y, new Color(v, v, v, inside * Mathf.Lerp(1f, 1f, line)));
-            }
-            t.Apply();
-            return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, Vector4.one * 20);
-        }
-
-        RectTransform Panel(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size, bool raycast = true)
-        {
-            var rt = Box(parent, name, Color.white, anchor, pivot, pos, size, raycast);
-            var img = rt.GetComponent<Image>();
-            img.sprite = panelSprite;
-            img.type = Image.Type.Sliced;
-            img.color = new Color(1, 1, 1, 0.88f);
-            return rt;
-        }
-
-        Button MakeButton(Transform parent, string label, Vector2 anchor, Vector2 pos, Vector2 size, UnityEngine.Events.UnityAction onClick, float fontSize = 26)
-        {
-            var rt = Panel(parent, label, anchor, new Vector2(0.5f, 0.5f), pos, size);
-            var b = rt.gameObject.AddComponent<Button>();
-            var colors = b.colors;
-            colors.normalColor = Color.white;
-            colors.normalColor = new Color(1f, 1f, 1f, 1f);
-            colors.colorMultiplier = 3f;
-            colors.normalColor = Color.white * 0.34f + Color.black * 0.66f;
-            colors.highlightedColor = new Color(1f, 0.72f, 0.3f, 1f);
-            colors.pressedColor = new Color(0.7f, 0.5f, 0.2f, 1f);
-            colors.selectedColor = colors.normalColor;
-            colors.fadeDuration = 0.08f;
-            b.colors = colors;
-            b.onClick.AddListener(onClick);
-            b.onClick.AddListener(() => game.sfx.Ui(game.sfx.click));
-            Label(rt, label, oswald, fontSize, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size, 8f);
-            return b;
-        }
+        static int[] Drawn = { 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 7, 5, 6, 8, 10, 11, 0, 9, 5, 5, 5 };
 
         public void Init(Game g)
         {
             game = g;
-            anton = Resources.Load<TMP_FontAsset>("Fonts/Anton SDF");
-            oswald = Resources.Load<TMP_FontAsset>("Fonts/Oswald Bold SDF");
-            roboto = Resources.Load<TMP_FontAsset>("Fonts/Roboto-Bold SDF");
+            ctrl = g.ctrl;
+            root = Ui.Root;
             for (int i = 0; i < icons.Length; i++)
             {
                 // old sheet: 0 men, 1 flame, 2 truck, 3 bags, 4 wire, 5 strike, 6 charge, 7 gun, 8 building, 9 scope, 10 tent, 11 supply
-                int[] drawn = { 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 7, 5, 6, 8, 10, 11, 0, 9, 5, 5, 5 };
-                var tex = i < 6 ? Resources.Load<Texture2D>("UI/weapon_" + i) : i >= 17 ? Resources.Load<Texture2D>("UI/weapon_" + (i - 11)) : null;
-                if (tex == null) tex = Resources.Load<Texture2D>("UI/icon_" + drawn[i]);
-                if (tex != null) icons[i] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                if (i < 6) icons[i] = Resources.Load<Texture2D>("UI/weapon_" + i);
+                else if (i >= 17) icons[i] = Resources.Load<Texture2D>("UI/weapon_" + (i - 11));
+                if (icons[i] == null) icons[i] = Resources.Load<Texture2D>("UI/icon_" + Drawn[i]);
             }
-            for (int i = 0; i < UnitSpec.Count; i++) { CmdName[i] = UnitSpec.All[i].name; CmdCost[i] = UnitSpec.All[i].cost; CmdText[i] = UnitSpec.All[i].text; }
-            panelSprite = Cut(14, 0.055f, 0.30f);
-            slotSprite = Cut(10, 0.075f, 0.34f);
-            var grad = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < 32; y++) grad.SetPixel(0, y, new Color(0.02f, 0.02f, 0.02f, Mathf.Pow(y / 31f, 1.6f)));
-            grad.Apply();
-            fadeSprite = Sprite.Create(grad, new Rect(0, 0, 1, 32), new Vector2(0.5f, 0.5f));
-
-            var canvasGo = new GameObject("Canvas", typeof(RectTransform));
-            canvasGo.transform.SetParent(transform, false);
-            var canvas = canvasGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasGo.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920, 1080);
-            scaler.matchWidthOrHeight = 0.5f;
-            canvasGo.AddComponent<GraphicRaycaster>();
-            canvasRect = (RectTransform)canvasGo.transform;
-            if (EventSystem.current == null)
-            {
-                var es = new GameObject("EventSystem");
-                es.transform.SetParent(transform, false);
-                es.AddComponent<EventSystem>();
-                es.AddComponent<InputSystemUIInputModule>();
-            }
-
-            BuildHud();
+            root.Clear();
+            markLayer = Ui.Box(root, "fill");
+            play = Ui.Box(root, "fill");
+            BuildPlay();
+            BuildMarks();
+            BuildDraft();
+            BuildSight();
             BuildTitle();
             BuildPause();
             BuildEnd();
-            flash = Stretch(canvasRect, "Flash", Palette.A(Palette.Accent, 0.001f), false).GetComponent<Image>();
-            fade = Stretch(canvasRect, "Fade", Palette.A(Palette.Shadow, 0.001f), false).GetComponent<Image>();
+            flash = Ui.Box(root, "fill");
+            fade = Ui.Box(root, "fill");
+            boxSel = Ui.Box(root, "box-sel");
+            Ui.Show(boxSel, false);
             shownSupply = game.supply;
+            Ui.Changed -= Relayout;
+            Ui.Changed += Relayout;
+            Relayout();
             OnStateChanged(false);
         }
 
-        void BuildHud()
+        void OnDestroy() { Ui.Changed -= Relayout; }
+
+        // ---- play ------------------------------------------------------------------------------
+
+        Label supplyText, incomeText, forceText, waveText, waveSub, killsText, hqText, bannerTitle, bannerSub, coachText, tipLabel, modeText;
+        VisualElement waveFill, hqFill, banner, toasts, coach, modeBar;
+        Btn callBtn, draftBtn, speedBtn, fullBtn, modeOk, modeTurn, modeUndo, modeEnd;
+        readonly List<Label> toast = new List<Label>();
+        readonly List<float> toastLife = new List<float>();
+        readonly VisualElement[] coachPip = new VisualElement[5];
+        Coroutine bannerCo;
+
+        static Texture2D Fade(bool up)
         {
-            hudRoot = Stretch(canvasRect, "Hud", Color.clear, false);
-            // Only a soft shade behind the type: the battlefield runs to the edges of the screen.
-            foreach (bool top in new[] { true, false })
+            var t = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < 32; y++) t.SetPixel(0, y, new Color(0.02f, 0.02f, 0.02f, Mathf.Pow((up ? y : 31 - y) / 31f, 1.5f) * 0.66f));
+            t.Apply();
+            return t;
+        }
+
+        void BuildPlay()
+        {
+            Ui.Box(play, "shade-top").style.backgroundImage = Fade(true);
+            Ui.Box(play, "shade-bottom").style.backgroundImage = Fade(false);
+
+            top = Ui.Box(play, "top");
+            var left = Ui.Box(top, "top-side");
+            Ui.Icon(left, icons[15], "supply-icon amber");
+            supplyText = Ui.Text(left, "0", "supply num sh");
+            incomeText = Ui.Text(left, "", "income green sh");
+            Ui.Icon(left, icons[16], "force-icon dim");
+            forceText = Ui.Text(left, "", "force num sh");
+
+            Ui.Box(top, "top-mid");
+            var stack = Ui.Box(play, "stack");
+            var centre = Ui.Box(stack, "top-mid");
+            waveText = Ui.Text(centre, "", "wave display sh");
+            waveFill = Ui.Box(Ui.Box(centre, "wave-bar"), "wave-fill");
+            waveSub = Ui.Text(centre, "", "wave-sub sh");
+            var callRow = Ui.Box(centre, "row");
+            callBtn = Ui.Button(callRow, "CALL WAVE", "call go", () => game.CallNextWave());
+            draftBtn = Ui.Button(callRow, "UPGRADE", "call", () => game.OpenDraft(true));
+            draftBtn.style.marginLeft = 6;
+
+            var right = Ui.Box(top, "top-side top-right");
+            Ui.Text(right, "KILLS", "kills-l dim sh");
+            killsText = Ui.Text(right, "0", "kills num sh");
+            var hq = Ui.Box(right, "hq");
+            hq.pickingMode = PickingMode.Position;
+            hq.RegisterCallback<PointerDownEvent>(e => { game.rig.MoveTo(game.hq.pos); ctrl.Pick(game.hq); e.StopPropagation(); });
+            var hqRow = Ui.Box(hq, "hq-row");
+            hqText = Ui.Text(hqRow, "", "hq-text dim sh");
+            hqFill = Ui.Box(Ui.Box(hq, "hq-bar"), "hq-fill");
+            speedBtn = Ui.Button(right, "1x", "tool", () => game.CycleSpeed());
+            fullBtn = Ui.Button(right, "", "tool", Ui.Fullscreen);
+            fullBtn.Add(new Glyph("full", 18));
+            Ui.Show(fullBtn, Ui.CanFullscreen);
+            var pause = Ui.Button(right, "", "tool", () => game.TogglePause());
+            pause.Add(new Glyph("pause", 16));
+
+            toasts = Ui.Box(play, "toasts");
+            for (int i = 0; i < 4; i++)
             {
-                var shade = Strip(hudRoot, "Shade", Color.white, top, top ? 120 : 190);
-                var img = shade.GetComponent<Image>();
-                img.sprite = fadeSprite;
-                img.color = new Color(1, 1, 1, top ? 0.62f : 0.55f);
-                if (!top) shade.localScale = new Vector3(1, -1, 1);
-                if (!top) shade.pivot = new Vector2(0.5f, 1f);
+                toast.Add(Ui.Text(toasts, "", "toast sh"));
+                toastLife.Add(0);
             }
+            banner = Ui.Box(stack, "banner");
+            bannerTitle = Ui.Text(banner, "", "banner-title display sh");
+            bannerSub = Ui.Text(banner, "", "banner-sub sh");
+            Ui.Show(banner, false);
 
-            // ---- resources, top left ----
-            Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1), bl = Vector2.zero, mid = new Vector2(0.5f, 0.5f);
-            Icon(hudRoot, SupplyIcon, 34, Amber, tl, tl, new Vector2(30, -20));
-            supplyText = Label(hudRoot, "0", oswald, 40, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(74, -12), new Vector2(150, 50));
-            incomeText = Label(hudRoot, "", roboto, 15, Palette.Good, TextAlignmentOptions.Left, tl, tl, new Vector2(76, -60), new Vector2(150, 20), 1f);
-            Icon(hudRoot, ForceIcon, 30, Dim, tl, tl, new Vector2(226, -22));
-            forceText = Label(hudRoot, "0 / 60", oswald, 30, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(266, -17), new Vector2(160, 40));
+            coach = Ui.Box(stack, "coach");
+            var cb = Ui.Plate(coach, "coach-box");
+            for (int i = 0; i < coachPip.Length; i++) coachPip[i] = Ui.Box(cb, "pip");
+            cb.pickingMode = PickingMode.Ignore;
+            coachText = Ui.Text(cb, "", "coach-text");
+            coachText.style.marginLeft = 8;
+            Ui.Button(cb, "SKIP", "coach-x", () => { coached = true; PlayerPrefs.SetInt("coached", 1); });
+            coached = PlayerPrefs.GetInt("coached", 0) != 0;
 
-            // ---- wave, top centre ----
-            Vector2 tc = new Vector2(0.5f, 1);
-            waveText = Label(hudRoot, "", anton, 32, Bone, TextAlignmentOptions.Center, tc, tc, new Vector2(0, -8), new Vector2(520, 42), 10f);
-            var wb = Box(hudRoot, "WaveBar", new Color(0, 0, 0, 0.6f), tc, new Vector2(0, 1), new Vector2(-210, -54), new Vector2(420, 5));
-            waveFill = Box(wb, "Fill", Palette.Danger, new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(420, 5));
-            waveFillImage = waveFill.GetComponent<Image>();
-            for (int i = 1; i < 10; i++) Box(wb, "Tick", new Color(0, 0, 0, 0.85f), new Vector2(0, 0.5f), mid, new Vector2(i * 42, 0), new Vector2(2, 5));
-            waveSub = Label(hudRoot, "", roboto, 15, Dim, TextAlignmentOptions.Center, tc, tc, new Vector2(0, -64), new Vector2(520, 22), 3f);
+            // Fingers have no right button: these say what the next drag will do.
+            var tools = Ui.Box(play, "touch-tools");
+            toolAll = Ui.Button(tools, "ALL", "touch-tool", () => ctrl.SelectAll());
+            toolBox = Ui.Button(tools, "BOX", "touch-tool", () => ctrl.SetTool(TouchTool.Box));
+            toolLine = Ui.Button(tools, "LINE", "touch-tool", () => ctrl.SetTool(TouchTool.Line));
+            toolClear = Ui.Button(tools, "CLEAR", "touch-tool", () => ctrl.ClearAll());
 
-            // ---- command post and kills, top right ----
-            hqText = Label(hudRoot, "COMMAND POST", roboto, 14, Dim, TextAlignmentOptions.Right, tr, tr, new Vector2(-30, -16), new Vector2(300, 18), 4f);
-            var hb = Box(hudRoot, "HqBar", new Color(0, 0, 0, 0.6f), tr, tr, new Vector2(-30, -40), new Vector2(264, 10));
-            hqFill = Box(hb, "Fill", Palette.Good, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(2, 0), new Vector2(260, 6));
-            hqFillImage = hqFill.GetComponent<Image>();
-            killsText = Label(hudRoot, "0", oswald, 30, Bone, TextAlignmentOptions.Right, tr, tr, new Vector2(-324, -17), new Vector2(160, 40));
-            Label(hudRoot, "KILLS", roboto, 13, Dim, TextAlignmentOptions.Right, tr, tr, new Vector2(-324, -56), new Vector2(120, 16), 4f);
+            bottom = Ui.Box(play, "bottom");
+            map = Ui.Plate(bottom, "map");
+            map.Add(new Minimap(game));
+            mid = Ui.Box(bottom, "mid");
+            BuildInfo();
+            BuildOrders();
+            armySlot = Ui.Box(mid, "");
+            deck = Ui.Box(bottom, "deck");
+            BuildDeck();
+            baseRow = Ui.Box(bottom, "base-row");
 
-            // ---- tactical map, bottom left ----
-            var mapFrame = Panel(hudRoot, "MapFrame", bl, bl, new Vector2(22, 22), new Vector2(232, 232));
-            var mapBox = Box(mapFrame, "Minimap", Color.clear, mid, mid, Vector2.zero, new Vector2(208, 208));
-            var raw = mapBox.gameObject.AddComponent<RawImage>();
-            mapBox.gameObject.AddComponent<Minimap>().Init(game, raw);
+            modeBar = Ui.Box(play, "modebar");
+            var mb = Ui.Plate(modeBar, "mode-box");
+            modeText = Ui.Text(mb, "", "mode-text");
+            modeTurn = Ui.Button(mb, "TURN", "mode-btn", () => ctrl.Turn());
+            modeUndo = Ui.Button(mb, "UNDO", "mode-btn", () => game.Undo());
+            modeOk = Ui.Button(mb, "CONFIRM", "mode-btn go", () => ctrl.Confirm());
+            modeEnd = Ui.Button(mb, "DONE", "mode-btn", () => ctrl.Cancel());
+            Ui.Show(modeBar, false);
 
-            // ---- what is selected: one card per kind of unit, click to keep only that kind ----
-            for (int i = 0; i < Types; i++)
-            {
-                int idx = i;
-                var card = Panel(hudRoot, "Card" + i, bl, bl, new Vector2(266, 22), new Vector2(150, 48));
-                Icon(card, CmdIcon[i], 34, Bone, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, 3));
-                cardCount[i] = Label(card, "", oswald, 24, Bone, TextAlignmentOptions.Left, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(50, 4), new Vector2(40, 32));
-                Label(card, UnitSpec.All[i].plural, roboto, 11, Dim, TextAlignmentOptions.Right, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 3), new Vector2(90, 18));
-                Box(card, "HpBack", new Color(0, 0, 0, 0.7f), bl, bl, new Vector2(10, 5), new Vector2(130, 3));
-                cardHp[i] = Box(card, "Hp", Palette.Good, bl, bl, new Vector2(10, 5), new Vector2(130, 3)).GetComponent<Image>();
-                card.gameObject.AddComponent<Button>().onClick.AddListener(() => KeepOnly((UnitType)idx));
-                cards[i] = card.gameObject;
-                cards[i].SetActive(false);
-            }
-            selTitle = Label(hudRoot, "", roboto, 15, Dim, TextAlignmentOptions.BottomLeft, bl, bl, new Vector2(270, 24), new Vector2(190, 60));
+            tipLabel = Ui.Text(play, "", "tip");
+            Ui.Show(tipLabel, false);
+        }
 
-            // ---- command bar, bottom centre ----
-            const float slot = 62, gap = 3, groupGap = 16;
-            float total = Commands * slot + (Commands - 3) * gap + 2 * groupGap;
-            Vector2 bc = new Vector2(0.5f, 0);
-            float at = 960f - total - 24f;
-            int group = 0;
-            for (int k = 0; k < Commands; k++)
-            {
-                int idx = SlotOrder[k];
-                if (group < 3 && GroupStart[group] == k)
-                {
-                    if (k > 0) at += groupGap - gap;
-                    Label(hudRoot, GroupName[group], roboto, 13, Dim, TextAlignmentOptions.Left, bc, new Vector2(0, 0), new Vector2(at + 2, 104), new Vector2(200, 18), 6f);
-                    group++;
-                }
-                var rt = Box(hudRoot, CmdName[idx], Color.white, bc, new Vector2(0, 0), new Vector2(at, 18), new Vector2(slot, slot + 20), true);
-                at += slot + gap;
-                var img = rt.GetComponent<Image>();
-                img.sprite = slotSprite;
-                img.type = Image.Type.Sliced;
-                cmdGroup[idx] = rt.gameObject.AddComponent<CanvasGroup>();
-                var b = rt.gameObject.AddComponent<Button>();
-                var colors = b.colors;
-                colors.colorMultiplier = 3f;
-                colors.normalColor = colors.selectedColor = new Color(0.34f, 0.34f, 0.34f, 0.3f);
-                colors.highlightedColor = new Color(1f, 0.74f, 0.34f, 0.34f);
-                colors.pressedColor = new Color(0.6f, 0.42f, 0.16f, 0.34f);
-                colors.fadeDuration = 0.06f;
-                b.colors = colors;
-                b.onClick.AddListener(() => game.ctrl.Command(idx));
-                var trig = rt.gameObject.AddComponent<EventTrigger>();
-                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-                enter.callback.AddListener(_ => hovered = idx);
-                var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-                exit.callback.AddListener(_ => { if (hovered == idx) hovered = -1; });
-                trig.triggers.Add(enter);
-                trig.triggers.Add(exit);
-                cmdIcon[idx] = Icon(rt, CmdIcon[idx], idx < 6 ? 50 : 34, Bone, mid, mid, new Vector2(0, 12));
-                cmdCool[idx] = Box(rt, "Cool", new Color(0, 0, 0, 0.65f), bc, bc, new Vector2(0, 2), new Vector2(slot - 4, 0)).GetComponent<Image>();
-                cmdRim[idx] = Box(rt, "Active", Amber, bc, bc, Vector2.zero, new Vector2(slot - 10, 3)).GetComponent<Image>();
-                Label(rt, CmdKey[idx], oswald, 15, Dim, TextAlignmentOptions.Left, tl, tl, new Vector2(7, -3), new Vector2(24, 20));
-                cmdCost[idx] = Label(rt, CmdCost[idx].ToString(), oswald, 17, Amber, TextAlignmentOptions.Center, bc, bc, new Vector2(0, 1), new Vector2(slot, 20));
-                Label(rt, CmdShort[idx], roboto, 10.5f, Dim, TextAlignmentOptions.Center, bc, bc, new Vector2(0, 19), new Vector2(slot + 8, 14));
-            }
+        Plate map;
+        Btn toolAll, toolBox, toolLine, toolClear;
 
-            // Game speed, beside the wave.
-            var sp = Panel(hudRoot, "Speed", tc, tc, new Vector2(286, -18), new Vector2(84, 40));
-            speedText = Label(sp, "1x", oswald, 22, Bone, TextAlignmentOptions.Center, mid, mid, new Vector2(-8, 1), new Vector2(60, 34));
-            Label(sp, "L", roboto, 12, Dim, TextAlignmentOptions.Right, tr, tr, new Vector2(-8, -4), new Vector2(20, 16));
-            sp.gameObject.AddComponent<Button>().onClick.AddListener(() => game.CycleSpeed());
+        // ---- the deck: recruit, build, support ---------------------------------------------------
 
-            // The draft: three upgrades, take one. Sits under the wave and never stops the game.
-            draftRoot = Box(hudRoot, "Draft", Color.clear, tc, tc, new Vector2(0, -190), new Vector2(1020, 150));
-            Label(draftRoot, "CHOOSE ONE", roboto, 15, Amber, TextAlignmentOptions.Center, tc, new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(400, 20), 8f);
+        class Card
+        {
+            public Btn el;
+            public Label cost, key, name;
+            public VisualElement cool;
+            public Func<int> price;
+            public Func<float> wait;
+            public Func<bool> active;
+            public Action act;
+            public float full;
+            public string title, text;
+        }
+
+        readonly List<Card>[] decks = { new List<Card>(), new List<Card>(), new List<Card>() };
+        readonly Btn[] tab = new Btn[3];
+        readonly VisualElement[] cardRow = new VisualElement[3];
+        int open = 0;
+        // Number keys belong to the deck only just after its key was pressed; otherwise they recall groups.
+        public bool deckArmed;
+        Card hoverCard;
+        Plate deckTip;
+        Label tipName, tipCost, tipText;
+        Btn restoreBtn;
+
+        static readonly string[] Short = { "RIFLES", "ASSAULT", "BREACHERS", "GUNNER", "SNIPERS", "GRENADIER", "FLAMER", "MEDIC", "GUN TRUCK", "HELICOPTER" };
+        static readonly int[] UnitIcon = { 0, 1, 2, 3, 4, 5, 6, 17, 7, 18 };
+
+        void BuildDeck()
+        {
+            deckTip = Ui.Plate(deck, "deck-tip");
+            var head = Ui.Box(deckTip, "deck-tip-head");
+            tipName = Ui.Text(head, "", "deck-tip-name name");
+            tipCost = Ui.Text(head, "", "deck-tip-cost name amber");
+            tipText = Ui.Text(deckTip, "", "deck-tip-text dim");
+            Ui.Show(deckTip, false);
+            restoreBtn = Ui.Button(deck, " ", "restore go", () => game.Restore());
+            Ui.Show(restoreBtn, false);
+
+            tabs = Ui.Box(deck, "tabs");
+            string[] names = { "RECRUIT", "BUILD", "SUPPORT" }, keys = { "R", "B", "V" };
+            int[] pics = { 16, 8, 12 };
             for (int i = 0; i < 3; i++)
             {
-                int idx = i;
-                var card = Panel(draftRoot, "Offer" + i, tl, tl, new Vector2(i * 344, 0), new Vector2(332, 138));
-                draftEdge[i] = Box(card, "Edge", Color.white, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -1), new Vector2(304, 3)).GetComponent<Image>();
-                draftRank[i] = Label(card, "", roboto, 12, Dim, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(94, -12), new Vector2(226, 16), 4f);
-                draftIcon[i] = Icon(card, 0, 64, Bone, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0));
-                draftName[i] = Label(card, "", oswald, 22, Bone, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(94, -28), new Vector2(226, 30));
-                draftText[i] = Label(card, "", roboto, 16, Dim, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(94, -60), new Vector2(226, 72));
-                var b = card.gameObject.AddComponent<Button>();
-                var bc2 = b.colors;
-                bc2.colorMultiplier = 3f;
-                bc2.normalColor = bc2.selectedColor = new Color(0.42f, 0.42f, 0.42f, 0.33f);
-                bc2.highlightedColor = new Color(1f, 0.74f, 0.34f, 0.34f);
-                bc2.pressedColor = new Color(0.6f, 0.42f, 0.16f, 0.34f);
-                b.colors = bc2;
-                b.onClick.AddListener(() => game.TakeOffer(idx));
-                draftCard[i] = card.gameObject;
+                int k = i;
+                tab[i] = Ui.Button(tabs, names[i], "tab" + (i == 2 ? " tab-last" : ""), () => OpenDeck(k, false));
+                tab[i].Insert(0, Ui.Icon(null, icons[pics[i]], ""));
+                Ui.Text(tab[i], keys[i], "key name dim");
             }
-            var rr = Panel(draftRoot, "Reroll", tc, tc, new Vector2(0, -148), new Vector2(210, 38));
-            rerollText = Label(rr, "", oswald, 18, Bone, TextAlignmentOptions.Center, mid, mid, Vector2.zero, new Vector2(200, 30));
-            rr.gameObject.AddComponent<Button>().onClick.AddListener(() => game.Reroll());
-            draftRoot.gameObject.SetActive(false);
-
-            BuildMarkers();
-            BuildGoals();
-
-            // Tooltip, right above the bar.
-            tipRoot = Panel(hudRoot, "Tooltip", bc, bc, new Vector2(330, 126), new Vector2(600, 92), false);
-            tipTitle = Label(tipRoot, "", oswald, 24, Bone, TextAlignmentOptions.Left, tl, tl, new Vector2(18, -8), new Vector2(340, 32));
-            tipMeta = Label(tipRoot, "", oswald, 19, Amber, TextAlignmentOptions.Right, tr, tr, new Vector2(-18, -11), new Vector2(200, 26));
-            tipBody = Label(tipRoot, "", roboto, 15, Dim, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(18, -42), new Vector2(524, 46));
-            tipBody.lineSpacing = 8;
-            tipRoot.gameObject.SetActive(false);
-
-            // Order-mode instruction pill and the alert feed.
-            hintRoot = Panel(hudRoot, "Hint", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 236), new Vector2(760, 40), false);
-            hintText = Label(hintRoot, "", roboto, 16, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 30), 1f);
-            hintRoot.gameObject.SetActive(false);
-            for (int i = 0; i < 5; i++)
+            deckBody = Ui.Plate(deck, "deck-body");
+            cardSlide = new Slide(true);
+            deckBody.Add(cardSlide);
+            for (int i = 0; i < 3; i++)
             {
-                alerts.Add(Label(hudRoot, "", roboto, 18, Palette.UiText, TextAlignmentOptions.Left, new Vector2(0, 1), new Vector2(0, 1), new Vector2(30, -108 - i * 26), new Vector2(700, 24), 1f));
-                alertLife.Add(0);
+                cardRow[i] = Ui.Box(cardSlide.inner, "cards");
             }
-
-            // Wave announcements: plain type high on the screen, nothing covering the field.
-            bannerRoot = Box(hudRoot, "Banner", Color.clear, new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400, 120));
-            bannerTitle = Label(bannerRoot, "", anton, 64, Bone, TextAlignmentOptions.Center, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(1400, 76), 12f);
-            bannerSub = Label(bannerRoot, "", roboto, 21, Bone, TextAlignmentOptions.Center, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(1400, 30), 2f);
-            bannerRoot.gameObject.SetActive(false);
-
-            selBox = Box(canvasRect, "SelectionBox", Palette.A(Palette.Accent, 0.1f), new Vector2(0.5f, 0.5f), new Vector2(0, 0), Vector2.zero, Vector2.zero);
-            Frame(selBox, Palette.Accent, 2f);
-            selBox.gameObject.SetActive(false);
+            for (int i = 0; i < UnitSpec.Count; i++)
+            {
+                var t = (UnitType)i;
+                var s = UnitSpec.All[i];
+                var c = AddCard(0, Short[i], icons[UnitIcon[i]], null, s.name, s.text + (s.squad > 1 ? "" : ""), () => game.CostOf(t), () => game.Buy(t));
+                if (s.squad > 1)
+                {
+                    var n = Ui.Text(c.el, "x" + s.squad, "name dim");
+                    n.style.position = Position.Absolute;
+                    n.style.right = 8;
+                    n.style.top = 2;
+                    n.style.fontSize = 13;
+                }
+            }
+            foreach (var t in new[] { StructType.Sandbag, StructType.Barrier, StructType.Wire, StructType.Barrel, StructType.Nest, StructType.Mortar, StructType.Fob })
+            {
+                var s = StructSpec.Of(t);
+                var type = t;
+                string glyph = t == StructType.Barrier ? "barrier" : t == StructType.Mortar ? "mortar" : t == StructType.Barrel ? "barrel" : null;
+                var c = AddCard(1, s.name.ToUpperInvariant(), glyph == null ? icons[s.icon] : null, glyph, s.name, s.text, () => Game.PriceOf(type), () => ctrl.Place(type));
+                c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
+            }
+            var a = AddCard(2, "AIRSTRIKE", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
+            a.wait = () => game.airstrikeReady; a.full = Game.AirstrikeCooldown; a.active = () => ctrl.mode == OrderMode.Airstrike;
+            a = AddCard(2, "GUNSHIP", icons[19], null, "Gunship", "A helicopter hunts the whole area for half a minute with cannon and rockets.", () => game.GunshipPrice, () => ctrl.SetMode(OrderMode.Gunship));
+            a.wait = () => game.gunshipReady; a.full = Game.GunshipCooldown; a.active = () => ctrl.mode == OrderMode.Gunship;
+            a = AddCard(2, "AC-130", icons[20], null, "AC-130", "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm, anywhere on the map.", () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
+            a.wait = () => game.spectreReady; a.full = Game.SpectreCooldown; a.active = () => ctrl.mode == OrderMode.Spectre;
+            foreach (var c in decks[2]) c.el.AddToClassList("wide3");
+            ShowDeck();
         }
 
-        void BuildTitle()
+        Card AddCard(int where, string label, Texture2D pic, string glyph, string title, string text, Func<int> price, Action act)
         {
-            titleRoot = Stretch(canvasRect, "Title", new Color(0, 0, 0, 0.12f), true);
-            // A dark column down the left carries the menu; the live city fills the rest.
-            var side = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            for (int x = 0; x < 64; x++) side.SetPixel(x, 0, new Color(0.012f, 0.012f, 0.012f, Mathf.SmoothStep(0.94f, 0f, x / 63f)));
-            side.Apply();
-            var col = Box(titleRoot, "Column", Color.white, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(1380, 1500));
-            col.GetComponent<Image>().sprite = Sprite.Create(side, new Rect(0, 0, 64, 1), mid0);
-            Vector2 l = new Vector2(0, 0.5f);
-            Label(titleRoot, "HORDE.EXE", anton, 150, Bone, TextAlignmentOptions.Left, l, l, new Vector2(110, 190), new Vector2(1100, 180), 4f);
-            Label(titleRoot, "Hold the cordon. They do not stop coming.", roboto, 24, Dim, TextAlignmentOptions.Left, l, l, new Vector2(116, 92), new Vector2(900, 36));
-            MakeButton(titleRoot, "DEPLOY", l, new Vector2(286, -6), new Vector2(340, 72), () => game.StartRun(), 32);
-            if (Application.platform != RuntimePlatform.WebGLPlayer)
-                MakeButton(titleRoot, "QUIT", l, new Vector2(286, -92), new Vector2(340, 56), () => Application.Quit(), 22);
-            BuildRecord(titleRoot);
-            promptText = Label(titleRoot, "or press Enter", roboto, 16, Dim, TextAlignmentOptions.Left, l, l, new Vector2(480, -6), new Vector2(300, 24));
-            string[] keys = { "Drag", "select troops", "Right-click", "move, or occupy", "W A S D", "pan", "Right-drag", "form a line", "Q  E", "rotate view", "Tab", "street view", "T", "cut away buildings", "F", "select everyone", "Ctrl + 1-9", "store a group", "Space / L", "call wave / speed" };
-            for (int i = 0; i < keys.Length / 2; i++)
+            var c = new Card { title = title, text = text, price = price, act = act };
+            c.el = Ui.Button(cardRow[where], "", "card", () => Press(c));
+            if (glyph == null) Ui.Icon(c.el, pic, "card-icon");
+            else
             {
-                float x = 116 + (i / 5) * 330, y = -210 - (i % 5) * 32;
-                Label(titleRoot, keys[i * 2], roboto, 17, Amber, TextAlignmentOptions.Left, l, l, new Vector2(x, y), new Vector2(130, 26));
-                Label(titleRoot, keys[i * 2 + 1], roboto, 17, Bone, TextAlignmentOptions.Left, l, l, new Vector2(x + 126, y), new Vector2(220, 26));
+                var g = new Glyph(glyph, 0);
+                g.AddToClassList("card-icon");
+                c.el.Add(g);
             }
+            c.name = Ui.Text(c.el, label, "card-name name dim");
+            c.cost = Ui.Text(c.el, "", "card-cost name amber");
+            c.cool = Ui.Box(c.el, "card-cool");
+            c.key = Ui.Text(c.el, ((decks[where].Count + 1) % 10).ToString(), "card-key name dim");
+            c.el.hover = on => { if (on) hoverCard = c; else if (hoverCard == c) hoverCard = null; };
+            decks[where].Add(c);
+            return c;
         }
 
-        // ---- markers over buildings and bases -------------------------------------------------
-
-        class Marker { public RectTransform rt; public Image bar, back; public TextMeshProUGUI text, tag; public Building house; public Structure post; }
-        readonly List<Marker> markers = new List<Marker>();
-        RectTransform markerRoot, leaveRoot, goalRoot;
-        readonly TextMeshProUGUI[] goalText = new TextMeshProUGUI[5];
-        readonly string[] goals = { "Drag a box round your soldiers", "Hold right mouse and drag: form a line", "Right-click a building: send them in", "Press G and drag: lay sandbags", "Space: call the wave" };
-        float goalsDone;
-
-        public void ShowHud(bool on) { hudRoot.gameObject.SetActive(on); }
-
-        void BuildMarkers()
+        void Press(Card c)
         {
-            markerRoot = Box(hudRoot, "Markers", Color.clear, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
-            markerRoot.SetAsFirstSibling();
-            for (int i = 0; i < 24; i++)
-            {
-                var m = new Marker();
-                m.rt = Panel(markerRoot, "Marker", Vector2.zero, new Vector2(0.5f, 0), Vector2.zero, new Vector2(104, 38));
-                m.back = m.rt.GetComponent<Image>();
-                Icon(m.rt, ForceIcon, 22, Bone, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(8, 2));
-                m.text = Label(m.rt, "", oswald, 19, Bone, TextAlignmentOptions.Left, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(36, 2), new Vector2(70, 26));
-                m.tag = Label(m.rt, "", roboto, 12, Amber, TextAlignmentOptions.Center, new Vector2(0.5f, 1), new Vector2(0.5f, 0), new Vector2(0, 1), new Vector2(220, 16));
-                m.bar = Box(m.rt, "Bar", Palette.Good, Vector2.zero, Vector2.zero, new Vector2(6, 3), new Vector2(92, 3)).GetComponent<Image>();
-                var mk = m;
-                var b = m.rt.gameObject.AddComponent<Button>();
-                var cs = b.colors;
-                cs.colorMultiplier = 3f;
-                cs.normalColor = cs.selectedColor = new Color(0.4f, 0.4f, 0.4f, 0.33f);
-                cs.highlightedColor = new Color(1f, 0.74f, 0.34f, 0.34f);
-                b.colors = cs;
-                b.onClick.AddListener(() => ClickMarker(mk));
-                m.rt.gameObject.SetActive(false);
-                markers.Add(m);
-            }
-            leaveRoot = Panel(hudRoot, "Leave", Vector2.zero, Vector2.zero, new Vector2(266, 240), new Vector2(230, 44));
-            Label(leaveRoot, "Everyone out", oswald, 20, Bone, TextAlignmentOptions.Center, mid0, mid0, Vector2.zero, new Vector2(220, 36));
-            leaveRoot.gameObject.SetActive(false);
-            leaveRoot.gameObject.AddComponent<Button>().onClick.AddListener(() =>
-            {
-                foreach (var u in new List<Unit>(game.ctrl.selected))
-                    if (u != null && u.house != null) u.MoveTo(u.DoorStep);
-            });
+            if (game.state != GameState.Playing || game.Drafting) return;
+            game.sfx.Ui(game.sfx.click, 0.5f);
+            c.act();
+            // A phone needs the room: the drawer folds away while something is being placed.
+            if (Ui.Compact && ctrl.mode != OrderMode.None) { open = -1; ShowDeck(); }
         }
 
-        // A building's marker: send the selected troops in, or with nobody selected, pick up whoever is inside.
-        // A base's marker: have reinforcements arrive there.
-        void ClickMarker(Marker m)
+        // A tab pressed. On a phone pressing the open one folds it away.
+        public void OpenDeck(int i, bool fromKey)
         {
-            if (m.post != null)
-            {
-                game.arrival = m.post == game.hq ? null : m.post;
-                Toast("Reinforcements will arrive here");
-                game.sfx.Ui(game.sfx.click, 0.6f);
-                return;
-            }
-            if (m.house == null) return;
-            var send = new List<Unit>();
-            foreach (var u in game.ctrl.selected) if (u != null && u.Infantry && u.house != m.house) send.Add(u);
-            if (send.Count > 0 && m.house.garrison.Count < Building.MaxGarrison) game.OrderGarrison(m.house, send);
-            else if (m.house.garrison.Count > 0) game.ctrl.SelectOnly(new List<Unit>(m.house.garrison));
+            game.sfx.Ui(game.sfx.click, 0.4f);
+            if (fromKey) { deckArmed = !(deckArmed && open == i); open = i; }
+            else { open = open == i && Ui.Compact ? -1 : i; deckArmed = false; }
+            if (Ui.Compact) { ctrl.Unpick(); if (ctrl.mode != OrderMode.None) ctrl.Cancel(); }
+            ShowDeck();
         }
 
-        void UpdateMarkers()
+        public bool DeckKey(int i)
         {
-            int n = 0;
-            float scale = canvasRect.localScale.x;
-            Vector3 focus = game.rig.transform.position;
-            var sel = game.ctrl.selected;
-            bool foot = false;
-            Vector3 at = Vector3.zero;
-            int c = 0;
-            foreach (var u in sel) if (u != null && u.Infantry && !u.dead && !u.OnRoof) { foot = true; at += u.transform.position; c++; }
-            if (c > 0) at /= c;
-            bool far = game.rig.distance > 150f;
-            foreach (var s in game.structures)
-            {
-                if (n >= markers.Count || (s.type != StructType.Fob && s != game.hq)) continue;
-                var m = markers[n];
-                if (!Place(m, s.pos + Vector3.up * 6.5f, scale)) continue;
-                n++;
-                m.post = s;
-                m.house = null;
-                bool here = game.arrival == s || (game.arrival == null && s == game.hq);
-                m.text.text = here ? "RALLY" : "SET";
-                m.text.color = here ? Amber : Dim;
-                m.tag.text = s == game.hq ? "COMMAND POST" : "FORWARD BASE";
-                float f = Mathf.Clamp01(s.hp / s.maxHp);
-                m.bar.rectTransform.sizeDelta = new Vector2(92f * f, 3);
-                m.bar.color = Color.Lerp(Palette.Danger, Palette.Good, f);
-            }
-            foreach (var b in game.city.buildings)
-            {
-                if (n >= markers.Count) break;
-                if (b.destroyed) continue;
-                bool held = b.garrison.Count > 0;
-                // Occupied buildings always say so; empty ones only near the troops you could send.
-                if (!held && (!foot || far || (b.center - at).magnitude > 42f + b.Radius)) continue;
-                var m = markers[n];
-                if (!Place(m, b.center + Vector3.up * (b.height + 2.5f), scale)) continue;
-                n++;
-                m.house = b;
-                m.post = null;
-                m.text.text = b.garrison.Count + " / " + Building.MaxGarrison;
-                m.text.color = held ? Bone : Dim;
-                float f = Mathf.Clamp01(b.door / Building.DoorHp);
-                m.tag.text = held && f < 0.98f ? "DOOR " + Mathf.CeilToInt(f * 100) + "%" : held ? "" : "OCCUPY";
-                m.tag.color = held ? Palette.Danger : Amber;
-                m.bar.rectTransform.sizeDelta = new Vector2(92f * (held ? f : 0f), 3);
-                m.bar.color = Color.Lerp(Palette.Danger, Palette.Good, f);
-            }
-            for (int i = n; i < markers.Count; i++)
-                if (markers[i].rt.gameObject.activeSelf) markers[i].rt.gameObject.SetActive(false);
-            bool inside = false;
-            foreach (var u in sel) if (u != null && u.house != null) { inside = true; break; }
-            if (leaveRoot.gameObject.activeSelf != inside) leaveRoot.gameObject.SetActive(inside);
-        }
-
-        bool Place(Marker m, Vector3 world, float scale)
-        {
-            Vector3 sp = game.cam.WorldToScreenPoint(world);
-            bool on = sp.z > 0 && sp.x > 40 && sp.x < Screen.width - 40 && sp.y > 150 * scale && sp.y < Screen.height - 100 * scale;
-            if (on && draftRoot.gameObject.activeSelf && sp.y > Screen.height - 400 * scale && Mathf.Abs(sp.x - Screen.width * 0.5f) < 560 * scale) on = false;
-            if (!on) return false;
-            if (!m.rt.gameObject.activeSelf) m.rt.gameObject.SetActive(true);
-            m.rt.anchoredPosition = new Vector2(sp.x, sp.y) / scale;
+            if (!deckArmed || open < 0 || i >= decks[open].Count) return false;
+            Press(decks[open][i]);
             return true;
         }
 
-        // ---- first steps: five things to try, ticked off as they are done ------------------------
+        public void Disarm() { if (deckArmed) { deckArmed = false; ShowDeck(); } }
 
-        void BuildGoals()
+        void ShowDeck()
         {
-            goalRoot = Panel(hudRoot, "Goals", new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -250), new Vector2(372, 196), false);
-            Label(goalRoot, "FIRST STEPS", roboto, 14, Amber, TextAlignmentOptions.TopLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -12), new Vector2(300, 18), 4f);
-            for (int i = 0; i < goals.Length; i++)
-                goalText[i] = Label(goalRoot, goals[i], roboto, 17, Bone, TextAlignmentOptions.TopLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -38 - i * 30), new Vector2(346, 26));
-        }
-
-        void UpdateGoals()
-        {
-            if (goalRoot == null || !goalRoot.gameObject.activeSelf) return;
-            bool[] done = { game.didSelect, game.didLine, game.didOccupy, game.didFortify, game.didCall || game.wave > 0 };
-            int n = 0;
-            for (int i = 0; i < done.Length; i++)
+            for (int i = 0; i < 3; i++)
             {
-                if (done[i]) n++;
-                goalText[i].color = done[i] ? new Color(0.5f, 0.62f, 0.4f) : Bone;
-                goalText[i].fontStyle = done[i] ? FontStyles.Strikethrough : FontStyles.Normal;
+                Ui.Show(cardRow[i], i == open);
+                tab[i].EnableInClassList("on", i == open);
+                foreach (var c in decks[i]) c.key.style.color = deckArmed && i == open ? Amber : new Color(0.6f, 0.58f, 0.52f, 0.55f);
             }
-            if (n == done.Length) goalsDone += 0.1f;
-            if (goalsDone > 3f || game.wave >= 3 || game.autopilot) goalRoot.gameObject.SetActive(false);
+            Ui.Show(deckBody, open >= 0);
+            refresh = 0;
         }
 
-        // ---- the service record: what the last runs earned, spent before the next ---------------
+        // ---- the army: one chip for each kind you have -------------------------------------------
 
-        TextMeshProUGUI purseText;
-        readonly List<System.Action> recordRows = new List<System.Action>();
+        class Chip { public Btn el; public Label n; public VisualElement hp; }
+        readonly Chip[] chips = new Chip[UnitSpec.Count];
+        VisualElement army, orders;
+        Label selText;
+        Btn oOccupy, oOut, oBack, oStop;
 
-        void BuildRecord(Transform parent)
+        void BuildOrders()
         {
-            Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1);
-            var box = Panel(parent, "Record", new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-70, 0), new Vector2(520, 590));
-            Label(box, "SERVICE RECORD", oswald, 30, Bone, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(26, -18), new Vector2(300, 40));
-            purseText = Label(box, "", oswald, 26, Amber, TextAlignmentOptions.TopRight, tr, tr, new Vector2(-26, -20), new Vector2(240, 36));
-            Label(box, "Commendations are earned by waves and kills, and kept for good.", roboto, 15, Dim, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(26, -58), new Vector2(470, 22));
-            for (int i = 0; i < Meta.Perks.Length; i++)
+            orders = Ui.Box(mid, "orders");
+            selText = Ui.Text(orders, "", "sel-n name sh");
+            oOccupy = Ui.Button(orders, "TAKE A BUILDING", "order", () => ctrl.OccupyNearest());
+            oOut = Ui.Button(orders, "EVERYONE OUT", "order", () => ctrl.ComeOut());
+            oBack = Ui.Button(orders, "FALL BACK", "order", () => ctrl.FallBack());
+            oStop = Ui.Button(orders, "STOP", "order", () => ctrl.StopAll());
+            army = Ui.Box(null, "army");
+            for (int i = 0; i < chips.Length; i++)
             {
-                var p = Meta.Perks[i];
-                var row = Panel(box, "Perk", tl, tl, new Vector2(20, -92 - i * 80), new Vector2(480, 72));
-                Label(row, p.name, oswald, 22, Bone, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(16, -8), new Vector2(240, 30));
-                Label(row, p.text, roboto, 15, Dim, TextAlignmentOptions.TopLeft, tl, tl, new Vector2(16, -40), new Vector2(340, 22));
-                var pips = new Image[p.max];
-                for (int k = 0; k < p.max; k++) pips[k] = Box(row, "Pip", Color.white, tr, tr, new Vector2(-16 - (p.max - 1 - k) * 22, -14), new Vector2(18, 7)).GetComponent<Image>();
-                var price = Label(row, "", oswald, 22, Amber, TextAlignmentOptions.BottomRight, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-16, 8), new Vector2(120, 30));
-                System.Action show = () =>
+                var t = (UnitType)i;
+                var c = new Chip();
+                c.el = Ui.Button(army, "", "chip", () => ctrl.SelectType(t));
+                c.el.dbl = () => ctrl.JumpTo(t);
+                Ui.Icon(c.el, icons[UnitIcon[i]], "");
+                c.n = Ui.Text(c.el, "", "chip-n name");
+                c.hp = Ui.Box(c.el, "chip-hp");
+                Ui.Show(c.el, false);
+                chips[i] = c;
+            }
+            armySlide = new Slide(true);
+            armySlide.AddToClassList("army-slide");
+        }
+
+        // ---- what is picked: a wall, a gun, a base or a building ---------------------------------
+
+        Plate info;
+        Label infoName, infoSub;
+        VisualElement infoFill;
+        readonly Btn[] infoBtn = new Btn[5];
+        readonly Action[] infoAct = new Action[5];
+
+        void BuildInfo()
+        {
+            info = Ui.Plate(mid, "info");
+            info.style.marginBottom = 4;
+            var head = Ui.Box(info, "info-head");
+            infoName = Ui.Text(head, "", "info-name name");
+            infoSub = Ui.Text(head, "", "info-sub dim");
+            infoFill = Ui.Box(Ui.Box(info, "info-bar"), "info-fill");
+            var row = Ui.Box(info, "info-btns");
+            for (int i = 0; i < infoBtn.Length; i++)
+            {
+                int k = i;
+                infoBtn[i] = Ui.Button(row, " ", "info-btn", () => { if (infoAct[k] != null) infoAct[k](); refresh = 0; });
+            }
+            Ui.Show(info, false);
+        }
+
+        int infoN;
+        void Offer(string text, bool able, Action act, bool bad = false)
+        {
+            if (infoN >= infoBtn.Length) return;
+            var b = infoBtn[infoN];
+            Ui.Set(b.label, text);
+            b.EnableInClassList("off", !able);
+            b.EnableInClassList("bad", bad);
+            infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast("Not enough supply"); };
+            Ui.Show(b, true);
+            infoN++;
+        }
+
+        void UpdateInfo()
+        {
+            var run = ctrl.picked;
+            var b = ctrl.house;
+            bool on = (run.Count > 0 || b != null) && ctrl.mode == OrderMode.None;
+            Ui.Show(info, on);
+            if (!on) return;
+            if (Ui.Compact && open >= 0) { open = -1; ShowDeck(); }
+            infoN = 0;
+            float f = 1f;
+            if (run.Count > 0)
+            {
+                var s = run[0];
+                var spec = StructSpec.Of(s.type);
+                bool post = s.type == StructType.HQ || s.type == StructType.Fob;
+                float hp = 0, max = 0;
+                foreach (var r in run) { hp += r.hp; max += r.maxHp; }
+                f = Mathf.Clamp01(hp / Mathf.Max(1, max));
+                Ui.Set(infoName, spec.plural + (run.Count > 1 ? "  x" + run.Count : "") + (s.level > 1 ? "  II" : ""));
+                Ui.Set(infoSub, Mathf.CeilToInt(f * 100) + "%");
+                if (post)
                 {
-                    for (int k = 0; k < p.max; k++) pips[k].color = k < p.Rank ? Amber : new Color(1, 1, 1, 0.14f);
-                    price.text = p.Full ? "FULL" : p.Cost.ToString();
-                    price.color = p.Full ? Dim : Meta.Purse >= p.Cost ? Amber : Palette.Danger;
-                };
-                recordRows.Add(show);
-                row.gameObject.AddComponent<Button>().onClick.AddListener(() =>
-                {
-                    game.sfx.Ui(Meta.Buy(p) ? game.sfx.buy : game.sfx.deny, 0.7f);
-                    ShowRecord();
-                });
+                    bool here = game.arrival == s || (game.arrival == null && s == game.hq);
+                    if (!here) Offer("Reinforce here", true, () => { game.arrival = s == game.hq ? null : s; game.hasRally = false; Toast("Reinforcements will arrive here"); });
+                    Offer(game.hasRally ? "Move rally point" : "Set rally point", true, () => ctrl.SetMode(OrderMode.Rally));
+                }
+                int up = game.UpgradePrice(run), fix = game.RepairPrice(run);
+                if (fix > 0) Offer("Repair  " + fix, game.supply > 0, () => game.Repair(run));
+                if (up > 0) Offer(spec.upName + "  " + up, game.supply >= spec.upCost, () => game.Upgrade(run));
+                if (!post) Offer("Remove  +" + game.SalvageValue(run), true, () => { game.Salvage(run); ctrl.Unpick(); });
             }
-            ShowRecord();
-        }
-
-        void ShowRecord()
-        {
-            foreach (var r in recordRows) r();
-            purseText.text = Meta.Purse.ToString();
-        }
-
-        static readonly Vector2 mid0 = new Vector2(0.5f, 0.5f);
-
-        void KeepOnly(UnitType t)
-        {
-            var sel = game.ctrl.selected;
-            for (int i = sel.Count - 1; i >= 0; i--)
+            else if (b.rubble)
             {
-                if (sel[i] != null && sel[i].type == t) continue;
-                if (sel[i] != null) sel[i].SetSelected(false);
-                sel.RemoveAt(i);
+                Ui.Set(infoName, "Rubble");
+                Ui.Set(infoSub, "Flat enough to build on");
+                Offer("Forward base  " + Game.CostFob, game.supply >= Game.CostFob, () => { if (game.BuildFob(b)) ctrl.Unpick(); });
             }
+            else
+            {
+                f = Mathf.Clamp01(b.door / Building.DoorHp);
+                Ui.Set(infoName, "Building");
+                Ui.Set(infoSub, b.garrison.Count + " / " + Building.MaxGarrison + " on the roof" + (b.secured ? "   Depot +1.5 / s" : ""));
+                int foot = ctrl.Foot;
+                if (b.garrison.Count < Building.MaxGarrison)
+                    Offer(foot > 0 ? "Send " + foot + " in" : "Send nearest squad", true, () => game.OrderGarrison(b, foot > 0 ? ctrl.selected : game.NearestSquad(b.center, true)));
+                if (b.garrison.Count > 0)
+                {
+                    Offer("Select them", true, () => ctrl.SelectOnly(new List<Unit>(b.garrison)));
+                    Offer("Everyone out", true, () => { foreach (var u in b.garrison.ToArray()) u.MoveTo(u.DoorStep); });
+                }
+                if (!b.secured) Offer("Make depot  " + Game.CostSecure, game.supply >= Game.CostSecure, () => game.Secure(b));
+                Offer("Demolish  " + Game.CostDemolish, game.supply >= Game.CostDemolish, () => { if (game.Demolish(b)) ctrl.Unpick(); }, true);
+            }
+            infoFill.style.width = Length.Percent(f * 100f);
+            infoFill.style.backgroundColor = Color.Lerp(Red, Green, f);
+            for (int i = infoN; i < infoBtn.Length; i++) Ui.Show(infoBtn[i], false);
         }
 
-        void BuildPause()
+        // ---- the first few minutes ---------------------------------------------------------------
+
+        bool coached;
+
+        void UpdateCoach()
         {
-            pauseRoot = Stretch(canvasRect, "Pause", Palette.A(Palette.Shadow, 0.74f), true);
-            Label(pauseRoot, "PAUSED", anton, 120, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0.7f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 140), 20f);
-            MakeButton(pauseRoot, "RESUME", new Vector2(0.5f, 0.52f), Vector2.zero, new Vector2(360, 64), () => game.TogglePause());
-            MakeButton(pauseRoot, "RESTART", new Vector2(0.5f, 0.52f), new Vector2(0, -80), new Vector2(360, 64), () => StartCoroutine(FadeThen(() => game.Restart())));
-            volText = Label(pauseRoot, "", oswald, 22, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.52f), new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(360, 30), 6f);
-            MakeButton(pauseRoot, "-", new Vector2(0.5f, 0.52f), new Vector2(-150, -220), new Vector2(60, 52), () => SetVolume(-0.1f), 34);
-            MakeButton(pauseRoot, "+", new Vector2(0.5f, 0.52f), new Vector2(150, -220), new Vector2(60, 52), () => SetVolume(0.1f), 34);
-            SetVolume(0);
+            bool[] done = { game.didSelect, ctrl.didMove, game.didFortify, game.didOccupy, game.didCall || game.wave > 0 };
+            int at = 0;
+            while (at < done.Length && done[at]) at++;
+            if (at == done.Length || game.wave >= 2) { if (!coached && !game.autopilot) PlayerPrefs.SetInt("coached", 1); coached = true; }
+            bool show = !coached && !game.autopilot && !Ui.Shown(banner) && ctrl.mode == OrderMode.None && !game.Drafting;
+            Ui.Show(coach, show);
+            if (!show) return;
+            for (int i = 0; i < coachPip.Length; i++) coachPip[i].EnableInClassList("on", done[i]);
+            bool t = Ui.Touch;
+            string s = at == 0 ? (t ? "Tap a soldier to pick his squad" : "Click a soldier to pick his squad, or drag a box")
+                : at == 1 ? (t ? "Tap the ground to send them there" : "Right-click the ground to send them. Hold and drag to form a line")
+                : at == 2 ? "Open BUILD, take sandbags, drag a wall"
+                : at == 3 ? (t ? "Tap a building to put them on its roof" : "Right-click a building to put them on its roof")
+                : "Ready? Press CALL WAVE";
+            Ui.Set(coachText, s);
         }
 
-        void SetVolume(float delta)
+        // ---- arrangement -------------------------------------------------------------------------
+
+        // The parts that sit in different places on a phone.
+        void Relayout()
         {
-            Sfx.Master = Mathf.Clamp01(Mathf.Round((Sfx.Master + delta) * 10f) / 10f);
-            volText.text = "VOLUME  " + Mathf.RoundToInt(Sfx.Master * 100) + "%";
+            var s = Ui.Safe;
+            root.EnableInClassList("narrow", Ui.Size.x < 1200f);
+            play.style.left = markLayer.style.left = s.x;
+            play.style.right = markLayer.style.right = s.y;
+            play.style.top = markLayer.style.top = s.z;
+            play.style.bottom = markLayer.style.bottom = s.w;
+            if (Ui.Compact)
+            {
+                // The map sits apart, up under the bar.
+                if (map.parent == bottom) { map.RemoveFromHierarchy(); play.Insert(play.IndexOf(bottom), map); }
+                baseRow.Add(tabs);
+                armySlide.inner.Add(army);
+                baseRow.Add(armySlide);
+                cardSlide.inner.style.flexShrink = 0;
+                cardSlide.inner.style.width = StyleKeyword.Auto;
+                cardSlide.inner.style.alignSelf = Align.FlexStart;
+            }
+            else
+            {
+                if (map.parent != bottom) { map.RemoveFromHierarchy(); bottom.Insert(0, map); }
+                tabs.RemoveFromHierarchy();
+                deck.Insert(deck.IndexOf(deckBody), tabs);
+                armySlot.Add(army);
+                armySlide.RemoveFromHierarchy();
+                cardSlide.inner.style.width = Length.Percent(100);
+                cardSlide.inner.style.alignSelf = Align.Stretch;
+                if (open < 0) open = 0;
+            }
+            RelayoutSight();
+            ShowDeck();
         }
 
-        void BuildEnd()
-        {
-            endRoot = Stretch(canvasRect, "End", Palette.A(Palette.Shadow, 0.76f), true);
-            endTitle = Label(endRoot, "", anton, 150, Palette.Accent, TextAlignmentOptions.Center, new Vector2(0.5f, 0.68f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1700, 170), 16f);
-            endStats = Label(endRoot, "", oswald, 30, Palette.UiText, TextAlignmentOptions.Center, new Vector2(0.5f, 0.46f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1200, 200), 8f);
-            endStats.lineSpacing = 30;
-            MakeButton(endRoot, "REDEPLOY", new Vector2(0.5f, 0.22f), Vector2.zero, new Vector2(380, 70), () => StartCoroutine(FadeThen(() => game.Restart())), 30);
-        }
-
-        // ---- state ---------------------------------------------------------------------------
+        bool PhoneDeckStart;
 
         public void OnStateChanged(bool animate = true)
         {
             var s = game.state;
-            titleRoot.gameObject.SetActive(s == GameState.Title);
-            pauseRoot.gameObject.SetActive(s == GameState.Paused);
-            endRoot.gameObject.SetActive(s == GameState.Ended);
-            hudRoot.gameObject.SetActive(s != GameState.Title);
-            if (animate) StartCoroutine(Pulse(fade, 0.35f, 0.3f));
+            Ui.Show(titleRoot, s == GameState.Title);
+            Ui.Show(pauseRoot, s == GameState.Paused);
+            Ui.Show(endRoot, s == GameState.Ended);
+            bool on = s == GameState.Playing && game.spectre == null;
+            Ui.Show(play, on);
+            Ui.Show(markLayer, on);
+            Ui.Show(sight, s == GameState.Playing && game.spectre != null);
+            if (s == GameState.Paused) ShowSettings();
+            if (s == GameState.Playing && !PhoneDeckStart) { PhoneDeckStart = true; if (Ui.Compact) { open = -1; ShowDeck(); } }
+            if (animate) StartCoroutine(Pulse(fade, new Color(0.03f, 0.04f, 0.05f), 0.35f, 0.3f));
         }
 
-        IEnumerator Pulse(Image img, float peak, float dur)
+        public void ShowHud(bool on)
         {
-            Color c = img.color;
-            yield return Ease.Tween(dur, k => { c.a = Mathf.Lerp(peak, 0, k); img.color = c; }, Ease.OutCubic);
+            Ui.Show(play, on);
+            Ui.Show(markLayer, on);
+            Ui.Show(sight, !on);
         }
 
-        IEnumerator FadeThen(System.Action then)
+        public bool PointerOverUi()
         {
-            Color c = fade.color;
-            fade.raycastTarget = true;
-            yield return Ease.Tween(0.3f, k => { c.a = k; fade.color = c; }, Ease.OutCubic);
+            var m = UnityEngine.InputSystem.Mouse.current;
+            return m != null && Ui.Over(m.position.ReadValue());
+        }
+
+        IEnumerator Pulse(VisualElement e, Color c, float peak, float dur)
+        {
+            yield return Ease.Tween(dur, k => { c.a = Mathf.Lerp(peak, 0, k); e.style.backgroundColor = c; }, Ease.OutCubic);
+        }
+
+        IEnumerator FadeThen(Action then)
+        {
+            fade.pickingMode = PickingMode.Position;
+            Color c = new Color(0.03f, 0.04f, 0.05f, 0);
+            yield return Ease.Tween(0.3f, k => { c.a = k; fade.style.backgroundColor = c; }, Ease.OutCubic);
             then();
-        }
-
-        public void ShowEnd(bool won)
-        {
-            endTitle.text = won ? "CORDON HELD" : "CORDON LOST";
-            endTitle.color = won ? Palette.Accent : Palette.Danger;
-            int m = (int)(game.elapsed / 60), sec = (int)(game.elapsed % 60);
-            endStats.text = "WAVES SURVIVED   <color=#E8B84A>" + Mathf.Max(0, game.wave - 1) + "</color>\nHOSTILES DOWN   <color=#E8B84A>" + game.horde.kills.ToString("N0") +
-                            "</color>\nTROOPS LOST   <color=#E8B84A>" + game.lost + "</color>\nTIME   <color=#E8B84A>" + m + ":" + sec.ToString("00") + "</color>" +
-                            (game.earned > 0 ? "\nCOMMENDATIONS   <color=#E8B84A>+" + game.earned + "</color>" : "") + (game.up.list.Count > 0 ? "\n<size=20><color=#9A988E>" + string.Join("   ", game.up.list) + "</color></size>" : "");
-            OnStateChanged();
-            flash.color = Palette.A(won ? Palette.Accent : Palette.Danger, 0.6f);
-            StartCoroutine(Pulse(flash, 0.6f, 0.25f));
-            endTitle.rectTransform.localScale = Vector3.zero;
-            StartCoroutine(Ease.Tween(0.4f, k => endTitle.rectTransform.localScale = Vector3.one * k, Ease.OutBack));
         }
 
         public void Banner(string title, string sub, Color c, float hold)
@@ -744,185 +560,284 @@ namespace Horde
         IEnumerator BannerRoutine(string title, string sub, Color c, float hold)
         {
             bannerTitle.text = title;
-            bannerTitle.color = c;
+            bannerTitle.style.color = c;
             bannerSub.text = sub;
-            bannerRoot.gameObject.SetActive(true);
-            flash.color = Palette.A(c, 0.3f);
-            StartCoroutine(Pulse(flash, 0.3f, 0.12f));
-            yield return Ease.Tween(0.3f, k => bannerRoot.localScale = new Vector3(1, k, 1), Ease.OutBack);
+            Ui.Show(banner, true);
+            StartCoroutine(Pulse(flash, c, 0.22f, 0.14f));
+            yield return Ease.Tween(0.3f, k => banner.style.scale = new Scale(new Vector2(1, k)), Ease.OutBack);
             yield return new WaitForSecondsRealtime(hold);
-            yield return Ease.Tween(0.2f, k => bannerRoot.localScale = new Vector3(1, 1f - k, 1), Ease.OutCubic);
-            bannerRoot.gameObject.SetActive(false);
+            yield return Ease.Tween(0.2f, k => banner.style.scale = new Scale(new Vector2(1, 1f - k)), Ease.OutCubic);
+            Ui.Show(banner, false);
         }
 
-        // Alerts stack under the top bar, newest first, and fade after a few seconds.
+        // Newest first, fading after a few seconds. The same thing said twice is said once.
         public void Toast(string text)
         {
-            for (int i = alerts.Count - 1; i > 0; i--)
+            if (toast.Count == 0) return;
+            if (toast[0].text == text && toastLife[0] > 0) { toastLife[0] = 5f; return; }
+            for (int i = toast.Count - 1; i > 0; i--)
             {
-                alerts[i].text = alerts[i - 1].text;
-                alertLife[i] = alertLife[i - 1];
+                toast[i].text = toast[i - 1].text;
+                toastLife[i] = toastLife[i - 1];
             }
-            alerts[0].text = text;
-            alertLife[0] = 5f;
+            toast[0].text = text;
+            toastLife[0] = 5f;
         }
 
         public void SetSelectionBox(bool on, Vector2 a, Vector2 b)
         {
-            if (selBox.gameObject.activeSelf != on) selBox.gameObject.SetActive(on);
+            Ui.Show(boxSel, on);
             if (!on) return;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, Vector2.Min(a, b), null, out Vector2 lo);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, Vector2.Max(a, b), null, out Vector2 hi);
-            selBox.anchoredPosition = lo;
-            selBox.sizeDelta = hi - lo;
+            Vector2 p = Ui.ToPanel(a), q = Ui.ToPanel(b);
+            boxSel.style.left = Mathf.Min(p.x, q.x);
+            boxSel.style.top = Mathf.Min(p.y, q.y);
+            boxSel.style.width = Mathf.Abs(p.x - q.x);
+            boxSel.style.height = Mathf.Abs(p.y - q.y);
         }
+
+        // ---- every frame -------------------------------------------------------------------------
 
         void Update()
         {
-            if (Bench.Blind) return;
-            if (game == null) return;
+            if (Bench.Blind || game == null || root == null) return;
             float dt = Time.unscaledDeltaTime;
-            if (game.state == GameState.Title)
-            {
-                Color c = promptText.color;
-                c.a = 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 3.9f);
-                promptText.color = c;
-                return;
-            }
+            UpdateMenus();
+            if (game.Drafting != Ui.Shown(draftRoot)) ShowDraft(game.Drafting);
+            if (game.state != GameState.Playing) return;
 
             shownSupply = Mathf.MoveTowards(shownSupply, game.supply, Mathf.Max(60f, Mathf.Abs(game.supply - shownSupply) * 6f) * dt);
-            supplyText.text = Mathf.RoundToInt(shownSupply).ToString("N0");
+            Ui.Set(supplyText, Mathf.RoundToInt(shownSupply).ToString());
             float hq = Mathf.Clamp01(game.hq.hp / game.hq.maxHp);
             shownHq = Mathf.Lerp(shownHq, hq, 1f - Mathf.Exp(-8f * dt));
-            hqFill.sizeDelta = new Vector2(260f * shownHq, 12);
-            hqFillImage.color = Color.Lerp(Palette.Danger, Palette.Good, shownHq);
-
-            for (int i = 0; i < alerts.Count; i++)
+            hqFill.style.width = Length.Percent(100f * shownHq);
+            hqFill.style.backgroundColor = Color.Lerp(Red, Green, shownHq);
+            for (int i = 0; i < toast.Count; i++)
             {
-                alertLife[i] -= dt;
-                Color ac = alerts[i].color;
-                ac.a = Mathf.Clamp01(alertLife[i]);
-                alerts[i].color = ac;
+                if (toastLife[i] <= -1f) continue;
+                toastLife[i] -= dt;
+                toast[i].style.opacity = Mathf.Clamp01(toastLife[i]);
+            }
+            if (game.spectre != null) return;
+            UpdateMarks();
+
+            // What a click here would do, beside the pointer.
+            string tip = !Ui.Touch && !game.Drafting ? ctrl.tip : null;
+            Ui.Show(tipLabel, !string.IsNullOrEmpty(tip));
+            if (!string.IsNullOrEmpty(tip))
+            {
+                Ui.Set(tipLabel, tip);
+                Vector2 p = Ui.ToPanel(ctrl.pointer) + new Vector2(18, 14);
+                float w = tipLabel.layout.width;
+                if (!float.IsNaN(w) && p.x + w > Ui.Size.x - 8) p.x -= w + 34;
+                tipLabel.style.translate = new Translate(p.x - Ui.Safe.x, p.y - Ui.Safe.z);
+                tipLabel.style.color = ctrl.tipBad ? Red : Bone;
             }
 
-            if (hudRoot.gameObject.activeSelf && game.state == GameState.Playing) UpdateMarkers();
             refresh -= dt;
             if (refresh > 0) return;
-            refresh = 0.1f;
-            forceText.text = game.Population + " / " + game.PopCap;
-            killsText.text = game.horde.kills.ToString("N0");
-            incomeText.text = game.incomeRate > 0 ? "+" + game.incomeRate.ToString("0.#") + " / s" : "";
-            hqText.text = "COMMAND POST  " + Mathf.RoundToInt(hq * 100) + "%";
+            refresh = ctrl.mode != OrderMode.None ? 0.04f : 0.1f;
+            Refresh(hq);
+        }
+
+        readonly int[] have = new int[UnitSpec.Count], chosen = new int[UnitSpec.Count];
+        readonly float[] health = new float[UnitSpec.Count];
+
+        void Refresh(float hq)
+        {
+            Ui.Set(forceText, game.Population + " / " + game.PopCap);
+            forceText.style.color = game.Population + 1 > game.PopCap ? Red : Bone;
+            Ui.Set(killsText, game.horde.kills.ToString("N0"));
+            Ui.Set(incomeText, game.incomeRate > 0 ? "+" + game.incomeRate.ToString("0.#") + "/s" : "");
+            Ui.Set(hqText, (Ui.Compact || Ui.Size.x < 1200f ? "POST  " : "COMMAND POST  ") + Mathf.RoundToInt(hq * 100) + "%");
             if (game.waveActive)
             {
                 int left = game.horde.count + game.toSpawn;
-                waveText.text = "WAVE " + game.wave;
-                waveSub.text = left.ToString("N0") + " hostiles";
-                waveSub.color = Palette.Danger;
-                waveFillImage.color = Palette.Danger;
-                waveFill.sizeDelta = new Vector2(420f * Mathf.Clamp01(left / Mathf.Max(1f, game.WaveTotal)), 5);
+                Ui.Set(waveText, "WAVE " + game.wave);
+                Ui.Set(waveSub, left.ToString("N0") + " hostiles");
+                waveSub.style.color = Red;
+                waveFill.style.backgroundColor = Red;
+                waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(left / Mathf.Max(1f, game.WaveTotal)));
             }
             else
             {
                 float tl = Mathf.Max(0, game.waveTimer);
-                waveText.text = game.wave == 0 ? "PREPARE" : "WAVE " + game.wave + " CLEARED";
-                waveSub.text = "Next wave in " + Mathf.CeilToInt(tl) + " s.  Space calls it now.";
-                waveSub.color = Palette.UiDim;
-                waveFillImage.color = Palette.Accent;
-                waveFill.sizeDelta = new Vector2(420f * Mathf.Clamp01(tl / 30f), 5);
+                Ui.Set(waveText, game.wave == 0 ? "PREPARE" : "WAVE " + game.wave + " CLEARED");
+                Ui.Set(waveSub, tl > 600 ? "" : "Wave " + (game.wave + 1) + " in " + Mathf.CeilToInt(tl) + " s");
+                waveSub.style.color = Dim;
+                waveFill.style.backgroundColor = Amber;
+                waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(tl / (game.wave == 0 ? 45f : 30f)));
             }
+            Ui.Show(callBtn, !game.waveActive && game.waveTimer > 1.5f);
+            Ui.Set(callBtn.label, "CALL WAVE  +" + Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f)));
+            Ui.Show(draftBtn, game.offers.Count > 0 && !game.draftOpen && !game.autopilot);
+            Ui.Set(speedBtn.label, game.speed.ToString("0") + "x");
+            speedBtn.EnableInClassList("on", game.speed > 1f);
 
-            // One card per selected kind, stacked from the bottom.
-            var sel = game.ctrl.selected;
-            int[] num = new int[Types];
-            float[] health = new float[Types];
+            // The army.
+            Array.Clear(have, 0, have.Length);
+            Array.Clear(chosen, 0, chosen.Length);
+            Array.Clear(health, 0, health.Length);
+            foreach (var u in game.units)
+            {
+                if (u.dead) continue;
+                have[(int)u.type]++;
+                health[(int)u.type] += Mathf.Clamp01(u.hp / u.maxHp);
+                if (u.selected) chosen[(int)u.type]++;
+            }
+            for (int i = 0; i < chips.Length; i++)
+            {
+                var c = chips[i];
+                Ui.Show(c.el, have[i] > 0);
+                if (have[i] == 0) continue;
+                Ui.Set(c.n, have[i].ToString());
+                c.el.EnableInClassList("on", chosen[i] > 0);
+                float f = health[i] / have[i];
+                c.hp.style.width = (Ui.Compact ? 50f : 62f) * f;
+                c.hp.style.backgroundColor = Color.Lerp(Red, Green, f);
+            }
+            var sel = ctrl.selected;
+            int foot = 0, inside = 0, moving = 0, n = 0;
             foreach (var u in sel)
             {
                 if (u == null || u.dead) continue;
-                num[(int)u.type]++;
-                health[(int)u.type] += Mathf.Clamp01(u.hp / u.maxHp);
+                n++;
+                if (u.house != null && u.Sheltered) inside++;
+                else if (u.Infantry) foot++;
+                if (u.Moving) moving++;
             }
-            int row = 0;
-            for (int i = 0; i < Types; i++)
-            {
-                bool on = num[i] > 0;
-                if (cards[i].activeSelf != on) cards[i].SetActive(on);
-                if (!on) continue;
-                ((RectTransform)cards[i].transform).anchoredPosition = new Vector2(266 + (row / 4) * 156, 22 + (row % 4) * 53 + (row >= 4 ? 108 : row % 4 >= 2 && false ? 0 : 0));
-                row++;
-                cardCount[i].text = num[i].ToString();
-                float f = health[i] / num[i];
-                cardHp[i].rectTransform.sizeDelta = new Vector2(130f * f, 3);
-                cardHp[i].color = Color.Lerp(Palette.Danger, Palette.Good, f);
-            }
-            selTitle.text = row == 0 ? "Drag a box over troops,\nor press F for everyone." : "";
+            bool act = n > 0 && ctrl.mode == OrderMode.None;
+            Ui.Show(orders, act && !(Ui.Compact && (open >= 0 || ctrl.picked.Count > 0 || ctrl.house != null)));
+            Ui.Set(selText, n + " selected");
+            Ui.Show(oOccupy, foot > 0);
+            Ui.Show(oOut, inside > 0);
+            Ui.Show(oStop, moving > 0);
+            Ui.Show(toolLine, n > 0);
+            Ui.Show(toolClear, n > 0 || ctrl.picked.Count > 0 || ctrl.house != null);
+            if (ctrl.mode != OrderMode.None) { Ui.Show(toolLine, false); Ui.Show(toolClear, false); }
+            toolBox.EnableInClassList("on", ctrl.tool == TouchTool.Box);
+            toolLine.EnableInClassList("on", ctrl.tool == TouchTool.Line);
 
-            UpdateGoals();
-            speedText.text = game.speed.ToString("0") + "x";
-            speedText.color = game.speed > 1f ? Amber : Bone;
-            bool draft = game.offers.Count > 0 && game.state == GameState.Playing;
-            if (draftRoot.gameObject.activeSelf != draft) draftRoot.gameObject.SetActive(draft);
-            if (draft) { rerollText.text = game.RerollPrice == 0 ? "Reroll   free" : "Reroll   " + game.RerollPrice; rerollText.color = game.supply >= game.RerollPrice ? Bone : Palette.Danger; }
-            for (int i = 0; draft && i < 3; i++)
-            {
-                bool has = i < game.offers.Count;
-                if (draftCard[i].activeSelf != has) draftCard[i].SetActive(has);
-                if (!has) continue;
-                var o = game.offers[i];
-                draftName[i].text = o.name;
-                draftText[i].text = o.text;
-                draftRank[i].text = Ranks[o.rare];
-                draftRank[i].color = draftEdge[i].color = RankInk[o.rare];
-                draftName[i].color = o.rare == 0 ? Bone : RankInk[o.rare];
-                draftIcon[i].sprite = icons[Mathf.Clamp(o.icon, 0, icons.Length - 1)];
-            }
+            UpdateInfo();
+            UpdateCoach();
 
-            var mode = game.ctrl.mode;
-            for (int i = 0; i < Commands; i++)
-            {
-                bool afford = game.supply >= CmdCost[i];
-                float wait = i == 13 ? game.airstrikeReady : i == 17 ? game.gunshipReady : i == 18 ? game.spectreReady : 0f, full = i == 18 ? Game.SpectreCooldown : i == 17 ? Game.GunshipCooldown : Game.AirstrikeCooldown;
-                bool ready = wait <= 0;
-                if (i == 12) CmdCost[i] = Game.CostNest;
-                if (i == 13) CmdCost[i] = game.AirstrikePrice;
-                if (i == 17) CmdCost[i] = game.GunshipPrice;
-                if (i == 18) CmdCost[i] = game.SpectrePrice;
-                if (i < RtsController.Recruits) CmdCost[i] = game.CostOf((UnitType)i);
-                cmdGroup[i].alpha = afford && ready ? 1f : 0.5f;
-                cmdCost[i].color = afford ? Amber : Palette.Danger;
-                cmdCool[i].rectTransform.sizeDelta = new Vector2(58, ready ? 0 : 60f * Mathf.Clamp01(wait / full));
-                bool active = i >= RtsController.Recruits && mode == RtsController.Orders[i - RtsController.Recruits];
-                cmdRim[i].enabled = active;
-                cmdIcon[i].color = active ? Amber : Bone;
-                cmdCost[i].text = wait > 0 ? Mathf.CeilToInt(wait) + "s" : CmdCost[i].ToString();
-            }
-
-            bool tip = hovered >= 0;
-            if (tipRoot.gameObject.activeSelf != tip) tipRoot.gameObject.SetActive(tip);
+            // The deck.
+            for (int d = 0; d < 3; d++)
+                foreach (var c in decks[d])
+                {
+                    int price = c.price();
+                    float wait = c.wait != null ? c.wait() : 0;
+                    bool poor = game.supply < price;
+                    c.el.EnableInClassList("poor", poor || wait > 0);
+                    c.el.EnableInClassList("on", c.active != null && c.active());
+                    Ui.Set(c.cost, wait > 0 ? Mathf.CeilToInt(wait) + " s" : price.ToString());
+                    c.cost.style.color = poor && wait <= 0 ? Red : Amber;
+                    c.cool.style.height = Length.Percent(wait > 0 ? 100f * Mathf.Clamp01(wait / c.full) : 0);
+                }
+            int fix = game.RestorePrice();
+            bool restore = fix > 0 && (game.lostWorks.Count > 0 || fix >= 12) && (open == 1 || !game.waveActive) && !(Ui.Compact && open < 0 && n > 0);
+            Ui.Show(restoreBtn, restore);
+            if (restore) Ui.Set(restoreBtn.label, (game.lostWorks.Count > 0 ? "REBUILD AND REPAIR ALL   " : "REPAIR ALL   ") + fix);
+            bool tip = hoverCard != null && !Ui.Touch;
+            Ui.Show(deckTip, tip);
             if (tip)
             {
-                tipTitle.text = CmdName[hovered].ToUpperInvariant();
-                tipMeta.text = CmdCost[hovered] + " SUPPLY   [" + CmdKey[hovered] + "]";
-                tipBody.text = CmdText[hovered];
+                Ui.Set(tipName, hoverCard.title);
+                Ui.Set(tipCost, hoverCard.price() + " supply");
+                Ui.Set(tipText, hoverCard.text);
             }
 
-            string hint = "";
-            switch (mode)
+            // What is being placed, and how to finish.
+            bool mode = ctrl.mode != OrderMode.None;
+            Ui.Show(modeBar, mode && !game.Drafting);
+            if (mode)
             {
-                case OrderMode.Sandbag: hint = "Click or drag to stack sandbags.  Right-click to stop."; break;
-                case OrderMode.Wire: hint = "Click or drag to lay razor wire.  Right-click to stop."; break;
-                case OrderMode.Secure: hint = "Click a standing building next to your troops to hold it as a supply depot."; break;
-                case OrderMode.Fob: hint = "Click open ground or rubble to raise a base. Recruits will arrive there."; break;
-                case OrderMode.Nest: hint = "Click to dig in a machine-gun nest.  Right-click to stop."; break;
-                case OrderMode.Airstrike: hint = "Click to call the strike.  R rotates it.  Keep your own troops clear."; break;
-                case OrderMode.Spectre: hint = "Click where the AC-130 should circle.  Right-click to stop."; break;
-                case OrderMode.Gunship: hint = "Click where the gunship should circle.  Right-click to stop."; break;
-                case OrderMode.Demolish: hint = "Click a building to bring it down on everything around it."; break;
+                Ui.Set(modeText, ctrl.Prompt);
+                Ui.Show(modeTurn, ctrl.CanTurn);
+                Ui.Show(modeUndo, ctrl.mode == OrderMode.Build && game.CanUndo);
+                Ui.Show(modeOk, ctrl.NeedsConfirm);
+                Ui.Set(modeEnd.label, ctrl.mode == OrderMode.Build ? "DONE" : "CANCEL");
+                modeBar.style.bottom = Ui.Compact ? (open >= 0 ? 142 : 58) : 250;
             }
-            if (hint.Length == 0 && hoverText != null) hint = hoverText;
-            bool showHint = hint.Length > 0;
-            if (hintRoot.gameObject.activeSelf != showHint) hintRoot.gameObject.SetActive(showHint);
-            if (showHint) hintText.text = hint;
+        }
+    }
+
+    // A small drawing, sharp at any size.
+    public class Glyph : VisualElement
+    {
+        readonly string kind;
+        public Color ink = new Color(0.87f, 0.84f, 0.76f);
+
+        public Glyph(string kind, float size)
+        {
+            this.kind = kind;
+            pickingMode = PickingMode.Ignore;
+            if (size > 0)
+            {
+                style.width = size;
+                style.height = size;
+            }
+            style.flexShrink = 0;
+            generateVisualContent += Draw;
+        }
+
+        public void Ink(Color c) { if (ink != c) { ink = c; MarkDirtyRepaint(); } }
+
+        void Draw(MeshGenerationContext ctx)
+        {
+            float w = layout.width, h = layout.height, s = Mathf.Min(w, h);
+            if (s < 2 || float.IsNaN(s)) return;
+            Vector2 o = new Vector2((w - s) * 0.5f, (h - s) * 0.5f);
+            var p = ctx.painter2D;
+            p.fillColor = p.strokeColor = ink;
+            p.lineWidth = Mathf.Max(1.4f, s * 0.09f);
+            Action<float[]> poly = q =>
+            {
+                p.BeginPath();
+                p.MoveTo(o + new Vector2(q[0], q[1]) * s);
+                for (int i = 2; i < q.Length; i += 2) p.LineTo(o + new Vector2(q[i], q[i + 1]) * s);
+                p.ClosePath();
+                p.Fill();
+            };
+            Action<float[]> line = q =>
+            {
+                p.BeginPath();
+                p.MoveTo(o + new Vector2(q[0], q[1]) * s);
+                for (int i = 2; i < q.Length; i += 2) p.LineTo(o + new Vector2(q[i], q[i + 1]) * s);
+                p.Stroke();
+            };
+            switch (kind)
+            {
+                case "pause":
+                    poly(new[] { 0.16f, 0.05f, 0.4f, 0.05f, 0.4f, 0.95f, 0.16f, 0.95f });
+                    poly(new[] { 0.6f, 0.05f, 0.84f, 0.05f, 0.84f, 0.95f, 0.6f, 0.95f });
+                    break;
+                case "full":
+                    line(new[] { 0.06f, 0.36f, 0.06f, 0.06f, 0.36f, 0.06f });
+                    line(new[] { 0.64f, 0.06f, 0.94f, 0.06f, 0.94f, 0.36f });
+                    line(new[] { 0.94f, 0.64f, 0.94f, 0.94f, 0.64f, 0.94f });
+                    line(new[] { 0.36f, 0.94f, 0.06f, 0.94f, 0.06f, 0.64f });
+                    break;
+                case "arrow":
+                    poly(new[] { 0.5f, 0.0f, 1.0f, 0.9f, 0.5f, 0.66f, 0.0f, 0.9f });
+                    break;
+                case "barrier":
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float x = i * 0.64f - 0.14f;
+                        poly(new[] { x + 0.16f, 0.18f, x + 0.44f, 0.18f, x + 0.5f, 0.55f, x + 0.62f, 0.72f, x + 0.62f, 0.88f, x, 0.88f, x, 0.72f, x + 0.1f, 0.55f });
+                    }
+                    break;
+                case "mortar":
+                    poly(new[] { 0.62f, 0.02f, 0.8f, 0.12f, 0.42f, 0.76f, 0.24f, 0.66f });
+                    line(new[] { 0.6f, 0.42f, 0.86f, 0.88f });
+                    poly(new[] { 0.1f, 0.78f, 0.56f, 0.78f, 0.62f, 0.94f, 0.04f, 0.94f });
+                    break;
+                case "barrel":
+                    poly(new[] { 0.24f, 0.06f, 0.76f, 0.06f, 0.76f, 0.28f, 0.24f, 0.28f });
+                    poly(new[] { 0.2f, 0.33f, 0.8f, 0.33f, 0.8f, 0.62f, 0.2f, 0.62f });
+                    poly(new[] { 0.24f, 0.67f, 0.76f, 0.67f, 0.76f, 0.95f, 0.24f, 0.95f });
+                    break;
+            }
         }
     }
 }

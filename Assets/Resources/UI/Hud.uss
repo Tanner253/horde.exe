@@ -1,0 +1,374 @@
+/* One sheet for the whole interface. Units are the ones Ui.cs scales: never pixels of the screen. */
+
+.root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; color: rgb(222, 214, 194); font-size: 14px; -unity-font-definition: url("/Assets/Fonts/Roboto-Bold.ttf"); }
+.unity-label { margin: 0; padding: 0; white-space: normal; }
+.num, .name, .display { white-space: nowrap; }
+
+.fill { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.row { flex-direction: row; align-items: center; }
+.col { flex-direction: column; }
+.grow { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+.display { -unity-font-definition: url("/Assets/Fonts/Anton.ttf"); }
+.num, .btn-text, .name { -unity-font-definition: url("/Assets/Fonts/Oswald-Bold.ttf"); }
+.dim { color: rgb(168, 163, 146); }
+.amber { color: rgb(240, 172, 66); }
+.red { color: rgb(232, 88, 66); }
+.green { color: rgb(146, 190, 106); }
+.sh { text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.icon { -unity-background-scale-mode: scale-to-fit; background-size: contain; background-repeat: no-repeat; background-position: center; -unity-background-image-tint-color: rgb(222, 214, 194); flex-shrink: 0; }
+.icon.amber { -unity-background-image-tint-color: rgb(240, 172, 66); }
+.icon.dim { -unity-background-image-tint-color: rgb(168, 163, 146); }
+
+Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut: 11; --line: 1.2; }
+.btn { --fill: rgba(22, 23, 20, 0.90); --edge: rgba(222, 214, 194, 0.26); --cut: 9; min-height: 34px; padding: 0 14px; justify-content: center; align-items: center; flex-direction: row; flex-shrink: 0; }
+.btn:hover { --fill: rgba(58, 45, 22, 0.94); --edge: rgba(240, 172, 66, 0.9); }
+.touch .btn:hover { --fill: rgba(22, 23, 20, 0.90); --edge: rgba(222, 214, 194, 0.26); }
+.btn.down, .touch .btn.down { --fill: rgba(112, 76, 22, 0.95); --edge: rgb(240, 172, 66); }
+.btn.on, .touch .btn.on { --fill: rgba(84, 60, 22, 0.95); --edge: rgb(240, 172, 66); }
+.btn.off { opacity: 0.45; }
+.btn-text { font-size: 16px; color: rgb(222, 214, 194); -unity-text-align: middle-center; white-space: nowrap; }
+.btn.go { --fill: rgba(196, 128, 28, 0.96); --edge: rgb(250, 196, 96); }
+.btn.go:hover, .touch .btn.go:hover { --fill: rgb(228, 152, 40); --edge: rgb(255, 220, 140); }
+.btn.go .btn-text { color: rgb(18, 14, 6); }
+.btn.bad { --fill: rgba(120, 34, 22, 0.94); --edge: rgba(232, 88, 66, 0.9); }
+.slide { overflow: hidden; }
+.slide-inner { flex-shrink: 0; }
+
+.shade-top { position: absolute; left: 0; right: 0; top: 0; height: 110px; }
+.shade-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 240px; }
+.compact .shade-top { height: 70px; }
+.compact .shade-bottom { height: 110px; }
+
+/* ---- along the top ---- */
+.top { position: absolute; left: 0; right: 0; top: 0; flex-direction: row; align-items: flex-start; padding: 12px 16px; }
+.stack { position: absolute; left: 0; right: 0; top: 12px; align-items: center; }
+.compact .stack { top: 5px; }
+.top-side { flex-grow: 1; flex-basis: 0; flex-direction: row; align-items: center; }
+.top-right { justify-content: flex-end; }
+.top-mid { align-items: center; width: 400px; flex-shrink: 0; overflow: visible; }
+.supply-icon { width: 30px; height: 30px; margin-right: 8px; }
+.supply { font-size: 34px; min-width: 62px; height: 40px; -unity-text-align: middle-left; }
+.income { font-size: 14px; margin-right: 18px; margin-left: 6px; }
+.force-icon { width: 24px; height: 24px; margin-right: 6px; margin-left: 10px; }
+.force { font-size: 24px; white-space: nowrap; height: 32px; -unity-text-align: middle-left; }
+.wave { font-size: 28px; letter-spacing: 6px; height: 36px; -unity-text-align: middle-center; }
+.wave-bar { width: 340px; height: 5px; background-color: rgba(0, 0, 0, 0.6); margin: 2px 0 4px 0; }
+.wave-fill { height: 5px; width: 100%; background-color: rgb(232, 88, 66); }
+.wave-sub { font-size: 14px; height: 17px; -unity-text-align: middle-center; white-space: nowrap; }
+.call { margin-top: 7px; min-height: 32px; padding: 0 22px; }
+.call .btn-text { font-size: 17px; }
+.hq { flex-shrink: 0; width: 190px; margin-right: 12px; }
+.hq-row { flex-direction: row; justify-content: space-between; margin-bottom: 3px; }
+.hq-text { white-space: nowrap; font-size: 13px; letter-spacing: 2px; }
+.hq-bar { height: 8px; background-color: rgba(0, 0, 0, 0.65); padding: 1px; }
+.hq-fill { height: 6px; width: 100%; background-color: rgb(146, 190, 106); }
+.kills { font-size: 22px; margin-right: 16px; white-space: nowrap; }
+.kills-l { font-size: 12px; margin-right: 6px; letter-spacing: 2px; }
+.tool { width: 44px; height: 38px; min-height: 38px; padding: 0; margin-left: 6px; }
+.tool .btn-text { font-size: 17px; }
+.tool .icon { width: 18px; height: 18px; }
+
+.compact .top { padding: 5px 8px; }
+.compact .top-mid { width: 210px; }
+.compact .supply-icon { width: 20px; height: 20px; margin-right: 4px; }
+.compact .supply { font-size: 22px; min-width: 36px; height: 28px; }
+.compact .income { font-size: 12px; margin-right: 2px; }
+.compact .force-icon { width: 17px; height: 17px; margin-right: 3px; margin-left: 6px; }
+.compact .force { font-size: 17px; height: 24px; }
+.compact .wave { font-size: 17px; letter-spacing: 3px; height: 21px; }
+.compact .wave-bar { width: 180px; height: 4px; margin: 0 0 1px 0; }
+.compact .wave-fill { height: 4px; }
+.compact .wave-sub { font-size: 12px; height: 15px; }
+.compact .call { margin-top: 3px; min-height: 30px; padding: 0 16px; }
+.compact .call .btn-text { font-size: 15px; }
+.compact .hq { width: 84px; margin-right: 4px; }
+.compact .hq-text { font-size: 12px; letter-spacing: 0; }
+.compact .kills, .compact .kills-l { display: none; }
+.compact .tool { width: 40px; height: 36px; margin-left: 4px; }
+
+/* ---- words on the field ---- */
+.toasts { position: absolute; left: 18px; top: 66px; }
+.toast { font-size: 15px; margin-bottom: 4px; }
+.compact .toasts { left: 124px; top: 44px; }
+.compact .toast { font-size: 13px; margin-bottom: 1px; }
+.banner { align-items: center; align-self: center; margin-top: 10px; }
+.banner-title { font-size: 48px; letter-spacing: 8px; -unity-text-align: middle-center; height: 58px; white-space: nowrap; }
+.banner-sub { font-size: 17px; -unity-text-align: middle-center; width: 760px; }
+.compact .banner { margin-top: 2px; }
+.compact .banner-title { font-size: 30px; letter-spacing: 4px; height: 38px; }
+.compact .banner-sub { font-size: 13px; width: 460px; }
+.coach { align-self: center; align-items: center; margin-top: 12px; }
+.coach-box { flex-shrink: 0; align-self: center; flex-direction: row; align-items: center; padding: 9px 10px 9px 18px; --edge: rgba(240, 172, 66, 0.7); }
+.coach-text { flex-shrink: 0; font-size: 16px; margin-right: 14px; white-space: nowrap; }
+.pip { flex-shrink: 0; width: 14px; height: 4px; margin-right: 4px; background-color: rgba(222, 214, 194, 0.22); }
+.pip.on { background-color: rgb(240, 172, 66); }
+.coach-x { flex-shrink: 0; min-height: 28px; height: 28px; padding: 0 10px; margin-left: 10px; }
+.coach-x .btn-text { font-size: 13px; }
+.compact .coach { margin-top: 4px; }
+.compact .coach-box { padding: 5px 6px 5px 12px; }
+.compact .coach-text { font-size: 13px; margin-right: 6px; }
+
+.tip { position: absolute; left: 0; top: 0; padding: 3px 9px; background-color: rgba(8, 9, 8, 0.82); font-size: 14px; white-space: nowrap; }
+.box-sel { position: absolute; border-width: 1.5px; border-color: rgb(240, 190, 90); background-color: rgba(240, 190, 90, 0.10); }
+
+/* ---- marks in the world ---- */
+.mark { position: absolute; left: 0; top: 0; width: 92px; height: 34px; margin-left: -46px; margin-top: -34px; padding: 0 8px; min-height: 34px; justify-content: flex-start; }
+.mark .icon { width: 19px; height: 19px; margin-right: 6px; }
+.mark-text { font-size: 17px; white-space: nowrap; }
+.mark-tag { position: absolute; left: -40px; right: -40px; top: -17px; font-size: 12px; -unity-text-align: middle-center; }
+.mark-bar { position: absolute; left: 5px; bottom: 2px; height: 3px; background-color: rgb(146, 190, 106); }
+.touch .mark { height: 38px; min-height: 38px; }
+/* ---- a window narrower than it might be ---- */
+.narrow.wide .kills, .narrow.wide .kills-l { display: none; }
+.narrow.wide .hq { width: 110px; margin-right: 6px; }
+.narrow.wide .top-mid { width: 340px; }
+.narrow.wide .income { margin-right: 2px; }
+.edge-mark { --fill: rgba(0,0,0,0); --edge: rgba(0,0,0,0); --line: 0; position: absolute; left: 0; top: 0; width: 56px; height: 42px; margin-left: -28px; margin-top: -21px; align-items: center; justify-content: center; }
+.edge-arrow { position: absolute; left: 18px; top: 8px; width: 20px; height: 20px; }
+.edge-text { font-size: 12px; -unity-text-align: middle-center; white-space: nowrap; position: absolute; left: -70px; right: -70px; top: 27px; }
+
+/* ---- along the bottom ---- */
+.bottom { position: absolute; left: 14px; right: 14px; bottom: 14px; flex-direction: row; align-items: flex-end; }
+.map { width: 196px; height: 196px; padding: 7px; flex-shrink: 0; }
+.map-in { flex-grow: 1; }
+.mid { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 12px; align-items: flex-start; }
+.deck { width: 466px; flex-shrink: 0; }
+.tabs { flex-direction: row; margin-bottom: 6px; }
+.tab { flex-grow: 1; flex-basis: 0; margin-right: 6px; min-height: 38px; }
+.tab-last { margin-right: 0; }
+.tab .icon { width: 20px; height: 20px; margin-right: 8px; }
+.tab .key { font-size: 12px; margin-left: 8px; }
+.cards { flex-direction: row; flex-wrap: wrap; }
+.deck-body { height: 178px; padding: 6px 0 0 6px; }
+.card { width: 86px; height: 80px; margin: 0 5px 5px 0; padding: 0; flex-direction: column; justify-content: flex-start; --cut: 7; overflow: hidden; }
+.card-icon { width: 52px; height: 32px; margin-top: 5px; }
+.card-name { font-size: 12px; white-space: nowrap; -unity-text-align: middle-center; position: absolute; left: 0; right: 0; bottom: 21px; height: 16px; }
+.card-cost { font-size: 17px; -unity-text-align: middle-center; position: absolute; left: 0; right: 0; bottom: 1px; height: 22px; }
+.card-key { position: absolute; left: 6px; top: 2px; font-size: 13px; }
+.card-cool { position: absolute; left: 1px; right: 1px; bottom: 1px; background-color: rgba(0, 0, 0, 0.66); }
+.card.poor .card-icon, .card.poor .card-name { opacity: 0.5; }
+.card.wide3 { width: 147px; height: 165px; }
+.card.wide3 .card-icon { width: 92px; height: 66px; margin-top: 16px; }
+.card.wide3 .card-name { font-size: 17px; bottom: 44px; height: 24px; }
+.card.wide3 .card-cost { font-size: 24px; bottom: 10px; height: 32px; }
+.deck-tip { padding: 10px 14px; margin-bottom: 6px; }
+.deck-tip-head { flex-direction: row; justify-content: space-between; }
+.deck-tip-name { font-size: 20px; }
+.deck-tip-cost { font-size: 18px; }
+.deck-tip-text { font-size: 14px; }
+.restore { margin-bottom: 6px; align-self: flex-end; }
+
+.army { flex-direction: row; flex-wrap: wrap; }
+.chip { width: 74px; height: 52px; min-height: 52px; margin: 6px 6px 0 0; padding: 0 6px; --cut: 7; justify-content: flex-start; }
+.chip .icon { width: 34px; height: 30px; margin-right: 5px; margin-bottom: 4px; }
+.chip-n { font-size: 20px; margin-bottom: 4px; height: 28px; -unity-text-align: middle-left; }
+.chip-hp { position: absolute; left: 6px; bottom: 5px; height: 3px; background-color: rgb(146, 190, 106); }
+.orders { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.order { margin: 6px 6px 0 0; min-height: 36px; padding: 0 12px; }
+.order .btn-text { font-size: 15px; }
+.sel-n { font-size: 18px; height: 26px; margin: 6px 10px 0 2px; white-space: nowrap; }
+
+.info { padding: 10px 14px 12px 14px; align-self: stretch; max-width: 640px; }
+.info-head { flex-direction: row; align-items: center; justify-content: space-between; }
+.info-name { font-size: 20px; margin-right: 18px; }
+.info-sub { font-size: 14px; }
+.info-bar { height: 5px; background-color: rgba(0, 0, 0, 0.6); margin: 5px 0 2px 0; }
+.info-fill { height: 5px; background-color: rgb(146, 190, 106); }
+.info-btns { flex-direction: row; flex-wrap: wrap; }
+.info-btn { margin: 6px 6px 0 0; min-height: 36px; padding: 0 12px; }
+.info-btn .btn-text { font-size: 15px; }
+
+.modebar { position: absolute; left: 0; right: 0; bottom: 262px; align-items: center; }
+.mode-box { flex-direction: row; align-items: center; padding: 8px 8px 8px 16px; --edge: rgba(240, 172, 66, 0.7); }
+.mode-text { font-size: 16px; margin-right: 12px; max-width: 520px; }
+.mode-btn { margin-left: 6px; }
+
+/* ---- the same on a phone: the map goes up under the bar, the deck runs along the bottom ---- */
+.compact .bottom { left: 8px; right: 8px; bottom: 6px; flex-direction: column; align-items: stretch; }
+.compact .map { position: absolute; left: 8px; top: 48px; width: 106px; height: 106px; padding: 4px; }
+.compact .mid { margin: 0; flex-grow: 0; flex-basis: auto; align-items: stretch; }
+.compact .deck { width: auto; flex-direction: column; }
+.compact .tabs { margin-bottom: 0; width: 284px; flex-shrink: 0; }
+.compact .tab { min-height: 44px; padding: 0 4px; margin-right: 5px; }
+.compact .tab .btn-text { font-size: 14px; }
+.compact .tab .icon { width: 17px; height: 17px; margin-right: 5px; }
+.compact .tab .key { display: none; }
+.compact .base-row { flex-direction: row; align-items: center; margin-top: 5px; }
+.compact .deck-body { height: 78px; padding: 5px 0 0 5px; }
+.compact .deck-body .slide { height: 70px; }
+.compact .cards { flex-wrap: nowrap; }
+.compact .card, .compact .card.wide3 { width: 80px; height: 67px; min-height: 67px; margin: 0 4px 0 0; flex-shrink: 0; }
+.compact .card-icon, .compact .card.wide3 .card-icon { width: 44px; height: 29px; margin-top: 3px; }
+.compact .card-name, .compact .card.wide3 .card-name { font-size: 12px; bottom: 18px; height: 16px; }
+.compact .card-cost, .compact .card.wide3 .card-cost { font-size: 15px; bottom: 0; height: 19px; }
+.compact .card-key { display: none; }
+.compact .deck-tip { display: none; }
+.compact .restore { margin-bottom: 4px; min-height: 36px; }
+.compact .army-slide { flex-grow: 1; flex-basis: 0; height: 44px; margin-left: 4px; }
+.compact .army { flex-wrap: nowrap; }
+.compact .chip { width: 62px; height: 44px; min-height: 44px; margin: 0 4px 0 0; padding: 0 4px; flex-shrink: 0; }
+.compact .chip .icon { width: 27px; height: 24px; margin-right: 4px; }
+.compact .chip-n { font-size: 17px; }
+.compact .orders { justify-content: flex-end; }
+.compact .order { min-height: 40px; margin: 4px 0 0 5px; padding: 0 11px; }
+.compact .sel-n { font-size: 15px; margin: 4px 4px 0 0; }
+.compact .info { padding: 6px 10px 8px 10px; align-self: center; width: 610px; max-width: 610px; }
+.compact .info-name { font-size: 16px; }
+.compact .info-sub { font-size: 13px; }
+.compact .info-btn { min-height: 40px; }
+.compact .modebar { bottom: 60px; }
+.compact .mode-box { padding: 5px 5px 5px 12px; }
+.compact .mode-text { font-size: 14px; max-width: 320px; margin-right: 6px; }
+.compact .mode-btn { min-height: 42px; }
+.touch-tools { position: absolute; right: 8px; top: 48px; }
+.mouse .touch-tools { display: none; }
+.touch-tool { width: 92px; min-height: 42px; margin-bottom: 5px; padding: 0; }
+.touch-tool .btn-text { font-size: 15px; }
+.wide .touch-tools { right: 16px; top: 74px; }
+
+/* ---- the draft ---- */
+.draft { align-items: center; justify-content: center; background-color: rgba(4, 5, 4, 0.80); }
+.draft-title { font-size: 40px; letter-spacing: 6px; margin-bottom: 4px; }
+.draft-sub { font-size: 16px; margin-bottom: 18px; }
+.offers { flex-direction: row; justify-content: center; }
+.offer { width: 300px; height: 230px; margin: 0 9px; padding: 18px; flex-direction: column; justify-content: flex-start; align-items: center; --cut: 16; --fill: rgba(16, 17, 15, 0.96); }
+.offer-edge { position: absolute; left: 2px; right: 18px; top: 0; height: 4px; }
+.offer-icon { width: 140px; height: 78px; margin-bottom: 6px; }
+.offer-rank { font-size: 13px; letter-spacing: 3px; }
+.offer-name { font-size: 25px; margin: 2px 0 6px 0; -unity-text-align: middle-center; }
+.offer-text { font-size: 16px; -unity-text-align: upper-center; }
+.offer-key { position: absolute; left: 12px; top: 8px; font-size: 16px; }
+.draft-foot { flex-direction: row; margin-top: 18px; }
+.draft-foot .btn { margin: 0 6px; min-height: 42px; padding: 0 22px; }
+.compact .draft-title { font-size: 24px; margin-bottom: 0; }
+.compact .draft-sub { font-size: 13px; margin-bottom: 8px; }
+.compact .offer { width: 218px; height: 186px; margin: 0 5px; padding: 10px; }
+.compact .offer-icon { width: 96px; height: 54px; margin-bottom: 2px; }
+.compact .offer-name { font-size: 19px; margin: 0 0 3px 0; }
+.compact .offer-text { font-size: 14px; }
+.compact .offer-rank { font-size: 12px; }
+.compact .offer-key { display: none; }
+.compact .draft-foot { margin-top: 10px; }
+
+/* ---- title, pause and end ---- */
+.title { flex-direction: row; align-items: stretch; padding: 0 60px; }
+.title-left { flex-grow: 1; flex-basis: 0; justify-content: center; align-items: flex-start; }
+.logo { font-size: 118px; letter-spacing: 3px; height: 142px; }
+.tag { font-size: 20px; margin-bottom: 26px; }
+.deploy { width: 300px; min-height: 66px; }
+.deploy .btn-text { font-size: 30px; }
+.best { font-size: 15px; margin-top: 12px; }
+.keys { margin-top: 28px; flex-direction: row; flex-wrap: wrap; width: 700px; }
+.key-row { flex-direction: row; width: 340px; margin-bottom: 6px; }
+.key-k { width: 126px; font-size: 15px; }
+.key-t { font-size: 15px; }
+.record { width: 470px; align-self: center; padding: 18px 20px; flex-shrink: 0; }
+.record-head { height: 36px; flex-direction: row; justify-content: space-between; align-items: center; }
+.record-title { font-size: 26px; }
+.record-purse { font-size: 26px; }
+.record-note { font-size: 14px; margin-bottom: 10px; }
+.perks { max-height: 452px; }
+.perk { min-height: 66px; margin-bottom: 8px; padding: 6px 14px; justify-content: space-between; }
+.perk-name { font-size: 19px; height: 26px; }
+.perk-text { font-size: 14px; }
+.perk-side { align-items: flex-end; }
+.perk-cost { font-size: 20px; height: 26px; }
+.perk-pips { flex-direction: row; margin-bottom: 4px; }
+.perk-pips .pip { margin: 0 0 0 4px; }
+.compact .title { padding: 0 22px; }
+.compact .logo { font-size: 62px; height: 76px; }
+.compact .tag { font-size: 15px; margin-bottom: 12px; }
+.compact .deploy { width: 210px; min-height: 52px; }
+.compact .deploy .btn-text { font-size: 24px; }
+.compact .best { font-size: 13px; margin-top: 6px; }
+.compact .keys { margin-top: 12px; width: 370px; }
+.compact .key-row { width: 350px; margin-bottom: 2px; }
+.compact .key-k { width: 116px; font-size: 13px; }
+.compact .key-t { font-size: 13px; }
+.compact .record { width: 340px; padding: 10px 12px; }
+.compact .record-title { font-size: 19px; }
+.compact .record-purse { font-size: 19px; }
+.compact .record-note { font-size: 12px; margin-bottom: 6px; }
+.compact .perks { max-height: 270px; }
+.compact .perk { min-height: 54px; padding: 4px 10px; margin-bottom: 5px; }
+.compact .perk-name { font-size: 16px; height: 22px; }
+.compact .perk-text { font-size: 13px; }
+.compact .perk-cost { font-size: 17px; height: 22px; }
+
+.menu { align-items: center; justify-content: center; background-color: rgba(6, 7, 6, 0.86); }
+.menu-title { font-size: 76px; letter-spacing: 10px; margin-bottom: 18px; -unity-text-align: middle-center; }
+.menu-cols { flex-direction: row; align-items: center; justify-content: center; }
+.menu-col { width: 320px; align-items: stretch; }
+.menu-btn { min-height: 54px; margin-bottom: 10px; }
+.menu-btn .btn-text { font-size: 21px; }
+.set-row { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.set-name { font-size: 16px; flex-grow: 1; }
+.set-val { font-size: 18px; width: 66px; -unity-text-align: middle-center; }
+.set-btn { width: 46px; padding: 0; min-height: 40px; }
+.menu-keys { width: 330px; margin-left: 50px; }
+.stats { flex-direction: row; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
+.stat { align-items: center; margin: 0 22px; }
+.stat-n { font-size: 48px; }
+.stat-l { font-size: 14px; letter-spacing: 2px; }
+.taken { font-size: 14px; max-width: 900px; -unity-text-align: middle-center; margin-bottom: 18px; }
+.end-btns { flex-direction: row; }
+.end-btns .btn { min-height: 58px; margin: 0 8px; padding: 0 34px; }
+.end-btns .btn-text { font-size: 22px; }
+.compact .menu-title { font-size: 40px; letter-spacing: 5px; margin-bottom: 6px; }
+.compact .menu-col { width: 270px; }
+.compact .menu-btn { min-height: 44px; margin-bottom: 6px; }
+.compact .menu-btn .btn-text { font-size: 18px; }
+.compact .set-row { margin-bottom: 4px; }
+.compact .menu-keys { margin-left: 26px; width: 340px; }
+.compact .stat { margin: 0 14px; }
+.compact .stat-n { font-size: 30px; }
+.compact .stat-l { font-size: 12px; }
+.compact .taken { font-size: 12px; max-width: 640px; margin-bottom: 10px; }
+.compact .end-btns .btn { min-height: 48px; padding: 0 24px; }
+.compact .end-btns .btn-text { font-size: 18px; }
+
+/* ---- the gunner's screen ---- */
+.sp Label { color: rgb(255, 255, 255); }
+.sp-frame { position: absolute; width: 90px; height: 60px; border-color: rgba(255, 255, 255, 0.85); }
+.sp-tape { position: absolute; left: 50%; top: 22px; width: 0; height: 30px; }
+.sp-tape-t { position: absolute; left: -30px; width: 60px; font-size: 15px; -unity-text-align: middle-center; }
+.sp-notch { position: absolute; left: -1px; top: 24px; width: 2px; height: 12px; background-color: rgb(255, 255, 255); }
+.sp-mode { position: absolute; left: 52px; top: 42px; font-size: 18px; }
+.sp-right { position: absolute; right: 52px; top: 38px; align-items: flex-end; }
+.sp-time { font-size: 32px; }
+.sp-kills { font-size: 22px; }
+.sp-data { position: absolute; right: 52px; bottom: 44px; font-size: 15px; -unity-text-align: lower-right; }
+.sp-guns { position: absolute; left: 52px; bottom: 44px; }
+.sp-gun { width: 250px; min-height: 52px; margin-top: 8px; padding: 6px 12px; --fill: rgba(0, 0, 0, 0.42); --edge: rgba(255, 255, 255, 0.30); flex-direction: column; align-items: stretch; justify-content: center; }
+.touch .sp-gun, .touch .sp-gun:hover { --fill: rgba(0, 0, 0, 0.42); --edge: rgba(255, 255, 255, 0.30); }
+.sp-gun.on, .touch .sp-gun.on { --fill: rgba(60, 60, 60, 0.62); --edge: rgb(255, 255, 255); }
+.sp-gun-row { flex-direction: row; justify-content: space-between; }
+.sp-gun-t { font-size: 20px; -unity-font-definition: url("/Assets/Fonts/Oswald-Bold.ttf"); }
+.sp-gun-back { height: 5px; background-color: rgba(255, 255, 255, 0.2); margin-top: 4px; }
+.sp-gun-bar { height: 5px; background-color: rgb(255, 255, 255); }
+.sp-voice { position: absolute; left: 0; right: 0; bottom: 82px; font-size: 19px; -unity-text-align: middle-center; }
+.sp-help { position: absolute; left: 0; right: 0; bottom: 46px; font-size: 14px; -unity-text-align: middle-center; }
+.sp-danger { position: absolute; left: 0; right: 0; top: 62%; font-size: 32px; -unity-text-align: middle-center; }
+.sp-tools { position: absolute; right: 52px; top: 118px; flex-direction: row; }
+.sp-tools .btn { margin-left: 6px; min-height: 44px; --fill: rgba(0, 0, 0, 0.45); }
+.sp-fire { position: absolute; right: 40px; bottom: 34px; width: 132px; height: 132px; border-radius: 66px; border-width: 3px; border-color: rgb(255, 255, 255); background-color: rgba(0, 0, 0, 0.4); align-items: center; justify-content: center; }
+.sp-fire.down { background-color: rgba(255, 255, 255, 0.35); }
+.sp-fire-t { font-size: 28px; -unity-font-definition: url("/Assets/Fonts/Oswald-Bold.ttf"); }
+.mouse .sp-fire { display: none; }
+.touch .sp-data { display: none; }
+.touch .sp-help { display: none; }
+.compact .sp-frame { display: none; }
+.compact .sp-tape { top: 8px; }
+.compact .sp-mode { left: 20px; top: 16px; font-size: 14px; }
+.compact .sp-right { right: 20px; top: 12px; }
+.compact .sp-time { font-size: 22px; }
+.compact .sp-kills { font-size: 16px; }
+.compact .sp-tools { right: 20px; top: 70px; }
+.compact .sp-guns { left: 16px; bottom: 14px; }
+.compact .sp-gun { width: 150px; min-height: 48px; padding: 2px 10px; margin-top: 5px; }
+.compact .sp-gun-t { font-size: 16px; }
+.compact .sp-fire { right: 22px; bottom: 20px; width: 110px; height: 110px; border-radius: 55px; }
+.compact .sp-voice { bottom: 20px; font-size: 15px; }
+.compact .sp-help { display: none; }
+.compact .sp-data { right: 20px; bottom: 16px; font-size: 12px; }
+.compact .sp-danger { font-size: 22px; }

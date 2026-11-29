@@ -17,7 +17,7 @@ namespace Horde
 
     // Owns the run: builds the district, drives every system in a fixed order each frame, and
     // holds the rules (waves, supply, purchases, airstrikes, demolition, win and lose).
-    public class Game : MonoBehaviour
+    public partial class Game : MonoBehaviour
     {
         public const int TotalWaves = 8, BasePop = 60;
         public int PopCap { get { return BasePop + up.pop + 6 * Bases; } }
@@ -59,7 +59,7 @@ namespace Horde
 
         public GameState state = GameState.Title;
         public int supply = 500, wave, toSpawn, lost;
-        public float waveTimer = 30f, elapsed, airstrikeReady;
+        public float waveTimer = 45f, elapsed, airstrikeReady;
         public bool waveActive, cutawayAll;
         public Vector2 viewMin, viewMax;
 
@@ -80,17 +80,17 @@ namespace Horde
 
         void Awake()
         {
-            Application.targetFrameRate = 60;
+            // A browser paces its own frames; asking for sixty there makes them uneven.
+            Application.targetFrameRate = Application.platform == RuntimePlatform.WebGLPlayer ? -1 : 60;
             var names = QualitySettings.names;
             for (int i = 0; i < names.Length; i++)
-                if (names[i].ToLowerInvariant().Contains("pc")) QualitySettings.SetQualityLevel(i, true);
+                if (names[i].ToLowerInvariant().Contains(Application.platform == RuntimePlatform.WebGLPlayer ? "mobile" : "pc")) QualitySettings.SetQualityLevel(i, true);
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp != null)
             {
-                urp.shadowDistance = 280f;
-                urp.shadowCascadeCount = 4;
-                urp.mainLightShadowmapResolution = 4096;
                 bool web = Application.platform == RuntimePlatform.WebGLPlayer;
+                urp.shadowDistance = web ? 190f : 280f;
+                urp.shadowCascadeCount = web ? 2 : 4;
                 urp.mainLightShadowmapResolution = web ? 2048 : 4096;
                 urp.msaaSampleCount = web ? 2 : 4;
                 urp.renderScale = 1f;
@@ -114,6 +114,7 @@ namespace Horde
             world = new GameObject("World").transform;
             grid = new MapGrid();
             city = CityBuilder.Build(grid, world, rnd);
+            Ui.Boot();
 
             cam = Camera.main;
             sfx = Child<Sfx>("Sfx");
@@ -129,7 +130,8 @@ namespace Horde
 
             BuildHq();
             Vector3 hqPos = hq.pos;
-            for (int i = 0; i < 8; i++) SpawnUnit(UnitType.Rifle, hqPos + new Vector3(-7f + (i % 4) * 1.8f, 0, 9f + (i / 4) * 1.8f));
+            squads = 2;
+            for (int i = 0; i < 8; i++) SpawnUnit(UnitType.Rifle, hqPos + new Vector3(-9f + (i / 4) * 9f + (i % 2) * 1.9f, 0, 9f + (i % 4 / 2) * 1.9f), 1 + i / 4);
             SpawnUnit(UnitType.Humvee, hqPos + new Vector3(9f, 0, 8f));
             rig.Focus(hqPos + new Vector3(0, 0, 8f), 95f);
             rig.drift = true;
@@ -138,6 +140,9 @@ namespace Horde
             ctrl.Init(this);
             RebuildFlow();
             ComputeView();
+            WebWarm.Begin(this);
+            if (Again && !Bench.Running) { Again = false; StartRun(); }
+            Again = false;
         }
 
         T Child<T>(string n) where T : Component
@@ -155,6 +160,9 @@ namespace Horde
             RenderSettings.ambientSkyColor = new Color(0.66f, 0.68f, 0.74f) * 1.35f;
             RenderSettings.ambientEquatorColor = new Color(0.60f, 0.57f, 0.54f) * 1.1f;
             RenderSettings.ambientGroundColor = new Color(0.40f, 0.34f, 0.28f) * 0.7f;
+            Shader.SetGlobalColor("_HordeSky", RenderSettings.ambientSkyColor);
+            Shader.SetGlobalColor("_HordeEquator", RenderSettings.ambientEquatorColor);
+            Shader.SetGlobalColor("_HordeGround", RenderSettings.ambientGroundColor);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = new Color(0.66f, 0.62f, 0.56f);
@@ -285,7 +293,9 @@ namespace Horde
             structures.Add(hq);
         }
 
-        public Unit SpawnUnit(UnitType t, Vector3 pos)
+        int squads;
+
+        public Unit SpawnUnit(UnitType t, Vector3 pos, int squad = 0)
         {
             int c = grid.NearestOpen(MapGrid.CX(pos.x), MapGrid.CY(pos.z));
             if (c >= 0 && !grid.WalkableWorld(pos.x, pos.z)) pos = MapGrid.Center(c);
@@ -294,6 +304,7 @@ namespace Horde
             go.transform.position = new Vector3(pos.x, 0, pos.z);
             var u = go.AddComponent<Unit>();
             u.Init(this, t);
+            u.squad = squad > 0 ? squad : ++squads;
             units.Add(u);
             return u;
         }
@@ -325,15 +336,16 @@ namespace Horde
 
         public void StartRun()
         {
-            if (state != GameState.Title) return;
+            if (state != GameState.Title || WebWarm.Busy) return;
             state = GameState.Playing;
             Meta.Apply(this);
             rig.drift = false;
             rig.inputEnabled = true;
-            rig.Focus(hq.pos + new Vector3(0, 0, 6f), 80f);
+            rig.Focus(hq.pos + new Vector3(0, 0, 14f), Ui.Compact ? 96f : 118f);
+            PlanWave();
             sfx.Ui(sfx.horn, 0.6f);
             hud.OnStateChanged();
-            hud.Banner("HOLD THE CORDON", "Endless siege. First wave in 30 seconds. Dig in.", Palette.Accent, 3.5f);
+            hud.Banner("HOLD THE CORDON", "Red marks show where they will come from. Dig in.", Palette.Accent, 3.5f);
         }
 
         public void TogglePause()
@@ -341,12 +353,15 @@ namespace Horde
             if (state == GameState.Playing) state = GameState.Paused;
             else if (state == GameState.Paused) state = GameState.Playing;
             else return;
-            if (spectre != null) return;
-            Time.timeScale = state == GameState.Playing ? speed : 1f;
-            rig.inputEnabled = state == GameState.Playing;
+            Pace();
             sfx.Ui(sfx.click);
+            rig.inputEnabled = state == GameState.Playing && !Drafting && spectre == null;
+            if (spectre != null) Cursor.visible = state != GameState.Playing;
             hud.OnStateChanged();
         }
+
+        // Straight back into another run once the city is rebuilt.
+        public static bool Again;
 
         public void Restart()
         {
@@ -385,7 +400,23 @@ namespace Horde
         public void SetSpeed(float s)
         {
             speed = s;
-            Time.timeScale = state == GameState.Playing ? s : 1f;
+            Pace();
+        }
+
+        // The draft holds the fight still while it is open.
+        public bool draftOpen;
+        float draftWait;
+        public bool Drafting { get { return draftOpen && offers.Count > 0 && state == GameState.Playing && spectre == null && !autopilot && !Bench.Running; } }
+
+        void Pace() { Time.timeScale = state != GameState.Playing ? 1f : Drafting ? 0f : speed; }
+
+        public void OpenDraft(bool on)
+        {
+            draftOpen = on && offers.Count > 0;
+            draftWait = 0;
+            rig.inputEnabled = state == GameState.Playing && !Drafting && spectre == null;
+            if (Drafting) ctrl.Cancel();
+            Pace();
         }
 
         public void CycleSpeed()
@@ -405,12 +436,14 @@ namespace Horde
             offers.Clear();
             rerolls = 0;
             if (--offersOwed > 0) offers = up.Draw(3);
+            OpenDraft(offersOwed > 0);
         }
 
         void OweOffer()
         {
             offersOwed++;
             if (offers.Count == 0) offers = up.Draw(3);
+            draftWait = 1.8f;
             if (autopilot && offers.Count > 0) TakeOffer(Random.Range(0, offers.Count));
         }
 
@@ -538,11 +571,13 @@ namespace Horde
             if (!Spend(CostOf(t))) return;
             sfx.Ui(sfx.buy, 0.6f);
             Vector3 arrive = ArrivalPoint();
-            Vector3 rally = arrive + new Vector3(Random.Range(-7f, 7f), 0, 6f + Random.Range(0f, 6f));
+            Vector3 dest = arrive + new Vector3(Random.Range(-7f, 7f), 0, 6f + Random.Range(0f, 6f));
+            if (hasRally) dest = rally + new Vector3(Random.Range(-3f, 3f), 0, Random.Range(-3f, 3f));
+            int squad = ++squads;
             for (int i = 0; i < n; i++)
             {
-                var u = SpawnUnit(t, arrive + new Vector3(-2f + i * 1.3f, 0, 0));
-                u.MoveTo(rally + new Vector3((i % 2) * 1.8f, 0, (i / 2) * 1.8f));
+                var u = SpawnUnit(t, arrive + new Vector3(-2f + i * 1.3f, 0, 0), squad);
+                u.MoveTo(dest + new Vector3((i % 2) * 1.8f, 0, (i / 2) * 1.8f));
             }
         }
 
@@ -585,10 +620,11 @@ namespace Horde
             for (int i = 0; i < b.garrison.Count; i++) if (b.garrison[i].Sheltered) { held = true; break; }
             if (!held || b.destroyed) return false;
             if (dmg <= 0) return true;
-            if (b.door > Building.DoorHp * 0.5f && b.door - dmg <= Building.DoorHp * 0.5f) hud.Toast("They are breaking down a door");
+            if (b.door > Building.DoorHp * 0.5f && b.door - dmg <= Building.DoorHp * 0.5f) { hud.Toast("They are breaking down a door"); Raise(b.center, "DOOR"); }
             b.door -= dmg * up.door;
             if (b.door > 0) return true;
             hud.Toast("Building overrun");
+            Raise(b.center, "OVERRUN");
             sfx.Ui(sfx.deny, 0.8f, 0.7f);
             fx.Dust(MapGrid.Center(b.doorCell % MapGrid.N, b.doorCell / MapGrid.N) + Vector3.up, 1f, 8, 2f, 1.5f);
             foreach (var u in b.garrison.ToArray()) u.Evict(30f);
@@ -708,80 +744,10 @@ namespace Horde
             }
         }
 
-        public bool CanPlace(StructType t, int cx, int cy)
-        {
-            if (!MapGrid.In(cx, cy) || cy > MapGrid.N - 8) return false;
-            int c = cy * MapGrid.N + cx;
-            if (grid.solid[c] != MapGrid.Open || grid.slow[c] > 0 || grid.structAt[c] != null) return false;
-            if (t != StructType.Wire && unitCell[c] != null) return false;
-            return true;
-        }
-
-        public bool TryPlace(StructType t, int cx, int cy)
-        {
-            if (state != GameState.Playing || !CanPlace(t, cx, cy)) return false;
-            didFortify = true;
-            if (!Spend(t == StructType.Sandbag ? CostSandbag : t == StructType.Nest ? CostNest : CostWire)) return false;
-            int c = cy * MapGrid.N + cx;
-            var s = new Structure { type = t, pos = MapGrid.Center(cx, cy) };
-            s.cells.Add(c);
-            s.maxHp = s.hp = t == StructType.Sandbag ? 340 : t == StructType.Nest ? 700 : 280;
-            grid.structAt[c] = s;
-            if (t == StructType.Wire) grid.slow[c] = 0.32f;
-            else grid.solid[c] = MapGrid.Built;
-            bool turn = IsSandbagLike(cx, cy + 1, t) || IsSandbagLike(cx, cy - 1, t);
-            var bagPrefab = t != StructType.Wire ? Resources.Load<GameObject>("Prefabs/Sandbags") : null;
-            var go = bagPrefab != null ? Instantiate(bagPrefab, world) : new GameObject(t.ToString());
-            go.transform.SetParent(world, false);
-            go.transform.position = s.pos;
-            go.transform.rotation = Quaternion.Euler(0, turn ? 90 : 0, 0);
-            if (bagPrefab == null)
-            {
-                go.AddComponent<MeshFilter>().sharedMesh = t == StructType.Wire ? meshWire : meshSandbag;
-                go.AddComponent<MeshRenderer>().sharedMaterial = t == StructType.Wire ? wireMat : sandbagMat;
-            }
-            if (t == StructType.Nest)
-            {
-                // A second run of bags at right angles and a mounted gun on top.
-                if (bagPrefab != null)
-                {
-                    var side = Instantiate(bagPrefab, go.transform);
-                    side.transform.localPosition = Vector3.zero;
-                    side.transform.localRotation = Quaternion.Euler(0, 90, 0);
-                }
-                var gunPrefab = Resources.Load<GameObject>("Prefabs/Rifle");
-                var gun = gunPrefab != null ? Instantiate(gunPrefab, go.transform) : new GameObject("Gun");
-                gun.name = "Gun";
-                gun.transform.SetParent(go.transform, false);
-                gun.transform.localPosition = new Vector3(0, 1.0f, 0);
-                gun.transform.localScale = Vector3.one * 1.9f;
-                if (gunPrefab == null)
-                {
-                    gun.AddComponent<MeshFilter>().sharedMesh = meshTurret;
-                    gun.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Gear, 0.3f);
-                    gun.transform.localScale = Vector3.one;
-                }
-            }
-            s.go = go;
-            structures.Add(s);
-            StartCoroutine(Ease.Tween(0.18f, k => { if (go != null) go.transform.localScale = new Vector3(1, k, 1); }, Ease.OutBack));
-            fx.Dust(s.pos + Vector3.up * 0.2f, 0.8f, 3, 1.1f, 0.6f);
-            sfx.Play(sfx.place, s.pos, 0.7f, Random.Range(0.9f, 1.1f), 0.03f);
-            flowTimer = 0;
-            return true;
-        }
-
-        bool IsSandbagLike(int cx, int cy, StructType t)
-        {
-            if (!MapGrid.In(cx, cy)) return false;
-            var s = grid.structAt[cy * MapGrid.N + cx];
-            return s != null && s.type == t;
-        }
-
         public void DamageStructure(Structure s, float d)
         {
-            if (s.type != StructType.HQ) d *= up.bags;
             if (s == null || s.dead) return;
+            if (s.type != StructType.HQ) d *= up.bags;
             // The command post is hardened: a swarm takes long enough to chew through it that you can respond.
             if (s == hq) d *= 0.3f;
             s.hp -= d;
@@ -789,6 +755,7 @@ namespace Horde
             {
                 hqAlarm = 6f;
                 hud.Toast("Command post under attack");
+                Raise(hq.pos, "COMMAND POST");
                 sfx.Ui(sfx.deny, 0.6f, 0.7f);
             }
             if (s.hp > 0) return;
@@ -801,6 +768,8 @@ namespace Horde
             }
             structures.Remove(s);
             flowTimer = 0;
+            Remember(s);
+            if (s.type == StructType.Barrel) Explode(s.pos);
             if (s.type == StructType.Fob)
             {
                 foreach (var b in city.buildings) if (b.fob == s) b.fob = null;
@@ -870,7 +839,9 @@ namespace Horde
             lost++;
         }
 
-        public bool CallAirstrike(Vector3 at, bool alongZ)
+        public bool CallAirstrike(Vector3 at, bool alongZ) { return CallAirstrike(at, alongZ ? Vector3.forward : Vector3.right); }
+
+        public bool CallAirstrike(Vector3 at, Vector3 axis)
         {
             if (state != GameState.Playing) return false;
             if (airstrikeReady > 0)
@@ -881,16 +852,15 @@ namespace Horde
             }
             if (!Spend(AirstrikePrice)) return false;
             airstrikeReady = AirstrikeCooldown * up.strikeCd;
-            StartCoroutine(AirstrikeRoutine(at, alongZ));
+            StartCoroutine(AirstrikeRoutine(at, axis));
             return true;
         }
 
-        IEnumerator AirstrikeRoutine(Vector3 at, bool alongZ)
+        IEnumerator AirstrikeRoutine(Vector3 at, Vector3 axis)
         {
             hud.Toast("Airstrike inbound");
             sfx.Ui(sfx.jet, 0.8f);
             yield return Wait(1.9f);
-            Vector3 axis = alongZ ? Vector3.forward : Vector3.right;
             for (int k = 0; k < up.strikes; k++)
             {
                 Vector3 p = at + axis * (k - (up.strikes - 1) * 0.5f) * 6.2f + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
@@ -1188,7 +1158,7 @@ namespace Horde
                 if (s.cooldown > 0 || Bench.On) continue;
                 int t = horde.FindNearest(s.pos.x, s.pos.z, 30f, false);
                 if (t < 0) { s.cooldown = 0.3f; continue; }
-                s.cooldown = 0.11f;
+                s.cooldown = s.level > 1 ? 0.055f : 0.11f;
                 Vector3 from = s.pos + Vector3.up * 3.6f, at = new Vector3(horde.px[t], 1f, horde.pz[t]);
                 horde.Damage(t, 17f * up.guns);
                 fx.Tracer(from, at);
@@ -1411,6 +1381,8 @@ namespace Horde
             ComputeView();
             UpdateCutaway();
             if (state != GameState.Playing) return;
+            if (draftWait > 0 && spectre == null && (draftWait -= Time.unscaledDeltaTime) <= 0) OpenDraft(true);
+            if (Drafting) return;
             // Fixed-size sub-steps keep the simulation stable when time is sped up.
             int steps = Mathf.Clamp(Mathf.CeilToInt(Time.deltaTime / 0.05f), 1, 6);
             for (int step = 0; step < steps && state == GameState.Playing; step++) Step(Mathf.Min(Time.deltaTime / steps, 0.05f));
@@ -1465,6 +1437,8 @@ namespace Horde
                 u.Tick(dt);
             }
             TickNests(dt);
+            TickWorks(dt);
+            for (int i = alarms.Count - 1; i >= 0; i--) if ((alarms[i].life -= dt) <= 0) alarms.RemoveAt(i);
             TickEconomy(dt);
             TickDrops(dt);
             for (int i = units.Count - 1; i >= 0; i--)
@@ -1502,7 +1476,7 @@ namespace Horde
                 if (s.cooldown > 0) continue;
                 int t = horde.FindNearest(s.pos.x, s.pos.z, 30f, true);
                 if (t < 0) { s.cooldown = 0.25f; continue; }
-                s.cooldown = 0.1f;
+                s.cooldown = s.level > 1 ? 0.05f : 0.1f;
                 Vector3 target = new Vector3(horde.px[t], 1.1f, horde.pz[t]);
                 float aim = Mathf.Atan2(target.x - s.pos.x, target.z - s.pos.z) * Mathf.Rad2Deg;
                 var gun = s.go != null ? s.go.transform.Find("Gun") : null;
@@ -1520,6 +1494,7 @@ namespace Horde
         readonly List<GameObject> dropObjects = new List<GameObject>();
         readonly List<float> dropLife = new List<float>();
         float dropTimer = 55f;
+        public float DropLife(int i) { return dropLife[i]; }
 
         void TickDrops(float dt)
         {
@@ -1586,7 +1561,7 @@ namespace Horde
                 return;
             }
             sinceSpawn += dt;
-            rush = toSpawn == 0 && horde.count < waveTotal * 0.12f ? 1.8f : 1f;
+            rush = toSpawn == 0 && horde.count < waveTotal * 0.2f ? 2.2f : 1f;
             if (toSpawn > 0)
             {
                 spawnCarry += spawnRate * dt;
@@ -1597,14 +1572,15 @@ namespace Horde
                 }
                 if (spawnCarry > 40f) spawnCarry = 40f;
             }
-            else if (horde.count <= Mathf.Max(6, waveTotal / 30) || sinceSpawn > 120f)
+            else if (horde.count <= Mathf.Max(10, waveTotal / 14) || sinceSpawn > 120f)
             {
                 waveActive = false;
                 int bonus = 60 + wave * 15;
                 supply += bonus;
                 OweOffer();
-                waveTimer = 25f;
+                waveTimer = 30f;
                 rush = 1f;
+                PlanWave();
                 sfx.Ui(sfx.buy, 0.7f, 0.8f);
                 hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. Choose an upgrade.", Palette.Good, 3.2f);
             }
@@ -1648,16 +1624,14 @@ namespace Horde
             }
         }
 
-        void BeginWave()
+        // Where the next wave will break through, known from the end of the last one so it can be planned for.
+        public readonly List<Vector3> gates = new List<Vector3>();
+        void PlanWave()
         {
-            wave++;
-            waveActive = true;
-            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 6800 + (wave - WaveSize.Length) * 900;
-            toSpawn = Mathf.RoundToInt(toSpawn * up.horde * waveScale);
-            // The whole wave pours in over a short window so it arrives as one block.
-            spawnRate = toSpawn / Mathf.Min(40f, 10f + wave * 1.5f);
+            int next = wave + 1;
             // Each wave breaks through at a few gates, so it arrives as a dense river.
             breach.Clear();
+            gates.Clear();
             // Breaches open on the roads just beyond sight, so a wave is on you within half a minute.
             var all = new List<int>();
             for (int y = 2; y < MapGrid.N - 2; y++)
@@ -1669,16 +1643,28 @@ namespace Horde
                 float d = to.magnitude;
                 if (d < 135f || d > 165f) continue;
                 bool north = to.z > Mathf.Abs(to.x) * 0.9f;
-                if (north || (wave >= 2 && to.x > 0 && to.z > -20f) || (wave >= 4 && to.x < 0 && to.z > -20f)) all.Add(c);
+                if (north || (next >= 2 && to.x > 0 && to.z > -20f) || (next >= 4 && to.x < 0 && to.z > -20f)) all.Add(c);
             }
             if (all.Count == 0) all.AddRange(city.spawnNorth);
-            int roads = Mathf.Clamp(1 + wave / 3, 1, 5);
+            int roads = Mathf.Clamp(1 + next / 3, 1, 5);
             for (int i = 0; i < roads; i++)
             {
                 int pick = all[Random.Range(0, all.Count)];
+                gates.Add(MapGrid.Center(pick));
                 foreach (int c in all)
                     if (Mathf.Abs(c % MapGrid.N - pick % MapGrid.N) + Mathf.Abs(c / MapGrid.N - pick / MapGrid.N) < 6) breach.Add(c);
             }
+        }
+
+        void BeginWave()
+        {
+            wave++;
+            waveActive = true;
+            if (breach.Count == 0) { wave--; PlanWave(); wave++; }
+            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 6800 + (wave - WaveSize.Length) * 900;
+            toSpawn = Mathf.RoundToInt(toSpawn * up.horde * waveScale);
+            // The whole wave pours in over a short window so it arrives as one block.
+            spawnRate = toSpawn / Mathf.Min(40f, 10f + wave * 1.5f);
             spawnCarry = 12f;
             sinceSpawn = 0;
             waveTotal = toSpawn;
