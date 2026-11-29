@@ -17,7 +17,7 @@ namespace Horde
         Game game;
         RtsController ctrl;
         readonly Texture2D[] icons = new Texture2D[21];
-        VisualElement root, play, markLayer, top, bottom, mid, baseRow, tabs, deck, deckBody, flash, fade, boxSel, armySlot;
+        VisualElement root, play, markLayer, top, bottom, mid, shadeTop, baseRow, tabs, deck, deckBody, flash, fade, boxSel, armySlot;
         Slide cardSlide, armySlide;
         float refresh, shownSupply, shownHq = 1f;
 
@@ -137,7 +137,7 @@ namespace Horde
             coached = PlayerPrefs.GetInt("coached", 0) != 0;
 
             // Fingers have no right button: these say what the next drag will do.
-            var tools = Ui.Box(play, "touch-tools");
+            var tools = toolBar = Ui.Box(play, "touch-tools");
             toolAll = Ui.Button(tools, "ALL", "touch-tool", () => ctrl.SelectAll());
             toolBox = Ui.Button(tools, "BOX", "touch-tool", () => ctrl.SetTool(TouchTool.Box));
             toolLine = Ui.Button(tools, "LINE", "touch-tool", () => ctrl.SetTool(TouchTool.Line));
@@ -146,7 +146,10 @@ namespace Horde
             bottom = Ui.Box(play, "bottom");
             map = Ui.Plate(bottom, "map");
             map.Add(new Minimap(game));
-            mid = Ui.Box(bottom, "mid");
+            mid = Ui.Plate(bottom, "mid");
+            idle = Ui.Box(mid, "idle");
+            Ui.Text(idle, "NOTHING PICKED", "info-name name");
+            idleText = Ui.Text(idle, "", "idle-text dim");
             BuildInfo();
             BuildOrders();
             armySlot = Ui.Box(mid, "");
@@ -168,6 +171,9 @@ namespace Horde
         }
 
         Plate map;
+        VisualElement idle, toolBar;
+        float Margin;
+        Label idleText;
         Btn toolAll, toolBox, toolLine, toolClear;
 
         // ---- the deck: recruit, build, support ---------------------------------------------------
@@ -189,14 +195,26 @@ namespace Horde
         readonly Btn[] tab = new Btn[3];
         readonly VisualElement[] cardRow = new VisualElement[3];
         int open = 0;
-        // Number keys belong to the deck only just after its key was pressed; otherwise they recall groups.
-        public bool deckArmed;
         Card hoverCard;
         Plate deckTip;
         Label tipName, tipCost, tipText;
         Btn restoreBtn;
 
         static readonly string[] Short = { "RIFLES", "ASSAULT", "BREACHERS", "GUNNER", "SNIPERS", "GRENADIER", "FLAMER", "MEDIC", "GUN TRUCK", "HELICOPTER" };
+        static readonly string[] Role = { "All-round", "Fast, close in", "Close, tough", "Holds a line", "Long range", "Blasts crowds", "Burns crowds", "Heals", "Armoured, fast", "Flies anywhere" };
+        static string RoleOf(StructType t)
+        {
+            switch (t)
+            {
+                case StructType.Sandbag: return "Cheap wall";
+                case StructType.Barrier: return "Strong wall";
+                case StructType.Wire: return "Slows them";
+                case StructType.Barrel: return "Fire trap";
+                case StructType.Nest: return "Fires by itself";
+                case StructType.Mortar: return "Long range";
+            }
+            return "A second post";
+        }
         static readonly int[] UnitIcon = { 0, 1, 2, 3, 4, 5, 6, 17, 7, 18 };
 
         void BuildDeck()
@@ -231,7 +249,7 @@ namespace Horde
             {
                 var t = (UnitType)i;
                 var s = UnitSpec.All[i];
-                var c = AddCard(0, Short[i], icons[UnitIcon[i]], null, s.name, s.text + (s.squad > 1 ? "" : ""), () => game.CostOf(t), () => game.Buy(t));
+                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text + (s.squad > 1 ? "" : ""), () => game.CostOf(t), () => game.Buy(t));
                 if (s.squad > 1)
                 {
                     var n = Ui.Text(c.el, "x" + s.squad, "name dim");
@@ -246,20 +264,20 @@ namespace Horde
                 var s = StructSpec.Of(t);
                 var type = t;
                 string glyph = t == StructType.Barrier ? "barrier" : t == StructType.Mortar ? "mortar" : t == StructType.Barrel ? "barrel" : null;
-                var c = AddCard(1, s.name.ToUpperInvariant(), glyph == null ? icons[s.icon] : null, glyph, s.name, s.text, () => Game.PriceOf(type), () => ctrl.Place(type));
+                var c = AddCard(1, s.name.ToUpperInvariant(), RoleOf(t), glyph == null ? icons[s.icon] : null, glyph, s.name, s.text, () => Game.PriceOf(type), () => ctrl.Place(type));
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
             }
-            var a = AddCard(2, "AIRSTRIKE", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
+            var a = AddCard(2, "AIRSTRIKE", "Bombs a line", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
             a.wait = () => game.airstrikeReady; a.full = Game.AirstrikeCooldown; a.active = () => ctrl.mode == OrderMode.Airstrike;
-            a = AddCard(2, "GUNSHIP", icons[19], null, "Gunship", "A helicopter hunts the whole area for half a minute with cannon and rockets.", () => game.GunshipPrice, () => ctrl.SetMode(OrderMode.Gunship));
+            a = AddCard(2, "GUNSHIP", "Hunts an area", icons[19], null, "Gunship", "A helicopter hunts the whole area for half a minute with cannon and rockets.", () => game.GunshipPrice, () => ctrl.SetMode(OrderMode.Gunship));
             a.wait = () => game.gunshipReady; a.full = Game.GunshipCooldown; a.active = () => ctrl.mode == OrderMode.Gunship;
-            a = AddCard(2, "AC-130", icons[20], null, "AC-130", "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm, anywhere on the map.", () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
+            a = AddCard(2, "AC-130", "You take the guns", icons[20], null, "AC-130", "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm, anywhere on the map.", () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
             a.wait = () => game.spectreReady; a.full = Game.SpectreCooldown; a.active = () => ctrl.mode == OrderMode.Spectre;
             foreach (var c in decks[2]) c.el.AddToClassList("wide3");
             ShowDeck();
         }
 
-        Card AddCard(int where, string label, Texture2D pic, string glyph, string title, string text, Func<int> price, Action act)
+        Card AddCard(int where, string label, string role, Texture2D pic, string glyph, string title, string text, Func<int> price, Action act)
         {
             var c = new Card { title = title, text = text, price = price, act = act };
             c.el = Ui.Button(cardRow[where], "", "card", () => Press(c));
@@ -271,6 +289,7 @@ namespace Horde
                 c.el.Add(g);
             }
             c.name = Ui.Text(c.el, label, "card-name name dim");
+            Ui.Text(c.el, role, "card-role dim");
             c.cost = Ui.Text(c.el, "", "card-cost name amber");
             c.cool = Ui.Box(c.el, "card-cool");
             c.key = Ui.Text(c.el, ((decks[where].Count + 1) % 10).ToString(), "card-key name dim");
@@ -292,20 +311,17 @@ namespace Horde
         public void OpenDeck(int i, bool fromKey)
         {
             game.sfx.Ui(game.sfx.click, 0.4f);
-            if (fromKey) { deckArmed = !(deckArmed && open == i); open = i; }
-            else { open = open == i && Ui.Compact ? -1 : i; deckArmed = false; }
+            open = open == i && Ui.Compact ? -1 : i;
             if (Ui.Compact) { ctrl.Unpick(); if (ctrl.mode != OrderMode.None) ctrl.Cancel(); }
             ShowDeck();
         }
 
         public bool DeckKey(int i)
         {
-            if (!deckArmed || open < 0 || i >= decks[open].Count) return false;
+            if (open < 0 || i >= decks[open].Count) return false;
             Press(decks[open][i]);
             return true;
         }
-
-        public void Disarm() { if (deckArmed) { deckArmed = false; ShowDeck(); } }
 
         void ShowDeck()
         {
@@ -313,7 +329,6 @@ namespace Horde
             {
                 Ui.Show(cardRow[i], i == open);
                 tab[i].EnableInClassList("on", i == open);
-                foreach (var c in decks[i]) c.key.style.color = deckArmed && i == open ? Amber : new Color(0.6f, 0.58f, 0.52f, 0.55f);
             }
             Ui.Show(deckBody, open >= 0);
             refresh = 0;
@@ -321,20 +336,32 @@ namespace Horde
 
         // ---- the army: one chip for each kind you have -------------------------------------------
 
+        class Act { public Btn el; public Label name, sub; }
+
+        Act NewAct(VisualElement parent, string name, string sub, Action click)
+        {
+            var a = new Act();
+            a.el = Ui.Button(parent, "", "act", click);
+            a.name = Ui.Text(a.el, name, "act-name name");
+            a.sub = Ui.Text(a.el, sub, "act-sub dim");
+            return a;
+        }
+
         class Chip { public Btn el; public Label n; public VisualElement hp; }
         readonly Chip[] chips = new Chip[UnitSpec.Count];
         VisualElement army, orders;
         Label selText;
-        Btn oOccupy, oOut, oBack, oStop;
+        Act oOccupy, oOut, oBack, oStop;
 
         void BuildOrders()
         {
             orders = Ui.Box(mid, "orders");
-            selText = Ui.Text(orders, "", "sel-n name sh");
-            oOccupy = Ui.Button(orders, "TAKE A BUILDING", "order", () => ctrl.OccupyNearest());
-            oOut = Ui.Button(orders, "EVERYONE OUT", "order", () => ctrl.ComeOut());
-            oBack = Ui.Button(orders, "FALL BACK", "order", () => ctrl.FallBack());
-            oStop = Ui.Button(orders, "STOP", "order", () => ctrl.StopAll());
+            selText = Ui.Text(orders, "", "info-name name");
+            var row = Ui.Box(orders, "acts");
+            oOccupy = NewAct(row, "Take a building", "the nearest roof", () => ctrl.OccupyNearest());
+            oOut = NewAct(row, "Come out", "back to the street", () => ctrl.ComeOut());
+            oBack = NewAct(row, "Fall back", "to your base", () => ctrl.FallBack());
+            oStop = NewAct(row, "Stop", "stay where they are", () => ctrl.StopAll());
             army = Ui.Box(null, "army");
             for (int i = 0; i < chips.Length; i++)
             {
@@ -357,36 +384,36 @@ namespace Horde
         Plate info;
         Label infoName, infoSub;
         VisualElement infoFill;
-        readonly Btn[] infoBtn = new Btn[5];
-        readonly Action[] infoAct = new Action[5];
+        readonly Act[] infoBtn = new Act[6];
+        readonly Action[] infoAct = new Action[6];
 
         void BuildInfo()
         {
             info = Ui.Plate(mid, "info");
-            info.style.marginBottom = 4;
             var head = Ui.Box(info, "info-head");
             infoName = Ui.Text(head, "", "info-name name");
             infoSub = Ui.Text(head, "", "info-sub dim");
             infoFill = Ui.Box(Ui.Box(info, "info-bar"), "info-fill");
-            var row = Ui.Box(info, "info-btns");
+            var row = Ui.Box(info, "acts");
             for (int i = 0; i < infoBtn.Length; i++)
             {
                 int k = i;
-                infoBtn[i] = Ui.Button(row, " ", "info-btn", () => { if (infoAct[k] != null) infoAct[k](); refresh = 0; });
+                infoBtn[i] = NewAct(row, "", "", () => { if (infoAct[k] != null) infoAct[k](); refresh = 0; });
             }
             Ui.Show(info, false);
         }
 
         int infoN;
-        void Offer(string text, bool able, Action act, bool bad = false)
+        void Offer(string text, string sub, bool able, Action act, bool bad = false)
         {
             if (infoN >= infoBtn.Length) return;
             var b = infoBtn[infoN];
-            Ui.Set(b.label, text);
-            b.EnableInClassList("off", !able);
-            b.EnableInClassList("bad", bad);
+            Ui.Set(b.name, text);
+            Ui.Set(b.sub, sub);
+            b.el.EnableInClassList("off", !able);
+            b.el.EnableInClassList("bad", bad);
             infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast("Not enough supply"); };
-            Ui.Show(b, true);
+            Ui.Show(b.el, true);
             infoN++;
         }
 
@@ -413,19 +440,19 @@ namespace Horde
                 if (post)
                 {
                     bool here = game.arrival == s || (game.arrival == null && s == game.hq);
-                    if (!here) Offer("Reinforce here", true, () => { game.arrival = s == game.hq ? null : s; game.hasRally = false; Toast("Reinforcements will arrive here"); });
-                    Offer(game.hasRally ? "Move rally point" : "Set rally point", true, () => ctrl.SetMode(OrderMode.Rally));
+                    if (!here) Offer("Reinforce here", "recruits arrive here", true, () => { game.arrival = s == game.hq ? null : s; game.hasRally = false; Toast("Reinforcements will arrive here"); });
+                    Offer(game.hasRally ? "Move rally point" : "Set rally point", "where recruits walk to", true, () => ctrl.SetMode(OrderMode.Rally));
                 }
                 int up = game.UpgradePrice(run), fix = game.RepairPrice(run);
-                if (fix > 0) Offer("Repair  " + fix, game.supply > 0, () => game.Repair(run));
-                if (up > 0) Offer(spec.upName + "  " + up, game.supply >= spec.upCost, () => game.Upgrade(run));
-                if (!post) Offer("Remove  +" + game.SalvageValue(run), true, () => { game.Salvage(run); ctrl.Unpick(); });
+                if (fix > 0) Offer("Repair", fix + " supply", game.supply > 0, () => game.Repair(run));
+                if (up > 0) Offer(spec.upName + "   " + up, spec.upText.Split(',')[0].ToLowerInvariant(), game.supply >= spec.upCost, () => game.Upgrade(run));
+                if (!post) Offer("Remove", "get " + game.SalvageValue(run) + " back", true, () => { game.Salvage(run); ctrl.Unpick(); });
             }
             else if (b.rubble)
             {
                 Ui.Set(infoName, "Rubble");
                 Ui.Set(infoSub, "Flat enough to build on");
-                Offer("Forward base  " + Game.CostFob, game.supply >= Game.CostFob, () => { if (game.BuildFob(b)) ctrl.Unpick(); });
+                Offer("Forward base   " + Game.CostFob, "a second post here", game.supply >= Game.CostFob, () => { if (game.BuildFob(b)) ctrl.Unpick(); });
             }
             else
             {
@@ -434,18 +461,18 @@ namespace Horde
                 Ui.Set(infoSub, b.garrison.Count + " / " + Building.MaxGarrison + " on the roof" + (b.secured ? "   Depot +1.5 / s" : ""));
                 int foot = ctrl.Foot;
                 if (b.garrison.Count < Building.MaxGarrison)
-                    Offer(foot > 0 ? "Send " + foot + " in" : "Send nearest squad", true, () => game.OrderGarrison(b, foot > 0 ? ctrl.selected : game.NearestSquad(b.center, true)));
+                    Offer(foot > 0 ? "Send " + foot + " in" : "Send a squad in", foot > 0 ? "fight from the roof" : "the nearest one", true, () => game.OrderGarrison(b, foot > 0 ? ctrl.selected : game.NearestSquad(b.center, true)));
                 if (b.garrison.Count > 0)
                 {
-                    Offer("Select them", true, () => ctrl.SelectOnly(new List<Unit>(b.garrison)));
-                    Offer("Everyone out", true, () => { foreach (var u in b.garrison.ToArray()) u.MoveTo(u.DoorStep); });
+                    Offer("Pick them", "everyone inside", true, () => ctrl.SelectOnly(new List<Unit>(b.garrison)));
+                    Offer("Everyone out", "back to the street", true, () => { foreach (var u in b.garrison.ToArray()) u.MoveTo(u.DoorStep); });
                 }
-                if (!b.secured) Offer("Make depot  " + Game.CostSecure, game.supply >= Game.CostSecure, () => game.Secure(b));
-                Offer("Demolish  " + Game.CostDemolish, game.supply >= Game.CostDemolish, () => { if (game.Demolish(b)) ctrl.Unpick(); }, true);
+                if (!b.secured) Offer("Make depot   " + Game.CostSecure, "+1.5 supply a second", game.supply >= Game.CostSecure, () => game.Secure(b));
+                Offer("Demolish   " + Game.CostDemolish, "crushes what is near", game.supply >= Game.CostDemolish, () => { if (game.Demolish(b)) ctrl.Unpick(); }, true);
             }
             infoFill.style.width = Length.Percent(f * 100f);
             infoFill.style.backgroundColor = Color.Lerp(Red, Green, f);
-            for (int i = infoN; i < infoBtn.Length; i++) Ui.Show(infoBtn[i], false);
+            for (int i = infoN; i < infoBtn.Length; i++) Ui.Show(infoBtn[i].el, false);
         }
 
         // ---- the first few minutes ---------------------------------------------------------------
@@ -478,6 +505,11 @@ namespace Horde
         {
             var s = Ui.Safe;
             root.EnableInClassList("narrow", Ui.Size.x < 1200f);
+            Margin = Mathf.Max(0f, (Ui.Size.x - s.x - s.y - 1560f) * 0.5f);
+            top.style.paddingLeft = top.style.paddingRight = Margin + (Ui.Compact ? 8 : 16);
+            bottom.style.left = bottom.style.right = Margin + (Ui.Compact ? 8 : 14);
+            toasts.style.left = Ui.Compact ? 124 : Margin + 18;
+            toolBar.style.right = Margin + (Ui.Compact ? 8 : 16);
             play.style.left = markLayer.style.left = s.x;
             play.style.right = markLayer.style.right = s.y;
             play.style.top = markLayer.style.top = s.z;
@@ -520,7 +552,7 @@ namespace Horde
             Ui.Show(play, on);
             Ui.Show(markLayer, on);
             Ui.Show(sight, s == GameState.Playing && game.spectre != null);
-            if (s == GameState.Paused) ShowSettings();
+            if (s == GameState.Paused || s == GameState.Title) Refill();
             if (s == GameState.Playing && !PhoneDeckStart) { PhoneDeckStart = true; if (Ui.Compact) { open = -1; ShowDeck(); } }
             if (animate) StartCoroutine(Pulse(fade, new Color(0.03f, 0.04f, 0.05f), 0.35f, 0.3f));
         }
@@ -692,7 +724,7 @@ namespace Horde
                 Ui.Set(c.n, have[i].ToString());
                 c.el.EnableInClassList("on", chosen[i] > 0);
                 float f = health[i] / have[i];
-                c.hp.style.width = (Ui.Compact ? 50f : 62f) * f;
+                c.hp.style.width = Length.Percent(80f * f);
                 c.hp.style.backgroundColor = Color.Lerp(Red, Green, f);
             }
             var sel = ctrl.selected;
@@ -706,11 +738,14 @@ namespace Horde
                 if (u.Moving) moving++;
             }
             bool act = n > 0 && ctrl.mode == OrderMode.None;
-            Ui.Show(orders, act && !(Ui.Compact && (open >= 0 || ctrl.picked.Count > 0 || ctrl.house != null)));
-            Ui.Set(selText, n + " selected");
-            Ui.Show(oOccupy, foot > 0);
-            Ui.Show(oOut, inside > 0);
-            Ui.Show(oStop, moving > 0);
+            bool thing = ctrl.picked.Count > 0 || ctrl.house != null;
+            Ui.Show(orders, act && !thing && !(Ui.Compact && open >= 0));
+            Ui.Show(idle, !Ui.Compact && n == 0 && !thing && ctrl.mode == OrderMode.None);
+            Ui.Set(idleText, "Click a soldier to pick his squad, or a kind of troop below.\nClick a building, wall or gun to see what can be done with it.");
+            Ui.Set(selText, n + (n == 1 ? " soldier picked" : " troops picked"));
+            Ui.Show(oOccupy.el, foot > 0);
+            Ui.Show(oOut.el, inside > 0);
+            Ui.Show(oStop.el, moving > 0);
             Ui.Show(toolLine, n > 0);
             Ui.Show(toolClear, n > 0 || ctrl.picked.Count > 0 || ctrl.house != null);
             if (ctrl.mode != OrderMode.None) { Ui.Show(toolLine, false); Ui.Show(toolClear, false); }
@@ -756,7 +791,7 @@ namespace Horde
                 Ui.Show(modeUndo, ctrl.mode == OrderMode.Build && game.CanUndo);
                 Ui.Show(modeOk, ctrl.NeedsConfirm);
                 Ui.Set(modeEnd.label, ctrl.mode == OrderMode.Build ? "DONE" : "CANCEL");
-                modeBar.style.bottom = Ui.Compact ? (open >= 0 ? 142 : 58) : 250;
+                modeBar.style.bottom = Ui.Compact ? (open >= 0 ? 142 : 58) : 266;
             }
         }
     }

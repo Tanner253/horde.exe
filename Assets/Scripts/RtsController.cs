@@ -222,11 +222,7 @@ namespace Horde
         {
             if (game == null) return;
             var k = Keyboard.current;
-            if (game.state == GameState.Title)
-            {
-                if (k != null && (k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame)) game.StartRun();
-                return;
-            }
+            if (game.state == GameState.Title) return;
             if (game.spectre != null) return;
             tip = null;
             tipBad = false;
@@ -277,7 +273,7 @@ namespace Horde
             if (k.gKey.wasPressedThisFrame) FallBack();
             if (k.zKey.wasPressedThisFrame) game.Undo();
             if (k.fKey.wasPressedThisFrame) SelectAll();
-            if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 14f), 118f);
+            if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 4f), 118f);
             if (k.deleteKey.wasPressedThisFrame && picked.Count > 0 && picked[0].type != StructType.HQ && picked[0].type != StructType.Fob) { game.Salvage(picked); Unpick(); }
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
             if (Application.platform != RuntimePlatform.WebGLPlayer)
@@ -288,13 +284,14 @@ namespace Horde
             for (int i = 0; i < 10; i++)
             {
                 if (!digits[i].wasPressedThisFrame) continue;
-                // Shift as well: in a browser Ctrl with a number changes tab.
+                // Numbers take cards. Shift stores a group, Alt recalls it: in a browser Ctrl with a number changes tab.
                 if (i < 9 && (ctrlKey || k.shiftKey.isPressed))
                 {
                     groups[i] = new List<Unit>(selected);
-                    game.hud.Toast("Group " + (i + 1) + " set");
+                    game.hud.Toast("Group " + (i + 1) + " set. Alt+" + (i + 1) + " picks it again");
                 }
-                else if (!game.hud.DeckKey(i) && i < 9) Recall(i);
+                else if (k.altKey.isPressed) { if (i < 9) Recall(i); }
+                else game.hud.DeckKey(i);
             }
         }
 
@@ -338,7 +335,6 @@ namespace Horde
             {
                 boxing = true;
                 downAt = mp;
-                game.hud.Disarm();
             }
             if (boxing)
             {
@@ -363,7 +359,6 @@ namespace Horde
             }
             if (m.rightButton.wasPressedThisFrame && !overUi)
             {
-                game.hud.Disarm();
                 if (selected.Count == 0) Unpick();
                 else if (hasGround)
                 {
@@ -460,7 +455,6 @@ namespace Horde
             bool up = !f.live;
             if (gesture == Gesture.None)
             {
-                game.hud.Disarm();
                 if (mode != OrderMode.None) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); }
                 else if (tool == TouchTool.Box) gesture = Gesture.Box;
                 else if (tool == TouchTool.Line && selected.Count > 0) { gesture = Gesture.Line; lineFrom = gp; }

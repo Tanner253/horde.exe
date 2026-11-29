@@ -11,110 +11,235 @@ namespace Horde
     {
         static readonly string[] Ranks = { "STANDARD", "RARE", "ELITE", "BARGAIN" };
         static readonly Color[] RankInk = { new Color(0.66f, 0.66f, 0.62f), new Color(0.48f, 0.71f, 0.97f), new Color(1f, 0.74f, 0.32f), new Color(0.95f, 0.40f, 0.32f) };
-        static readonly string[] MouseKeys = { "Left click", "pick a squad", "Left drag", "pick several", "Double click", "every one of a kind", "Right click", "move, or enter a building", "Right drag", "form a line", "Shift + right", "then go there next", "W A S D / wheel", "move and zoom the view", "Q  E", "turn the view", "F", "pick everyone", "Space", "call the wave", "Shift + 1-9", "store a group", "Tab  /  T", "street view / cut away" };
-        static readonly string[] TouchKeys = { "Tap", "pick a squad, then tap where to send it", "Tap a building", "send the picked squad in", "Drag", "move the view", "Two fingers", "zoom and turn", "Hold, then drag", "box, or a line with troops picked" };
-
-        VisualElement titleRoot, pauseRoot, endRoot, draftRoot;
-        Label purseText, bestText, startNote;
-        readonly List<Action> recordRows = new List<Action>();
-        readonly List<VisualElement> keyLists = new List<VisualElement>();
-
-        VisualElement Keys(VisualElement parent, string classes)
+        static readonly string[][] MouseKeys =
         {
-            var box = Ui.Box(parent, classes);
-            keyLists.Add(box);
-            return box;
+            new[] { "TROOPS", "Click", "pick a squad", "Drag", "pick everyone in the box", "Right-click", "send them there", "Right-click building", "put them on its roof", "Right-drag", "form a line", "F", "pick everyone", "X   G", "stop   fall back" },
+            new[] { "BUY AND BUILD", "R   B   V", "recruit, build, support", "1 - 9", "take a card", "Right-click   Esc", "put it away", "Z", "undo what you built", "Click a wall or gun", "repair, improve, remove", "Click a building", "occupy, depot, demolish" },
+            new[] { "VIEW AND TIME", "W A S D", "move the view", "Wheel", "zoom", "Q   E", "turn", "H", "back to the post", "Space", "call the next wave", "L", "game speed", "Tab   T", "street view   see through" }
+        };
+        static readonly string[][] TouchKeys =
+        {
+            new[] { "TROOPS", "Tap a soldier", "pick his squad", "Tap the ground", "send them there", "Tap a building", "put them on its roof", "Hold, then drag", "box, or a line of men" },
+            new[] { "BUY AND BUILD", "Bottom buttons", "recruit, build, support", "Drag", "draw a wall", "Tap a wall or gun", "repair, improve, remove" },
+            new[] { "VIEW", "Drag", "move", "Two fingers", "zoom and turn", "Tap the map", "jump there" }
+        };
+
+        // A screen of choices down the left and one page at a time on the right. The arrow keys and Enter work it.
+        class Menu
+        {
+            public VisualElement root, list;
+            public Plate body;
+            public readonly List<Btn> items = new List<Btn>();
+            public readonly List<VisualElement> pages = new List<VisualElement>();
+            public readonly List<Action> acts = new List<Action>();
+            public int at = -1, open = -1;
         }
 
-        bool keysTouch, keysCompact, keysDone;
+        Menu titleMenu, pauseMenu, endMenu;
+        VisualElement titleRoot, pauseRoot, endRoot, draftRoot;
+        Label bestText;
+        readonly List<Action> shown = new List<Action>();
+        readonly List<VisualElement> keyLists = new List<VisualElement>();
 
-        void FillKeys()
+        Menu NewMenu(string classes)
         {
-            if (keysDone && keysTouch == Ui.Touch && keysCompact == Ui.Compact) return;
+            var m = new Menu();
+            m.root = Ui.Box(root, "fill menu " + classes);
+            m.root.pickingMode = PickingMode.Position;
+            var frame = Ui.Box(m.root, "menu-frame");
+            m.list = Ui.Box(frame, "menu-list");
+            m.body = Ui.Plate(frame, "menu-body");
+            return m;
+        }
+
+        Btn Item(Menu m, string label, string classes, Action act, VisualElement page = null)
+        {
+            int k = m.items.Count;
+            Btn b = null;
+            Action go = () =>
+            {
+                game.sfx.Ui(game.sfx.click, 0.6f);
+                m.at = k;
+                if (page != null) OpenPage(m, k);
+                else act();
+                Light(m);
+            };
+            b = Ui.Button(m.list, label, "menu-item " + classes, go);
+            m.items.Add(b);
+            m.pages.Add(page);
+            m.acts.Add(go);
+            if (page != null) { m.body.Add(page); Ui.Show(page, false); }
+            return b;
+        }
+
+        // The ones that throw something away ask once more.
+        void Risky(Menu m, string label, Action act)
+        {
+            float asked = -9f;
+            Btn b = null;
+            b = Item(m, label, "", () =>
+            {
+                if (Time.unscaledTime - asked < 3f) { act(); return; }
+                asked = Time.unscaledTime;
+                b.label.text = "SURE?";
+                b.schedule.Execute(() => b.label.text = label).StartingIn(3000);
+            });
+        }
+
+        void OpenPage(Menu m, int k)
+        {
+            for (int i = 0; i < m.pages.Count; i++) if (m.pages[i] != null) Ui.Show(m.pages[i], i == k);
+            m.open = k;
+            Ui.Show(m.body, k >= 0 && m.pages[k] != null);
+            Refill();
+            Light(m);
+        }
+
+        void Light(Menu m)
+        {
+            for (int i = 0; i < m.items.Count; i++)
+            {
+                m.items[i].EnableInClassList("open", i == m.open && m.pages[i] != null);
+                m.items[i].EnableInClassList("at", i == m.at && !Ui.Touch);
+            }
+        }
+
+        // ---- pages -----------------------------------------------------------------------------
+
+        VisualElement Page(string title, out Label side)
+        {
+            var p = Ui.Box(null, "page");
+            var head = Ui.Box(p, "page-head");
+            Ui.Text(head, title, "page-title name");
+            side = Ui.Text(head, "", "page-side name amber");
+            return p;
+        }
+
+        VisualElement HowTo()
+        {
+            var p = Page("HOW TO PLAY", out _);
+            var s = new Slide(false);
+            s.AddToClassList("page-slide");
+            p.Add(s);
+            var box = Ui.Box(s.inner, "keys");
+            keyLists.Add(box);
+            return p;
+        }
+
+        VisualElement Upgrades()
+        {
+            var p = Page("UPGRADES", out Label purse);
+            Ui.Text(p, "Bought with commendations, which every run earns. Kept for good.", "page-note dim");
+            var s = new Slide(false);
+            s.AddToClassList("page-slide");
+            p.Add(s);
+            var grid = Ui.Box(s.inner, "perk-grid");
+            foreach (var perk in Meta.Perks)
+            {
+                var k = perk;
+                var card = Ui.Plate(grid, "perk-card");
+                Ui.Text(card, k.name, "perk-name name");
+                Ui.Text(card, k.text, "perk-text dim");
+                var pips = Ui.Box(card, "perk-pips");
+                var dots = new VisualElement[k.max];
+                for (int i = 0; i < k.max; i++) dots[i] = Ui.Box(pips, "pip");
+                var buy = Ui.Button(card, " ", "perk-buy", () =>
+                {
+                    game.sfx.Ui(Meta.Buy(k) ? game.sfx.buy : game.sfx.deny, 0.7f);
+                    Refill();
+                });
+                shown.Add(() =>
+                {
+                    bool can = !k.Full && Meta.Purse >= k.Cost;
+                    for (int i = 0; i < k.max; i++) dots[i].EnableInClassList("on", i < k.Rank);
+                    Ui.Set(buy.label, k.Full ? "COMPLETE" : can ? "BUY   " + k.Cost : "COSTS   " + k.Cost);
+                    buy.EnableInClassList("go", can);
+                    buy.EnableInClassList("off", !can);
+                });
+            }
+            shown.Add(() => Ui.Set(purse, Meta.Purse + (Meta.Purse == 1 ? " commendation" : " commendations")));
+            return p;
+        }
+
+        void Choice(VisualElement p, string name, string[] options, Func<int> now, Action<int> set)
+        {
+            var row = Ui.Box(p, "set-row");
+            Ui.Text(row, name, "set-name");
+            var box = Ui.Box(row, "set-options");
+            var b = new Btn[options.Length];
+            for (int i = 0; i < options.Length; i++)
+            {
+                int k = i;
+                b[i] = Ui.Button(box, options[i], "set-option", () => { game.sfx.Ui(game.sfx.click, 0.6f); set(k); Refill(); });
+            }
+            shown.Add(() => { int n = now(); for (int i = 0; i < b.Length; i++) b[i].EnableInClassList("on", i == n); });
+        }
+
+        VisualElement SettingsPage()
+        {
+            var p = Page("SETTINGS", out _);
+            Choice(p, "Sound", new[] { "OFF", "LOW", "MEDIUM", "FULL" }, () => Mathf.RoundToInt(Sfx.Master * 3f), k =>
+            {
+                Sfx.Master = k / 3f;
+                PlayerPrefs.SetFloat("volume", Sfx.Master);
+            });
+            Choice(p, "Graphics", new[] { "AUTO", "HIGH", "MEDIUM", "LOW" }, () => Ui.Graphics, Ui.SetGraphics);
+            Choice(p, "Interface size", new[] { "SMALL", "NORMAL", "LARGE" }, () => Ui.SizeChoice, Ui.SetSize);
+            if (Ui.CanFullscreen) Choice(p, "Full screen", new[] { "TURN ON OR OFF" }, () => -1, k => Ui.Fullscreen());
+            return p;
+        }
+
+        bool keysTouch, keysDone;
+
+        void Refill()
+        {
+            foreach (var s in shown) s();
+            if (bestText != null) Ui.Set(bestText, Meta.BestWave > 0 ? "Best so far: wave " + Meta.BestWave : "");
+            if (keysDone && keysTouch == Ui.Touch) return;
             keysDone = true;
             keysTouch = Ui.Touch;
-            keysCompact = Ui.Compact;
-            ShowRecord();
-            var list = Ui.Touch ? TouchKeys : MouseKeys;
-            for (int b = 0; b < keyLists.Count; b++)
+            foreach (var box in keyLists)
             {
-                var box = keyLists[b];
                 box.Clear();
-                // On the title of a small window only the first few.
-                int n = b == 0 && Ui.Compact ? Mathf.Min(5, list.Length / 2) : list.Length / 2;
-                if (b == 0 && !Ui.Compact) n = Mathf.Min(10, n);
-                for (int i = 0; i < n; i++)
+                foreach (var group in Ui.Touch ? TouchKeys : MouseKeys)
                 {
-                    var row = Ui.Box(box, "key-row");
-                    Ui.Text(row, list[i * 2], "key-k amber");
-                    Ui.Text(row, list[i * 2 + 1], "key-t grow");
+                    var col = Ui.Box(box, "key-col");
+                    Ui.Text(col, group[0], "key-head name amber");
+                    for (int i = 1; i + 1 < group.Length; i += 2)
+                    {
+                        var row = Ui.Box(col, "key-row");
+                        Ui.Text(row, group[i], "key-k");
+                        Ui.Text(row, group[i + 1], "key-t dim");
+                    }
                 }
             }
         }
 
         void BuildTitle()
         {
-            titleRoot = Ui.Box(root, "fill title");
-            titleRoot.pickingMode = PickingMode.Position;
+            titleMenu = NewMenu("title");
+            titleRoot = titleMenu.root;
             var side = new Texture2D(64, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            for (int x = 0; x < 64; x++) side.SetPixel(x, 0, new Color(0.012f, 0.012f, 0.012f, Mathf.Lerp(Mathf.SmoothStep(0.95f, 0.16f, x / 63f), 0.16f, 0f)));
+            for (int x = 0; x < 64; x++) side.SetPixel(x, 0, new Color(0.012f, 0.012f, 0.012f, Mathf.SmoothStep(0.92f, 0.25f, x / 63f)));
             side.Apply();
             titleRoot.style.backgroundImage = side;
-            var left = Ui.Box(titleRoot, "title-left");
-            Ui.Text(left, "HORDE.EXE", "logo display");
-            Ui.Text(left, "Hold the cordon. They do not stop coming.", "tag dim");
-            Ui.Button(left, "DEPLOY", "deploy go", Deploy);
-            bestText = Ui.Text(left, "", "best dim");
-            startNote = null;
-            Keys(left, "keys");
-
-            var box = Ui.Plate(titleRoot, "record");
-            var head = Ui.Box(box, "record-head");
-            Ui.Text(head, "SERVICE RECORD", "record-title name");
-            purseText = Ui.Text(head, "", "record-purse name amber");
-            Ui.Text(box, "Commendations are earned by waves and kills, and kept for good.", "record-note dim");
-            var slide = new Slide(false);
-            slide.AddToClassList("perks");
-            box.Add(slide);
-            foreach (var perk in Meta.Perks)
-            {
-                var p = perk;
-                var row = Ui.Button(slide.inner, "", "perk", () =>
-                {
-                    game.sfx.Ui(Meta.Buy(p) ? game.sfx.buy : game.sfx.deny, 0.7f);
-                    ShowRecord();
-                });
-                var words = Ui.Box(row, "grow");
-                Ui.Text(words, p.name, "perk-name name");
-                Ui.Text(words, p.text, "perk-text dim");
-                var end = Ui.Box(row, "perk-side");
-                var pips = Ui.Box(end, "perk-pips");
-                var dots = new VisualElement[p.max];
-                for (int k = 0; k < p.max; k++) dots[k] = Ui.Box(pips, "pip");
-                var price = Ui.Text(end, "", "perk-cost name");
-                recordRows.Add(() =>
-                {
-                    for (int k = 0; k < p.max; k++) dots[k].EnableInClassList("on", k < p.Rank);
-                    price.text = p.Full ? "FULL" : p.Cost.ToString();
-                    price.style.color = p.Full ? Dim : Meta.Purse >= p.Cost ? Amber : Red;
-                });
-            }
-            ShowRecord();
+            Ui.Text(titleMenu.list, "HORDE.EXE", "logo display");
+            Ui.Text(titleMenu.list, "Hold the cordon. They do not stop coming.", "tag dim");
+            Item(titleMenu, "PLAY", "go", Deploy);
+            Item(titleMenu, "UPGRADES", "", null, Upgrades());
+            Item(titleMenu, "HOW TO PLAY", "", null, HowTo());
+            Item(titleMenu, "SETTINGS", "", null, SettingsPage());
+            bestText = Ui.Text(titleMenu.list, "", "best dim");
+            OpenPage(titleMenu, PlayerPrefs.GetInt("coached", 0) == 0 && Meta.BestWave == 0 ? 2 : 1);
+            titleMenu.at = 0;
+            Light(titleMenu);
         }
 
         void Deploy()
         {
-            game.sfx.Ui(game.sfx.click);
             // A phone gives the game its whole screen, if it will.
             if (Ui.Touch && Ui.CanFullscreen && !Screen.fullScreen && Application.platform == RuntimePlatform.WebGLPlayer) Ui.Fullscreen();
             game.StartRun();
-        }
-
-        void ShowRecord()
-        {
-            foreach (var r in recordRows) r();
-            purseText.text = Meta.Purse.ToString();
-            bestText.text = Meta.BestWave > 0 ? "Best so far: wave " + Meta.BestWave : Ui.Touch ? "" : "or press Enter";
         }
 
         // ---- the draft -----------------------------------------------------------------------
@@ -182,41 +307,20 @@ namespace Horde
 
         // ---- pause and end -------------------------------------------------------------------
 
-        Label volText, qualText;
-
-        void Setting(VisualElement col, string name, out Label value, Action<int> change)
-        {
-            var row = Ui.Box(col, "set-row");
-            Ui.Text(row, name, "set-name");
-            Ui.Button(row, "-", "set-btn", () => { change(-1); game.sfx.Ui(game.sfx.click); ShowSettings(); });
-            value = Ui.Text(row, "", "set-val name");
-            Ui.Button(row, "+", "set-btn", () => { change(1); game.sfx.Ui(game.sfx.click); ShowSettings(); });
-        }
-
         void BuildPause()
         {
-            pauseRoot = Ui.Box(root, "fill menu");
-            pauseRoot.pickingMode = PickingMode.Position;
-            Ui.Text(pauseRoot, "PAUSED", "menu-title display amber");
-            var cols = Ui.Box(pauseRoot, "menu-cols");
-            var col = Ui.Box(cols, "menu-col");
-            Ui.Button(col, "RESUME", "menu-btn go", () => game.TogglePause());
-            Ui.Button(col, "START AGAIN", "menu-btn", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
-            Ui.Button(col, "QUIT TO TITLE", "menu-btn", () => StartCoroutine(FadeThen(() => game.Restart())));
             Sfx.Master = PlayerPrefs.GetFloat("volume", Sfx.Master);
-            Setting(col, "Volume", out volText, d =>
-            {
-                Sfx.Master = Mathf.Clamp01(Mathf.Round((Sfx.Master + d * 0.1f) * 10f) / 10f);
-                PlayerPrefs.SetFloat("volume", Sfx.Master);
-            });
-            Setting(col, "Detail", out qualText, d => Ui.SetQuality(Mathf.Clamp(Mathf.Round((Ui.QualityLimit + d * 0.2f) * 10f) / 10f, 0.4f, 1f)));
-            Keys(cols, "menu-keys");
-        }
-
-        void ShowSettings()
-        {
-            volText.text = Mathf.RoundToInt(Sfx.Master * 100) + "%";
-            qualText.text = Mathf.RoundToInt(Ui.QualityLimit * 100) + "%";
+            pauseMenu = NewMenu("pause");
+            pauseRoot = pauseMenu.root;
+            Ui.Text(pauseMenu.list, "PAUSED", "menu-title display");
+            Item(pauseMenu, "RESUME", "go", () => game.TogglePause());
+            Item(pauseMenu, "HOW TO PLAY", "", null, HowTo());
+            Item(pauseMenu, "SETTINGS", "", null, SettingsPage());
+            Risky(pauseMenu, "START AGAIN", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
+            Risky(pauseMenu, "QUIT TO TITLE", () => StartCoroutine(FadeThen(() => game.Restart())));
+            OpenPage(pauseMenu, 1);
+            pauseMenu.at = 0;
+            Light(pauseMenu);
         }
 
         Label endTitle, taken;
@@ -224,7 +328,7 @@ namespace Horde
 
         void BuildEnd()
         {
-            endRoot = Ui.Box(root, "fill menu");
+            endRoot = Ui.Box(root, "fill menu end");
             endRoot.pickingMode = PickingMode.Position;
             endTitle = Ui.Text(endRoot, "", "menu-title display");
             var row = Ui.Box(endRoot, "stats");
@@ -236,9 +340,10 @@ namespace Horde
                 Ui.Text(s, names[i], "stat-l dim");
             }
             taken = Ui.Text(endRoot, "", "taken dim");
-            var btns = Ui.Box(endRoot, "end-btns");
-            Ui.Button(btns, "DEPLOY AGAIN", "go", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
-            Ui.Button(btns, "SERVICE RECORD", "", () => StartCoroutine(FadeThen(() => game.Restart())));
+            endMenu = new Menu { root = endRoot, list = Ui.Box(endRoot, "end-btns"), body = new Plate() };
+            Item(endMenu, "PLAY AGAIN", "go", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
+            Item(endMenu, "UPGRADES AND TITLE", "", () => StartCoroutine(FadeThen(() => game.Restart())));
+            endMenu.at = 0;
         }
 
         public void ShowEnd(bool won)
@@ -251,7 +356,6 @@ namespace Horde
             stat[3].text = (int)(game.elapsed / 60) + ":" + ((int)(game.elapsed % 60)).ToString("00");
             stat[4].text = "+" + game.earned;
             taken.text = game.up.list.Count > 0 ? string.Join("   ", game.up.list) : "";
-            ShowRecord();
             OnStateChanged();
             StartCoroutine(Pulse(flash, won ? Amber : Red, 0.55f, 0.3f));
             StartCoroutine(Ease.Tween(0.4f, k => endTitle.style.scale = new Scale(Vector2.one * Mathf.Max(0.01f, k)), Ease.OutBack));
@@ -260,7 +364,21 @@ namespace Horde
         void UpdateMenus()
         {
             var s = game.state;
-            if (s == GameState.Title || s == GameState.Paused) FillKeys();
+            var m = s == GameState.Title ? titleMenu : s == GameState.Paused ? pauseMenu : s == GameState.Ended ? endMenu : null;
+            if (m == null || WebWarm.Busy) return;
+            if (keysTouch != Ui.Touch) { Refill(); Light(m); }
+            var k = UnityEngine.InputSystem.Keyboard.current;
+            if (k == null) return;
+            int step = (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame ? 1 : 0) - (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame ? 1 : 0);
+            if (step != 0)
+            {
+                m.at = (m.at + step + m.items.Count) % m.items.Count;
+                // Pages open as they are passed over, so nothing is hidden behind a choice.
+                if (m.pages[m.at] != null) OpenPage(m, m.at);
+                Light(m);
+                game.sfx.Ui(game.sfx.click, 0.3f, 1.2f);
+            }
+            else if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && m.at >= 0) m.acts[m.at]();
         }
 
         // ---- the gunner's screen -------------------------------------------------------------

@@ -86,13 +86,12 @@ namespace Horde
             for (int i = 0; i < names.Length; i++)
                 if (names[i].ToLowerInvariant().Contains(Application.platform == RuntimePlatform.WebGLPlayer ? "mobile" : "pc")) QualitySettings.SetQualityLevel(i, true);
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if (urp != null)
+            if (urp != null && Application.platform != RuntimePlatform.WebGLPlayer)
             {
-                bool web = Application.platform == RuntimePlatform.WebGLPlayer;
-                urp.shadowDistance = web ? 190f : 280f;
-                urp.shadowCascadeCount = web ? 2 : 4;
-                urp.mainLightShadowmapResolution = web ? 2048 : 4096;
-                urp.msaaSampleCount = web ? 2 : 4;
+                urp.shadowDistance = 280f;
+                urp.shadowCascadeCount = 4;
+                urp.mainLightShadowmapResolution = 4096;
+                urp.msaaSampleCount = 4;
                 urp.renderScale = 1f;
             }
 
@@ -212,15 +211,15 @@ namespace Horde
                 var prof = vol.profile;
                 if (prof.TryGet<ColorAdjustments>(out var ca))
                 {
-                    ca.postExposure.Override(0.35f);
-                    ca.contrast.Override(14f);
-                    ca.saturation.Override(-14f);
+                    ca.postExposure.Override(0.82f);
+                    ca.contrast.Override(12f);
+                    ca.saturation.Override(2f);
                 }
                 if (prof.TryGet<WhiteBalance>(out var wb)) wb.temperature.Override(3f);
                 if (prof.TryGet<Bloom>(out var bloom)) { bloom.intensity.Override(0.32f); bloom.threshold.Override(1.05f); }
-                if (prof.TryGet<Vignette>(out var vig)) vig.intensity.Override(0.22f);
-                if (prof.TryGet<FilmGrain>(out var grain)) grain.intensity.Override(0.12f);
-                if (prof.TryGet<ChromaticAberration>(out var chroma)) chroma.intensity.Override(0.02f);
+                if (prof.TryGet<Vignette>(out var vig)) vig.intensity.Override(0.14f);
+                if (prof.TryGet<FilmGrain>(out var grain)) grain.intensity.Override(0.03f);
+                if (prof.TryGet<ChromaticAberration>(out var chroma)) chroma.intensity.Override(0f);
             }
         }
 
@@ -341,7 +340,7 @@ namespace Horde
             Meta.Apply(this);
             rig.drift = false;
             rig.inputEnabled = true;
-            rig.Focus(hq.pos + new Vector3(0, 0, 14f), Ui.Compact ? 96f : 118f);
+            rig.Focus(hq.pos + new Vector3(0, 0, Ui.Compact ? 12f : 4f), Ui.Compact ? 96f : 118f);
             PlanWave();
             sfx.Ui(sfx.horn, 0.6f);
             hud.OnStateChanged();

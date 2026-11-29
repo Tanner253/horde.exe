@@ -61,7 +61,7 @@ namespace Horde
         {
             float top = Ui.Shown(coach) || Ui.Shown(banner) ? 1f : 0f;
             return Ui.Compact ? Rect.MinMaxRect(126, 84 + top * 44, Ui.Size.x - Ui.Safe.x - Ui.Safe.y - 112, Ui.Size.y - 74)
-                : Rect.MinMaxRect(70, 140 + top * 50, Ui.Size.x - 70, Ui.Size.y - 262);
+                : Rect.MinMaxRect(Margin + 70, 140 + top * 50, Ui.Size.x - Margin - 70, Ui.Size.y - 262);
         }
 
         void UpdateMarks()

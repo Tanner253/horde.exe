@@ -67,6 +67,7 @@ else createUnityInstance(canvas, {
   productName: 'HORDE.EXE',
   productVersion: '0.2.0',
   // Type is drawn at the screen's own resolution; the scene behind it is drawn at less, so this costs little.
+  webglContextAttributes: { powerPreference: 'high-performance' },
   devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
 }, function (p) { fill.style.width = (p * 70) + '%'; if (p >= 0.89) note.textContent = 'Building the city.'; })
 .then(function (u) { window.game = u; })

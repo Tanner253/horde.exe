@@ -48,9 +48,13 @@ namespace Horde
         UIDocument doc;
         Vector2Int was;
         float checkT, dprWas;
-        // How the 3D scene keeps up: fewer of its pixels when frames run long, back again when they do not.
-        float quality = 1f, slowT, fastT;
-        public static float QualityLimit = 1f;
+        // How the 3D scene keeps up: on Auto it gives up some pixels, then some detail, when frames run long.
+        float sum, steady;
+        int step;            // 0 everything; each one up gives something away, resolution last of all
+        int frames;
+        public static int Graphics { get; private set; }     // 0 auto, 1 high, 2 medium, 3 low
+        public static int SizeChoice { get; private set; } = 1;
+        static readonly float[] SizeBy = { 0.86f, 1f, 1.18f };
 
         public static void Boot()
         {
@@ -58,8 +62,10 @@ namespace Horde
             var go = new GameObject("Ui");
             DontDestroyOnLoad(go);
             I = go.AddComponent<Ui>();
-            QualityLimit = PlayerPrefs.GetFloat("quality", 1f);
+            Graphics = PlayerPrefs.GetInt("graphics", 0);
+            SizeChoice = PlayerPrefs.GetInt("uisize", 1);
             Touch = HordeCoarse() != 0;
+            I.step = I.First();
             I.Make();
         }
 
@@ -87,8 +93,9 @@ namespace Horde
             was = new Vector2Int(Screen.width, Screen.height);
             dprWas = dpr;
             float w = Screen.width / dpr, h = Screen.height / dpr;
-            float wide = Mathf.Clamp(Mathf.Min(h / 820f, w / 1300f), 0.8f, 3f);
-            Compact = h / wide < 600f || w / wide < 960f;
+            float wide = Mathf.Clamp(Mathf.Min(h / 780f, w / 1270f) * SizeBy[SizeChoice], 0.8f, 4f);
+            if (h / wide < 640f || w / wide < 1080f) wide = Mathf.Clamp(Mathf.Min(h / 660f, w / 1100f), 0.8f, wide);
+            Compact = h / wide < 600f || w / wide < 1080f;
             float s = Compact ? Mathf.Clamp(Mathf.Min(h / 390f, w / 740f), 0.6f, 2f) : wide;
             Scale = s * dpr;
             settings.scale = Scale;
@@ -111,24 +118,56 @@ namespace Horde
             Root.EnableInClassList("mouse", !Touch);
         }
 
-        // The scene itself never draws more than about two million pixels; the type on top of it draws them all.
+        int set = -1;
+
+        // Where Auto begins: a phone well down, a very large window one step down, anything else with everything.
+        int First()
+        {
+            if (Touch) return 4;
+            return Screen.width * (float)Screen.height > 5.5e6f ? 1 : 0;
+        }
+
+        // Full resolution and full detail unless the machine cannot keep up, or is a phone. On Auto what goes first
+        // is what is hardest to see: shadow passes, the modelling of distant bodies, smoothing of edges.
         void Resolution()
         {
             if (Application.platform != RuntimePlatform.WebGLPlayer) return;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp == null) return;
-            float budget = Touch ? 1.0e6f : 2.4e6f, px = Mathf.Max(1f, Screen.width * (float)Screen.height);
-            float v = Mathf.Min(1f, Mathf.Sqrt(budget / px)) * quality * QualityLimit;
+            int s = Graphics == 1 ? 0 : Graphics == 2 ? 2 : Graphics == 3 ? 5 : step;
+            float px = Mathf.Max(1f, Screen.width * (float)Screen.height);
+            float part = s <= 1 ? 1f : s == 2 ? 0.9f : s == 3 ? 0.8f : s == 4 ? 0.66f : 0.5f;
+            float v = Mathf.Min(part, Mathf.Sqrt((Touch ? 1.3e6f : 9e6f) / px));
             v = Mathf.Clamp(Mathf.Round(v * 20f) / 20f, 0.3f, 1f);
             if (Mathf.Abs(urp.renderScale - v) > 0.01f) urp.renderScale = v;
+            if (set == s) return;
+            set = s;
+            urp.msaaSampleCount = s == 0 ? 4 : s < 5 ? 2 : 1;
+            urp.shadowCascadeCount = s == 0 ? 4 : s < 4 ? 2 : 1;
+            urp.shadowDistance = s == 0 ? 300f : s < 4 ? 220f : 130f;
+            urp.mainLightShadowmapResolution = s < 2 ? 4096 : 2048;
+            QualitySettings.anisotropicFiltering = s == 5 ? AnisotropicFiltering.Disable : AnisotropicFiltering.ForceEnable;
+            QualitySettings.lodBias = s < 2 ? 2.5f : s < 4 ? 1.5f : 0.8f;
+            // A phone has no hardware for these textures: it unpacks them, so it takes them at half the size.
+            int skip = Touch && HordeCoarse() != 0 ? 1 : 0;
+            if (QualitySettings.globalTextureMipmapLimit != skip) QualitySettings.globalTextureMipmapLimit = skip;
+            ZombieHorde.Tier = s;
         }
 
-        public static void SetQuality(float v)
+        public static void SetGraphics(int v)
         {
-            QualityLimit = v;
-            PlayerPrefs.SetFloat("quality", v);
-            I.quality = 1f;
+            Graphics = v;
+            PlayerPrefs.SetInt("graphics", v);
+            I.step = v == 0 ? I.First() : 0;
+            I.set = -1;
             I.Resolution();
+        }
+
+        public static void SetSize(int v)
+        {
+            SizeChoice = v;
+            PlayerPrefs.SetInt("uisize", v);
+            I.Fit();
         }
 
         void Update()
@@ -154,12 +193,17 @@ namespace Horde
                 Resolution();
                 if (Changed != null) Changed();
             }
-            // Half a second of frames under 34 a second takes a step down; five good seconds take one back up.
+            // Judged on two seconds at a time, so one hitch changes nothing.
             float dt = Time.unscaledDeltaTime;
-            if (Application.platform != RuntimePlatform.WebGLPlayer || dt > 0.25f || WebWarm.Busy) return;
-            if (dt > 1f / 34f) { slowT += dt; fastT = 0; } else { slowT = Mathf.Max(0, slowT - dt); fastT = dt < 1f / 50f ? fastT + dt : 0; }
-            if (slowT > 0.6f && quality > 0.55f) { quality -= 0.1f; slowT = 0; Resolution(); }
-            if (fastT > 6f && quality < 1f) { quality += 0.05f; fastT = 0; Resolution(); }
+            if (Application.platform != RuntimePlatform.WebGLPlayer || Graphics != 0 || dt > 0.25f || WebWarm.Busy) { sum = frames = 0; return; }
+            sum += dt;
+            frames++;
+            if (sum < 2f) return;
+            float mean = sum / frames;
+            sum = 0;
+            frames = 0;
+            if (step < 5 && (mean > 1f / 40f && step < 3 || mean > 1f / 28f)) { step++; steady = 0; Resolution(); }
+            else if (mean < 1f / 57f && step > First() && ++steady >= 5) { step--; steady = 0; Resolution(); }
         }
 
         float lastTouch;

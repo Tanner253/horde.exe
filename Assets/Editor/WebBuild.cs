@@ -26,18 +26,18 @@ namespace Horde.EditorTools
                     seen++;
                     // Interface art and effect stills keep their size; walls, props and bodies are seen from far above.
                     bool ui = p.Contains("/Resources/UI/"), fx = p.Contains("/Fx/");
-                    int size = ui ? 256 : fx ? Mathf.Min(1024, ti.maxTextureSize) : 512;
+                    int size = ui ? 256 : Mathf.Min(1024, ti.maxTextureSize);
                     if (p.Contains("/Crowd/Tex") || p.Contains("asphalt") || p.Contains("grass")) size = Mathf.Min(1024, ti.maxTextureSize);
-                    if (p.EndsWith("_m.png") || p.EndsWith("_n.png") || p.EndsWith("_n.jpg") || p.EndsWith("_m.jpg")) size = 256;
+                    if (p.EndsWith("_m.png") || p.EndsWith("_n.png") || p.EndsWith("_n.jpg") || p.EndsWith("_m.jpg")) size = p.Contains("_n.") ? 512 : 256;
                     var s = ti.GetPlatformTextureSettings("WebGL");
                     var fmt = s.format;
-                    if (s.overridden && s.maxTextureSize == size && s.crunchedCompression) continue;
+                    if (s.overridden && s.maxTextureSize == size && s.crunchedCompression && s.compressionQuality == 85) continue;
                     s.overridden = true;
                     s.maxTextureSize = size;
                     s.format = TextureImporterFormat.Automatic;
                     s.textureCompression = TextureImporterCompression.Compressed;
                     s.crunchedCompression = true;
-                    s.compressionQuality = 60;
+                    s.compressionQuality = 85;
                     ti.SetPlatformTextureSettings(s);
                     ti.SaveAndReimport();
                     changed++;

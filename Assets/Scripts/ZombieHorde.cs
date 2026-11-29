@@ -70,11 +70,30 @@ namespace Horde
         Bounds world = new Bounds(Vector3.zero, new Vector3(700, 120, 700));
         public float lod0Range = 26f, lod1Range = 42f;
         int max0 = 160, max1 = 420;
+        // How much of the crowd is drawn with its full modelling, from 0, as much as there is, to 5.
+        static readonly float[] near0 = { 60f, 40f, 26f, 26f, 16f, 10f }, near1 = { 150f, 150f, 130f, 80f, 42f, 28f };
+        static readonly int[] most0 = { 220, 140, 90, 90, 60, 30 }, most1 = { 1100, 450, 220, 220, 200, 120 };
+        public static int Tier
+        {
+            set
+            {
+                tier = value;
+                if (one == null) return;
+                one.lod0Range = near0[value];
+                one.lod1Range = near1[value];
+                one.max0 = most0[value];
+                one.max1 = most1[value];
+            }
+        }
+        static int tier;
+        static ZombieHorde one;
 
         public void Init(Game g)
         {
             game = g;
             grid = g.grid;
+            one = this;
+            if (Application.platform == RuntimePlatform.WebGLPlayer) Tier = tier;
             splats = new[] { MeshGen.Splat(1), MeshGen.Splat(2), MeshGen.Splat(3) };
             for (int i = 0; i < 3; i++) blood[i] = new Matrix4x4[MaxBlood / 3];
             bloodMat = Mats.Lit(Palette.Blood, 0.75f);
@@ -85,7 +104,6 @@ namespace Horde
                 for (int i = 0; i < 3; i++) bloodMats[i] = Mats.Decal(TexGen.Splatter(40 + i), Palette.A(Palette.Blood * 1.35f, 0.92f));
             }
             for (int i = 0; i < head.Length; i++) head[i] = -1;
-            if (Application.platform == RuntimePlatform.WebGLPlayer) { lod0Range = 16f; lod1Range = 38f; max0 = 90; max1 = 420; }
 
             lib = Resources.Load<CrowdLibrary>("Crowd/Library");
             if (lib == null || lib.bodies == null || lib.bodies.Length == 0)
