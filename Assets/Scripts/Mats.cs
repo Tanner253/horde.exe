@@ -65,8 +65,28 @@ namespace Horde
         }
 
         // Alpha-blended, lit ground decal (blood, scorch).
+        static Material Flat(Texture tex, Color c, bool light)
+        {
+            var sh = Application.platform == RuntimePlatform.WebGLPlayer ? Resources.Load<Shader>("FlatWeb") : null;
+            if (sh == null) return null;
+            var m = new Material(sh) { enableInstancing = true };
+            if (tex) m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", c);
+            m.SetFloat("_Lit", light ? 1f : 0f);
+            if (!light) { m.SetFloat("_Src", 1); m.SetFloat("_Dst", 0); m.SetFloat("_Z", 1); m.renderQueue = 2450; }
+            return m;
+        }
+
+        public static Material Tracer(Color c, float intensity)
+        {
+            var w = Flat(null, c * intensity, false);
+            return w != null ? w : Unlit(c, intensity);
+        }
+
         public static Material Decal(Texture tex, Color c)
         {
+            var w = Flat(tex, c, true);
+            if (w != null) return w;
             var m = new Material(decal);
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", c);

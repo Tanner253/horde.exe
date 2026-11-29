@@ -68,7 +68,7 @@ namespace Horde
         readonly int[] bloodCount = new int[3], bloodHead = new int[3];
         float groanTimer;
         Bounds world = new Bounds(Vector3.zero, new Vector3(700, 120, 700));
-        float lod0Range = 26f, lod1Range = 42f;
+        public float lod0Range = 26f, lod1Range = 42f;
         int max0 = 160, max1 = 420;
 
         public void Init(Game g)
@@ -145,7 +145,16 @@ namespace Horde
         public float Facing(int i) { return face[i]; }
         public float Pace(int i) { return attacking[i] || flinch[i] > 0 ? 0f : spd[i]; }
 
+        public bool hidden, shadows = true;   // for measuring
+
         public void Wipe() { count = 0; }
+
+        // As it was before anything came.
+        public void Reset()
+        {
+            count = kills = corpseCount = corpseHead = 0;
+            for (int k = 0; k < bloodCount.Length; k++) bloodCount[k] = 0;
+        }
 
         public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f, int what = Plain)
         {
@@ -776,7 +785,7 @@ namespace Horde
 
         void LateUpdate()
         {
-            if (game == null || Bench.Blind) return;
+            if (game == null || Bench.Blind || hidden) return;
             watch.Restart();
             float x0 = game.viewMin.x - 4, x1 = game.viewMax.x + 4, z0 = game.viewMin.y - 4, z1 = game.viewMax.y + 4;
             if (lib != null)
@@ -828,7 +837,7 @@ namespace Horde
                 drawn0 = n0; drawn1 = n1; drawn2 = n2;
 
                 // Past several thousand bodies on screen the far ones' shadows cost more than they add.
-                bool farShadows = n2 < 9000;
+                bool farShadows = n2 < 9000 && shadows;
                 for (int b = 0; b < buckets.Length; b++)
                 {
                     var bk = buckets[b];
@@ -846,7 +855,7 @@ namespace Horde
                         ch.block.SetVectorArray(TintId, ch.tint);
                         rp.matProps = ch.block;
                         Graphics.RenderMeshInstanced(rp, bodyDef.lods[lod], 0, ch.m, Mathf.Min(ChunkSize, left));
-                        if (lod == 2) continue;
+                        if (lod == 2 || !shadows) continue;
                         sp.matProps = ch.block;
                         Graphics.RenderMeshInstanced(sp, bodyDef.lods[2], 0, ch.m, Mathf.Min(ChunkSize, left));
                     }

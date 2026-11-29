@@ -102,7 +102,7 @@ namespace Horde
             }
             cardMesh.SetIndexBufferData(idx, 0, 0, idx.Length);
 
-            tracerMat = Mats.Unlit(Palette.Tracer, 3.2f);
+            tracerMat = Mats.Tracer(Palette.Tracer, 3.2f);
             scorchMat = Mats.Lit(Palette.Scorch, 0.3f);
             splat = MeshGen.Splat(9);
             if (Mats.HasDecal)
@@ -415,6 +415,35 @@ namespace Horde
             Puff(p, Random.insideUnitSphere * 0.3f, 0.1f, 0.5f, 1.1f, Grey(0.45f), Grey(0.5f), 0.4f, 1f, -0.1f);
         }
 
+        readonly Vector4[] flashAt = new Vector4[4], flashRgb = new Vector4[4];
+
+        // The same lights as plain numbers, for shaders that do not go through the pipeline's lighting.
+        void Flashes()
+        {
+            int n = 0;
+            for (int i = 0; i < LightCount && n < 4; i++)
+            {
+                var l = lights[i];
+                if (!l.enabled) continue;
+                Vector3 p = l.transform.position;
+                Color c = l.color.linear * l.intensity;
+                flashAt[n] = new Vector4(p.x, p.y, p.z, 1f / (l.range * l.range));
+                flashRgb[n++] = new Vector4(c.r, c.g, c.b, 0);
+            }
+            for (; n < 4; n++) flashRgb[n] = Vector4.zero;
+            Shader.SetGlobalVectorArray("_HordeFlashAt", flashAt);
+            Shader.SetGlobalVectorArray("_HordeFlash", flashRgb);
+        }
+
+        public void Clear()
+        {
+            for (int i = 0; i < cards.Length; i++) cards[i].live = false;
+            for (int i = 0; i < bursts.Length; i++) bursts[i].live = false;
+            for (int i = 0; i < tracers.Length; i++) tracers[i].t = 99f;
+            for (int i = 0; i < LightCount; i++) { lights[i].enabled = false; lightLife[i] = 0; }
+            scorchCount = 0;
+        }
+
         public void Heat(Vector3 p, float radius, float life)
         {
             var c = New(new Vector3(p.x, p.y + 0.05f, p.z), life, Tile(Dot));
@@ -598,6 +627,7 @@ namespace Horde
             if (scorchCount > 0)
                 Graphics.RenderMeshInstanced(new RenderParams(scorchMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true }, splat, 0, scorch, scorchCount, 0);
 
+            Flashes();
             for (int i = 0; i < LightCount; i++)
             {
                 if (!lights[i].enabled) continue;

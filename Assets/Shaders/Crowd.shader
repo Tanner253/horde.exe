@@ -36,6 +36,7 @@ Shader "Horde/Crowd"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma exclude_renderers gles3
             #pragma vertex CrowdLitVertex
             #pragma fragment CrowdLitFragment
 
@@ -161,6 +162,7 @@ Shader "Horde/Crowd"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma exclude_renderers gles3
             #pragma vertex CrowdShadowVertex
             #pragma fragment ShadowPassFragment
             #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
@@ -208,6 +210,7 @@ Shader "Horde/Crowd"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma exclude_renderers gles3
             #pragma vertex CrowdDepthVertex
             #pragma fragment DepthOnlyFragment
             #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
@@ -252,6 +255,7 @@ Shader "Horde/Crowd"
 
             HLSLPROGRAM
             #pragma target 3.5
+            #pragma exclude_renderers gles3
             #pragma vertex CrowdDepthNormalsVertex
             #pragma fragment DepthNormalsFragment
             #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
@@ -287,6 +291,127 @@ Shader "Horde/Crowd"
                 a.texcoord = v.texcoord;
                 return DepthNormalsVertex(a);
             }
+            ENDHLSL
+        }
+    }
+
+    // The browser.
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "IgnoreProjector" = "True" }
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma only_renderers gles3
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
+            #pragma shader_feature_local_vertex _CROWD_BLEND
+            #pragma multi_compile_instancing
+            #pragma instancing_options forcemaxcount:250 assumeuniformscaling nolightprobe nolightmap
+            #include "CrowdWeb.hlsl"
+
+            struct V
+            {
+                float4 cs : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float3 ws : TEXCOORD1;
+                float3 n : TEXCOORD2;
+                half4 tint : TEXCOORD3;
+                half4 extra : TEXCOORD4;   // rgb flashes, a gore
+            };
+
+            V vert(CrowdAttributes v)
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = v.positionOS.xyz, n = v.normalOS;
+                CrowdSkin(v.bones, v.weights, p, n);
+                V o;
+                o.ws = TransformObjectToWorld(p);
+                o.cs = TransformWorldToHClip(o.ws);
+                o.n = normalize(mul((float3x3)GetObjectToWorldMatrix(), n));
+                o.uv = v.texcoord;
+                o.tint = UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdTint);
+                o.extra = half4(HordeFlashes(o.ws, o.n), UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdAnim).w);
+                return o;
+            }
+
+            half4 frag(V i) : SV_Target
+            {
+                float3 n = normalize(i.n);
+                float3 view = normalize(_WorldSpaceCameraPos - i.ws);
+                if (_HordeThermal > 0.5)
+                {
+                    half rim = 0.75 + 0.25 * saturate(dot(n, view));
+                    half heat = _CrowdDull > 0.5 ? lerp(1.35, 0.10, saturate(-i.tint.a)) * rim : (frac(_Time.y * 1.6) < 0.35 ? 5.0 : 0.9);
+                    return half4(heat.xxx * lerp(0.8, 1.0, saturate(i.tint.r)), 1);
+                }
+                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
+                half lum = dot(albedo, half3(0.3, 0.59, 0.11));
+                half3 drab = lerp(albedo, lum.xxx * half3(1.04, 0.97, 0.88), 0.62);
+                drab = drab / (1.0 + drab * 1.5);
+                albedo = lerp(albedo, drab, _CrowdDull) * i.tint.rgb;
+                float gore = i.extra.a, blood = 0;
+                if (gore > 0.02)
+                {
+                    float blotch = CrowdNoise(i.uv * 34.0) * 0.55 + CrowdNoise(i.uv * 91.0) * 0.45, edge = 1.0 - gore * 0.62;
+                    blood = smoothstep(edge, edge + 0.22, blotch);
+                    albedo = lerp(albedo, half3(0.06, 0.007, 0.006), blood * 0.85);
+                }
+                half burn = saturate(i.tint.a);
+                albedo = lerp(albedo, albedo * 0.16, burn);
+                Light sun = GetMainLight(TransformWorldToShadowCoord(i.ws));
+                half ndl = saturate(dot(n, sun.direction));
+                half3 lit = sun.color * (ndl * sun.shadowAttenuation);
+                // A little sheen, more where it is wet.
+                half spec = pow(saturate(dot(n, normalize(sun.direction + view))), 18.0) * (0.05 + 0.3 * blood);
+                half3 c = albedo * (lit + HordeAmbient(n) + i.extra.rgb) + lit * spec;
+                if (burn > 0.01) c += burn * burn * half3(0.7, 0.14, 0.015) * smoothstep(0.55, 1.0, CrowdNoise(i.uv * 37.0 + float2(0.0, _Time.y * 0.9)));
+                return half4(HordeFog(c, length(_WorldSpaceCameraPos - i.ws)), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma only_renderers gles3
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma shader_feature_local_vertex _ _CROWD_BONES_1 _CROWD_BONES_2
+            #pragma shader_feature_local_vertex _CROWD_BLEND
+            #pragma multi_compile_instancing
+            #pragma instancing_options forcemaxcount:250 assumeuniformscaling nolightprobe nolightmap
+            #include "CrowdWeb.hlsl"
+            float3 _LightDirection;
+
+            float4 vert(CrowdAttributes v) : SV_POSITION
+            {
+                UNITY_SETUP_INSTANCE_ID(v);
+                float3 p = v.positionOS.xyz, n = v.normalOS;
+                CrowdSkin(v.bones, v.weights, p, n);
+                float3 ws = TransformObjectToWorld(p), wn = normalize(mul((float3x3)GetObjectToWorldMatrix(), n));
+                float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, wn, _LightDirection));
+                cs.z = max(cs.z, cs.w * UNITY_NEAR_CLIP_VALUE);
+                return cs;
+            }
+
+            half4 frag() : SV_Target { return 0; }
             ENDHLSL
         }
     }
