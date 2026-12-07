@@ -59,13 +59,14 @@ namespace Horde
         public void In(Source s, int n)
         {
             income[(int)s] += n;
-            if (current != null) current.income[(int)s] += n;
+            // A closed row is final; anything after it only counts in the run totals.
+            if (current != null && !current.closed) current.income[(int)s] += n;
         }
 
         public void Out(Sink s, int n)
         {
             spend[(int)s] += n;
-            if (current != null) current.spend[(int)s] += n;
+            if (current != null && !current.closed) current.spend[(int)s] += n;
         }
 
         public int TotalIn { get { int n = 0; foreach (int v in income) n += v; return n; } }

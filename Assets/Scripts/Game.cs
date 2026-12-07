@@ -404,7 +404,8 @@ namespace Horde
 
         public void Earn(int n, Source from)
         {
-            if (n <= 0) return;
+            // Once the run is over the purse is closed: a gunship still circling must not move what was banked.
+            if (n <= 0 || state == GameState.Ended) return;
             supply += n;
             ledger.In(from, n);
         }

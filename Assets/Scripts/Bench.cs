@@ -128,13 +128,14 @@ namespace Horde
             var sb = new System.Text.StringBuilder("wave,bodies,plain_hp,pool,pool_growth,runner_share,brute_share,kills_per_supply,kill_pay,wave_bonus,rifle_hits_to_kill\n");
             float lastPool = 0;
             float rifle = UnitSpec.Of(UnitType.Rifle).damage;
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
             for (int w = 1; w <= 50; w++)
             {
                 int bodies = Game.WaveSizeAt(w, 1f);
                 float hp = Game.PlainHealth(w), pool = bodies * hp;
-                sb.Append(w).Append(',').Append(bodies).Append(',').Append(hp.ToString("F0")).Append(',').Append(pool.ToString("F0")).Append(',')
-                  .Append(lastPool > 0 ? (pool / lastPool).ToString("F3") : "").Append(',').Append(Game.RunnerShare(w).ToString("F3")).Append(',').Append(Game.BruteShare(w).ToString("F3")).Append(',')
-                  .Append(Game.KillsPerSupply(w).ToString("F2")).Append(',').Append(Mathf.FloorToInt(bodies / Game.KillsPerSupply(w))).Append(',').Append(Game.WaveBonusAt(w)).Append(',')
+                sb.Append(w).Append(',').Append(bodies).Append(',').Append(hp.ToString("F0", ic)).Append(',').Append(pool.ToString("F0", ic)).Append(',')
+                  .Append(lastPool > 0 ? (pool / lastPool).ToString("F3", ic) : "").Append(',').Append(Game.RunnerShare(w).ToString("F3", ic)).Append(',').Append(Game.BruteShare(w).ToString("F3", ic)).Append(',')
+                  .Append(Game.KillsPerSupply(w).ToString("F2", ic)).Append(',').Append(Mathf.FloorToInt(bodies / Game.KillsPerSupply(w))).Append(',').Append(Game.WaveBonusAt(w)).Append(',')
                   .Append(Mathf.CeilToInt(hp / rifle)).Append('\n');
                 lastPool = pool;
             }
