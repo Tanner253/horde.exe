@@ -159,7 +159,7 @@ namespace Horde
             dead = true;
         }
 
-        bool dead;
+        bool dead, settled;
 
         static float Step(CrowdClip c, float t, float d)
         {
@@ -199,9 +199,16 @@ namespace Horde
             if (dead || body.hands == null || body.hands.Length == 0) return;
             Vector3 right = Vector3.Lerp(Hand(0, ra), Hand(0, rb), w), left = Vector3.Lerp(Hand(1, ra), Hand(1, rb), w);
             Vector3 dir = left - right;
-            // While aiming the hands overlap in the clips, so the barrel leans on the facing as well.
-            dir = (dir.normalized * 0.55f + Vector3.forward * (lib.clips[clipA].name == "run" ? 0.25f : 1.0f)).normalized;
-            weapon.localRotation = Quaternion.LookRotation(dir, Vector3.up);
+            // In the aiming, kneeling and prone clips the hands nearly overlap, so the line between them is noise:
+            // there the barrel follows the facing and the hands only nudge it. Running, the hands carry it.
+            var kind = lib.clips[clipA].kind;
+            bool steady = kind == "aim" || kind == "idle";
+            float hands = lib.clips[clipA].name == "run" ? 1f : steady ? 0.12f : 0.55f;
+            dir = (dir.normalized * hands + Vector3.forward).normalized;
+            var want = Quaternion.LookRotation(dir, Vector3.up);
+            // Never a snap from one frame to the next.
+            weapon.localRotation = settled ? Quaternion.Slerp(weapon.localRotation, want, 1f - Mathf.Exp(-Time.deltaTime * 16f)) : want;
+            settled = true;
             weapon.localPosition = right - dir * (0.02f + kick * 0.05f);
             Muzzle = weapon.position + weapon.forward * spec.muzzle + weapon.up * 0.04f;
         }
