@@ -24,20 +24,20 @@ namespace Horde
 
         readonly Gun[] guns =
         {
-            new Gun { name = "25 MM", clip = 120, rate = 0.07f, reload = 4f, flight = 0.45f, radius = 2.0f, damage = 150f, show = 0f, lens = 12f },
-            new Gun { name = "40 MM", clip = 8, rate = 0.42f, reload = 4.5f, flight = 0.75f, radius = 5f, damage = 360f, show = 2.2f, lens = 15f },
-            new Gun { name = "105 MM", clip = 1, rate = 0.5f, reload = 5.5f, flight = 1.1f, radius = 11f, damage = 1600f, show = 6f, lens = 20f }
+            new Gun { name = "25 MM", clip = 120, rate = 0.07f, reload = 4f, flight = 0.45f, radius = 2.0f, damage = 150f, show = 0f, lens = 22f },
+            new Gun { name = "40 MM", clip = 8, rate = 0.42f, reload = 4.5f, flight = 0.75f, radius = 5f, damage = 360f, show = 2.2f, lens = 26f },
+            new Gun { name = "105 MM", clip = 1, rate = 0.5f, reload = 5.5f, flight = 1.1f, radius = 11f, damage = 1600f, show = 6f, lens = 32f }
         };
 
-        const float Orbit = 150f, Altitude = 205f;
-        public const float Wide = 34f;
+        const float Orbit = 200f, Altitude = 270f;
+        public const float Wide = 52f;
         const int Friends = 70;
         float stay;
         readonly List<Round> rounds = new List<Round>();
         Game game;
         Vector3 came, centre, look, glide, recoil;
         Vector2 sight;
-        float t, angle, fov = 30f, zoom = 15f, flash = 1f, chainT, hitT, dangerT, shout;
+        float t, angle, fov = 40f, zoom = 26f, flash = 1f, chainT, hitT, dangerT, shout;
         int pick, kills, chain, best, hurt;
         bool black, ending;
         CinemachineBrain brain;
@@ -73,7 +73,7 @@ namespace Horde
         {
             var up = game.up;
             stay = up.station;
-            zoom = 15f;
+            zoom = 26f;
             guns[0].radius *= up.slug25; guns[0].damage *= up.slug25;
             guns[1].clip = Mathf.RoundToInt(guns[1].clip * up.bofors); guns[1].rate /= Mathf.Sqrt(up.bofors);
             guns[2].reload *= up.autoload;
