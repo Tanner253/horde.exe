@@ -157,6 +157,11 @@ namespace Horde
         public const int Plain = 0, Brute = 1, Bloater = 2, Screamer = 3, Armoured = 4, Thrower = 5;
         readonly byte[] sort = new byte[Max];
         readonly float[] rage = new float[Max], scream = new float[Max];
+        // Asleep on their feet until something wakes them; how long left climbing over a wall, and how high.
+        readonly bool[] sleep = new bool[Max];
+        readonly float[] wander = new float[Max], heading = new float[Max], climb = new float[Max], lift = new float[Max];
+        public int awake, dormant;
+        int tickNo;
         readonly List<Vector3> pops = new List<Vector3>();
         int bodyPolice, bodyPatient, clipScream;
 
@@ -164,6 +169,38 @@ namespace Horde
         public float Pace(int i) { return attacking[i] || flinch[i] > 0 ? 0f : spd[i]; }
 
         public bool hidden, shadows = true;   // for measuring
+
+        public bool Asleep(int i) { return sleep[i]; }
+
+        // One of the city's: wanders slowly until it hears or sees something.
+        public bool SpawnSleeper(float x, float z, float health)
+        {
+            if (!Spawn(x, z, health, Random.Range(2.0f, 3.4f))) return false;
+            int i = count - 1;
+            sleep[i] = true;
+            wander[i] = Random.Range(0f, 4f);
+            heading[i] = Random.Range(0f, 360f);
+            face[i] = heading[i];
+            if (lib != null) { walkClip[i] = (short)shambleSet[Random.Range(0, shambleSet.Length)]; clipA[i] = walkClip[i]; }
+            dormant++;
+            return true;
+        }
+
+        // Woken: it comes, and wakes those standing with it.
+        void Wake(int i, bool spread)
+        {
+            if (!sleep[i]) return;
+            sleep[i] = false;
+            if (!spread) return;
+            int cx = MapGrid.CX(px[i]), cy = MapGrid.CY(pz[i]);
+            for (int oy = -2; oy <= 2; oy++)
+            for (int ox = -2; ox <= 2; ox++)
+            {
+                int xx = cx + ox, yy = cy + oy;
+                if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+                for (int j = head[yy * N + xx]; j >= 0; j = next[j]) { if (j >= count) break; sleep[j] = false; }
+            }
+        }
 
         public void Wipe() { count = 0; }
 
@@ -181,6 +218,8 @@ namespace Horde
             if (bodySize > 1.3f) what = Brute;
             sort[i] = (byte)what;
             rage[i] = 0;
+            sleep[i] = false;
+            climb[i] = lift[i] = 0;
             scream[i] = Random.Range(3f, 8f);
             px[i] = x;
             pz[i] = z;
@@ -253,6 +292,7 @@ namespace Horde
             int last = --count;
             if (i == last) return;
             px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last]; maxHp[i] = maxHp[last];
+            sleep[i] = sleep[last]; wander[i] = wander[last]; heading[i] = heading[last]; climb[i] = climb[last]; lift[i] = lift[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
             attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last];
             body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
@@ -329,6 +369,7 @@ namespace Horde
         {
             if (i < 0 || i >= count) return;
             if (sort[i] == Armoured && !heavy) dmg *= 0.35f;
+            if (sleep[i]) Wake(i, true);
             hp[i] -= dmg;
             if (hp[i] <= 0) { Kill(i, gore); return; }
             if (lib == null || size[i] > 1.3f) return;
@@ -478,6 +519,8 @@ namespace Horde
             }
         }
 
+        bool Passable(int c, bool over) { var k = grid.solid[c]; return k == MapGrid.Open || over && k == MapGrid.Built; }
+
         // Cost of the last frame in milliseconds, for tuning.
         public float msTick, msDraw;
         readonly System.Diagnostics.Stopwatch watch = new System.Diagnostics.Stopwatch();
@@ -493,6 +536,23 @@ namespace Horde
                 if (grid.crowd[c] < 30) grid.crowd[c]++;
                 next[i] = head[c];
                 head[c] = i;
+            }
+
+            tickNo++;
+            var heard = game.noise;
+            if (heard.Count > 0)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (!sleep[i]) continue;
+                    for (int k = 0; k < heard.Count; k++)
+                    {
+                        var n = heard[k];
+                        float dx = px[i] - n.x, dz = pz[i] - n.y;
+                        if (dx * dx + dz * dz < n.z * n.z) { sleep[i] = false; break; }
+                    }
+                }
+                heard.Clear();
             }
 
             var zones = game.fireZones;
@@ -577,11 +637,29 @@ namespace Horde
                     if (hp[i] <= 0) { Kill(i, true); continue; }
                 }
 
-                // Bite whatever is in reach.
-                Unit prey = game.UnitNear(x, z, 1.25f);
                 float mx = 0, mz = 0;
-                bool biting = false;
-                if (prey != null)
+                bool biting = false, dozing = sleep[i];
+                if (dozing && (i + tickNo) % 12 == 0 && game.AnyUnitWithin(x, z, 16f * game.sight)) { Wake(i, true); dozing = false; }
+                Unit prey = dozing ? null : game.UnitNear(x, z, 1.25f);
+                if (dozing)
+                {
+                    // Drifting about, or standing swaying.
+                    wander[i] -= dt;
+                    if (wander[i] <= 0)
+                    {
+                        wander[i] = Random.Range(3f, 9f);
+                        heading[i] = Random.value < 0.35f ? float.NaN : Random.Range(0f, 360f);
+                    }
+                    if (!float.IsNaN(heading[i]))
+                    {
+                        float a = heading[i] * Mathf.Deg2Rad;
+                        mx = Mathf.Sin(a);
+                        mz = Mathf.Cos(a);
+                        int ahead = MapGrid.CY(z + mz * 1.5f) * N + MapGrid.CX(x + mx * 1.5f);
+                        if (grid.solid[ahead] != MapGrid.Open) { heading[i] = Random.Range(0f, 360f); mx = mz = 0; }
+                    }
+                }
+                else if (prey != null)
                 {
                     biting = true;
                     mx = prey.transform.position.x - x;
@@ -622,10 +700,12 @@ namespace Horde
                             mx += (phase[i] % 1f - 0.5f) * 1.6f;
                             mz += ((phase[i] * 7.31f) % 1f - 0.5f) * 1.6f;
                         }
-                        if (grid.solid[ni] == MapGrid.Built)
+                        if (grid.solid[ni] == MapGrid.Built && climb[i] <= 0)
                         {
                             float d2 = mx * mx + mz * mz;
-                            if (d2 < 3.4f)
+                            // Packed in behind a wall, the ones at the back climb over the ones at the front.
+                            if (d2 < 3.4f && sort[i] != Brute && size[i] < 1.3f && grid.crowd[ci] >= 4 && Random.value < dt * 0.7f) climb[i] = 1.8f;
+                            else if (d2 < 3.4f)
                             {
                                 biting = true;
                                 atk[i] -= dt;
@@ -659,7 +739,8 @@ namespace Horde
                     mz /= len;
                     float heading = Mathf.Atan2(mx, mz) * Mathf.Rad2Deg;
                     face[i] = Mathf.MoveTowardsAngle(face[i], heading, (running ? 300f : 200f) * dt);
-                    if (!biting)
+                    if (dozing) want = spd[i] * 0.22f;
+                    else if (!biting)
                     {
                         // Far from any defender the horde pushes harder, as far as its gait allows.
                         int far = grid.dist[ci];
@@ -700,9 +781,17 @@ namespace Horde
 
                 float nx = Mathf.Clamp(x + vx * dt, -lim, lim), nz = Mathf.Clamp(z + vz * dt, -lim, lim);
                 float ox0 = x, oz0 = z;
-                if (grid.solid[MapGrid.CY(nz) * N + MapGrid.CX(nx)] == MapGrid.Open) { x = nx; z = nz; }
-                else if (grid.solid[cy * N + MapGrid.CX(nx)] == MapGrid.Open) x = nx;
-                else if (grid.solid[MapGrid.CY(nz) * N + cx] == MapGrid.Open) z = nz;
+                bool over = climb[i] > 0;
+                if (over)
+                {
+                    // On top of the wall until clear of it.
+                    climb[i] -= dt;
+                    if (grid.solid[ci] == MapGrid.Built) climb[i] = Mathf.Max(climb[i], 0.15f);
+                }
+                if (Passable(MapGrid.CY(nz) * N + MapGrid.CX(nx), over)) { x = nx; z = nz; }
+                else if (Passable(cy * N + MapGrid.CX(nx), over)) x = nx;
+                else if (Passable(MapGrid.CY(nz) * N + cx, over)) z = nz;
+                lift[i] = Mathf.MoveTowards(lift[i], over && grid.solid[MapGrid.CY(z) * N + MapGrid.CX(x)] == MapGrid.Built ? 1.05f : 0f, dt * 2.2f);
                 px[i] = x;
                 pz[i] = z;
                 attacking[i] = biting;
@@ -753,6 +842,8 @@ namespace Horde
                 game.Burst(q);
                 DamageRadius(q.x, q.z, 3.6f, 70f);
             }
+            awake = dormant = 0;
+            for (int i = 0; i < count; i++) { if (sleep[i]) dormant++; else awake++; }
             msTick = (float)watch.Elapsed.TotalMilliseconds;
             groanTimer -= dt;
             if (groanTimer <= 0 && count > 0)
@@ -763,7 +854,7 @@ namespace Horde
             }
         }
 
-        void Add(int bodyIndex, int lod, float x, float z, float yawDeg, float scale, Vector4 anim, Vector4 tint)
+        void Add(int bodyIndex, int lod, float x, float z, float yawDeg, float scale, Vector4 anim, Vector4 tint, float y = 0f)
         {
             var b = buckets[bodyIndex * 4 + lod];
             int ci = b.n / ChunkSize, k = b.n % ChunkSize;
@@ -773,6 +864,7 @@ namespace Horde
             Matrix4x4 m = default;
             m.m00 = c; m.m02 = s; m.m03 = x;
             m.m11 = scale;
+            m.m13 = y;
             m.m20 = -s; m.m22 = c; m.m23 = z;
             m.m33 = 1f;
             ch.m[k] = m;
@@ -824,7 +916,7 @@ namespace Horde
                     else { lod = 2; n2++; }
                     float f = fade[i] > 0 ? fade[i] * fade[i] * (3f - 2f * fade[i]) : 0f;
                     var anim = new Vector4(clips[clipA[i]].start + timeA[i], clips[clipB[i]].start + timeB[i], f, Mathf.Clamp01(1f - hp[i] / maxHp[i]) * 0.9f);
-                    Add(body[i], lod, x, z, face[i], size[i], anim, Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f)));
+                    Add(body[i], lod, x, z, face[i], size[i], anim, Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f)), lift[i]);
                 }
 
                 float now = Time.time;

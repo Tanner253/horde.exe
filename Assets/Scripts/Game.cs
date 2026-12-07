@@ -68,12 +68,11 @@ namespace Horde
         readonly List<int> flowCells = new List<int>(), flowCosts = new List<int>();
         Transform world;
         System.Random rnd;
-        readonly List<int> breach = new List<int>();
         float incomeCarry;
         public float incomeRate;
         // Stragglers pick up the pace once a wave has stopped arriving, so waves end cleanly.
         public float rush = 1f;
-        float spawnCarry, spawnRate, flowTimer, sinceSpawn, hqAlarm;
+        float flowTimer, sinceSpawn, hqAlarm;
         Material sandbagMat, wireMat;
 
         public int Population { get { return units.Count; } }
@@ -342,6 +341,7 @@ namespace Horde
             rig.inputEnabled = true;
             rig.Focus(hq.pos + new Vector3(0, 0, Ui.Compact ? 12f : 4f), Ui.Compact ? 96f : 118f);
             PlanWave();
+            if (!Bench.On) SeedCity();
             sfx.Ui(sfx.horn, 0.6f);
             hud.OnStateChanged();
             hud.Banner("HOLD THE CORDON", "Red marks show where they will come from. Dig in.", Palette.Accent, 3.5f);
@@ -836,6 +836,7 @@ namespace Horde
         public void OnUnitDied(Unit u)
         {
             lost++;
+            Fallen(u);
         }
 
         public bool CallAirstrike(Vector3 at, bool alongZ) { return CallAirstrike(at, alongZ ? Vector3.forward : Vector3.right); }
@@ -1551,40 +1552,6 @@ namespace Horde
             }
         }
 
-        void TickWaves(float dt)
-        {
-            if (!waveActive)
-            {
-                waveTimer -= dt;
-                if (waveTimer <= 0) BeginWave();
-                return;
-            }
-            sinceSpawn += dt;
-            rush = toSpawn == 0 && horde.count < waveTotal * 0.2f ? 2.2f : 1f;
-            if (toSpawn > 0)
-            {
-                spawnCarry += spawnRate * dt;
-                while (spawnCarry >= 1f && toSpawn > 0 && horde.count < HordeCap)
-                {
-                    spawnCarry -= 1f;
-                    SpawnZombie();
-                }
-                if (spawnCarry > 40f) spawnCarry = 40f;
-            }
-            else if (horde.count <= Mathf.Max(10, waveTotal / 14) || sinceSpawn > 120f)
-            {
-                waveActive = false;
-                int bonus = 60 + wave * 15;
-                supply += bonus;
-                OweOffer();
-                waveTimer = 30f;
-                rush = 1f;
-                PlanWave();
-                sfx.Ui(sfx.buy, 0.7f, 0.8f);
-                hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. Choose an upgrade.", Palette.Good, 3.2f);
-            }
-        }
-
         // Debug: jump straight to a late wave with the streets already packed. F9 in play.
         public void DebugWave(int target, int prefill)
         {
@@ -1625,94 +1592,5 @@ namespace Horde
 
         // Where the next wave will break through, known from the end of the last one so it can be planned for.
         public readonly List<Vector3> gates = new List<Vector3>();
-        void PlanWave()
-        {
-            int next = wave + 1;
-            // Each wave breaks through at a few gates, so it arrives as a dense river.
-            breach.Clear();
-            gates.Clear();
-            // Breaches open on the roads just beyond sight, so a wave is on you within half a minute.
-            var all = new List<int>();
-            for (int y = 2; y < MapGrid.N - 2; y++)
-            for (int x = 2; x < MapGrid.N - 2; x++)
-            {
-                int c = y * MapGrid.N + x;
-                if (grid.ground[c] != MapGrid.Road || grid.solid[c] != MapGrid.Open) continue;
-                Vector3 to = MapGrid.Center(x, y) - hq.pos;
-                float d = to.magnitude;
-                if (d < 135f || d > 165f) continue;
-                bool north = to.z > Mathf.Abs(to.x) * 0.9f;
-                if (north || (next >= 2 && to.x > 0 && to.z > -20f) || (next >= 4 && to.x < 0 && to.z > -20f)) all.Add(c);
-            }
-            if (all.Count == 0) all.AddRange(city.spawnNorth);
-            int roads = Mathf.Clamp(1 + next / 3, 1, 5);
-            for (int i = 0; i < roads; i++)
-            {
-                int pick = all[Random.Range(0, all.Count)];
-                gates.Add(MapGrid.Center(pick));
-                foreach (int c in all)
-                    if (Mathf.Abs(c % MapGrid.N - pick % MapGrid.N) + Mathf.Abs(c / MapGrid.N - pick / MapGrid.N) < 6) breach.Add(c);
-            }
-        }
-
-        void BeginWave()
-        {
-            wave++;
-            waveActive = true;
-            if (breach.Count == 0) { wave--; PlanWave(); wave++; }
-            toSpawn = wave <= WaveSize.Length ? WaveSize[wave - 1] : 6800 + (wave - WaveSize.Length) * 900;
-            toSpawn = Mathf.RoundToInt(toSpawn * up.horde * waveScale);
-            // The whole wave pours in over a short window so it arrives as one block.
-            spawnRate = toSpawn / Mathf.Min(40f, 10f + wave * 1.5f);
-            spawnCarry = 12f;
-            sinceSpawn = 0;
-            waveTotal = toSpawn;
-            sfx.Ui(sfx.horn, 0.8f);
-            bool n = false, e = false, w = false;
-            foreach (int c in breach)
-            {
-                Vector3 to = MapGrid.Center(c % MapGrid.N, c / MapGrid.N) - hq.pos;
-                if (to.z > Mathf.Abs(to.x) * 0.9f) n = true;
-                else if (to.x > 0) e = true;
-                else w = true;
-            }
-            var sides = new List<string>();
-            if (n) sides.Add("NORTH");
-            if (e) sides.Add("EAST");
-            if (w) sides.Add("WEST");
-            string from = "Breaching from the " + string.Join(" and ", sides) + ".";
-            string news = wave == 2 ? "  Bloaters: shoot them before they reach you." : wave == 3 ? "  Screamers drive the rest on. Kill them first." : wave == 4 ? "  Armoured infected: only heavy weapons hurt them." : "";
-            hud.Banner("WAVE " + wave, toSpawn.ToString("N0") + " hostiles. " + from + news, Palette.Danger, 4.5f);
-        }
-
-        void SpawnZombie()
-        {
-            List<int> gate = breach.Count > 0 ? breach : city.spawnNorth;
-            Vector3 p = MapGrid.Center(gate[Random.Range(0, gate.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
-            float speed = Random.Range(2.0f, 2.5f);
-            if (wave >= 3 && Random.value < Mathf.Min(0.42f, 0.06f + wave * 0.018f)) speed = Random.Range(3.6f, 4.6f);
-            float health = 30f + wave * 5f + wave * wave * 0.4f, body = 1f;
-            if (wave >= 4 && Random.value < Mathf.Min(0.07f, 0.008f + wave * 0.0045f))
-            {
-                // Brute: slow, huge, soaks fire and tears through barricades.
-                health *= 16f;
-                speed = 1.7f;
-                body = 1.65f;
-            }
-            int what = ZombieHorde.Plain;
-            float roll = Random.value;
-            if (body < 1.3f)
-            {
-                if (wave >= 2 && roll < 0.018f + wave * 0.002f) { what = ZombieHorde.Bloater; health *= 3f; }
-                else if (wave >= 3 && roll > 0.994f - wave * 0.0006f) { what = ZombieHorde.Screamer; health *= 2.5f; }
-                else if (wave >= 3 && roll > 0.7f && roll < 0.72f + wave * 0.001f) { what = ZombieHorde.Thrower; health *= 2f; }
-                else if (wave >= 4 && roll > 0.4f && roll < 0.4f + Mathf.Min(0.16f, 0.03f + wave * 0.01f)) { what = ZombieHorde.Armoured; health *= 1.6f; }
-            }
-            if (horde.Spawn(p.x, p.z, health, speed, body, what))
-            {
-                toSpawn--;
-                sinceSpawn = 0;
-            }
-        }
     }
 }

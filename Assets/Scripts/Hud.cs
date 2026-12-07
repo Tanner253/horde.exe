@@ -683,8 +683,8 @@ namespace Horde
             Ui.Set(hqText, (Ui.Compact || Ui.Size.x < 1200f ? "POST  " : "COMMAND POST  ") + Mathf.RoundToInt(hq * 100) + "%");
             if (game.waveActive)
             {
-                int left = game.horde.count + game.toSpawn;
-                Ui.Set(waveText, "WAVE " + game.wave);
+                int left = game.horde.awake + game.toSpawn;
+                Ui.Set(waveText, "WAVE " + game.wave + (game.twist != Game.Twist.None ? "  ·  " + game.TwistLabel : ""));
                 Ui.Set(waveSub, left.ToString("N0") + " hostiles");
                 waveSub.style.color = Red;
                 waveFill.style.backgroundColor = Red;
@@ -694,7 +694,8 @@ namespace Horde
             {
                 float tl = Mathf.Max(0, game.waveTimer);
                 Ui.Set(waveText, game.wave == 0 ? "PREPARE" : "WAVE " + game.wave + " CLEARED");
-                Ui.Set(waveSub, tl > 600 ? "" : "Wave " + (game.wave + 1) + " in " + Mathf.CeilToInt(tl) + " s");
+                string nt = game.nextTwist != Game.Twist.None ? "  ·  " + game.NextTwistLabel : "";
+                Ui.Set(waveSub, tl > 600 ? "" : "Wave " + (game.wave + 1) + " in " + Mathf.CeilToInt(tl) + " s" + nt);
                 waveSub.style.color = Dim;
                 waveFill.style.backgroundColor = Amber;
                 waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(tl / (game.wave == 0 ? 45f : 30f)));

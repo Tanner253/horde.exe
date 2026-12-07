@@ -56,10 +56,12 @@ namespace Horde
             System.Array.Copy(basePx, px, px.Length);
             Color32 red = Palette.Danger, green = Palette.Good, gold = Palette.Accent, white = Palette.UiText;
             var h = game.horde;
-            for (int i = 0; i < h.count; i++) Plot(MapGrid.CX(h.px[i]), MapGrid.CY(h.pz[i]), red, 2);
+            Color32 dull = new Color32(150, 70, 60, 255);
+            for (int i = 0; i < h.count; i++) Plot(MapGrid.CX(h.px[i]), MapGrid.CY(h.pz[i]), h.Asleep(i) ? dull : red, h.Asleep(i) ? 1 : 2);
             // Where the next wave will come from.
-            if ((!game.waveActive || game.toSpawn > 0) && Time.unscaledTime % 0.9f < 0.6f)
-                foreach (var g in game.gates) Plot(MapGrid.CX(g.x) - 4, MapGrid.CY(g.z) - 4, red, 9);
+            if (Time.unscaledTime % 0.9f < 0.6f)
+                foreach (var g in game.pushes) if (!game.waveActive || g.left > 0) Plot(MapGrid.CX(g.at.x) - 4, MapGrid.CY(g.at.z) - 4, red, 9);
+            if (game.rescue != null && Time.unscaledTime % 0.7f < 0.45f) Plot(MapGrid.CX(game.rescue.house.center.x) - 3, MapGrid.CY(game.rescue.house.center.z) - 3, green, 7);
             foreach (var s in game.structures)
                 if (s.type != StructType.HQ) Plot(MapGrid.CX(s.pos.x), MapGrid.CY(s.pos.z), white, 1);
             Plot(MapGrid.CX(game.hq.pos.x) - 2, MapGrid.CY(game.hq.pos.z) - 2, gold, 5);

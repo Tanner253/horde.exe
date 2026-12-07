@@ -78,7 +78,8 @@ namespace Horde
             {
                 if (b.destroyed) continue;
                 // Occupied buildings always say so; empty ones only near the troops you could send.
-                if (b.garrison.Count > 0 || (foot && ctrl.mode == OrderMode.None && game.rig.distance < 150f && (b.center - at).magnitude < 34f + b.Radius)) near.Add(b);
+                bool flare = game.rescue != null && game.rescue.house == b;
+                if (b.garrison.Count > 0 || flare || (foot && ctrl.mode == OrderMode.None && game.rig.distance < 150f && (b.center - at).magnitude < 34f + b.Radius)) near.Add(b);
             }
             near.Sort((x, y) => (y.garrison.Count > 0).CompareTo(x.garrison.Count > 0) * 1000 + (x.center - at).sqrMagnitude.CompareTo((y.center - at).sqrMagnitude));
             int free = 0;
@@ -100,18 +101,27 @@ namespace Horde
                 Ui.Set(m.text, b.garrison.Count + " / " + Building.MaxGarrison);
                 m.text.style.color = held ? Bone : Dim;
                 float f = Mathf.Clamp01(b.door / Building.DoorHp);
-                Ui.Set(m.tag, held && f < 0.98f ? "DOOR " + Mathf.CeilToInt(f * 100) + "%" : held ? "" : "OCCUPY");
-                m.tag.style.color = held ? Red : Amber;
+                bool sos = game.rescue != null && game.rescue.house == b;
+                string tag = held && f < 0.98f ? "DOOR " + Mathf.CeilToInt(f * 100) + "%"
+                    : sos ? "SURVIVORS  " + Mathf.CeilToInt(game.rescue.life) + " s"
+                    : held && !b.searched ? "SEARCHING " + Mathf.FloorToInt(b.search * 100) + "%"
+                    : held ? "" : b.searched ? "OCCUPY" : "SEARCH  +" + b.loot;
+                Ui.Set(m.tag, tag);
+                m.tag.style.color = held && f < 0.98f || sos ? Red : held ? Green : Amber;
                 m.bar.style.width = held ? 82f * f : 0f;
                 m.bar.style.backgroundColor = Color.Lerp(Red, Green, f);
             }
             for (int i = n; i < marks.Count; i++) Ui.Show(marks[i].el, false);
 
             int k = 0;
-            bool coming = !game.waveActive || game.toSpawn > game.WaveTotal * 0.5f;
-            if (coming)
-                foreach (var g in game.gates)
-                    k = PinAt(k, g, game.waveActive ? "BREACH" : "WAVE " + (game.wave + 1), Red, 0, g);
+            foreach (var push in game.pushes)
+            {
+                if (game.waveActive && push.left <= 0) continue;
+                float wait = game.waveActive ? push.start - game.waveClock : game.waveTimer + push.start;
+                string label = wait > 0.5f ? push.side + "  " + Mathf.CeilToInt(wait) + " s" : push.side + "  " + push.left;
+                k = PinAt(k, push.at, label, Red, 0, push.at);
+            }
+            if (game.rescue != null) k = PinAt(k, game.rescue.house.center, "SURVIVORS  " + Mathf.CeilToInt(game.rescue.life) + " s", Green, 4, game.rescue.house.center);
             for (int i = 0; i < game.dropPoints.Count; i++)
             {
                 Vector3 d = game.dropPoints[i];

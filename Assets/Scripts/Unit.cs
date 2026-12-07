@@ -222,7 +222,7 @@ namespace Horde
         }
 
         // Numbers as the upgrades taken have made them.
-        float Reach { get { return range * game.up.reach[(int)type] * (OnRoof && game.up.roof > 1f ? 1.25f : 1f); } }
+        float Reach { get { return range * game.up.reach[(int)type] * (OnRoof && game.up.roof > 1f ? 1.25f : 1f) * game.sight; } }
         float Power { get { return spec.damage * game.up.damage[(int)type] * (OnRoof ? game.up.roof : 1f) * (game.up.lastMan && game.units.Count <= 10 ? 2f : 1f); } }
         public float healT, kills;
 
@@ -348,6 +348,7 @@ namespace Horde
                 return;
             }
             if (t < 0 || cd > 0) return;
+            if ((noiseT -= dt) <= 0) { noiseT = 0.5f; game.Noise(p, 65f); }
             Vector3 to = at - p;
             if (Vector3.Angle(new Vector3(to.x, 0, to.z), transform.forward) > 70f) return;
             cd = spec.interval;
@@ -629,8 +630,28 @@ namespace Horde
             return OnRoof ? "kneel" : wanted;
         }
 
+        float noiseT;
+
+        // How far the sound of this unit's weapon carries.
+        float Loud
+        {
+            get
+            {
+                switch (type)
+                {
+                    case UnitType.Sniper: return 75f;
+                    case UnitType.Gunner: case UnitType.Humvee: return 60f;
+                    case UnitType.Breacher: case UnitType.Grenadier: return 50f;
+                    case UnitType.Flamer: return 22f;
+                    case UnitType.Medic: case UnitType.Assault: return 32f;
+                    default: return 42f;
+                }
+            }
+        }
+
         void Pose(float dt, bool moving, float wantYaw, float pace, string stance)
         {
+            if (firing && (noiseT -= dt) <= 0) { noiseT = 0.5f; game.Noise(transform.position, Loud); }
             if (firing) combat = 1.3f;
             combat -= dt;
             yaw = Mathf.MoveTowardsAngle(yaw, wantYaw, (Infantry ? 540f : 150f) * dt);
