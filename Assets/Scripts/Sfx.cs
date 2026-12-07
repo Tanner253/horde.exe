@@ -287,7 +287,7 @@ namespace Horde
         // Says a line once, unless it was said in the last few seconds; lines wait their turn.
         public void Say(string key, float again = 8f)
         {
-            if (Bench.Running || !lines.TryGetValue(key, out var clip)) return;
+            if (Bench.Running || Intro.Talking || !lines.TryGetValue(key, out var clip)) return;
             float now = Time.unscaledTime;
             if (saidAt.TryGetValue(key, out float t) && now - t < again) return;
             saidAt[key] = now;

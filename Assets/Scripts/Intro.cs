@@ -14,9 +14,11 @@ namespace Horde
     public class Intro : MonoBehaviour
     {
         public static bool Running { get; private set; }
+        // While the briefing is being spoken nothing else is said over it.
+        public static bool Talking { get; private set; }
         public static bool Wanted { get { return PlayerPrefs.GetInt("introSeen", 0) == 0 || PlayerPrefs.GetInt("intro", 0) == 1; } }
 
-        const float Length = 18f;
+        const float Length = 18.3f;
         Game game;
         float t;
         Transform heli, frame, disc, tailDisc;
@@ -27,20 +29,28 @@ namespace Horde
         float oldFov;
         Canvas canvas;
         TextMeshProUGUI subtitle, skip;
+        Image ring, ringBack;
+        float held;
         RectTransform barTop, barBottom;
         Image fade;
         AudioSource rotor;
-        readonly List<string> said = new List<string>();
+        bool filmOver;
 
-        static readonly (float at, string key, string text)[] Lines =
+        // The briefing is one take (Audio/Announcer/briefing), so it sounds like one man talking; these are where
+        // each sentence starts in it, measured from its pauses.
+        const float Voice = 0.4f;
+        static readonly (float at, string text)[] Lines =
         {
-            (0.6f, "intro1", "Command, this is Sergeant Hale. The city's gone. We are the last cordon."),
-            (5.2f, "intro2", "Air support is clearing the park. We're taking fire. Brace, brace, brace!"),
-            (11.2f, "intro3", "Alright, we're down. That tent is your command post. Lose it and it's over."),
-            (15.6f, "intro4", "Recruit squads from the panel below. Drag to select them, right-click to move."),
-            (21.0f, "intro5", "Take buildings, search them for supplies, and grab the drops in the streets."),
-            (26.0f, "intro6", "They come in waves, louder every time. Hold the cordon!")
+            (0.0f, "Command, this is Sergeant Hale. The city's gone. We are the last cordon."),
+            (5.9f, "Air support is clearing the park. We're taking fire. Brace, brace, brace!"),
+            (11.6f, "Alright, we're down. That tent is your command post. Lose it and it's over."),
+            (17.7f, "Recruit squads from the panel below. Drag to select them, right-click to move."),
+            (23.7f, "Take buildings, search them for supplies, and grab the drops in the streets."),
+            (29.0f, "They come in waves, louder every time. Hold the cordon!"),
+            (34.0f, "")
         };
+        AudioSource voice;
+        int line = -1;
 
         public static void Play(Game g)
         {
@@ -150,10 +160,28 @@ namespace Horde
             barTop = Box(root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(8000, 110), Color.black);
             barBottom = Box(root, new Vector2(0.5f, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(8000, 150), Color.black);
             subtitle = Text(root, 30, new Vector2(0.5f, 0), new Vector2(0, 52), new Vector2(1500, 80));
-            skip = Text(root, 18, new Vector2(1, 0), new Vector2(-60, 22), new Vector2(500, 30));
-            skip.alignment = TextAlignmentOptions.Right;
+            // Hold to skip, with a ring that fills: a tap never throws the film away by accident.
+            skip = Text(root, 17, new Vector2(0.5f, 0), new Vector2(14, 14), new Vector2(420, 30));
             skip.color = new Color(0.66f, 0.64f, 0.57f);
-            skip.text = "Any key to skip";
+            skip.text = Touchscreen.current != null && Keyboard.current == null ? "HOLD TO SKIP" : "HOLD SPACE TO SKIP";
+            var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(32, 32));
+                tex.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(1.5f - Mathf.Abs(d - 27f))));
+            }
+            tex.Apply();
+            var ringSprite = Sprite.Create(tex, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
+            var back = Box(root, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(-96, 29), new Vector2(26, 26), new Color(1, 1, 1, 0.18f)).GetComponent<Image>();
+            back.sprite = ringSprite;
+            ring = Box(root, new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(-96, 29), new Vector2(26, 26), new Color(0.94f, 0.68f, 0.26f)).GetComponent<Image>();
+            ring.sprite = ringSprite;
+            ring.type = Image.Type.Filled;
+            ring.fillMethod = Image.FillMethod.Radial360;
+            ring.fillOrigin = (int)Image.Origin360.Top;
+            ring.fillAmount = 0;
+            ringBack = back;
             fade = Box(root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(8000, 8000), Color.black).GetComponent<Image>();
         }
 
@@ -165,18 +193,24 @@ namespace Horde
             if (game.state == GameState.Paused) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             t += dt;
-            foreach (var l in Lines)
-                if (t >= l.at && !said.Contains(l.key))
-                {
-                    said.Add(l.key);
-                    game.sfx.Say(l.key, 0f);
-                    if (canvas != null) subtitle.text = l.text;
-                }
-            if (canvas != null) game.noise.Clear();
-            if (canvas == null)
+            if (voice == null && t >= Voice)
             {
-                // The film is over: the last tips play while you already have control.
-                if (said.Count >= Lines.Length && t > 30f) Destroy(gameObject);
+                voice = gameObject.AddComponent<AudioSource>();
+                voice.clip = Resources.Load<AudioClip>("Audio/Announcer/briefing");
+                voice.volume = Sfx.Master * Sfx.VoiceGain;
+                if (voice.clip != null) voice.Play();
+            }
+            Talking = voice != null && voice.isPlaying;
+            while (line + 1 < Lines.Length && t - Voice >= Lines[line + 1].at)
+            {
+                line++;
+                if (subtitle != null) subtitle.text = Lines[line].text;
+            }
+            if (canvas != null && !filmOver) game.noise.Clear();
+            if (filmOver)
+            {
+                // The film is over: the last of the briefing plays while you already have control.
+                if (line >= Lines.Length - 1) Destroy(gameObject);
                 return;
             }
             Skippable();
@@ -189,13 +223,14 @@ namespace Horde
 
         void Skippable()
         {
-            if (t < 0.6f) return;
             var k = Keyboard.current;
             var m = Mouse.current;
             var s = Touchscreen.current;
-            bool any = (k != null && k.anyKey.wasPressedThisFrame) || (m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame))
-                || (s != null && s.primaryTouch.press.wasPressedThisFrame);
-            if (!any) return;
+            bool hold = (k != null && k.spaceKey.isPressed) || (m != null && m.leftButton.isPressed) || (s != null && s.primaryTouch.press.isPressed);
+            held = hold ? held + Time.unscaledDeltaTime : Mathf.Max(0, held - Time.unscaledDeltaTime * 3f);
+            ring.fillAmount = Mathf.Clamp01(held / 0.8f);
+            skip.color = hold ? new Color(0.92f, 0.89f, 0.8f) : new Color(0.66f, 0.64f, 0.57f);
+            if (held < 0.8f) return;
             // Jump to the end of it: horde gone, men on the ground.
             struck1 = struck2 = true;
             if (!down) Land(false);
@@ -208,8 +243,8 @@ namespace Horde
         {
             Vector3 h = game.hq.pos;
             if (!struck1 && t > 4.0f) { struck1 = true; game.StartCoroutine(Run(h + new Vector3(-40f, 0, 40f), new Vector3(1f, 0, 0.15f).normalized)); }
-            if (!struck2 && t > 6.2f) { struck2 = true; game.StartCoroutine(Run(h + new Vector3(8f, 0, 52f), new Vector3(0.2f, 0, -1f).normalized)); }
-            if (!mopped && t > 11f) MopUp();
+            if (!struck2 && t > 6.8f) { struck2 = true; game.StartCoroutine(Run(h + new Vector3(8f, 0, 52f), new Vector3(0.2f, 0, -1f).normalized)); }
+            if (!mopped && t > 12.2f) MopUp();
         }
 
         System.Collections.IEnumerator Run(Vector3 start, Vector3 dir)
@@ -254,13 +289,13 @@ namespace Horde
             if (!hit)
             {
                 // Coming in low and fast, nose down.
-                float k = Mathf.Clamp01((t - 1.5f) / 6.5f);
+                float k = Mathf.Clamp01((t - 1.5f) / 7.8f);
                 Vector3 target = Vector3.Lerp(heliFrom, landAt + new Vector3(-20f, 34f, -16f), k * k * (3f - 2f * k));
                 heliVel = (target - p) / Mathf.Max(dt, 0.001f);
                 heli.position = target;
                 heli.rotation = Quaternion.Euler(0, heliYaw, 0);
                 frame.localRotation = Quaternion.Euler(Mathf.Lerp(14f, 6f, k), 0, Mathf.Sin(t * 1.3f) * 3f);
-                if (t > 7.6f)
+                if (t > 8.9f)
                 {
                     hit = true;
                     heliSpin = 80f;
@@ -274,7 +309,7 @@ namespace Horde
             heliSpin = Mathf.MoveTowards(heliSpin, 420f, 260f * dt);
             heliYaw += heliSpin * dt;
             Vector3 to = landAt - p;
-            float left = Mathf.Max(0.01f, 10.6f - t);
+            float left = Mathf.Max(0.01f, 11.9f - t);
             p += new Vector3(to.x, 0, to.z) * Mathf.Min(1f, dt / left * 1.4f);
             p.y = Mathf.MoveTowards(p.y, landAt.y + 2.2f, Mathf.Max(4f, p.y / left) * dt);
             heli.position = p;
@@ -286,7 +321,7 @@ namespace Horde
                 game.fx.Smoke(p + Vector3.up, Random.Range(2f, 3f), 3.5f);
                 if (Random.value < 0.6f) game.fx.Flame(p + Vector3.up * 0.8f, 1.6f);
             }
-            if (p.y <= landAt.y + 2.4f || t > 10.6f) Land(true);
+            if (p.y <= landAt.y + 2.4f || t > 11.9f) Land(true);
         }
 
         void Land(bool show)
@@ -337,21 +372,21 @@ namespace Horde
             Vector3 h = game.hq.pos;
             // Three moves: in high over the park, down with the transport, then round to where play starts.
             Vector3 pos, look;
-            if (t < 7.5f)
+            if (t < 8.8f)
             {
-                float k = Mathf.SmoothStep(0, 1, t / 7.5f);
+                float k = Mathf.SmoothStep(0, 1, t / 8.8f);
                 pos = Vector3.Lerp(h + new Vector3(-150f, 120f, -150f), h + new Vector3(-75f, 55f, -60f), k);
                 look = Vector3.Lerp(h + new Vector3(0, 0, 40f), heli != null ? heli.position : h, k * 0.6f);
             }
-            else if (t < 12f)
+            else if (t < 13f)
             {
-                float k = Mathf.SmoothStep(0, 1, (t - 7.5f) / 4.5f);
+                float k = Mathf.SmoothStep(0, 1, (t - 8.8f) / 4.2f);
                 pos = Vector3.Lerp(h + new Vector3(-75f, 55f, -60f), landAt + new Vector3(-26f, 16f, -24f), k);
                 look = heli != null ? heli.position : landAt;
             }
             else
             {
-                float k = Mathf.SmoothStep(0, 1, (t - 12f) / (Length - 12f));
+                float k = Mathf.SmoothStep(0, 1, (t - 13f) / (Length - 13f));
                 pos = Vector3.Lerp(landAt + new Vector3(-26f, 16f, -24f), h + Quaternion.Euler(0, game.rig.yaw, 0) * new Vector3(0, 0, -1f) * 70f + Vector3.up * 105f, k);
                 look = Vector3.Lerp(landAt, h + new Vector3(0, 0, 6f), k);
             }
@@ -363,9 +398,26 @@ namespace Horde
 
         void Finish()
         {
-            if (canvas == null) return;
-            Destroy(canvas.gameObject);
-            canvas = null;
+            if (filmOver) return;
+            filmOver = true;
+            bool skipped = t < Length - 0.5f;
+            if (skipped || voice == null) { Destroy(canvas.gameObject); canvas = null; subtitle = null; }
+            else
+            {
+                Destroy(barTop.gameObject);
+                Destroy(barBottom.gameObject);
+                Destroy(skip.gameObject);
+                Destroy(ring.gameObject);
+                Destroy(ringBack.gameObject);
+                Destroy(fade.gameObject);
+                var r = subtitle.rectTransform;
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f);
+                r.anchoredPosition = new Vector2(0, -190f);
+                subtitle.fontSize = 24;
+                subtitle.fontStyle = FontStyles.Bold;
+                subtitle.outlineWidth = 0.18f;
+                subtitle.outlineColor = new Color32(0, 0, 0, 220);
+            }
             if (rotor != null && !down) rotor.Stop();
             if (heli != null && !down) Land(false);
             game.cam.fieldOfView = oldFov;
@@ -376,10 +428,10 @@ namespace Horde
             game.hq.hp = game.hq.maxHp;
             Running = false;
             // Skipped: no more talking.
-            if (t < Length - 0.5f) { said.Clear(); foreach (var l in Lines) said.Add(l.key); Destroy(gameObject); }
+            if (skipped) { if (voice != null) voice.Stop(); Talking = false; Destroy(gameObject); }
         }
 
-        void OnDestroy() { Running = false; }
+        void OnDestroy() { Running = false; Talking = false; }
     }
 
     // A burnt-out airframe: smoke for a while, then it sinks away.
