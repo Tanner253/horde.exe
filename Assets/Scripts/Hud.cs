@@ -113,6 +113,7 @@ namespace Horde
             fullBtn = Ui.Button(right, "", "tool", Ui.Fullscreen);
             fullBtn.Add(new Glyph("full", 18));
             Ui.Show(fullBtn, Ui.CanFullscreen);
+            Ui.Button(right, "STATS", "tool", ToggleStats);
             var pause = Ui.Button(right, "", "tool", () => game.TogglePause());
             pause.Add(new Glyph("pause", 16));
 
@@ -166,11 +167,31 @@ namespace Horde
             modeEnd = Ui.Button(mb, "DONE", "mode-btn", () => ctrl.Cancel());
             Ui.Show(modeBar, false);
 
+            statPanel = Ui.Plate(play, "stat-panel");
+            statText = Ui.Text(statPanel, "", "stat-text");
+            statText.enableRichText = true;
+            statPanel.pickingMode = PickingMode.Ignore;
+            statsOn = PlayerPrefs.GetInt("stats", 0) != 0;
+            Ui.Show(statPanel, statsOn);
+
             tipLabel = Ui.Text(play, "", "tip");
             Ui.Show(tipLabel, false);
         }
 
-        Plate map;
+        Plate map, statPanel;
+        Label statText;
+        bool statsOn;
+        float statT;
+
+        // What this run has done to the numbers, always on screen while wanted. I toggles it.
+        void ToggleStats()
+        {
+            statsOn = !statsOn;
+            PlayerPrefs.SetInt("stats", statsOn ? 1 : 0);
+            Ui.Show(statPanel, statsOn);
+            statT = 0;
+            game.sfx.Ui(game.sfx.click, 0.5f);
+        }
         VisualElement idle, toolBar;
         float Margin;
         Label idleText;
@@ -650,6 +671,9 @@ namespace Horde
                 toast[i].style.opacity = Mathf.Clamp01(toastLife[i]);
             }
             if (game.spectre != null) return;
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.iKey.wasPressedThisFrame && !game.Drafting) ToggleStats();
+            if (statsOn && (statT -= dt) <= 0) { statT = 0.5f; Ui.Set(statText, RunText(false)); }
             UpdateMarks();
 
             // What a click here would do, beside the pointer.

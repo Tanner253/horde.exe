@@ -1,33 +1,33 @@
-start|Hold the cordon.
-incoming|Hostiles inbound.
-north|Horde approaching from the north.
-east|Horde approaching from the east.
-south|Horde approaching from the south.
-west|Horde approaching from the west.
-cleared|Wave repelled.
-upgrade|Upgrade available.
-survivors|Survivors located. Send a squad to extract them.
-saved|Survivors recovered.
+start|Alright, listen up! Hold the cordon!
+incoming|Contacts inbound! Weapons up!
+north|Horde coming in from the north!
+east|Horde coming in from the east!
+south|Horde coming in from the south!
+west|Horde coming in from the west!
+cleared|Wave repelled. Good work, soldiers.
+upgrade|Upgrade ready. Make it count.
+survivors|Survivors spotted! Get a squad over there and bring them home!
+saved|Survivors are with us. Nice work.
 lost|We lost the survivors.
-searched|Building cleared. Supplies recovered.
-cache|Weapons cache secured.
-inside|Contact. Infected inside the building.
-post|Command post under attack.
-overrun|Position overrun.
-night|Night is falling.
-fog|Fog rolling in. Visibility reduced.
-rising|Warning. The dead are rising.
-brutes|Brutes in the horde.
-tide|Massive horde approaching.
-encircled|They are coming from every side.
-runners|Fast movers in the horde.
-bloaters|Bloaters spotted.
-screamers|Screamers in the horde.
-turned|A soldier has turned.
-strike|Airstrike inbound.
+searched|Building's clear. Grab what you can.
+cache|Weapons cache! Now we're talking.
+inside|Contact! They're inside the building!
+post|Command post is under attack!
+overrun|We've been overrun! Fall back!
+night|Night's coming. Stay sharp.
+fog|Fog's rolling in. Watch your sectors.
+rising|Heads up! The dead are getting back up!
+brutes|Brutes in the horde! Bring the heavy guns!
+tide|That's a big one. Here comes the tide!
+encircled|They're coming from every side!
+runners|Runners! Fast movers inbound!
+bloaters|Bloaters! Drop them before they get close!
+screamers|Screamers! Take them out first!
+turned|We lost one. He's turned.
+strike|Airstrike inbound! Keep your heads down!
 gunship|Gunship on station.
-spectre|Spectre on station.
+spectre|Spectre's overhead. Light them up.
 supply|Not enough supply.
-force|Force limit reached.
+force|We're at full strength. No more room.
 fallen|The cordon has fallen.
-reinforce|Reinforcements arriving.
+reinforce|Reinforcements are here.

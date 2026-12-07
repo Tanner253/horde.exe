@@ -106,6 +106,7 @@ namespace Horde
 
         public void Fly(float dt, Vector3 goal, bool look, Vector3 lookAt, float speed)
         {
+            if (crashing) return;
             t += dt;
             Vector3 p = transform.position, to = goal - p;
             to.y = 0;
@@ -156,6 +157,88 @@ namespace Horde
         }
 
         public void Kick(float k) { pitch -= k; }
+
+        // ---- brought down ------------------------------------------------------------------------
+        // As Zona's falls: the rotor runs down and stops holding it up, the tail goes so it spins round its mast
+        // faster and faster, the nose drops, it trails smoke and fire and falls, and it hits whatever is under it.
+        bool crashing, down;
+        float vy, spinRate, burnT, wreckT, rotorRate = 420f;
+
+        public void Crash()
+        {
+            if (crashing) return;
+            crashing = true;
+            spinRate = yawRate + (Random.value < 0.5f ? -60f : 60f);
+            game.fx.Explosion(transform.position + Vector3.up * 0.5f, 2.2f);
+            game.sfx.Play(game.sfx.explosion, transform.position, 0.8f, 1.3f);
+        }
+
+        void Update()
+        {
+            if (!crashing || game == null || game.state == GameState.Paused) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            t += dt;
+            if (down)
+            {
+                // Burning where it fell, then gone.
+                wreckT += dt;
+                if ((burnT -= dt) <= 0 && wreckT < 22f)
+                {
+                    burnT = 0.35f;
+                    game.fx.Smoke(transform.position + Vector3.up * 1.5f, Random.Range(3f, 5f), 5f);
+                    if (wreckT < 12f) game.fx.Flame(transform.position + new Vector3(Random.Range(-1.5f, 1.5f), 0.6f, Random.Range(-1.5f, 1.5f)), 2.2f);
+                }
+                if (wreckT > 40f)
+                {
+                    transform.position += Vector3.down * dt * 0.6f;
+                    if (wreckT > 44f) Destroy(gameObject);
+                }
+                return;
+            }
+            Vector3 p = transform.position;
+            // Spinning up round the mast, nose going down, rocking.
+            spinRate = Mathf.MoveTowards(spinRate, Mathf.Sign(spinRate == 0 ? 1 : spinRate) * 560f, 260f * dt);
+            yaw += spinRate * dt;
+            pitch = Mathf.MoveTowards(pitch, 24f, 18f * dt);
+            roll = Mathf.Sin(t * 5.3f) * 14f + Mathf.Sin(t * 2.1f) * 8f;
+            vy -= 9.8f * 0.72f * dt;
+            vel *= Mathf.Exp(-dt * 0.6f);
+            p += (vel + Vector3.up * vy) * dt;
+            transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0));
+            frame.localRotation = Quaternion.Euler(pitch, 0, roll);
+            rotorRate = Mathf.MoveTowards(rotorRate, 90f, 120f * dt);
+            if (disc != null) disc.localRotation = Quaternion.Euler(0, t * rotorRate, 0);
+            if (voice != null) { voice.pitch = Mathf.Max(0.35f, voice.pitch - dt * 0.25f); }
+            if ((burnT -= dt) <= 0)
+            {
+                burnT = 0.06f;
+                game.fx.Smoke(p + Vector3.up * 0.5f, Random.Range(1.5f, 2.5f), 3.5f);
+                if (Random.value < 0.5f) game.fx.Flame(p + Vector3.up * 0.4f, 1.4f);
+            }
+            // What is under it: a roof, or the street.
+            float floor = 0.2f;
+            int id = game.grid.buildingAt[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)];
+            if (id >= 0 && !game.city.buildings[id].destroyed) floor = game.city.buildings[id].height + 0.3f;
+            if (p.y > floor + 1.2f) return;
+            // Down.
+            down = true;
+            p.y = floor + 0.6f;
+            transform.position = p;
+            frame.localRotation = Quaternion.Euler(Random.Range(10f, 18f), 0, Random.Range(-70f, 70f));
+            if (voice != null) voice.Stop();
+            game.fx.Explosion(p + Vector3.up, 5f);
+            game.horde.DamageRadius(p.x, p.z, 7f, 700f);
+            game.HurtAt(p, 6f, 60f);
+            if (floor < 1f) game.fireZones.Add(new FireZone { pos = new Vector3(p.x, 0, p.z), radius = 5f, life = 12f });
+            var wreck = Mats.Lit(Palette.Scorch, 0.1f);
+            foreach (var r in GetComponentsInChildren<MeshRenderer>())
+            {
+                if (r.transform.name == "Disc" || r.transform.name == "Under" || r.transform.name == "Blades" || r.transform.name == "Hub") { r.enabled = false; continue; }
+                var arr = r.sharedMaterials;
+                for (int i = 0; i < arr.Length; i++) arr[i] = wreck;
+                r.sharedMaterials = arr;
+            }
+        }
         public void Off() { if (voice != null) voice.Stop(); }
     }
 }

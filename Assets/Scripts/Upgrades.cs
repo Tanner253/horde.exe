@@ -15,7 +15,7 @@ namespace Horde
             public Func<Upgrades, bool> when;
         }
 
-        public readonly float[] damage = new float[16], reach = new float[16];
+        public float[] damage = new float[16], reach = new float[16];
         public float reload = 1f, health = 1f, speed = 1f, cost = 1f, killPay = 1f, bags = 1f, blast = 1f, strikeCd = 1f, door = 1f, regen, fire = 1f;
         public int pop, riflePierce, strikes = 8;
         public bool slugs, tracers, safe, chain, lastMan;
@@ -34,49 +34,127 @@ namespace Horde
 
         static readonly Offer[] All =
         {
-            new Offer { name = "Match Ammunition", text = "Rifle rounds hit 40% harder.", icon = 0, max = 2, take = u => u.Dmg(1.4f, UnitType.Rifle) },
-            new Offer { name = "Penetrators", text = "Rifle rounds go through one more body.", icon = 0, max = 2, take = u => u.riflePierce++ },
-            new Offer { name = "Extended Magazines", text = "Everyone reloads a third faster.", icon = 1, max = 2, take = u => u.reload *= 0.67f },
-            new Offer { name = "Adrenaline", text = "All troops move 25% faster.", icon = 1, take = u => u.speed *= 1.25f },
-            new Offer { name = "Dragon's Breath", text = "Shotgun shells set what they hit alight.", icon = 2, take = u => u.slugs = true },
-            new Offer { name = "Choke Tubes", text = "Breachers reach 4 m further and hit 25% harder.", icon = 2, take = u => { u.reach[(int)UnitType.Breacher] *= 1.4f; u.Dmg(1.25f, UnitType.Breacher); } },
-            new Offer { name = "Belt Feed", text = "Machine gunners and trucks hit 35% harder.", icon = 3, max = 2, take = u => u.Dmg(1.35f, UnitType.Gunner, UnitType.Humvee) },
-            new Offer { name = "Raufoss Rounds", text = "Sniper rounds burst where they land.", icon = 4, take = u => u.tracers = true },
-            new Offer { name = "Spotters", text = "Snipers see 30% further.", icon = 4, take = u => u.reach[(int)UnitType.Sniper] *= 1.3f },
-            new Offer { name = "High Explosive", text = "Grenades and shells blast 35% wider.", icon = 5, max = 2, take = u => u.blast *= 1.35f },
-            new Offer { name = "Thickened Fuel", text = "Flamethrowers reach 4 m further and burn longer.", icon = 6, take = u => { u.reach[(int)UnitType.Flamer] *= 1.38f; u.fire *= 1.6f; } },
-            new Offer { name = "Ceramic Plates", text = "All troops have 35% more health.", icon = 7, max = 2, take = u => u.health *= 1.35f },
-            new Offer { name = "Field Dressings", text = "Troops slowly heal when nothing is near.", icon = 7, take = u => u.regen += 4f },
-            new Offer { name = "Conscription", text = "Ten more places in the force.", icon = 16, max = 4, take = u => u.pop += 10 },
-            new Offer { name = "Supply Line", text = "Recruits cost 20% less.", icon = 15, max = 2, take = u => u.cost *= 0.8f },
-            new Offer { name = "Bounty", text = "Kills pay half as much again.", icon = 15, max = 2, take = u => u.killPay *= 1.5f },
-            new Offer { name = "Reinforced Sandbags", text = "Barricades, wire and nests take twice the punishment.", icon = 9, max = 2, take = u => u.bags *= 0.5f },
-            new Offer { name = "Barred Doors", text = "Doors of buildings you hold last twice as long.", icon = 14, take = u => u.door *= 0.5f },
-            new Offer { name = "Forward Air Controller", text = "Airstrikes and gunships return 40% sooner.", icon = 12, take = u => u.strikeCd *= 0.6f },
-            new Offer { name = "Carpet", text = "Airstrikes drop five more bombs.", icon = 12, take = u => u.strikes += 5 },
-            new Offer { name = "Salvage Crews", text = "One more supply every second.", icon = 15, max = 3, take = u => u.income += 1f },
-            new Offer { name = "Heavy Barrels", text = "Nests and base guns hit 50% harder.", icon = 10, max = 2, take = u => u.guns *= 1.5f },
-            new Offer { name = "Door Gunner", text = "Helicopters hit 45% harder.", icon = 18, max = 2, take = u => u.Dmg(1.45f, UnitType.Heli) },
-            new Offer { name = "Submachine Drills", text = "Assault teams hit 35% harder.", icon = 1, max = 2, take = u => u.Dmg(1.35f, UnitType.Assault) },
+            new Offer { name = "Match Ammunition", text = "Rifle damage +40%.", icon = 0, max = 2, take = u => u.Dmg(1.4f, UnitType.Rifle) },
+            new Offer { name = "Penetrators", text = "Rifle rounds pass through 1 more body.", icon = 0, max = 2, take = u => u.riflePierce++ },
+            new Offer { name = "Extended Magazines", text = "Reload time -33% for everyone.", icon = 1, max = 2, take = u => u.reload *= 0.67f },
+            new Offer { name = "Adrenaline", text = "Troop move speed +25%.", icon = 1, take = u => u.speed *= 1.25f },
+            new Offer { name = "Dragon's Breath", text = "Shotgun hits set targets burning for 3 s.", icon = 2, take = u => u.slugs = true },
+            new Offer { name = "Choke Tubes", text = "Breacher range +40%, damage +25%.", icon = 2, take = u => { u.reach[(int)UnitType.Breacher] *= 1.4f; u.Dmg(1.25f, UnitType.Breacher); } },
+            new Offer { name = "Belt Feed", text = "Machine gunner and truck damage +35%.", icon = 3, max = 2, take = u => u.Dmg(1.35f, UnitType.Gunner, UnitType.Humvee) },
+            new Offer { name = "Raufoss Rounds", text = "Sniper hits explode: 90 damage within 2.4 m.", icon = 4, take = u => u.tracers = true },
+            new Offer { name = "Spotters", text = "Sniper range +30%.", icon = 4, take = u => u.reach[(int)UnitType.Sniper] *= 1.3f },
+            new Offer { name = "High Explosive", text = "Grenade, shell and rocket blast radius +35%.", icon = 5, max = 2, take = u => u.blast *= 1.35f },
+            new Offer { name = "Thickened Fuel", text = "Flamethrower range +38%, burn damage +60%.", icon = 6, take = u => { u.reach[(int)UnitType.Flamer] *= 1.38f; u.fire *= 1.6f; } },
+            new Offer { name = "Ceramic Plates", text = "Troop health +35%.", icon = 7, max = 2, take = u => u.health *= 1.35f },
+            new Offer { name = "Field Dressings", text = "Troops out of combat heal 4 health a second.", icon = 7, take = u => u.regen += 4f },
+            new Offer { name = "Conscription", text = "Force limit +10.", icon = 16, max = 4, take = u => u.pop += 10 },
+            new Offer { name = "Supply Line", text = "Recruit cost -20%.", icon = 15, max = 2, take = u => u.cost *= 0.8f },
+            new Offer { name = "Bounty", text = "Supply from kills +50%.", icon = 15, max = 2, take = u => u.killPay *= 1.5f },
+            new Offer { name = "Reinforced Sandbags", text = "Damage taken by sandbags, wire and nests -50%.", icon = 9, max = 2, take = u => u.bags *= 0.5f },
+            new Offer { name = "Barred Doors", text = "Damage taken by doors of held buildings -50%.", icon = 14, take = u => u.door *= 0.5f },
+            new Offer { name = "Forward Air Controller", text = "Airstrike, gunship and AC-130 cooldowns -40%.", icon = 12, take = u => u.strikeCd *= 0.6f },
+            new Offer { name = "Carpet", text = "Airstrike bombs +5.", icon = 12, take = u => u.strikes += 5 },
+            new Offer { name = "Salvage Crews", text = "Income +1 supply a second.", icon = 15, max = 3, take = u => u.income += 1f },
+            new Offer { name = "Heavy Barrels", text = "Nest and base gun damage +50%.", icon = 10, max = 2, take = u => u.guns *= 1.5f },
+            new Offer { name = "Door Gunner", text = "Helicopter damage +45%.", icon = 18, max = 2, take = u => u.Dmg(1.45f, UnitType.Heli) },
+            new Offer { name = "Submachine Drills", text = "Assault team damage +35%.", icon = 1, max = 2, take = u => u.Dmg(1.35f, UnitType.Assault) },
             // rare
-            new Offer { name = "Loiter Tanks", text = "The AC-130 stays 20 seconds longer.", icon = 20, rare = 1, max = 2, take = u => u.station += 20f },
-            new Offer { name = "Autoloader", text = "The AC-130 reloads its 105 nearly twice as fast.", icon = 20, rare = 1, take = u => u.autoload *= 0.55f },
-            new Offer { name = "Twin Bofors", text = "AC-130: twice the 40 mm shells, fired faster.", icon = 20, rare = 1, take = u => u.bofors *= 2f },
-            new Offer { name = "Depleted Uranium", text = "AC-130: 25 mm hits 45% harder and wider.", icon = 20, rare = 1, take = u => u.slug25 *= 1.45f },
-            new Offer { name = "Overwatch", text = "Men on roofs hit 50% harder and see 25% further.", icon = 13, rare = 1, take = u => u.roof *= 1.5f },
-            new Offer { name = "Deep Reserves", text = "Twenty more places in the force.", icon = 16, rare = 1, max = 2, take = u => u.pop += 20 },
-            new Offer { name = "Fuel Contract", text = "Calling the AC-130 costs half.", icon = 20, rare = 1, take = u => u.spectreCost *= 0.5f },
+            new Offer { name = "Loiter Tanks", text = "AC-130 time on station +20 s.", icon = 20, rare = 1, max = 2, take = u => u.station += 20f },
+            new Offer { name = "Autoloader", text = "AC-130 105 mm reload time -45%.", icon = 20, rare = 1, take = u => u.autoload *= 0.55f },
+            new Offer { name = "Twin Bofors", text = "AC-130 40 mm shells x2, fire rate +41%.", icon = 20, rare = 1, take = u => u.bofors *= 2f },
+            new Offer { name = "Depleted Uranium", text = "AC-130 25 mm damage +45%, blast radius +45%.", icon = 20, rare = 1, take = u => u.slug25 *= 1.45f },
+            new Offer { name = "Overwatch", text = "Troops on roofs: damage +50%, range +25%.", icon = 13, rare = 1, take = u => u.roof *= 1.5f },
+            new Offer { name = "Deep Reserves", text = "Force limit +20.", icon = 16, rare = 1, max = 2, take = u => u.pop += 20 },
+            new Offer { name = "Fuel Contract", text = "AC-130 cost -50%.", icon = 20, rare = 1, take = u => u.spectreCost *= 0.5f },
             // elite
-            new Offer { name = "Danger Close", text = "Your own bombs and shells no longer hurt your men.", icon = 12, rare = 2, take = u => u.safe = true },
-            new Offer { name = "Chain Reaction", text = "One kill in thirty bursts and takes its neighbours with it.", icon = 6, rare = 2, take = u => u.chain = true },
-            new Offer { name = "Last Stand", text = "With ten soldiers or fewer left, everyone hits twice as hard.", icon = 0, rare = 2, take = u => u.lastMan = true },
-            new Offer { name = "Elite Training", text = "Everyone hits 25% harder.", icon = 0, rare = 2, max = 2, take = u => u.DmgAll(1.25f) },
+            new Offer { name = "Danger Close", text = "Your own blasts no longer hurt your troops.", icon = 12, rare = 2, take = u => u.safe = true },
+            new Offer { name = "Chain Reaction", text = "Each kill has a 3.3% chance to burst, hurting everything within 3.2 m.", icon = 6, rare = 2, take = u => u.chain = true },
+            new Offer { name = "Last Stand", text = "With 10 troops or fewer, damage x2.", icon = 0, rare = 2, take = u => u.lastMan = true },
+            new Offer { name = "Elite Training", text = "All damage +25%.", icon = 0, rare = 2, max = 2, take = u => u.DmgAll(1.25f) },
             // bargains
-            new Offer { name = "Glass Cannons", text = "Everyone hits 60% harder. Everyone has 40% less health.", icon = 3, rare = 3, take = u => { u.DmgAll(1.6f); u.health *= 0.6f; } },
-            new Offer { name = "Blood Money", text = "Kills pay double. Waves are 25% larger, for good.", icon = 15, rare = 3, take = u => { u.killPay *= 2f; u.horde *= 1.25f; } },
-            new Offer { name = "Air War", text = "Every call-in returns twice as fast. All of them cost 40% more.", icon = 19, rare = 3, take = u => { u.strikeCd *= 0.5f; u.strikeCost *= 1.4f; } },
-            new Offer { name = "Skeleton Crew", text = "Recruits cost half. Fifteen fewer places in the force.", icon = 16, rare = 3, take = u => { u.cost *= 0.5f; u.pop -= 15; } }
+            new Offer { name = "Glass Cannons", text = "All damage +60%. Troop health -40%.", icon = 3, rare = 3, take = u => { u.DmgAll(1.6f); u.health *= 0.6f; } },
+            new Offer { name = "Blood Money", text = "Supply from kills x2. Waves +25% larger, for good.", icon = 15, rare = 3, take = u => { u.killPay *= 2f; u.horde *= 1.25f; } },
+            new Offer { name = "Air War", text = "Air support cooldowns -50%. Air support costs +40%.", icon = 19, rare = 3, take = u => { u.strikeCd *= 0.5f; u.strikeCost *= 1.4f; } },
+            new Offer { name = "Skeleton Crew", text = "Recruit cost -50%. Force limit -15.", icon = 16, rare = 3, take = u => { u.cost *= 0.5f; u.pop -= 15; } }
         };
+
+        // ---- what the run has done to the numbers --------------------------------------------------
+
+        public Upgrades Copy()
+        {
+            var c = (Upgrades)MemberwiseClone();
+            c.damage = (float[])damage.Clone();
+            c.reach = (float[])reach.Clone();
+            return c;
+        }
+
+        public struct Stat { public string name, value; public bool changed, good; }
+
+        static readonly string[] TypeName = { "Rifle", "Assault", "Breacher", "Machine gunner", "Sniper", "Grenadier", "Flamethrower", "Medic", "Gun truck", "Helicopter" };
+
+        // Each stat as a player reads it. up: higher is better.
+        static string Pct(float v, bool up) { float d = (v - 1f) * 100f; return (d >= 0 ? "+" : "") + Mathf.RoundToInt(d) + "%"; }
+
+        public List<Stat> Stats()
+        {
+            var r = new List<Stat>();
+            void Add(string name, string value, bool changed, bool good) => r.Add(new Stat { name = name, value = value, changed = changed, good = good });
+            void P(string name, float v, bool upGood) => Add(name, Pct(v, upGood), Mathf.Abs(v - 1f) > 0.001f, upGood ? v >= 1f : v <= 1f);
+            float all = 1e9f;
+            foreach (float d in damage) all = Mathf.Min(all, d);
+            for (int t = 0; t < TypeName.Length; t++) P(TypeName[t] + " damage", damage[t], true);
+            for (int t = 0; t < TypeName.Length; t++) P(TypeName[t] + " range", reach[t], true);
+            P("Troop health", health, true);
+            P("Reload time", reload, false);
+            P("Move speed", speed, true);
+            P("Recruit cost", cost, false);
+            P("Supply from kills", killPay, true);
+            Add("Income", "+" + income.ToString("0.#") + " /s", income > 0, true);
+            Add("Force limit", (pop >= 0 ? "+" : "") + pop, pop != 0, pop >= 0);
+            P("Damage to fortifications", bags, false);
+            P("Damage to doors", door, false);
+            P("Blast radius", blast, true);
+            P("Burn damage", fire, true);
+            Add("Healing out of combat", regen.ToString("0") + " /s", regen > 0, true);
+            Add("Rifle pierce", "+" + riflePierce, riflePierce > 0, true);
+            P("Nest and base guns", guns, true);
+            P("Roof troops damage", roof, true);
+            P("Air support cooldown", strikeCd, false);
+            P("Air support cost", strikeCost, false);
+            Add("Airstrike bombs", strikes.ToString(), strikes != 8, strikes >= 8);
+            Add("AC-130 on station", station.ToString("0") + " s", Mathf.Abs(station - 40f) > 0.1f, station >= 40f);
+            P("AC-130 cost", spectreCost, false);
+            P("AC-130 105 mm reload", autoload, false);
+            P("AC-130 40 mm shells", bofors, true);
+            P("AC-130 25 mm", slug25, true);
+            P("Wave size", horde, false);
+            if (slugs) Add("Dragon's Breath", "on", true, true);
+            if (tracers) Add("Raufoss Rounds", "on", true, true);
+            if (safe) Add("Danger Close", "on", true, true);
+            if (chain) Add("Chain Reaction", "on", true, true);
+            if (lastMan) Add("Last Stand", "on", true, true);
+            return r;
+        }
+
+        // What taking this card would change, as "name: now -> then".
+        public List<string> Preview(Offer o)
+        {
+            var before = Stats();
+            var c = Copy();
+            o.take(c);
+            var after = c.Stats();
+            var lines = new List<string>();
+            var was = new Dictionary<string, string>();
+            foreach (var s in before) was[s.name] = s.value;
+            foreach (var s in after)
+            {
+                was.TryGetValue(s.name, out string w);
+                if (w != s.value) lines.Add(s.name + "   " + (w ?? "off") + "  >  " + s.value);
+            }
+            return lines;
+        }
+
+        public int Count(string name) { taken.TryGetValue(name, out int k); return k; }
 
         public List<Offer> Draw(int n)
         {

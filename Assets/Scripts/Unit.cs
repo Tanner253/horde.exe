@@ -320,8 +320,14 @@ namespace Horde
             house = null;
             ring.SetActive(false);
             barRoot.gameObject.SetActive(false);
-            if (heli != null) heli.Off();
-            if (!Infantry)
+            if (heli != null)
+            {
+                // It falls on its own from here, and burns where it lands.
+                heli.Crash();
+                game.hud.Toast("Helicopter down");
+                game.Raise(p, "HELI DOWN");
+            }
+            else if (!Infantry)
             {
                 game.fx.Explosion(p + Vector3.up, 5f);
                 var wreck = Mats.Lit(Palette.Scorch, 0.1f);

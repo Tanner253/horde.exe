@@ -236,7 +236,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .draft-title { font-size: 40px; letter-spacing: 6px; margin-bottom: 4px; }
 .draft-sub { font-size: 16px; margin-bottom: 18px; }
 .offers { flex-direction: row; justify-content: center; }
-.offer { width: 330px; height: 250px; margin: 0 9px; padding: 18px; flex-direction: column; justify-content: flex-start; align-items: center; --cut: 16; --fill: rgba(16, 17, 15, 0.96); }
+.offer { width: 330px; height: 290px; margin: 0 9px; padding: 18px; flex-direction: column; justify-content: flex-start; align-items: center; --cut: 16; --fill: rgba(16, 17, 15, 0.96); }
 .offer-edge { position: absolute; left: 2px; right: 18px; top: 0; height: 4px; }
 .offer-icon { width: 140px; height: 78px; margin-bottom: 6px; }
 .offer-rank { font-size: 13px; letter-spacing: 3px; }
@@ -247,10 +247,17 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .draft-foot .btn { margin: 0 6px; min-height: 42px; padding: 0 22px; }
 .compact .draft-title { font-size: 24px; margin-bottom: 0; }
 .compact .draft-sub { font-size: 13px; margin-bottom: 8px; }
-.compact .offer { width: 218px; height: 186px; margin: 0 5px; padding: 10px; }
+.compact .offer { width: 218px; height: 214px; margin: 0 5px; padding: 10px; }
 .compact .offer-icon { width: 96px; height: 54px; margin-bottom: 2px; }
 .compact .offer-name { font-size: 19px; margin: 0 0 3px 0; }
 .compact .offer-text { font-size: 14px; }
+.offer-change { font-size: 15px; color: rgb(146, 190, 106); margin-top: 10px; -unity-text-align: upper-center; white-space: normal; }
+.compact .offer-change { font-size: 12px; margin-top: 4px; }
+.run-stats { font-size: 17px; color: rgb(222, 214, 194); white-space: normal; }
+.compact .run-stats { font-size: 13px; }
+.stat-panel { position: absolute; left: 14px; top: 96px; width: 300px; padding: 12px 14px; --cut: 10; --fill: rgba(12, 13, 11, 0.86); }
+.stat-text { font-size: 14px; color: rgb(222, 214, 194); white-space: normal; }
+
 .compact .offer-rank { font-size: 12px; }
 .compact .offer-key { display: none; }
 .compact .draft-foot { margin-top: 10px; }

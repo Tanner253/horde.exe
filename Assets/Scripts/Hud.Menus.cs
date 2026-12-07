@@ -115,6 +115,48 @@ namespace Horde
             return p;
         }
 
+        VisualElement RunPage()
+        {
+            var p = Page("THIS RUN", out Label side);
+            var sl = new Slide(false);
+            sl.AddToClassList("page-slide");
+            p.Add(sl);
+            var body = Ui.Text(sl.inner, "", "run-stats");
+            body.enableRichText = true;
+            shown.Add(() =>
+            {
+                Ui.Set(side, "WAVE " + game.wave);
+                Ui.Set(body, RunText(true));
+            });
+            return p;
+        }
+
+        // Every stat that differs from the start, then every card taken.
+        string RunText(bool cards)
+        {
+            var sb = new System.Text.StringBuilder();
+            if (cards)
+                sb.Append("<color=#A8A496>Wave</color>  ").Append(game.wave).Append("     <color=#A8A496>Kills</color>  ").Append(game.horde.kills.ToString("N0"))
+                  .Append("     <color=#A8A496>Force</color>  ").Append(game.Population).Append(" / ").Append(game.PopCap).Append("\n\n");
+            else sb.Append("<color=#F0AC42>RUN STATS</color>   <color=#A8A496>I hides</color>\n");
+            int n = 0;
+            foreach (var st in game.up.Stats())
+            {
+                if (!st.changed) continue;
+                n++;
+                sb.Append(st.name).Append("   <color=").Append(st.good ? "#92BE6A" : "#E85842").Append(">").Append(st.value).Append("</color>\n");
+            }
+            if (n == 0) sb.Append("<color=#A8A496>No changes yet. Upgrades come after each wave.</color>\n");
+            if (cards && game.up.list.Count > 0)
+            {
+                sb.Append("\n<color=#F0AC42>CARDS TAKEN</color>\n");
+                var seen = new Dictionary<string, int>();
+                foreach (var c in game.up.list) seen[c] = seen.TryGetValue(c, out int k) ? k + 1 : 1;
+                foreach (var kv in seen) sb.Append(kv.Key).Append(kv.Value > 1 ? "  x" + kv.Value : "").Append("\n");
+            }
+            return sb.ToString();
+        }
+
         VisualElement HowTo()
         {
             var p = Page("HOW TO PLAY", out _);
@@ -244,7 +286,7 @@ namespace Horde
 
         // ---- the draft -----------------------------------------------------------------------
 
-        class OfferCard { public Btn el; public VisualElement edge, icon; public Label rank, name, text; }
+        class OfferCard { public Btn el; public VisualElement edge, icon; public Label change, rank, name, text; }
         readonly OfferCard[] offerCards = new OfferCard[3];
         Btn rerollBtn;
         Label draftSub;
@@ -267,6 +309,7 @@ namespace Horde
                 c.rank = Ui.Text(c.el, "", "offer-rank");
                 c.name = Ui.Text(c.el, "", "offer-name name");
                 c.text = Ui.Text(c.el, "", "offer-text dim");
+                c.change = Ui.Text(c.el, "", "offer-change");
                 offerCards[i] = c;
             }
             var foot = Ui.Box(draftRoot, "draft-foot");
@@ -295,6 +338,11 @@ namespace Horde
                 var o = game.offers[i];
                 c.name.text = o.name;
                 c.text.text = o.text;
+                var ch = game.up.Preview(o);
+                c.change.text = string.Join("\n", ch);
+                Ui.Show(c.change, ch.Count > 0);
+                int had = game.up.Count(o.name);
+                if (had > 0) c.name.text = o.name + "  " + new string('I', had + 1);
                 c.rank.text = Ranks[o.rare];
                 c.rank.style.color = RankInk[o.rare];
                 c.edge.style.backgroundColor = RankInk[o.rare];
@@ -314,6 +362,7 @@ namespace Horde
             pauseRoot = pauseMenu.root;
             Ui.Text(pauseMenu.list, "PAUSED", "menu-title display");
             Item(pauseMenu, "RESUME", "go", () => game.TogglePause());
+            Item(pauseMenu, "THIS RUN", "", null, RunPage());
             Item(pauseMenu, "HOW TO PLAY", "", null, HowTo());
             Item(pauseMenu, "SETTINGS", "", null, SettingsPage());
             Risky(pauseMenu, "START AGAIN", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
