@@ -229,6 +229,7 @@ namespace Horde
                 if (v.name.EndsWith("_yes") || v.name.EndsWith("_go") || v.name.EndsWith("_omw")) ackClips.Add(v);
                 else if (v.name.EndsWith("_down") || v.name.EndsWith("_help")) lossClips.Add(v);
             }
+            screams = Resources.LoadAll<AudioClip>("Audio/Scream");
             for (int i = 0; i < 28; i++) pool.Add(NewSource("Sfx" + i));
             rotor = Resources.Load<AudioClip>("Audio/rotor");
             foreach (var c in Resources.LoadAll<AudioClip>("Audio/Announcer")) lines[c.name] = c;
@@ -274,7 +275,33 @@ namespace Horde
             Ui(squelch, 0.22f, Random.Range(0.94f, 1.06f));
         }
 
+        // A soldier going down: a short human scream, quiet (about a fifth of full volume) and never piled up.
+        public static float ScreamGain = 0.22f;
+        AudioClip[] screams;
+        int lastScream = -1;
+        float lastScreamAt;
+
         public void Loss() { }
+
+        public void SoldierDown(Vector3 pos)
+        {
+            if (screams == null || screams.Length == 0 || Bench.Running) return;
+            float now = Time.unscaledTime;
+            if (now - lastScreamAt < 0.3f) return;
+            float reach = 80f + game.rig.distance * 1.4f;
+            float att = Mathf.Clamp01(1f - Vector3.Distance(pos, game.rig.transform.position) / reach);
+            if (att < 0.05f) return;
+            lastScreamAt = now;
+            int k = Random.Range(0, screams.Length);
+            if (k == lastScream) k = (k + 1) % screams.Length;
+            lastScream = k;
+            var s = pool[poolHead];
+            poolHead = (poolHead + 1) % pool.Count;
+            s.pitch = Random.Range(0.94f, 1.06f);
+            s.volume = ScreamGain * Mathf.Lerp(0.45f, 1f, att) * Master;
+            s.clip = screams[k];
+            s.Play();
+        }
 
         // ---- the announcer -----------------------------------------------------------------------
 

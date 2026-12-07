@@ -343,9 +343,9 @@ namespace Horde
                 game.fx.Blood(p + Vector3.up);
                 if (p.y < 0.5f) game.horde.AddBlood(p.x, p.z, 1.5f);
                 if (actor != null) actor.Die();
-                game.sfx.Play(game.sfx.death, p, 0.8f, Random.Range(0.9f, 1.1f));
-                game.sfx.Loss();
+                game.sfx.SoldierDown(p);
             }
+            else game.sfx.SoldierDown(p);
             game.OnUnitDied(this);
         }
 
