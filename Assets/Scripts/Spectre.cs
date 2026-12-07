@@ -31,7 +31,7 @@ namespace Horde
 
         const float Orbit = 200f, Altitude = 270f;
         // Lenses in degrees: the first sortie opens at 34 (about 365 m of street across a 16:9 screen), 60 shows the whole city.
-        public const float Opening = 34f, Wide = 60f, Narrow = 5f;
+        public const float Opening = 26f, Wide = 60f, Narrow = 5f;
         // The gunner's zoom is his own: kept across gun changes and into the next sortie.
         public static float kept = Opening;
         const int Friends = 70;
