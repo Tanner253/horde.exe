@@ -11,7 +11,9 @@ namespace Horde
     {
         public const int Max = 20000;
         const int N = MapGrid.N;
-        const int MaxCorpses = 6000, MaxBlood = 3069, ChunkSize = 1023;
+        const int MaxCorpses = 6000, MaxBlood = 1800, ChunkSize = 1023;
+        // How long the dead lie before they sink into the ground and are gone.
+        const float CorpseKeep = 18f, CorpseSink = 3.5f;
         const int CauseShot = 0, CauseBlast = 1, CauseFire = 2;
 
         public int count;
@@ -929,6 +931,8 @@ namespace Horde
                     int lod;
                     var c = clips[cClip[k]];
                     float age = now - cBirth[k];
+                    float sink = age > CorpseKeep ? (age - CorpseKeep) / CorpseSink : 0f;
+                    if (sink >= 1f) continue;
                     if (d2 < r0 && n0 < max0) { lod = 0; n0++; }
                     else if (d2 < r1 * 0.5f && n1 < max1) { lod = 1; n1++; }
                     else { lod = age * fps * 1.15f > c.frames ? 3 : 2; n2++; }
@@ -942,7 +946,7 @@ namespace Horde
                         tint.x *= 0.3f; tint.y *= 0.27f; tint.z *= 0.25f;
                         if (age < 5f) tint.w = Mathf.Clamp01(1f - age / 5f) * 0.35f;
                     }
-                    Add(cBody[k], lod, x, z, cFace[k], cScale[k], new Vector4(c.start + frame, cFrom[k], f, cGore[k]), tint);
+                    Add(cBody[k], lod, x, z, cFace[k], cScale[k], new Vector4(c.start + frame, cFrom[k], f, cGore[k]), tint, -0.9f * sink * sink);
                 }
                 drawn0 = n0; drawn1 = n1; drawn2 = n2;
 

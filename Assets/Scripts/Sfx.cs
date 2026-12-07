@@ -10,7 +10,7 @@ namespace Horde
         const int Rate = 22050;
         public static float Master = 0.8f;
 
-        public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy, rotor, boom, drone;
+        public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy, rotor, boom, drone, alert, squelch;
         AudioClip[] groans, dies, attacks, crackle;
         public AudioClip heavy, stone;
         AudioClip flameLoop, ambientLoop;
@@ -194,14 +194,16 @@ namespace Horde
             mg = Bake("mg", Gunshot(0.14f, 28f, 115f, 0.5f));
             explosion = Bake("explosion", Rumble(1.7f, 3.2f, 0.01f, 58f));
             collapse = Bake("collapse", Rumble(3.6f, 1.3f, 0.7f, 40f));
-            click = Bake("click", Noise(0.03f, 0.45f, 90f));
+            click = Bake("click", Tick(0.035f, 2900f, 160f));
             place = Bake("place", Gunshot(0.14f, 60f, 95f, 0.2f));
-            buy = Bake("buy", Tone(0.3f, new[] { 392f, 523f }, 0.09f, false, 14f));
-            deny = Bake("deny", Tone(0.16f, new[] { 110f }, 0.1f, true, 10f));
+            buy = Bake("buy", Chime(new[] { 784f, 1175f }, 0.075f, 0.32f));
+            deny = Bake("deny", Chime(new[] { 196f, 165f }, 0.07f, 0.2f, true));
             beep = Bake("beep", Tone(0.09f, new[] { 1040f }, 0.1f, false, 20f));
-            horn = Bake("horn", Tone(1.8f, new[] { 82.4f, 82.9f, 123.5f }, 0.02f, true, 1.6f));
-            win = Bake("win", Tone(1.6f, new[] { 261.6f, 329.6f, 392f, 523.3f }, 0.2f, false, 3f));
-            lose = Bake("lose", Tone(2.0f, new[] { 196f, 155.6f, 116.5f, 77.8f }, 0.3f, true, 2.2f));
+            horn = Bake("horn", Swell(2.4f, new[] { 55f, 55.4f, 82.4f, 110.3f }));
+            alert = Bake("alert", Chime(new[] { 988f, 740f }, 0.11f, 0.45f));
+            win = Bake("win", Chime(new[] { 523.3f, 659.3f, 784f, 1046.5f }, 0.16f, 1.4f));
+            lose = Bake("lose", Swell(3.2f, new[] { 49f, 58.3f, 73.4f, 49.4f }));
+            squelch = Bake("squelch", Radio(0.07f));
             jet = Bake("jet", Jet(2.6f));
             boom = Bake("boom", Rumble(2.4f, 1.9f, 0.004f, 46f));
             drone = Bake("drone", Props(6f), true);
@@ -213,7 +215,7 @@ namespace Horde
             // Recorded sounds replace the synthesised ones wherever a file exists.
             shot = Load("shot_ar", shot);
             mg = Load("shot_ak", mg);
-            beep = Load("c4_beep", beep);
+            beep = alert;
             place = Load("thud", place);
             heavy = Load("shot_barrett", null);
             stone = Load("break_stone", null);
@@ -229,6 +231,8 @@ namespace Horde
             }
             for (int i = 0; i < 28; i++) pool.Add(NewSource("Sfx" + i));
             rotor = Resources.Load<AudioClip>("Audio/rotor");
+            foreach (var c in Resources.LoadAll<AudioClip>("Audio/Announcer")) lines[c.name] = c;
+            voice = NewSource("Announcer");
             ambient = NewSource("Ambient");
             ambient.clip = ambientLoop;
             ambient.loop = true;
@@ -262,18 +266,102 @@ namespace Horde
         readonly List<AudioClip> ackClips = new List<AudioClip>(), lossClips = new List<AudioClip>();
 
         // Troops answer a move order, and call out when one of them goes down.
+        // An order taken: a short, quiet click of the radio.
         public void Ack()
         {
-            if (ackClips.Count == 0 || Time.unscaledTime - lastAck < 1.4f) return;
+            if (Time.unscaledTime - lastAck < 0.25f) return;
             lastAck = Time.unscaledTime;
-            Ui(ackClips[Random.Range(0, ackClips.Count)], 0.75f, Random.Range(0.96f, 1.04f));
+            Ui(squelch, 0.22f, Random.Range(0.94f, 1.06f));
         }
 
-        public void Loss()
+        public void Loss() { }
+
+        // ---- the announcer -----------------------------------------------------------------------
+
+        readonly Dictionary<string, AudioClip> lines = new Dictionary<string, AudioClip>();
+        readonly Dictionary<string, float> saidAt = new Dictionary<string, float>();
+        readonly Queue<AudioClip> sayQueue = new Queue<AudioClip>();
+        AudioSource voice;
+        public static float VoiceGain = 0.85f;
+
+        // Says a line once, unless it was said in the last few seconds; lines wait their turn.
+        public void Say(string key, float again = 8f)
         {
-            if (lossClips.Count == 0 || Time.unscaledTime - lastLoss < 5f) return;
-            lastLoss = Time.unscaledTime;
-            Ui(lossClips[Random.Range(0, lossClips.Count)], 0.8f);
+            if (Bench.Running || !lines.TryGetValue(key, out var clip)) return;
+            float now = Time.unscaledTime;
+            if (saidAt.TryGetValue(key, out float t) && now - t < again) return;
+            saidAt[key] = now;
+            if (sayQueue.Count < 3 && !sayQueue.Contains(clip)) sayQueue.Enqueue(clip);
+        }
+
+        void TickVoice()
+        {
+            if (voice == null || voice.isPlaying || sayQueue.Count == 0) return;
+            voice.clip = sayQueue.Dequeue();
+            voice.volume = Master * VoiceGain;
+            voice.Play();
+        }
+
+        float[] Tick(float dur, float hz, float decay)
+        {
+            var d = new float[(int)(dur * Rate)];
+            float lp = 0;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate;
+                lp += (White() - lp) * 0.6f;
+                d[i] = (Mathf.Sin(t * hz * 6.2832f) * 0.7f + lp * 0.3f) * Mathf.Exp(-t * decay);
+            }
+            return d;
+        }
+
+        // Soft sine notes with a gentle attack, each a little after the last.
+        float[] Chime(float[] notes, float step, float dur, bool low = false)
+        {
+            var d = new float[(int)((step * notes.Length + dur) * Rate)];
+            for (int n = 0; n < notes.Length; n++)
+            {
+                int start = (int)(n * step * Rate);
+                for (int i = start; i < d.Length; i++)
+                {
+                    float t = (i - start) / (float)Rate;
+                    float env = Mathf.Clamp01(t * 180f) * Mathf.Exp(-t * (low ? 26f : 9f));
+                    d[i] += (Mathf.Sin(t * notes[n] * 6.2832f) + 0.18f * Mathf.Sin(t * notes[n] * 2f * 6.2832f)) * env * 0.5f;
+                }
+            }
+            return d;
+        }
+
+        // A low pad that rises and falls away: a wave coming, without a klaxon.
+        float[] Swell(float dur, float[] hz)
+        {
+            var d = new float[(int)(dur * Rate)];
+            float lp = 0;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate, k = t / dur;
+                float env = Mathf.Sin(Mathf.Clamp01(k * 1.6f) * Mathf.PI * 0.5f) * Mathf.Pow(1f - k, 1.4f);
+                float v = 0;
+                for (int j = 0; j < hz.Length; j++) v += Mathf.Sin(t * hz[j] * 6.2832f + j) * (j == 0 ? 0.6f : 0.35f);
+                lp += (White() - lp) * 0.02f;
+                d[i] = (v + lp * 0.6f) * env;
+            }
+            return d;
+        }
+
+        float[] Radio(float dur)
+        {
+            var d = new float[(int)(dur * Rate)];
+            float lp = 0, hp = 0;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate;
+                float w = White();
+                lp += (w - lp) * 0.5f;
+                hp = lp - hp * 0.6f;
+                d[i] = hp * Mathf.Exp(-t * 45f) * (t < 0.008f ? t / 0.008f : 1f);
+            }
+            return d;
         }
 
         public void ZombieDie(Vector3 pos)
@@ -333,10 +421,12 @@ namespace Horde
             var s = pool[poolHead];
             poolHead = (poolHead + 1) % pool.Count;
             s.pitch = pitch;
-            s.volume = vol * Master;
+            s.volume = vol * Master * UiGain;
             s.clip = clip;
             s.Play();
         }
+
+        public static float UiGain = 0.5f;
 
         public void Scream(Vector3 at)
         {
@@ -351,6 +441,7 @@ namespace Horde
 
         void Update()
         {
+            TickVoice();
             if (ambient == null) return;
             ambient.volume = Mathf.MoveTowards(ambient.volume, 0.5f * Master, Time.unscaledDeltaTime * 0.3f);
             flameHeat = Mathf.MoveTowards(flameHeat, 0, Time.unscaledDeltaTime * 4f);

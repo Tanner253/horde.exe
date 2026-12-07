@@ -12,7 +12,7 @@ namespace Horde
         // What a search turns up, how far it has got, and what is waiting inside.
         public int loot, infested;
         public bool searched, cache;
-        public float search;
+        public float search, roofT;
         public const int MaxGarrison = 10;
         public const float DoorHp = 1400f;
         public readonly List<Unit> garrison = new List<Unit>();

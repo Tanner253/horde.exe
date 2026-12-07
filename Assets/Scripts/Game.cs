@@ -342,7 +342,7 @@ namespace Horde
             rig.Focus(hq.pos + new Vector3(0, 0, Ui.Compact ? 12f : 4f), Ui.Compact ? 96f : 118f);
             PlanWave();
             if (!Bench.On) SeedCity();
-            sfx.Ui(sfx.horn, 0.6f);
+            sfx.Say("start");
             hud.OnStateChanged();
             hud.Banner("HOLD THE CORDON", "Red marks show where they will come from. Dig in.", Palette.Accent, 3.5f);
         }
@@ -370,6 +370,7 @@ namespace Horde
 
         void End(bool won)
         {
+            if (!won) sfx.Say("fallen", 0f);
             if (state == GameState.Ended) return;
             state = GameState.Ended;
             Time.timeScale = 1f;
@@ -386,6 +387,7 @@ namespace Horde
             if (supply < cost)
             {
                 sfx.Ui(sfx.deny, 0.5f);
+                sfx.Say("supply", 6f);
                 hud.Toast("Not enough supply");
                 return false;
             }
@@ -479,6 +481,7 @@ namespace Horde
             spectreReady = SpectreCooldown * up.strikeCd;
             SetSpeed(1f);
             spectre = Spectre.Call(this, at);
+            sfx.Say("spectre", 2f);
             return true;
         }
 
@@ -491,7 +494,7 @@ namespace Horde
             float bd = reach * reach;
             foreach (var u in units)
             {
-                if (u.dead || !(u.Air || u.OnRoof)) continue;
+                if (u.dead || !u.Air) continue;
                 Vector3 p = u.transform.position;
                 float d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
                 if (u.Air) d *= 0.4f;
@@ -542,7 +545,7 @@ namespace Horde
             gunshipReady = GunshipCooldown * up.strikeCd;
             Gunship.Call(this, at);
             hud.Toast("Gunship inbound");
-            sfx.Ui(sfx.horn, 0.4f, 1.3f);
+            sfx.Say("gunship", 2f);
             return true;
         }
 
@@ -565,6 +568,7 @@ namespace Horde
             {
                 sfx.Ui(sfx.deny, 0.5f);
                 hud.Toast("Force limit reached");
+                sfx.Say("force", 6f);
                 return;
             }
             if (!Spend(CostOf(t))) return;
@@ -623,6 +627,7 @@ namespace Horde
             b.door -= dmg * up.door;
             if (b.door > 0) return true;
             hud.Toast("Building overrun");
+            sfx.Say("overrun", 6f);
             Raise(b.center, "OVERRUN");
             sfx.Ui(sfx.deny, 0.8f, 0.7f);
             fx.Dust(MapGrid.Center(b.doorCell % MapGrid.N, b.doorCell / MapGrid.N) + Vector3.up, 1f, 8, 2f, 1.5f);
@@ -754,6 +759,7 @@ namespace Horde
             {
                 hqAlarm = 6f;
                 hud.Toast("Command post under attack");
+                sfx.Say("post", 20f);
                 Raise(hq.pos, "COMMAND POST");
                 sfx.Ui(sfx.deny, 0.6f, 0.7f);
             }
@@ -859,6 +865,7 @@ namespace Horde
         IEnumerator AirstrikeRoutine(Vector3 at, Vector3 axis)
         {
             hud.Toast("Airstrike inbound");
+            sfx.Say("strike", 2f);
             sfx.Ui(sfx.jet, 0.8f);
             yield return Wait(1.9f);
             for (int k = 0; k < up.strikes; k++)

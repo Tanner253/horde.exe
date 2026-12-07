@@ -1,0 +1,33 @@
+start|Hold the cordon.
+incoming|Hostiles inbound.
+north|Horde approaching from the north.
+east|Horde approaching from the east.
+south|Horde approaching from the south.
+west|Horde approaching from the west.
+cleared|Wave repelled.
+upgrade|Upgrade available.
+survivors|Survivors located. Send a squad to extract them.
+saved|Survivors recovered.
+lost|We lost the survivors.
+searched|Building cleared. Supplies recovered.
+cache|Weapons cache secured.
+inside|Contact. Infected inside the building.
+post|Command post under attack.
+overrun|Position overrun.
+night|Night is falling.
+fog|Fog rolling in. Visibility reduced.
+rising|Warning. The dead are rising.
+brutes|Brutes in the horde.
+tide|Massive horde approaching.
+encircled|They are coming from every side.
+runners|Fast movers in the horde.
+bloaters|Bloaters spotted.
+screamers|Screamers in the horde.
+turned|A soldier has turned.
+strike|Airstrike inbound.
+gunship|Gunship on station.
+spectre|Spectre on station.
+supply|Not enough supply.
+force|Force limit reached.
+fallen|The cordon has fallen.
+reinforce|Reinforcements arriving.

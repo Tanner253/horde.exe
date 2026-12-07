@@ -51,6 +51,51 @@ namespace Horde
         Vector3 airGoal;
         float crash;
 
+        Transform turret;
+        float turretYaw;
+        static Mesh truckBody, truckGun;
+        static readonly Vector3 TurretAt = new Vector3(0f, 2.3f, -0.1f);
+
+        // The truck is one model with its gun on the roof: split it once into the body and the gun, so the gun
+        // can turn on its ring while the truck keeps its heading.
+        static Transform TruckTurret(Transform truck)
+        {
+            var model = truck.Find("Model");
+            var mf = model != null ? model.GetComponent<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null) return null;
+            if (truckBody == null)
+            {
+                var m = mf.sharedMesh;
+                var M = Matrix4x4.TRS(model.localPosition, model.localRotation, model.localScale);
+                var v = m.vertices;
+                var tris = m.triangles;
+                var bodyTris = new System.Collections.Generic.List<int>();
+                var gunTris = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < tris.Length; i += 3)
+                {
+                    Vector3 c = (M.MultiplyPoint3x4(v[tris[i]]) + M.MultiplyPoint3x4(v[tris[i + 1]]) + M.MultiplyPoint3x4(v[tris[i + 2]])) / 3f;
+                    bool gun = c.y > 2.36f && Mathf.Abs(c.x) < 1.0f && c.z > -1.3f && c.z < 1.3f;
+                    (gun ? gunTris : bodyTris).AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
+                }
+                truckBody = Object.Instantiate(m);
+                truckBody.SetTriangles(bodyTris, 0);
+                truckGun = Object.Instantiate(m);
+                truckGun.SetTriangles(gunTris, 0);
+            }
+            mf.sharedMesh = truckBody;
+            var pivot = new GameObject("Turret").transform;
+            pivot.SetParent(truck, false);
+            pivot.localPosition = TurretAt;
+            var g = new GameObject("Gun").transform;
+            g.SetParent(pivot, false);
+            g.localPosition = model.localPosition - TurretAt;
+            g.localRotation = model.localRotation;
+            g.localScale = model.localScale;
+            g.gameObject.AddComponent<MeshFilter>().sharedMesh = truckGun;
+            g.gameObject.AddComponent<MeshRenderer>().sharedMaterials = model.GetComponent<MeshRenderer>().sharedMaterials;
+            return pivot;
+        }
+
         public void Init(Game g, UnitType t)
         {
             game = g;
@@ -75,7 +120,7 @@ namespace Horde
             else
             {
                 var prefab = Resources.Load<GameObject>("Prefabs/Truck");
-                if (prefab != null) Instantiate(prefab, body);
+                if (prefab != null) turret = TruckTurret(Instantiate(prefab, body).transform);
                 muzzleLocal = new Vector3(0, 2.75f, 0.2f);
                 height = 2.7f;
             }
@@ -95,7 +140,7 @@ namespace Horde
             MakeBar("Back", Mats.Unlit(Palette.Shadow), new Vector3(Full + 0.06f, 0.1f, 0.02f), 0.01f);
             barFill = MakeBar("Fill", Mats.Unlit(Palette.Good, 1.1f), new Vector3(Full, 0.06f, 0.02f), 0f);
             barRoot.gameObject.SetActive(false);
-            yaw = aimYaw = transform.eulerAngles.y;
+            yaw = aimYaw = turretYaw = transform.eulerAngles.y;
         }
 
         float Full { get { return Infantry ? 0.7f : 1.8f; } }
@@ -315,6 +360,8 @@ namespace Horde
                     post = Post.Roof;
                     postSlot = house.garrison.IndexOf(this);
                     transform.position = RoofPoint(Vector3.forward);
+                    roofGoal = Vector3.zero;
+                    house.roofT = 0;
                     recheck = 0;
                     Show(true);
                 }
@@ -347,6 +394,20 @@ namespace Horde
                 if ((reloading -= dt) <= 0) ammo = spec.magazine;
                 return;
             }
+            if ((rocketCd -= dt) <= 0 && !travelling && game.Thickest(p, 8f, reach, out Vector3 spot))
+            {
+                rocketCd = Random.Range(7f, 10f);
+                rockets = 2;
+            }
+            if (rockets > 0 && (rocketGap -= dt) <= 0 && game.Thickest(p, 6f, reach + 6f, out Vector3 aimAt))
+            {
+                rockets--;
+                rocketGap = 0.28f;
+                Vector3 pod = p + transform.right * (rockets % 2 == 0 ? 1.4f : -1.4f) - Vector3.up * 0.8f + transform.forward * 0.5f;
+                game.fx.Muzzle(pod, 1.2f, transform.forward);
+                game.LaunchRocket(pod, game.Lead(aimAt, 0.55f) + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f)));
+                heli.Kick(1.5f);
+            }
             if (t < 0 || cd > 0) return;
             if ((noiseT -= dt) <= 0) { noiseT = 0.5f; game.Noise(p, 65f); }
             Vector3 to = at - p;
@@ -362,42 +423,88 @@ namespace Horde
             if (ammo <= 0) StartReload();
         }
 
-        // Places along the parapet on the side that faces the threat.
+        // The roof plan for the building: how many on each side, weighted by what is coming at that side. Shared by
+        // everyone up there and redone every few seconds, so they hold places instead of chasing the nearest body.
+        static readonly Vector3[] SideOut = { Vector3.forward, Vector3.right, Vector3.back, Vector3.left };
+
+        void PlanRoof(Building b)
+        {
+            b.roofT = 3.5f;
+            var up = new System.Collections.Generic.List<Unit>();
+            foreach (var u in b.garrison) if (u.post == Post.Roof && !u.dead) up.Add(u);
+            if (up.Count == 0) return;
+            var h = game.horde;
+            float[] w = new float[4];
+            float reach = 34f;
+            int cx = MapGrid.CX(b.center.x), cy = MapGrid.CY(b.center.z), r = Mathf.CeilToInt((reach + b.Radius) / MapGrid.Cell);
+            for (int y = Mathf.Max(0, cy - r); y <= Mathf.Min(MapGrid.N - 1, cy + r); y += 2)
+            for (int x = Mathf.Max(0, cx - r); x <= Mathf.Min(MapGrid.N - 1, cx + r); x += 2)
+            {
+                int n = game.grid.crowd[y * MapGrid.N + x];
+                if (n == 0) continue;
+                Vector3 d = MapGrid.Center(x, y) - b.center;
+                float ax = Mathf.Abs(d.x) / Mathf.Max(1f, b.width), az = Mathf.Abs(d.z) / Mathf.Max(1f, b.depth);
+                int side = az > ax ? (d.z > 0 ? 0 : 2) : (d.x > 0 ? 1 : 3);
+                w[side] += n / Mathf.Max(4f, d.magnitude);
+            }
+            float total = w[0] + w[1] + w[2] + w[3];
+            if (total < 0.01f)
+            {
+                // Nothing near: face away from the command post, where they will come from.
+                Vector3 away = (b.center - game.hq.pos).normalized;
+                for (int i = 0; i < 4; i++) w[i] = Mathf.Max(0.15f, Vector3.Dot(SideOut[i], away));
+                total = w[0] + w[1] + w[2] + w[3];
+            }
+            // Largest share first, at least one on any side under real pressure.
+            int[] seats = new int[4];
+            int left = up.Count;
+            for (int i = 0; i < 4 && left > 0; i++) if (w[i] / total > 0.18f) { seats[i]++; left--; }
+            while (left > 0)
+            {
+                int best = 0;
+                float bestNeed = -1;
+                for (int i = 0; i < 4; i++) { float need = w[i] / total * up.Count - seats[i]; if (need > bestNeed) { bestNeed = need; best = i; } }
+                seats[best]++;
+                left--;
+            }
+            int k = 0;
+            for (int side = 0; side < 4; side++)
+                for (int j = 0; j < seats[side]; j++, k++)
+                {
+                    var u = up[k];
+                    float hw = b.width * 0.5f - 0.75f, hd = b.depth * 0.5f - 0.75f;
+                    float t = seats[side] == 1 ? 0.5f : 0.15f + 0.7f * j / (seats[side] - 1);
+                    Vector3 q = side == 0 ? new Vector3(Mathf.Lerp(-hw, hw, t), 0, hd) : side == 2 ? new Vector3(Mathf.Lerp(-hw, hw, t), 0, -hd)
+                        : side == 1 ? new Vector3(hw, 0, Mathf.Lerp(-hd, hd, t)) : new Vector3(-hw, 0, Mathf.Lerp(-hd, hd, t));
+                    q += b.center;
+                    q.y = b.height + 0.02f;
+                    u.roofGoal = q;
+                    u.roofFace = Mathf.Atan2(SideOut[side].x, SideOut[side].z) * Mathf.Rad2Deg;
+                }
+        }
+
         Vector3 RoofPoint(Vector3 toward)
         {
-            float hw = house.width * 0.5f - 0.75f, hd = house.depth * 0.5f - 0.75f;
-            bool alongX = Mathf.Abs(toward.z) * hw > Mathf.Abs(toward.x) * hd;
-            int n = Mathf.Max(1, house.garrison.Count);
-            float off = (postSlot - (n - 1) * 0.5f) * 1.7f;
-            Vector3 p = alongX
-                ? new Vector3(Mathf.Clamp(toward.x * hd + off, -hw, hw), 0, Mathf.Sign(toward.z) * hd)
-                : new Vector3(Mathf.Sign(toward.x) * hw, 0, Mathf.Clamp(toward.z * hw + off, -hd, hd));
-            p += house.center;
+            Vector3 p = house.center + toward.normalized * 0.5f;
             p.y = house.height + 0.02f;
             return p;
         }
 
         Vector3 roofGoal;
+        float roofFace;
 
         void TickRoof(float dt)
         {
             if (house == null || house.destroyed) { Evict(40f); return; }
             Vector3 p = transform.position;
             float reach = Reach * 1.3f;
-            recheck -= dt;
-            if (recheck <= 0)
-            {
-                recheck = 1.2f + Random.value;
-                postSlot = house.garrison.IndexOf(this);
-                int far = game.horde.FindNearest(house.center.x, house.center.z, reach + 10f, false);
-                Vector3 toward = far >= 0 ? new Vector3(game.horde.px[far] - house.center.x, 0, game.horde.pz[far] - house.center.z).normalized : Quaternion.Euler(0, yaw, 0) * Vector3.forward;
-                if (far < 0 && roofGoal == Vector3.zero) toward = (house.center - game.hq.pos).normalized;
-                roofGoal = RoofPoint(toward);
-            }
+            // Whoever is first in the list keeps the plan up to date for all of them.
+            if (house.garrison.Count > 0 && house.garrison[0] == this && (house.roofT -= dt) <= 0) PlanRoof(house);
+            if (roofGoal == Vector3.zero) PlanRoof(house);
             Vector3 d = roofGoal - p;
             d.y = 0;
-            bool moving = d.sqrMagnitude > 0.16f;
-            float want = yaw;
+            bool moving = d.sqrMagnitude > 0.09f;
+            float want = roofFace;
             if (moving)
             {
                 p += d.normalized * Mathf.Min(d.magnitude, 3.4f * dt);
@@ -582,7 +689,7 @@ namespace Horde
             if (!moving) wantYaw = aimYaw;
             // Bring the gun round before the first shot.
             if (!moving && Infantry && Mathf.Abs(Mathf.DeltaAngle(yaw, aimYaw)) > 25f) { combat = 1f; return; }
-            Vector3 muzzle = actor != null ? actor.Muzzle : transform.TransformPoint(muzzleLocal);
+            Vector3 muzzle = actor != null ? actor.Muzzle : turret != null ? turret.position + Quaternion.Euler(0, turretYaw, 0) * new Vector3(0, 0.45f, 1.3f) : transform.TransformPoint(muzzleLocal);
             Vector3 dir = (tp - muzzle).normalized;
             if (actor != null) actor.Kick();
             cd = spec.interval * Random.Range(0.9f, 1.15f);
@@ -630,7 +737,8 @@ namespace Horde
             return OnRoof ? "kneel" : wanted;
         }
 
-        float noiseT;
+        float noiseT, rocketCd = 4f, rocketGap;
+        int rockets;
 
         // How far the sound of this unit's weapon carries.
         float Loud
@@ -651,11 +759,19 @@ namespace Horde
 
         void Pose(float dt, bool moving, float wantYaw, float pace, string stance)
         {
+            if (turret != null)
+            {
+                // The truck holds its heading when it stops; the gun swings to whatever it is shooting at.
+                if (!moving) wantYaw = yaw;
+                float aim = firing || combat > 0 ? aimYaw : yaw;
+                turretYaw = Mathf.MoveTowardsAngle(turretYaw, aim, 260f * dt);
+            }
             if (firing && (noiseT -= dt) <= 0) { noiseT = 0.5f; game.Noise(transform.position, Loud); }
             if (firing) combat = 1.3f;
             combat -= dt;
             yaw = Mathf.MoveTowardsAngle(yaw, wantYaw, (Infantry ? 540f : 150f) * dt);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
+            if (turret != null) turret.rotation = Quaternion.Euler(0, turretYaw, 0);
             if (actor == null) return;
             stance = Stance(stance);
             if (throwT > 0) return;

@@ -13,6 +13,7 @@ namespace Horde
         public enum Twist { None, Runners, Brutes, Bloaters, Screamers, Encircle, Fog, Night, Rising, Tide }
 
         static readonly string[] TwistName = { "", "RUNNERS", "BRUTES", "BLOATERS", "SCREAMERS", "ENCIRCLED", "FOG", "NIGHT", "THE DEAD RISE", "THE TIDE" };
+        static readonly string[] TwistLine = { "", "runners", "brutes", "bloaters", "screamers", "encircled", "fog", "night", "rising", "tide" };
         static readonly string[] TwistNote =
         {
             "",
@@ -138,7 +139,8 @@ namespace Horde
             foreach (var p in pushes) { toSpawn += p.count; p.told = p.start < 1f; }
             sinceSpawn = 0;
             waveTotal = toSpawn;
-            sfx.Ui(sfx.horn, 0.8f);
+            sfx.Ui(sfx.horn, 0.7f);
+            sfx.Say(twist != Twist.None ? TwistLine[(int)twist] : "incoming", 0f);
             var first = new List<string>();
             foreach (var p in pushes) if (p.start < 1f && !first.Contains(p.side)) first.Add(p.side);
             string from = (first.Count > 0 ? "First from the " + string.Join(" and ", first) : "Coming") + (pushes.Count > first.Count ? ", more to follow." : ".");
@@ -156,7 +158,7 @@ namespace Horde
             rush = 1f;
             twist = Twist.None;
             PlanWave();
-            sfx.Ui(sfx.buy, 0.7f, 0.8f);
+            sfx.Say("cleared", 0f);
             string next = nextTwist != Twist.None ? "  Next: " + TwistName[(int)nextTwist] + "." : "";
             hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. Choose an upgrade." + next, Palette.Good, 3.2f);
             if (wave >= 1 && rescue == null && Random.value < 0.8f) StartRescue();
@@ -182,7 +184,8 @@ namespace Horde
                 {
                     p.told = true;
                     hud.Toast("Horde from the " + p.side + " in 10 seconds");
-                    sfx.Ui(sfx.horn, 0.45f, 1.25f);
+                    sfx.Ui(sfx.alert, 0.5f);
+                    sfx.Say(p.side.ToLowerInvariant(), 4f);
                 }
                 if (waveClock < p.start || p.left <= 0) continue;
                 p.carry = Mathf.Min(p.carry + p.rate * dt, 40f);
@@ -270,6 +273,7 @@ namespace Horde
             {
                 if (b.destroyed) continue;
                 float d = (b.center - hq.pos).magnitude;
+                DoorOf(b, hq.pos, out _);
                 b.searched = d < 40f;
                 b.search = 0;
                 b.loot = Mathf.RoundToInt(Random.Range(50f, 130f) * (1f + d / 220f) / 10f) * 10;
@@ -315,6 +319,7 @@ namespace Horde
                             horde.Spawn(door.x + Random.Range(-1.5f, 1.5f), door.z + Random.Range(-1.5f, 1.5f), 30f + wave * 5f, Random.Range(3.2f, 4.2f));
                         b.infested = 0;
                         hud.Toast("Infected inside! They are coming out");
+                        sfx.Say("inside", 6f);
                         Raise(door, "INFECTED");
                         sfx.Scream(door);
                     }
@@ -332,8 +337,9 @@ namespace Horde
                 {
                     OweOffer();
                     hud.Toast("Searched: +" + b.loot + " supply and a weapons cache. Pick an upgrade");
+                    sfx.Say("cache", 3f);
                 }
-                else hud.Toast("Searched: +" + b.loot + " supply");
+                else { hud.Toast("Searched: +" + b.loot + " supply"); sfx.Say("searched", 5f); }
             }
             TickRescue(0.25f);
         }
@@ -364,7 +370,8 @@ namespace Horde
                 if ((q - door).magnitude > 6f && grid.solid[MapGrid.CY(q.z) * MapGrid.N + MapGrid.CX(q.x)] == MapGrid.Open) horde.SpawnSleeper(q.x, q.z, 30f + wave * 5f);
             }
             hud.Toast("Survivors signalling from a building. Send men in to bring them back");
-            sfx.Ui(sfx.beep, 0.7f, 0.8f);
+            sfx.Ui(sfx.alert, 0.5f);
+            sfx.Say("survivors", 0f);
         }
 
         void TickRescue(float dt)
@@ -395,13 +402,14 @@ namespace Horde
                 int paid = (rescue.people - joined) * 60;
                 supply += paid;
                 hud.Toast(joined > 0 ? joined + " survivors join your force" + (paid > 0 ? ", the rest bring +" + paid + " supply" : "") : "Survivors rescued: +" + paid + " supply");
-                sfx.Ui(sfx.buy, 0.8f, 1.2f);
+                sfx.Say("saved", 0f);
                 rescue = null;
                 return;
             }
             if (rescue.life <= 0 || b.destroyed)
             {
                 hud.Toast("The survivors were overrun");
+                sfx.Say("lost", 0f);
                 rescue = null;
             }
         }
@@ -428,6 +436,7 @@ namespace Horde
                 risen.RemoveAt(i);
                 horde.Spawn(r.x, r.y, (30f + wave * 5f) * 2f, Random.Range(3.4f, 4.2f));
                 hud.Toast("A fallen soldier has risen");
+                sfx.Say("turned", 10f);
                 Raise(new Vector3(r.x, 0, r.y), "RISEN");
             }
         }
