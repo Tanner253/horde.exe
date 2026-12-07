@@ -334,15 +334,28 @@ namespace Horde
 
         static int Rank(string key) { return DangerLines.Contains(key) ? Danger : EconomyLines.Contains(key) ? Economy : Info; }
 
+        // Lines written but not recorded yet still reach the player, as a toast (a caller with its own words on screen passes toast false).
+        static readonly Dictionary<string, string> Unrecorded = new Dictionary<string, string>
+        {
+            { "strike_ready", "Airstrike ready" }, { "gunship_ready", "Gunship ready" }, { "spectre_ready", "AC-130 ready" },
+            { "offstation", "Gunship off station" }
+        };
+
         // Says a line once, unless it was said in the last few seconds; lines wait their turn, the most urgent first.
-        // A line with no recording is skipped without a word.
-        public void Say(string key, float again = 8f)
+        public void Say(string key, float again = 8f, bool toast = true)
         {
             lastAsked = key;
-            if (Bench.Running || Intro.Talking || !lines.TryGetValue(key, out var clip)) return;
+            if (Bench.Running || Intro.Talking) return;
+            bool recorded = lines.TryGetValue(key, out var clip);
+            if (!recorded && !(toast && Unrecorded.ContainsKey(key))) return;
             float now = Time.unscaledTime;
             if (saidAt.TryGetValue(key, out float t) && now - t < again) return;
             saidAt[key] = now;
+            if (!recorded)
+            {
+                if (game != null && game.hud != null) game.hud.Toast(Unrecorded[key]);
+                return;
+            }
             foreach (var q in sayQueue) if (q.clip == clip) return;
             int rank = Rank(key);
             // Danger clears the chatter still waiting.

@@ -607,7 +607,8 @@ namespace Horde
             SetSpeed(speedWas);
             fogScale = 1f;
             ApplyMood();
-            if (state == GameState.Playing) sfx.Say("offstation", 10f);
+            // The banner already says it is off station, so no toast if the line is not recorded.
+            if (state == GameState.Playing) sfx.Say("offstation", 10f, false);
         }
 
         public void HurtAt(Vector3 p, float radius, float dmg) { HurtUnits(p, radius, dmg); }

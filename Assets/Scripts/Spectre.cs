@@ -246,7 +246,7 @@ namespace Horde
         {
             voice = s;
             shout = 2.6f;
-            if (key != null) game.sfx.Say(key, 10f);
+            if (key != null) game.sfx.Say(key, 10f, false);
         }
 
         // The fog is drawn thinner from 270 m up, thinnest in a Fog wave, so the street does not white out.
@@ -452,7 +452,8 @@ namespace Horde
             }
             else if (g == guns[1]) game.sfx.Ui(game.sfx.heavy ?? game.sfx.shot, 0.65f, Random.Range(0.72f, 0.78f));
             else game.sfx.Ui(game.sfx.mg, 0.34f, Random.Range(0.62f, 0.68f));
-            if (game.up.safe || Time.unscaledTime - dangerAt < 10f) return;
+            // A round on a roof does not reach the street, so only street hits warn.
+            if (roof || game.up.safe || Time.unscaledTime - dangerAt < 10f) return;
             foreach (var u in game.units)
                 if (!u.dead && !u.Air && !u.OnRoof && (u.transform.position - at).sqrMagnitude < g.radius * g.radius * 0.64f + 9f)
                 {
