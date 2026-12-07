@@ -28,7 +28,6 @@ namespace Horde
 
         static IEnumerator Run(Game g)
         {
-            int supply = g.supply;
             float master = Sfx.Master;
             Sfx.Master = 0;
             yield return null;
@@ -44,7 +43,7 @@ namespace Horde
             g.horde.Reset();
             g.fx.Clear();
             Sfx.Master = master;
-            g.supply = supply;
+            g.ResetSupply();
             Busy = false;
             yield return null;
             HordeReady();

@@ -43,7 +43,7 @@ namespace Horde
         {
             // Balance runs measure the game as a new player meets it.
             if (Bench.Running) return;
-            g.supply += 100 * Rank("stock");
+            g.Earn(100 * Rank("stock"), Source.Start);
             g.up.pop += 4 * Rank("beds");
             g.up.health *= 1f + 0.08f * Rank("kit");
             g.up.cost *= 1f - 0.04f * Rank("quarter");

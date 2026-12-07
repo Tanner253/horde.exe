@@ -156,7 +156,7 @@ namespace Horde
 
         public int Count(string name) { taken.TryGetValue(name, out int k); return k; }
 
-        public List<Offer> Draw(int n)
+        public List<Offer> Draw(int n, System.Random r)
         {
             var pool = new List<Offer>();
             foreach (var o in All)
@@ -165,11 +165,11 @@ namespace Horde
             while (pick.Count < n && pool.Count > 0)
             {
                 // Six in ten common, a quarter rare, the rest elites and bargains.
-                float roll = UnityEngine.Random.value;
+                float roll = r.Value();
                 int rare = roll < 0.58f ? 0 : roll < 0.83f ? 1 : roll < 0.91f ? 2 : 3;
                 var of = pool.FindAll(o => o.rare == rare);
                 if (of.Count == 0) of = pool;
-                int i = pool.IndexOf(of[UnityEngine.Random.Range(0, of.Count)]);
+                int i = pool.IndexOf(of[r.Range(0, of.Count)]);
                 pick.Add(pool[i]);
                 pool.RemoveAt(i);
             }

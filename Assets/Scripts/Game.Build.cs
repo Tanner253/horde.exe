@@ -43,7 +43,17 @@ namespace Horde
         public bool hasRally;
         public Vector3 rally;
 
-        public static int PriceOf(StructType t) { return t == StructType.Nest ? CostNest : StructSpec.Of(t).cost; }
+        public static int PriceOf(StructType t)
+        {
+            switch (t)
+            {
+                case StructType.Nest: return CostNest;
+                case StructType.Fob: return CostFob;
+                case StructType.Sandbag: return CostSandbag;
+                case StructType.Wire: return CostWire;
+                default: return StructSpec.Of(t).cost;
+            }
+        }
 
         public bool CanPlace(StructType t, int cx, int cy)
         {
@@ -55,7 +65,7 @@ namespace Horde
         public bool TryPlace(StructType t, int cx, int cy, float yaw = float.NaN)
         {
             if (state != GameState.Playing || !CanPlace(t, cx, cy)) return false;
-            if (!Spend(PriceOf(t))) return false;
+            if (!Spend(PriceOf(t), Sink.Fortifications)) return false;
             didFortify = true;
             lastBuilt.Clear();
             lastBuilt.Add(Put(t, cx, cy, yaw, 1));
@@ -72,7 +82,7 @@ namespace Horde
             {
                 if (!CanPlace(t, cells[i].x, cells[i].y)) continue;
                 if (supply < price) { hud.Toast("Not enough supply"); break; }
-                supply -= price;
+                Debit(price, Sink.Fortifications);
                 lastBuilt.Add(Put(t, cells[i].x, cells[i].y, yaws[i], 1, n * 0.025f));
                 n++;
             }
@@ -90,7 +100,7 @@ namespace Horde
             foreach (var s in lastBuilt)
             {
                 if (s.dead || s.hp < s.maxHp * 0.99f || s.level > 1) continue;
-                supply += PriceOf(s.type);
+                Earn(PriceOf(s.type), Source.Refund);
                 Clear(s);
                 n++;
             }
@@ -297,8 +307,8 @@ namespace Horde
             {
                 int p = s.dead ? 0 : RepairPrice(s);
                 if (p == 0) continue;
-                if (supply < p) { if (done == 0) Spend(p); break; }
-                supply -= p;
+                if (supply < p) { if (done == 0) Spend(p, Sink.Repairs); break; }
+                Debit(p, Sink.Repairs);
                 s.hp = s.maxHp;
                 fx.Dust(s.pos + Vector3.up * 0.2f, 0.6f, 2, 1f, 0.6f);
                 done++;
@@ -314,8 +324,8 @@ namespace Horde
             {
                 var spec = StructSpec.Of(s.type);
                 if (s.dead || s.level > 1 || spec.upCost <= 0) continue;
-                if (supply < spec.upCost) { if (done == 0) Spend(spec.upCost); break; }
-                supply -= spec.upCost;
+                if (supply < spec.upCost) { if (done == 0) Spend(spec.upCost, Sink.Fortifications); break; }
+                Debit(spec.upCost, Sink.Fortifications);
                 float share = s.hp / s.maxHp;
                 s.level = 2;
                 s.maxHp = (s == hq ? Mathf.Max(s.maxHp, 4000f) : spec.hp) * spec.upHp;
@@ -331,7 +341,7 @@ namespace Horde
 
         public void Salvage(List<Structure> run)
         {
-            supply += SalvageValue(run);
+            Earn(SalvageValue(run), Source.Refund);
             foreach (var s in run.ToArray()) if (!s.dead && s.type != StructType.HQ && s.type != StructType.Fob) Clear(s);
             sfx.Ui(sfx.buy, 0.6f, 0.7f);
         }
@@ -355,7 +365,7 @@ namespace Horde
                 int p = Worth(l.type, l.level);
                 if (supply < p) break;
                 if (!CanPlace(l.type, l.x, l.y) || grid.crowd[l.y * MapGrid.N + l.x] > 0) continue;
-                supply -= p;
+                Debit(p, Sink.Fortifications);
                 Put(l.type, l.x, l.y, l.yaw, l.level);
             }
             all.Sort((a, b) => (a.hp / a.maxHp).CompareTo(b.hp / b.maxHp));
@@ -363,7 +373,7 @@ namespace Horde
             {
                 int p = RepairPrice(s);
                 if (p == 0 || supply < p) continue;
-                supply -= p;
+                Debit(p, Sink.Repairs);
                 s.hp = s.maxHp;
             }
             if (supply < before) { hud.Toast("Defences restored for " + (before - supply) + " supply"); sfx.Ui(sfx.place, 0.8f); }

@@ -39,7 +39,7 @@ namespace Horde
         {
             game.StartRun();
             game.waveTimer = 1e6f;
-            game.supply = 20000;
+            game.Earn(20000 - game.supply, Source.Debug);
             foreach (var u in game.units) u.hp = u.maxHp = 1e6f;
             game.hq.hp = game.hq.maxHp = 1e7f;
             Say("began, units " + game.units.Count);
@@ -64,7 +64,7 @@ namespace Horde
         public void Wipe() { game.horde.Wipe(); }
         public void View(string d) { float f = float.Parse(d, CultureInfo.InvariantCulture); game.rig.Focus(game.hq.pos + new Vector3(0, 0, 24f), f); game.rig.distance = f; }
         public void Buy(string t) { game.Buy((UnitType)System.Enum.Parse(typeof(UnitType), t)); Say("units " + game.units.Count); }
-        public void Spectre() { game.supply += 5000; game.spectreReady = 0; Say("ac130 " + game.CallSpectre(game.hq.pos + new Vector3(0, 0, 34f))); }
+        public void Spectre() { game.Earn(5000, Source.Debug); game.spectreReady = 0; Say("ac130 " + game.CallSpectre(game.hq.pos + new Vector3(0, 0, 34f))); }
         public void Boom() { game.fx.Explosion(game.hq.pos + new Vector3(0, 0.5f, 26f), 6f); }
         // Settings by name, so one build can be measured many ways:  cascades=1  distance=120  scale=0.75  msaa=1  post=0
         public void Set(string kv)
@@ -83,8 +83,8 @@ namespace Horde
             Say("set " + kv);
         }
 
-        public void Supply(string n) { game.supply += int.Parse(n); }
-        public void Draft() { game.offersOwed++; game.offers = game.up.Draw(3); game.OpenDraft(true); }
+        public void Supply(string n) { game.Earn(int.Parse(n), Source.Debug); }
+        public void Draft() { game.offersOwed++; game.offers = game.up.Draw(3, new System.Random()); game.OpenDraft(true); }
         public void Wave() { game.waveTimer = 0.01f; }
         public void Lose() { game.DamageStructure(game.hq, 1e7f); }
         public void Where(string type)

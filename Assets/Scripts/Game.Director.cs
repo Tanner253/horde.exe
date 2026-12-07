@@ -47,22 +47,35 @@ namespace Horde
         // How far everyone can see: lowered by fog and night.
         public float sight = 1f;
 
-        int WaveSizeOf(int w)
+        int WaveSizeOf(int w) { return WaveSizeAt(w, up.horde); }
+
+        public static int WaveSizeAt(int w, float hordeMul)
         {
             int n = w <= WaveSize.Length ? WaveSize[w - 1] : 6800 + (w - WaveSize.Length) * 900;
-            return Mathf.RoundToInt(n * up.horde * waveScale);
+            return Mathf.RoundToInt(n * hordeMul * waveScale);
         }
 
-        Twist PickTwist(int w)
+        // The health of an ordinary infected at a wave, before its class multiplier.
+        public static float PlainHealth(int w) { return 30f + w * 5f + w * w * 0.4f; }
+        // Supply paid per kill at a wave: one supply for this many kills.
+        public static float KillsPerSupply(int w) { return Mathf.Lerp(payEarly, payLate, Mathf.Clamp01((w - 1) / 7f)); }
+        public static int WaveBonusAt(int w) { return 60 + w * 15; }
+        public static float RunnerShare(int w) { return w >= 3 ? Mathf.Min(0.42f, 0.06f + w * 0.018f) : 0f; }
+        public static float BruteShare(int w) { return w >= 4 ? Mathf.Min(0.07f, 0.008f + w * 0.0045f) : 0f; }
+        public int SleeperGoal { get { return web ? SleepersWeb : SleepersDesktop; } }
+
+        // Twists come from the wave's own dice; the bench can turn them off or use one fixed order for every seed.
+        Twist PickTwist(int w, System.Random r)
         {
-            if (w < 3 || Bench.On) return Twist.None;
-            if (w == 3) return Random.value < 0.5f ? Twist.Runners : Twist.None;
-            if (Random.value < 0.25f) return Twist.None;
+            if (w < 3 || Bench.On || Bench.TwistMode == "off") return Twist.None;
+            if (Bench.TwistMode == "fixed") r = new System.Random(Rng.Mix(20261128, Rng.TwistStream, w));
+            if (w == 3) return r.Value() < 0.5f ? Twist.Runners : Twist.None;
+            if (r.Value() < 0.25f) return Twist.None;
             var deck = new List<Twist> { Twist.Runners, Twist.Bloaters, Twist.Screamers, Twist.Fog, Twist.Encircle };
             if (w >= 4) { deck.Add(Twist.Brutes); deck.Add(Twist.Night); }
             if (w >= 5) { deck.Add(Twist.Rising); deck.Add(Twist.Tide); }
             deck.Remove(lastTwist);
-            return deck[Random.Range(0, deck.Count)];
+            return deck[r.Range(0, deck.Count)];
         }
 
         // ---- planning ---------------------------------------------------------------------------
@@ -77,7 +90,8 @@ namespace Horde
         void PlanWave()
         {
             int next = wave + 1;
-            nextTwist = PickTwist(next);
+            var r = Rng.For(Rng.DirectorStream, next);
+            nextTwist = PickTwist(next, r);
             pushes.Clear();
             gates.Clear();
             // Roads just beyond sight, by the side they are on. More sides open as the waves go on.
@@ -105,14 +119,14 @@ namespace Horde
             if (nextTwist == Twist.Encircle) total = Mathf.RoundToInt(total * 1.1f);
             float[] weight = new float[n];
             float sum = 0;
-            for (int i = 0; i < n; i++) { weight[i] = (i == 0 && n > 1 ? 0.6f : 1f) * Random.Range(0.75f, 1.25f) + (i == n - 1 ? 0.3f : 0f); sum += weight[i]; }
+            for (int i = 0; i < n; i++) { weight[i] = (i == 0 && n > 1 ? 0.6f : 1f) * r.Range(0.75f, 1.25f) + (i == n - 1 ? 0.3f : 0f); sum += weight[i]; }
             float t = 0;
             for (int i = 0; i < n; i++)
             {
                 string side = sides[i % sides.Count];
-                if (i < sides.Count && nextTwist != Twist.Encircle) { int j = Random.Range(i, sides.Count); (sides[i], sides[j]) = (sides[j], sides[i]); side = sides[i]; }
+                if (i < sides.Count && nextTwist != Twist.Encircle) { int j = r.Range(i, sides.Count); (sides[i], sides[j]) = (sides[j], sides[i]); side = sides[i]; }
                 var cand = bySide[side];
-                int pick = cand[Random.Range(0, cand.Count)];
+                int pick = cand[r.Range(0, cand.Count)];
                 var p = new Push { side = side, at = MapGrid.Center(pick) };
                 foreach (int c in cand)
                     if (Mathf.Abs(c % MapGrid.N - pick % MapGrid.N) + Mathf.Abs(c / MapGrid.N - pick / MapGrid.N) < 6) p.cells.Add(c);
@@ -121,10 +135,13 @@ namespace Horde
                 // A push pours in over a short window so it arrives as a block.
                 p.rate = p.count / Mathf.Clamp(6f + p.count / 110f, 6f, 26f);
                 if (nextTwist == Twist.Tide) p.rate *= 0.6f;
-                t += nextTwist == Twist.Encircle || nextTwist == Twist.Tide ? Random.Range(0f, 3f) : Random.Range(14f, 22f);
+                t += nextTwist == Twist.Encircle || nextTwist == Twist.Tide ? r.Range(0f, 3f) : r.Range(14f, 22f);
                 pushes.Add(p);
                 gates.Add(p.at);
             }
+            var plan = new System.Text.StringBuilder("plan w" + next + " twist=" + nextTwist + " pushes=");
+            foreach (var p in pushes) plan.Append(p.side).Append(':').Append(p.count).Append('@').Append(Mathf.RoundToInt(p.start)).Append('(').Append(MapGrid.CX(p.at.x)).Append(',').Append(MapGrid.CY(p.at.z)).Append(") ");
+            planLog.Add(plan.ToString().TrimEnd());
         }
 
         void BeginWave()
@@ -135,6 +152,7 @@ namespace Horde
             lastTwist = twist;
             waveActive = true;
             waveClock = 0;
+            if (ledger.current != null) ledger.current.waveStart = elapsed;
             toSpawn = 0;
             foreach (var p in pushes) { toSpawn += p.count; p.told = p.start < 1f; }
             sinceSpawn = 0;
@@ -151,9 +169,11 @@ namespace Horde
         void EndWave()
         {
             waveActive = false;
-            int bonus = 60 + wave * 15;
-            supply += bonus;
-            OweOffer();
+            int bonus = WaveBonusAt(wave);
+            Earn(bonus, Source.WaveBonus);
+            CloseLedger();
+            ledger.Open(wave + 1, supply, elapsed);
+            OweOffer(true);
             waveTimer = 30f;
             rush = 1f;
             twist = Twist.None;
@@ -161,7 +181,7 @@ namespace Horde
             sfx.Say("cleared", 0f);
             string next = nextTwist != Twist.None ? "  Next: " + TwistName[(int)nextTwist] + "." : "";
             hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. Choose an upgrade." + next, Palette.Good, 3.2f);
-            if (wave >= 1 && rescue == null && Random.value < 0.8f) StartRescue();
+            if (wave >= 1 && rescue == null && Rng.Field.Value() < 0.8f) StartRescue();
         }
 
         void TickWaves(float dt)
@@ -192,7 +212,10 @@ namespace Horde
                 while (p.carry >= 1f && p.left > 0 && horde.count < HordeCap)
                 {
                     p.carry -= 1f;
-                    if (SpawnZombie(p)) { p.left--; toSpawn--; sinceSpawn = 0; }
+                    horde.tagWave = true;
+                    bool spawned = SpawnZombie(p);
+                    horde.tagWave = false;
+                    if (spawned) { p.left--; toSpawn--; sinceSpawn = 0; }
                 }
             }
             if (toSpawn == 0 && (horde.awake <= Mathf.Max(10, waveTotal / 14) || sinceSpawn > 120f)) EndWave();
@@ -202,12 +225,12 @@ namespace Horde
         {
             Vector3 p = MapGrid.Center(push.cells[Random.Range(0, push.cells.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
             float speed = Random.Range(2.0f, 2.5f);
-            float runners = twist == Twist.Runners ? 0.65f : wave >= 3 ? Mathf.Min(0.42f, 0.06f + wave * 0.018f) : 0f;
+            float runners = twist == Twist.Runners ? 0.65f : RunnerShare(wave);
             if (twist == Twist.Tide) runners = 0f;
             if (Random.value < runners) speed = Random.Range(3.6f, 4.6f);
             if (twist == Twist.Tide) speed = Random.Range(1.6f, 2.0f);
-            float health = 30f + wave * 5f + wave * wave * 0.4f, body = 1f;
-            float brutes = twist == Twist.Brutes ? 0.09f : wave >= 4 ? Mathf.Min(0.07f, 0.008f + wave * 0.0045f) : 0f;
+            float health = PlainHealth(wave), body = 1f;
+            float brutes = twist == Twist.Brutes ? 0.09f : BruteShare(wave);
             if (Random.value < brutes)
             {
                 // Brute: slow, huge, soaks fire and tears through barricades.
@@ -267,8 +290,11 @@ namespace Horde
         // and some with something waiting inside.
         void SeedCity()
         {
-            cityGoal = Application.platform == RuntimePlatform.WebGLPlayer ? 260 : 420;
-            for (int k = 0; k < 400 && horde.dormant < cityGoal; k++) Cluster(55f, 210f);
+            // Drawn from the City stream, straight after the layout, so one seed gives one city to pick over.
+            var r = Rng.City;
+            cityGoal = SleeperGoal;
+            for (int k = 0; k < 400 && horde.dormant < cityGoal; k++) Cluster(55f, 210f, r);
+            var loot = new System.Text.StringBuilder("city seed=" + seed + " hash=" + CityHash() + " buildings=" + city.buildings.Count + " sleepers=" + horde.dormant + " loot=");
             foreach (var b in city.buildings)
             {
                 if (b.destroyed) continue;
@@ -276,24 +302,27 @@ namespace Horde
                 DoorOf(b, hq.pos, out _);
                 b.searched = d < 40f;
                 b.search = 0;
-                b.loot = Mathf.RoundToInt(Random.Range(50f, 130f) * (1f + d / 220f) / 10f) * 10;
-                b.infested = d > 60f && Random.value < 0.35f ? Random.Range(5, 15) : 0;
-                b.cache = d > 70f && Random.value < 0.12f;
+                b.loot = Mathf.RoundToInt(r.Range(50f, 130f) * (1f + d / 220f) / 10f) * 10;
+                b.infested = d > 60f && r.Value() < 0.35f ? r.Range(5, 15) : 0;
+                b.cache = d > 70f && r.Value() < 0.12f;
+                loot.Append(b.id).Append(':').Append(b.loot).Append(b.infested > 0 ? "i" + b.infested : "").Append(b.cache ? "c" : "").Append(' ');
             }
+            planLog.Add(loot.ToString().TrimEnd());
         }
 
         // A few sleepers somewhere in the streets, away from your men.
-        bool Cluster(float near, float far)
+        // Where they stand comes from r when given (the opening scatter), else from UnityEngine.Random.
+        bool Cluster(float near, float far, System.Random r = null)
         {
-            int c = Random.Range(0, MapGrid.N * MapGrid.N);
-            if (grid.solid[c] != MapGrid.Open || grid.ground[c] == MapGrid.Park && Random.value < 0.6f) return false;
+            int c = r != null ? r.Range(0, MapGrid.N * MapGrid.N) : Random.Range(0, MapGrid.N * MapGrid.N);
+            if (grid.solid[c] != MapGrid.Open || grid.ground[c] == MapGrid.Park && (r != null ? r.Value() : Random.value) < 0.6f) return false;
             Vector3 p = MapGrid.Center(c);
             float d = (p - hq.pos).magnitude;
             if (d < near || d > far || AnyUnitWithin(p.x, p.z, 45f)) return false;
-            int n = Random.Range(3, 12);
+            int n = r != null ? r.Range(3, 12) : Random.Range(3, 12);
             for (int i = 0; i < n; i++)
             {
-                Vector3 q = p + new Vector3(Random.Range(-4f, 4f), 0, Random.Range(-4f, 4f));
+                Vector3 q = p + (r != null ? new Vector3(r.Range(-4f, 4f), 0, r.Range(-4f, 4f)) : new Vector3(Random.Range(-4f, 4f), 0, Random.Range(-4f, 4f)));
                 if (grid.solid[MapGrid.CY(q.z) * MapGrid.N + MapGrid.CX(q.x)] != MapGrid.Open) continue;
                 horde.SpawnSleeper(q.x, q.z, 30f + wave * 5f + wave * wave * 0.4f);
             }
@@ -331,11 +360,11 @@ namespace Horde
                 b.search += 0.25f * (0.5f + 0.15f * Mathf.Min(inside, 6)) / 16f;
                 if (b.search < 1f) continue;
                 b.searched = true;
-                supply += b.loot;
+                Earn(b.loot, Source.Loot);
                 sfx.Ui(sfx.buy, 0.7f, 1.1f);
                 if (b.cache)
                 {
-                    OweOffer();
+                    OweOffer(false);
                     hud.Toast("Searched: +" + b.loot + " supply and a weapons cache. Pick an upgrade");
                     sfx.Say("cache", 3f);
                 }
@@ -354,13 +383,13 @@ namespace Horde
             Building best = null;
             for (int k = 0; k < 40 && best == null; k++)
             {
-                var b = city.buildings[Random.Range(0, city.buildings.Count)];
+                var b = city.buildings[Rng.Field.Range(0, city.buildings.Count)];
                 float d = (b.center - hq.pos).magnitude;
                 if (b.destroyed || b.garrison.Count > 0 || b.doorCell < 0 || d < 55f || d > 125f) continue;
                 best = b;
             }
             if (best == null) return;
-            rescue = new Rescue { house = best, life = 100f, people = Random.Range(3, 6) };
+            rescue = new Rescue { house = best, life = 100f, people = Rng.Field.Range(3, 6) };
             best.infested = 0;
             Vector3 door = MapGrid.Center(best.doorCell);
             for (int k = 0; k < 6; k++) Cluster(0f, 1e4f);
@@ -400,7 +429,7 @@ namespace Horde
                     joined++;
                 }
                 int paid = (rescue.people - joined) * 60;
-                supply += paid;
+                Earn(paid, Source.Survivors);
                 hud.Toast(joined > 0 ? joined + " survivors join your force" + (paid > 0 ? ", the rest bring +" + paid + " supply" : "") : "Survivors rescued: +" + paid + " supply");
                 sfx.Say("saved", 0f);
                 rescue = null;

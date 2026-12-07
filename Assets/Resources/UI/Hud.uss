@@ -306,6 +306,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .stat-n { font-size: 52px; }
 .stat-l { font-size: 15px; letter-spacing: 2px; }
 .taken { font-size: 15px; max-width: 900px; -unity-text-align: middle-center; margin-bottom: 22px; }
+.ledger { font-size: 14px; max-width: 1000px; -unity-text-align: middle-center; margin-top: -10px; margin-bottom: 22px; white-space: normal; }
 .end-btns { flex-direction: row; }
 .end-btns .menu-item { width: auto; margin: 0 8px; padding: 0 34px; justify-content: center; }
 .compact .menu-frame { width: 96%; }
@@ -341,6 +342,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .stat-n { font-size: 30px; }
 .compact .stat-l { font-size: 12px; }
 .compact .taken { font-size: 12px; max-width: 640px; margin-bottom: 10px; }
+.compact .ledger { font-size: 11px; max-width: 680px; margin-top: -4px; margin-bottom: 10px; }
 
 /* ---- the gunner's screen ---- */
 .sp Label { color: rgb(255, 255, 255); }

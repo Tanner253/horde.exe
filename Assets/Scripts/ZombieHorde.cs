@@ -20,7 +20,9 @@ namespace Horde
         public int kills;
         public float[] px = new float[Max], pz = new float[Max], hp = new float[Max], spd = new float[Max];
         readonly float[] maxHp = new float[Max], phase = new float[Max], atk = new float[Max], burn = new float[Max], face = new float[Max], size = new float[Max];
-        readonly bool[] attacking = new bool[Max], lame = new bool[Max], runner = new bool[Max];
+        readonly bool[] attacking = new bool[Max], lame = new bool[Max], runner = new bool[Max], fromWave = new bool[Max];
+        // Set by the director around a wave spawn, so kills pay as Kills rather than Strays.
+        public bool tagWave;
 
         // Animation state per zombie: the clip it is in, the one it is fading out of, and how fast it plays.
         readonly byte[] body = new byte[Max], seed = new byte[Max];
@@ -222,6 +224,7 @@ namespace Horde
             int i = count++;
             if (bodySize > 1.3f) what = Brute;
             sort[i] = (byte)what;
+            fromWave[i] = tagWave;
             rage[i] = 0;
             sleep[i] = false;
             climb[i] = lift[i] = 0;
@@ -299,7 +302,7 @@ namespace Horde
             px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last]; maxHp[i] = maxHp[last];
             sleep[i] = sleep[last]; wander[i] = wander[last]; heading[i] = heading[last]; climb[i] = climb[last]; lift[i] = lift[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
-            attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last];
+            attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last]; fromWave[i] = fromWave[last];
             body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
             clipA[i] = clipA[last]; clipB[i] = clipB[last]; walkClip[i] = walkClip[last]; runClip[i] = runClip[last]; atkClip[i] = atkClip[last];
             timeA[i] = timeA[last]; timeB[i] = timeB[last]; fade[i] = fade[last]; rate[i] = rate[last]; flinch[i] = flinch[last];
@@ -356,7 +359,7 @@ namespace Horde
             if (gore) game.fx.Blood(new Vector3(x, 1.1f, z));
             game.sfx.ZombieDie(new Vector3(x, 0, z));
             kills++;
-            game.OnZombieKilled(x, z);
+            game.OnZombieKilled(x, z, fromWave[i]);
             Remove(i);
         }
 

@@ -27,18 +27,25 @@ namespace Horde
         public float spectreReady;
         public static float payEarly = 1f, payLate = 3.5f, waveScale = 1f;
         public static float nestDamage = 30f;
-        public static int CostNest = 190;
-        public const int CostSpectre = 500;
+        // Prices are static so the bench can sweep them (-tune lines like Game.CostFob=350).
+        public static int CostNest = 190, CostSpectre = 500;
         public const float SpectreCooldown = 150f;
         public bool didSelect, didLine, didOccupy, didFortify, didCall;
         public readonly Upgrades up = new Upgrades();
         public List<Upgrades.Offer> offers = new List<Upgrades.Offer>();
         public int offersOwed;
         public float speed = 1f, gunshipReady;
-        public const int CostGunship = 350;
+        public static int CostGunship = 350;
         public const float GunshipCooldown = 75f;
         public static int HordeCap = 2600;
-        public const int CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostSecure = 200, CostFob = 400;
+        public static int CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostSecure = 200, CostFob = 400, StartSupply = 500;
+        // The sleeper goal the city fills back up to, by platform.
+        public const int SleepersWeb = 260, SleepersDesktop = 420, LiveCapWeb = 2600, LiveCapDesktop = 15000;
+        // Web limits (live cap, sleeper goal) everywhere when set: always in the browser, and in the bench unless -desktop.
+        public static bool web;
+        // The seed the next scene load builds its city from; 0 means a fresh one.
+        public static int nextSeed;
+        public int seed;
         public const float AirstrikeCooldown = 40f;
         static readonly int[] WaveSize = { 400, 750, 1250, 2000, 2900, 4000, 5300, 6800 };
 
@@ -58,7 +65,10 @@ namespace Horde
         public Mesh meshRifle, meshFlamer, meshHumvee, meshTurret, meshCube, meshSandbag, meshWire;
 
         public GameState state = GameState.Title;
-        public int supply = 500, wave, toSpawn, lost;
+        // Only Earn and Spend change it, so the ledger always adds up.
+        public int supply { get; private set; }
+        public int wave, toSpawn, lost;
+        public readonly Ledger ledger = new Ledger();
         public float waveTimer = 45f, elapsed, airstrikeReady;
         public bool waveActive, cutawayAll;
         public Vector2 viewMin, viewMax;
@@ -67,8 +77,7 @@ namespace Horde
         readonly List<int> touched = new List<int>();
         readonly List<int> flowCells = new List<int>(), flowCosts = new List<int>();
         Transform world;
-        System.Random rnd;
-        float incomeCarry;
+        float cardCarry, holdCarry;
         public float incomeRate;
         // Stragglers pick up the pace once a wave has stopped arriving, so waves end cleanly.
         public float rush = 1f;
@@ -94,9 +103,14 @@ namespace Horde
                 urp.renderScale = 1f;
             }
 
-            HordeCap = Application.platform == RuntimePlatform.WebGLPlayer ? 2600 : 15000;
+            if (!Bench.Running) web = Application.platform == RuntimePlatform.WebGLPlayer;
+            HordeCap = web ? LiveCapWeb : LiveCapDesktop;
             Mats.Load();
-            rnd = new System.Random(20261128);
+            // A new city on every load unless a seed was asked for (the bench, and later ranked).
+            seed = nextSeed != 0 ? nextSeed : Rng.Fresh();
+            nextSeed = 0;
+            Rng.Init(seed);
+            supply = StartSupply;
             Random.InitState(1337);
             meshCube = MeshGen.Cube();
             meshRifle = MeshGen.Soldier(false);
@@ -111,7 +125,7 @@ namespace Horde
             SetupLighting();
             world = new GameObject("World").transform;
             grid = new MapGrid();
-            city = CityBuilder.Build(grid, world, rnd);
+            city = CityBuilder.Build(grid, world, Rng.City);
             Ui.Boot();
 
             cam = Camera.main;
@@ -336,7 +350,9 @@ namespace Horde
         {
             if (state != GameState.Title || WebWarm.Busy) return;
             state = GameState.Playing;
+            OpenLedger();
             Meta.Apply(this);
+            runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=none sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode);
             rig.drift = false;
             rig.inputEnabled = true;
             rig.Focus(hq.pos + new Vector3(0, 0, Ui.Compact ? 12f : 4f), Ui.Compact ? 96f : 118f);
@@ -378,12 +394,22 @@ namespace Horde
             rig.inputEnabled = false;
             ctrl.Cancel();
             sfx.Ui(won ? sfx.win : sfx.lose, 0.9f);
+            CloseLedger();
             runLog.Add("ENDED wave=" + wave + " t=" + (int)elapsed + "s kills=" + horde.kills + " lost=" + lost + " units=" + units.Count);
             earned = Meta.Award(this);
             hud.ShowEnd(won);
         }
 
-        public bool Spend(int cost)
+        // ---- the ledger: every supply in and out, by source and by sink ----------------------
+
+        public void Earn(int n, Source from)
+        {
+            if (n <= 0) return;
+            supply += n;
+            ledger.In(from, n);
+        }
+
+        public bool Spend(int cost, Sink on)
         {
             if (supply < cost)
             {
@@ -392,8 +418,59 @@ namespace Horde
                 hud.Toast("Not enough supply");
                 return false;
             }
-            supply -= cost;
+            Debit(cost, on);
             return true;
+        }
+
+        // Paid without the refusal: the caller has already checked there is enough.
+        void Debit(int cost, Sink on)
+        {
+            if (cost <= 0) return;
+            supply -= cost;
+            ledger.Out(on, cost);
+        }
+
+        // Back to the starting purse with nothing recorded (the title screen, and the start of a run).
+        public void ResetSupply()
+        {
+            ledger.Clear();
+            supply = 0;
+            Earn(StartSupply, Source.Start);
+        }
+
+        void OpenLedger()
+        {
+            ledger.Clear();
+            supply = 0;
+            ledger.Open(wave + 1, supply, elapsed);
+            Earn(StartSupply, Source.Start);
+        }
+
+        // The row for this wave: how it went, then checked against the supply counter.
+        public void CloseLedger()
+        {
+            var r = ledger.current;
+            if (r == null || r.closed) return;
+            int holdings = 0, garrisoned = 0;
+            foreach (var b in city.buildings) if (b.secured && !b.destroyed) holdings++;
+            foreach (var s in structures) if (s.type == StructType.Fob) holdings++;
+            foreach (var u in units) if (!u.dead && u.Sheltered) garrisoned++;
+            r.holdings = holdings;
+            r.garrisoned = garrisoned;
+            r.clearTime = r.waveStart > 0 ? elapsed - r.waveStart : 0;
+            r.hitsToKill = Mathf.CeilToInt(PlainHealth(Mathf.Max(1, r.wave)) / (UnitSpec.Of(UnitType.Rifle).damage * up.damage[(int)UnitType.Rifle]));
+            ledger.Close(supply);
+            runLog.Add(Ledger.Line(r));
+        }
+
+        public int CityHash()
+        {
+            unchecked
+            {
+                int h = 17;
+                foreach (var b in city.buildings) h = h * 31 + ((b.x0 * 977 + b.y0) * 1009 + b.x1 * 37 + b.y1) * 7 + Mathf.RoundToInt(b.height * 10f);
+                return h & 0x7fffffff;
+            }
         }
 
         public int CostOf(UnitType t) { return Mathf.RoundToInt(UnitSpec.Of(t).cost * up.cost); }
@@ -435,19 +512,50 @@ namespace Horde
             up.Take(o);
             hud.Toast(o.name + ": " + o.text);
             sfx.Ui(sfx.buy, 0.8f, 1.1f);
+            planLog.Add("pick " + KeyName(owedKeys.Count > 0 ? owedKeys.Peek() : Vector2Int.zero) + ": " + o.name);
             offers.Clear();
             rerolls = 0;
-            if (--offersOwed > 0) offers = up.Draw(3);
+            if (owedKeys.Count > 0) owedKeys.Dequeue();
+            if (--offersOwed > 0) offers = DrawOffers(0);
             OpenDraft(offersOwed > 0);
         }
 
-        void OweOffer()
+        // Each draft has its own dice, keyed by the wave it was earned in and what earned it, so a cache found
+        // in one run and not another does not change the cards every later wave offers.
+        readonly Queue<Vector2Int> owedKeys = new Queue<Vector2Int>();
+        int extraDrafts;
+
+        void OweOffer(bool waveEnd)
         {
             offersOwed++;
-            if (offers.Count == 0) offers = up.Draw(3);
+            owedKeys.Enqueue(new Vector2Int(wave, waveEnd ? 0 : 100 + ++extraDrafts));
+            if (offers.Count == 0) offers = DrawOffers(0);
             draftWait = 1.8f;
-            if (autopilot && offers.Count > 0) TakeOffer(Random.Range(0, offers.Count));
+            if (autopilot && offers.Count > 0) TakeOffer(BotPick());
         }
+
+        static string KeyName(Vector2Int k) { return "w" + k.x + "/" + k.y; }
+
+        List<Upgrades.Offer> DrawOffers(int reroll)
+        {
+            var k = owedKeys.Count > 0 ? owedKeys.Peek() : new Vector2Int(wave, 99);
+            var list = up.Draw(3, Rng.For(Rng.DraftStream, k.x, k.y * 64 + reroll));
+            var names = new List<string>();
+            foreach (var o in list) names.Add(o.name);
+            planLog.Add("draft " + KeyName(k) + (reroll > 0 ? " reroll " + reroll : "") + ": " + string.Join(" | ", names));
+            return list;
+        }
+
+        // The bot's choice, from the same keyed dice, so two runs on one seed pick the same cards.
+        public int BotPick()
+        {
+            if (offers.Count == 0) return 0;
+            var k = owedKeys.Count > 0 ? owedKeys.Peek() : new Vector2Int(wave, 99);
+            return Rng.For(Rng.DraftStream, k.x, k.y * 64 + 63 - rerolls).Next(offers.Count);
+        }
+
+        // What decides each wave and each draft, written as it is drawn, for comparing two runs on one seed.
+        public readonly List<string> planLog = new List<string>();
 
         public int SpectrePrice { get { return Mathf.RoundToInt(CostSpectre * up.spectreCost * up.strikeCost); } }
         public int GunshipPrice { get { return Mathf.RoundToInt(CostGunship * up.strikeCost); } }
@@ -458,9 +566,9 @@ namespace Horde
         public int RerollPrice { get { return rerolls < Meta.FreeRerolls ? 0 : 60 + (rerolls - Meta.FreeRerolls) * 60; } }
         public void Reroll()
         {
-            if (offers.Count == 0 || !Spend(RerollPrice)) return;
+            if (offers.Count == 0 || !Spend(RerollPrice, Sink.Rerolls)) return;
             rerolls++;
-            offers = up.Draw(3);
+            offers = DrawOffers(rerolls);
             sfx.Ui(sfx.click, 0.8f, 0.8f);
         }
 
@@ -478,7 +586,7 @@ namespace Horde
 
         public bool CallSpectre(Vector3 at)
         {
-            if (state != GameState.Playing || spectre != null || spectreReady > 0 || !Spend(SpectrePrice)) return false;
+            if (state != GameState.Playing || spectre != null || spectreReady > 0 || !Spend(SpectrePrice, Sink.Calls)) return false;
             spectreReady = SpectreCooldown * up.strikeCd;
             SetSpeed(1f);
             spectre = Spectre.Call(this, at);
@@ -542,7 +650,7 @@ namespace Horde
 
         public bool CallGunship(Vector3 at)
         {
-            if (state != GameState.Playing || gunshipReady > 0 || !Spend(GunshipPrice)) return false;
+            if (state != GameState.Playing || gunshipReady > 0 || !Spend(GunshipPrice, Sink.Calls)) return false;
             gunshipReady = GunshipCooldown * up.strikeCd;
             Gunship.Call(this, at);
             hud.Toast("Gunship inbound");
@@ -572,7 +680,7 @@ namespace Horde
                 sfx.Say("force", 6f);
                 return;
             }
-            if (!Spend(CostOf(t))) return;
+            if (!Spend(CostOf(t), Sink.Units)) return;
             sfx.Ui(sfx.buy, 0.6f);
             Vector3 arrive = ArrivalPoint();
             Vector3 dest = arrive + new Vector3(Random.Range(-7f, 7f), 0, 6f + Random.Range(0f, 6f));
@@ -628,6 +736,7 @@ namespace Horde
             b.door -= dmg * up.door;
             if (b.door > 0) return true;
             hud.Toast("Building overrun");
+            if (b.secured && ledger.current != null) ledger.current.holdingsLost++;
             sfx.Say("overrun", 6f);
             Raise(b.center, "OVERRUN");
             sfx.Ui(sfx.deny, 0.8f, 0.7f);
@@ -831,13 +940,13 @@ namespace Horde
         float killPay;
         int waveTotal;
         public int WaveTotal { get { return waveTotal; } }
-        public void OnZombieKilled(float x, float z)
+        public void OnZombieKilled(float x, float z, bool fromWave)
         {
             // A supply for every kill at first, thinning out as the waves grow.
             float per = Mathf.Lerp(payEarly, payLate, Mathf.Clamp01((wave - 1) / 7f));
             killPay += up.killPay;
             if (up.chain && bursts.Count < 12 && Random.value < 0.033f) bursts.Enqueue(new Vector3(x, 0, z));
-            while (killPay >= per) { killPay -= per; supply += 1; }
+            while (killPay >= per) { killPay -= per; Earn(1, fromWave ? Source.Kills : Source.Strays); }
         }
 
         public void OnUnitDied(Unit u)
@@ -857,7 +966,7 @@ namespace Horde
                 hud.Toast("Airstrike rearming");
                 return false;
             }
-            if (!Spend(AirstrikePrice)) return false;
+            if (!Spend(AirstrikePrice, Sink.Calls)) return false;
             airstrikeReady = AirstrikeCooldown * up.strikeCd;
             StartCoroutine(AirstrikeRoutine(at, axis));
             return true;
@@ -1052,7 +1161,7 @@ namespace Horde
                 hud.Toast("Move troops next to the building first");
                 return false;
             }
-            if (!Spend(CostSecure)) return false;
+            if (!Spend(CostSecure, Sink.Holdings)) return false;
             b.secured = true;
             Flag(b.go.transform, new Vector3(0, b.height, 0), Palette.Accent);
             sfx.Ui(sfx.buy, 0.7f);
@@ -1087,7 +1196,7 @@ namespace Horde
         public bool BuildFob(Building b)
         {
             if (state != GameState.Playing || b == null || !b.rubble || b.fob != null) return false;
-            if (!Spend(CostFob)) return false;
+            if (!Spend(CostFob, Sink.Fortifications)) return false;
             if (b.go != null) Destroy(b.go);
             var s = new Structure { type = StructType.Fob, maxHp = 2500, hp = 2500, pos = b.center };
             arrival = s;
@@ -1177,26 +1286,31 @@ namespace Horde
 
         void TickEconomy(float dt)
         {
-            float rate = up.income;
+            // Held ground (depots and forward bases) pays as Outposts; the income card pays as Cards.
+            float held = 0;
             var list = city.buildings;
             for (int i = 0; i < list.Count; i++)
             {
                 var b = list[i];
                 if (b.destroyed) continue;
-                if (b.secured) rate += 1.5f;
+                if (b.secured) held += 1.5f;
                 if (b.door < Building.DoorHp) b.door = Mathf.Min(Building.DoorHp, b.door + 18f * dt);
             }
             for (int i = 0; i < structures.Count; i++)
-                if (structures[i].type == StructType.Fob) rate += 2f;
+                if (structures[i].type == StructType.Fob) held += 2f;
             TickBases(dt);
-            incomeRate = rate;
-            incomeCarry += rate * dt;
-            if (incomeCarry >= 1f)
-            {
-                int whole = (int)incomeCarry;
-                incomeCarry -= whole;
-                supply += whole;
-            }
+            incomeRate = held + up.income;
+            Accrue(ref holdCarry, held * dt, Source.Outposts);
+            Accrue(ref cardCarry, up.income * dt, Source.Cards);
+        }
+
+        void Accrue(ref float carry, float add, Source from)
+        {
+            carry += add;
+            if (carry < 1f) return;
+            int whole = (int)carry;
+            carry -= whole;
+            Earn(whole, from);
         }
 
         public Building BuildingAt(Vector3 p)
@@ -1210,7 +1324,7 @@ namespace Horde
         public bool Demolish(Building b)
         {
             if (state != GameState.Playing || b == null || b.destroyed) return false;
-            if (!Spend(CostDemolish)) return false;
+            if (!Spend(CostDemolish, Sink.Demolish)) return false;
             b.destroyed = true;
             StartCoroutine(DemolishRoutine(b));
             return true;
@@ -1308,7 +1422,7 @@ namespace Horde
             }
             for (int k = 0; k < total; k++) Destroy(blocks[k].gameObject);
             Destroy(b.go);
-            b.go = CityBuilder.BuildRubble(b, world, rnd);
+            b.go = CityBuilder.BuildRubble(b, world, Rng.Rubble);
             b.rubble = true;
             for (int i = 0; i < 26; i++)
                 fx.Dust(c + new Vector3(Random.Range(-0.7f, 0.7f) * b.width, Random.Range(0f, 4f), Random.Range(-0.7f, 0.7f) * b.depth), 4f, 1, Random.Range(9f, 16f), Random.Range(3f, 6f));
@@ -1438,6 +1552,7 @@ namespace Horde
             TickRocks(dt);
             TickBursts();
             horde.Tick(dt);
+            if (ledger.current != null && horde.count > ledger.current.livePeak) ledger.current.livePeak = horde.count;
             for (int i = 0; i < units.Count; i++)
             {
                 var u = units[i];
@@ -1509,10 +1624,10 @@ namespace Horde
             dropTimer -= dt;
             if (dropTimer <= 0 && wave >= 1)
             {
-                dropTimer = Random.Range(60f, 90f);
+                dropTimer = Rng.Field.Range(60f, 90f);
                 for (int tries = 0; tries < 60; tries++)
                 {
-                    int x = Random.Range(4, MapGrid.N - 4), y = Random.Range(4, MapGrid.N - 4);
+                    int x = Rng.Field.Range(4, MapGrid.N - 4), y = Rng.Field.Range(4, MapGrid.N - 4);
                     int c = y * MapGrid.N + x;
                     if (grid.solid[c] != MapGrid.Open || grid.ground[c] != MapGrid.Road) continue;
                     Vector3 p = MapGrid.Center(x, y);
@@ -1548,7 +1663,7 @@ namespace Horde
                 }
                 if (taken)
                 {
-                    supply += 250;
+                    Earn(250, Source.Crates);
                     sfx.Ui(sfx.buy, 0.8f);
                     hud.Toast("Supply drop recovered: +250");
                 }
@@ -1567,7 +1682,7 @@ namespace Horde
             wave = target - 1;
             waveActive = false;
             waveTimer = 0.2f;
-            supply += 5000;
+            Earn(5000, Source.Debug);
             int placed = 0, tries = 0;
             float health = 30f + target * 5f;
             // Pack the streets around the cordon shoulder to shoulder.
@@ -1593,7 +1708,7 @@ namespace Horde
             didCall = true;
             if (state == GameState.Playing && !waveActive && waveTimer > 1.5f)
             {
-                supply += Mathf.RoundToInt(waveTimer);
+                Earn(Mathf.RoundToInt(waveTimer), Source.EarlyCall);
                 waveTimer = 0.01f;
             }
         }

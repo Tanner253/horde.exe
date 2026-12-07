@@ -373,7 +373,7 @@ namespace Horde
             Light(pauseMenu);
         }
 
-        Label endTitle, taken;
+        Label endTitle, taken, ledger;
         readonly Label[] stat = new Label[5];
 
         void BuildEnd()
@@ -390,6 +390,7 @@ namespace Horde
                 Ui.Text(s, names[i], "stat-l dim");
             }
             taken = Ui.Text(endRoot, "", "taken dim");
+            ledger = Ui.Text(endRoot, "", "ledger dim");
             endMenu = new Menu { root = endRoot, list = Ui.Box(endRoot, "end-btns"), body = new Plate() };
             Item(endMenu, "PLAY AGAIN", "go", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
             Item(endMenu, "UPGRADES AND TITLE", "", () => StartCoroutine(FadeThen(() => game.Restart())));
@@ -406,6 +407,8 @@ namespace Horde
             stat[3].text = (int)(game.elapsed / 60) + ":" + ((int)(game.elapsed % 60)).ToString("00");
             stat[4].text = "+" + game.earned;
             taken.text = game.up.list.Count > 0 ? string.Join("   ", game.up.list) : "";
+            // Where the supply came from and went: in minus out is what is left on the counter.
+            ledger.text = game.ledger.Summary() + "\nBANKED " + game.supply.ToString("N0") + "      CITY SEED " + game.seed;
             OnStateChanged();
             StartCoroutine(Pulse(flash, won ? Amber : Red, 0.55f, 0.3f));
             StartCoroutine(Ease.Tween(0.4f, k => endTitle.style.scale = new Scale(Vector2.one * Mathf.Max(0.01f, k)), Ease.OutBack));

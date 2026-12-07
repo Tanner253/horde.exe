@@ -7,10 +7,22 @@ namespace Horde
     // Measures what each purchase is worth, outside the Editor:
     //   HORDE.exe -batchmode -nographics -bench out.csv     equal supply of each type against the same rising horde
     //   HORDE.exe -batchmode -nographics -auto out.txt [n]  the autopilot plays n runs
+    // Flags for -auto:
+    //   -seed S              every run builds the city from seed S (otherwise a fresh seed per run, logged)
+    //   -web / -desktop      web limits (live cap 2600, web sleeper goal) are the default; -desktop lifts them
+    //   -maxtime S           stop a run after S seconds of game time (default 14400); a run whose wave has not
+    //                        changed for 900 s ends as a stall
+    //   -towave N            stop a run once wave N is cleared
+    //   -twists off|fixed|seeded   no twists, one fixed order for every seed, or from the seed (default)
+    //   -plandump [file]     write what decided each run (city loot, twists, push sides, drafts); default out.txt.plan
+    //   -curve [file]        print the wave table (sizes, health, pay) with no simulation, then quit if nothing else runs
+    // Every -auto run also writes one ledger row per wave to out.txt.csv.
+    // In the Editor, in Play mode: Bench.Launch("-auto C:/path/out.txt 1 -seed 7 -towave 2").
     // Time steps are fixed, so the result does not depend on how fast the machine renders.
     public class Bench : MonoBehaviour
     {
         public static bool On, Blind, Running;
+        public static string TwistMode = "seeded";
 
         struct Trial { public string name; public UnitType[] mix; public int budget, seed; public bool hard; public string call; }
 
@@ -18,15 +30,74 @@ namespace Horde
         int only;
         readonly List<Trial> trials = new List<Trial>();
         Game game;
-        string file;
+        string file, planFile;
         int at = -1, runs, spawned, bought, killsAt, killsTrial;
         float t, carry, killTime;
         bool auto, called;
+        // -auto options
+        static int seedArg, toWave;
+        static float maxTime = 14400f;
+        static bool plandump, desktop;
+        int runNo, lastWave;
+        float realStart, lastWaveAt;
+
+        static string[] cmd;
+
+        // Settings the city and the limits are built from have to be in place before the first Awake.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Early()
+        {
+            cmd = System.Environment.GetCommandLineArgs();
+            Options(cmd);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            var a = System.Environment.GetCommandLineArgs();
+            if (cmd == null) return;
+            Begin(cmd);
+        }
+
+        // From the Editor, in Play mode: the same flags as the command line, then the scene is rebuilt with them.
+        public static string Launch(string args)
+        {
+            var a = new List<string> { "editor" };
+            a.AddRange(args.Split(new[] { ' ' }, System.StringSplitOptions.RemoveEmptyEntries));
+            var arr = a.ToArray();
+            foreach (var old in FindObjectsByType<Bench>(FindObjectsSortMode.None)) Destroy(old.gameObject);
+            Options(arr);
+            if (!Begin(arr)) return "nothing to run";
+            UnityEngine.SceneManagement.SceneManager.LoadScene(0);
+            return "launched";
+        }
+
+        static bool Has(string[] a, string flag) { return System.Array.IndexOf(a, flag) >= 0; }
+
+        static string After(string[] a, string flag)
+        {
+            int i = System.Array.IndexOf(a, flag);
+            return i >= 0 && i + 1 < a.Length && !a[i + 1].StartsWith("-") ? a[i + 1] : null;
+        }
+
+        static void Options(string[] a)
+        {
+            bool bench = Has(a, "-bench") || Has(a, "-auto");
+            seedArg = int.TryParse(After(a, "-seed"), out int s) ? s : 0;
+            toWave = int.TryParse(After(a, "-towave"), out int w) ? w : 0;
+            maxTime = float.TryParse(After(a, "-maxtime"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float mt) ? mt : 14400f;
+            TwistMode = After(a, "-twists") ?? "seeded";
+            if (TwistMode != "off" && TwistMode != "fixed") TwistMode = "seeded";
+            plandump = Has(a, "-plandump");
+            desktop = Has(a, "-desktop");
+            if (seedArg != 0) Game.nextSeed = seedArg;
+            if (!bench) return;
+            Running = true;
+            Game.web = !desktop;
+        }
+
+        static bool Begin(string[] a)
+        {
+            if (Has(a, "-curve")) Curve(After(a, "-curve") ?? "curve.txt");
             for (int i = 0; i < a.Length - 1; i++)
             {
                 if (a[i] != "-bench" && a[i] != "-auto") continue;
@@ -37,15 +108,38 @@ namespace Horde
                 b.runs = 1;
                 if (b.auto && i + 2 < a.Length && int.TryParse(a[i + 2], out int n)) b.runs = b.only = n;
                 if (!b.auto && i + 2 < a.Length && int.TryParse(a[i + 2], out int sd)) b.only = sd;
-                // Numbers to try without rebuilding: lines like  Sniper.damage=220  or  Nest.cost=160
+                b.planFile = After(a, "-plandump") ?? b.file + ".plan";
+                // Numbers to try without rebuilding: lines like  Sniper.damage=220  or  Nest.cost=160  or  Game.CostFob=350
                 for (int j = 0; j < a.Length - 1; j++)
                 {
                     if (a[j] == "-tune") b.Tune(File.ReadAllLines(a[j + 1]));
                     if (a[j] == "-trials") b.names = a[j + 1];
                 }
                 b.Plan();
-                return;
+                return true;
             }
+            if (Has(a, "-curve") && Application.isBatchMode) Application.Quit();
+            return false;
+        }
+
+        // The current wave table, worked out from the same numbers the game uses, with no simulation.
+        static void Curve(string path)
+        {
+            var sb = new System.Text.StringBuilder("wave,bodies,plain_hp,pool,pool_growth,runner_share,brute_share,kills_per_supply,kill_pay,wave_bonus,rifle_hits_to_kill\n");
+            float lastPool = 0;
+            float rifle = UnitSpec.Of(UnitType.Rifle).damage;
+            for (int w = 1; w <= 50; w++)
+            {
+                int bodies = Game.WaveSizeAt(w, 1f);
+                float hp = Game.PlainHealth(w), pool = bodies * hp;
+                sb.Append(w).Append(',').Append(bodies).Append(',').Append(hp.ToString("F0")).Append(',').Append(pool.ToString("F0")).Append(',')
+                  .Append(lastPool > 0 ? (pool / lastPool).ToString("F3") : "").Append(',').Append(Game.RunnerShare(w).ToString("F3")).Append(',').Append(Game.BruteShare(w).ToString("F3")).Append(',')
+                  .Append(Game.KillsPerSupply(w).ToString("F2")).Append(',').Append(Mathf.FloorToInt(bodies / Game.KillsPerSupply(w))).Append(',').Append(Game.WaveBonusAt(w)).Append(',')
+                  .Append(Mathf.CeilToInt(hp / rifle)).Append('\n');
+                lastPool = pool;
+            }
+            File.WriteAllText(path, sb.ToString());
+            Debug.Log("[Bench] curve written to " + path);
         }
 
         string names;
@@ -57,7 +151,12 @@ namespace Horde
                 var p = l.Split('.', '=');
                 if (p.Length < 3) continue;
                 float v = float.Parse(l.Substring(l.IndexOf('=') + 1), System.Globalization.CultureInfo.InvariantCulture);
-                if (p[0] == "Game") { typeof(Game).GetField(p[1]).SetValue(null, v); continue; }
+                if (p[0] == "Game")
+                {
+                    var gf = typeof(Game).GetField(p[1]);
+                    gf.SetValue(null, gf.FieldType == typeof(int) ? (object)Mathf.RoundToInt(v) : v);
+                    continue;
+                }
                 if (p[0] == "Nest") { if (p[1] == "cost") Game.CostNest = (int)v; else Game.nestDamage = v; continue; }
                 var spec = UnitSpec.Of((UnitType)System.Enum.Parse(typeof(UnitType), p[0]));
                 var f = typeof(UnitSpec).GetField(p[1]);
@@ -72,7 +171,13 @@ namespace Horde
             QualitySettings.vSyncCount = 0;
             On = !auto;
             Blind = Application.isBatchMode;
-            if (auto) return;
+            if (auto)
+            {
+                File.WriteAllText(file, "");
+                File.WriteAllText(file + ".csv", Ledger.CsvHeader() + "\n");
+                if (plandump) File.WriteAllText(planFile, "");
+                return;
+            }
             foreach (bool hard in new[] { false, true })
             for (int seed = 1; seed <= 3; seed++)
             {
@@ -104,18 +209,39 @@ namespace Horde
                 Random.InitState(1000 + runs);
                 game.StartRun();
                 game.autopilot = true;
+                runNo++;
+                realStart = Time.realtimeSinceStartup;
+                lastWave = game.wave;
+                lastWaveAt = game.elapsed;
             }
-            if (game.state == GameState.Playing && game.offers.Count > 0) game.TakeOffer(Random.Range(0, 3));
-            if (game.state != GameState.Ended && game.elapsed < 3600f) return;
-            File.AppendAllText(file, string.Join("\n", game.runLog) + "\n--- end of run, wave " + game.wave + " at " + (int)game.elapsed + " s\n");
+            if (game.state == GameState.Playing && game.offers.Count > 0) game.TakeOffer(game.BotPick());
+            if (game.wave != lastWave) { lastWave = game.wave; lastWaveAt = game.elapsed; }
+            string why = game.state == GameState.Ended ? "fell"
+                : game.elapsed >= maxTime ? "time"
+                : game.elapsed - lastWaveAt > 900f ? "stall"
+                : toWave > 0 && game.wave >= toWave && !game.waveActive ? "towave" : null;
+            if (why == null) return;
+            // Stopped at a wave's end, the next row has only just opened: leave it out.
+            if (why != "towave") game.CloseLedger();
+            float real = Mathf.Max(0.001f, Time.realtimeSinceStartup - realStart);
+            var csv = new System.Text.StringBuilder();
+            foreach (var r in game.ledger.rows) if (r.closed) csv.Append(Ledger.Csv(game.seed, r)).Append('\n');
+            File.AppendAllText(file + ".csv", csv.ToString());
+            if (plandump) File.AppendAllText(planFile, "--- run " + runNo + " seed=" + game.seed + "\n" + string.Join("\n", game.planLog) + "\n");
+            File.AppendAllText(file, string.Join("\n", game.runLog) + "\n--- end of run " + runNo + ": seed " + game.seed + ", wave " + game.wave + " at " + (int)game.elapsed + " s, " + why
+                + ", real " + real.ToString("F0") + " s, sim/real " + (game.elapsed / real).ToString("F2")
+                + ", ledger rows " + game.ledger.rows.FindAll(r => r.closed).Count + " mismatches " + game.ledger.mismatches + ", supply " + game.supply + " = in " + game.ledger.TotalIn + " - out " + game.ledger.TotalOut + "\n");
             if (--runs <= 0) { Quit(); return; }
             game = null;
+            if (seedArg != 0) Game.nextSeed = seedArg;
             UnityEngine.SceneManagement.SceneManager.LoadScene(0);
         }
 
         void Quit()
         {
             enabled = false;
+            Running = On = false;
+            Time.captureDeltaTime = 0;
             Application.Quit();
         }
 
@@ -140,7 +266,7 @@ namespace Horde
                 {
                     called = true;
                     killsTrial = game.horde.kills;
-                    game.supply = 100000;
+                    game.Earn(100000 - game.supply, Source.Debug);
                     game.airstrikeReady = game.gunshipReady = game.spectreReady = 0;
                     Vector3 spot = h + new Vector3(0, 0, 45f);
                     game.Thickest(spot, 0, 25f, out spot);
@@ -216,7 +342,7 @@ namespace Horde
             if (tr.call == "nest")
             {
                 int n = tr.budget / Game.CostNest;
-                game.supply = 100000;
+                game.Earn(100000 - game.supply, Source.Debug);
                 for (int i = 0; i < n; i++)
                     if (game.TryPlace(StructType.Nest, MapGrid.CX(h.x) + (i - n / 2) * 2, MapGrid.CY(h.z) + 8)) { spawned++; bought += Game.CostNest; }
             }
