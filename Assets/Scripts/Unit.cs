@@ -792,7 +792,11 @@ namespace Horde
                 actor.Play(r, 0.2f, actor.Length(r) / Mathf.Max(0.5f, spec.reloadTime * game.up.reload));
             }
             else if (combat > 0) actor.Play(stance, 0.25f);
-            else actor.Play(OnRoof ? "kneel" : "idle", 0.35f);
+            // At rest: weapon at the ready, a few down on one knee, the heavy guns lying behind theirs.
+            else if (OnRoof) actor.Play("kneel", 0.35f);
+            else if (spec.stance == "prone") actor.Play("prone", 0.35f);
+            else if (Infantry && (squad * 7 + GetInstanceID()) % 5 < 2 && type != UnitType.Medic) actor.Play("kneel", 0.35f);
+            else actor.Play("aim", 0.35f, 0.35f);
         }
 
         void Bar(float dt)
