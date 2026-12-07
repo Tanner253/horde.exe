@@ -25,6 +25,10 @@ namespace Horde
         public Structure arrival;          // the base reinforcements come in at
         public Spectre spectre;
         public float spectreReady;
+        // Each support call rearms only once it is over: the bombs have fallen, the gunship has gone, the gunner is out.
+        public Gunship gunship;
+        public bool airstrikeBusy;
+        float speedWas = 1f;
         public static float payEarly = 1f, payLate = 3.5f, waveScale = 1f;
         public static float nestDamage = 30f;
         // Prices are static so the bench can sweep them (-tune lines like Game.CostFob=350).
@@ -588,11 +592,22 @@ namespace Horde
         public bool CallSpectre(Vector3 at)
         {
             if (state != GameState.Playing || spectre != null || spectreReady > 0 || !Spend(SpectrePrice, Sink.Calls)) return false;
-            spectreReady = SpectreCooldown * up.strikeCd;
+            speedWas = speed;
             SetSpeed(1f);
             spectre = Spectre.Call(this, at);
             sfx.Say("spectre", 2f);
             return true;
+        }
+
+        // The gunner is out: the cooldown starts now, the game goes back to the speed it had, the fog comes back.
+        public void SpectreOver()
+        {
+            spectre = null;
+            spectreReady = SpectreCooldown * up.strikeCd;
+            SetSpeed(speedWas);
+            fogScale = 1f;
+            ApplyMood();
+            if (state == GameState.Playing) sfx.Say("offstation", 10f);
         }
 
         public void HurtAt(Vector3 p, float radius, float dmg) { HurtUnits(p, radius, dmg); }
@@ -651,12 +666,26 @@ namespace Horde
 
         public bool CallGunship(Vector3 at)
         {
-            if (state != GameState.Playing || gunshipReady > 0 || !Spend(GunshipPrice, Sink.Calls)) return false;
-            gunshipReady = GunshipCooldown * up.strikeCd;
-            Gunship.Call(this, at);
+            if (state != GameState.Playing || gunshipReady > 0) return false;
+            if (gunship != null)
+            {
+                hud.Toast("The gunship is still on station");
+                return false;
+            }
+            if (!Spend(GunshipPrice, Sink.Calls)) return false;
+            gunship = Gunship.Call(this, at);
             hud.Toast("Gunship inbound");
             sfx.Say("gunship", 2f);
             return true;
+        }
+
+        // The gunship has turned for home (or is gone): only now does it start to rearm.
+        public void GunshipOver(Gunship g)
+        {
+            if (gunship != g) return;
+            gunship = null;
+            gunshipReady = GunshipCooldown * up.strikeCd;
+            if (state == GameState.Playing) sfx.Say("offstation", 10f);
         }
 
         // A bloater bursting: bad for anyone near it, and for whatever it was leaning on.
@@ -961,14 +990,14 @@ namespace Horde
         public bool CallAirstrike(Vector3 at, Vector3 axis)
         {
             if (state != GameState.Playing) return false;
-            if (airstrikeReady > 0)
+            if (airstrikeReady > 0 || airstrikeBusy)
             {
                 sfx.Ui(sfx.deny, 0.5f);
-                hud.Toast("Airstrike rearming");
+                hud.Toast(airstrikeBusy ? "Airstrike already inbound" : "Airstrike rearming");
                 return false;
             }
             if (!Spend(AirstrikePrice, Sink.Calls)) return false;
-            airstrikeReady = AirstrikeCooldown * up.strikeCd;
+            airstrikeBusy = true;
             StartCoroutine(AirstrikeRoutine(at, axis));
             return true;
         }
@@ -979,15 +1008,19 @@ namespace Horde
             sfx.Say("strike", 2f);
             sfx.Ui(sfx.jet, 0.8f);
             yield return Wait(1.9f);
+            // High Explosive widens every bomb, as it does grenades and shells.
+            float b = up.blast;
             for (int k = 0; k < up.strikes; k++)
             {
                 Vector3 p = at + axis * (k - (up.strikes - 1) * 0.5f) * 6.2f + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
-                fx.Explosion(p + Vector3.up, 7f);
-                horde.DamageRadius(p.x, p.z, 9.5f, 420f, 4f);
-                HurtUnits(p, 7f, 70f);
-                fireZones.Add(new FireZone { pos = p, radius = 6f, life = Random.Range(6f, 9f) });
+                fx.Explosion(p + Vector3.up, 7f * Mathf.Sqrt(b));
+                horde.DamageRadius(p.x, p.z, 9.5f * b, 420f, 4f);
+                HurtUnits(p, 7f * b, 70f);
+                fireZones.Add(new FireZone { pos = p, radius = 6f * b, life = Random.Range(6f, 9f) });
                 yield return Wait(0.08f);
             }
+            airstrikeBusy = false;
+            airstrikeReady = AirstrikeCooldown * up.strikeCd;
         }
 
         // Waits in game time, so pausing holds timed effects too.
@@ -1102,7 +1135,7 @@ namespace Horde
                 }
                 if (near != null) u.Garrison(near);
             }
-            if (airstrikeReady <= 0 && supply >= AirstrikePrice && horde.count > 60)
+            if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice && horde.count > 60)
             {
                 // Strike the thickest crowd that is not on top of our own line.
                 float bestScore = 0;
@@ -1525,9 +1558,10 @@ namespace Horde
             elapsed += dt;
             if (autopilot) Autopilot(dt);
             hqAlarm -= dt;
-            airstrikeReady = Mathf.Max(0, airstrikeReady - dt);
-            gunshipReady = Mathf.Max(0, gunshipReady - dt);
-            spectreReady = Mathf.Max(0, spectreReady - dt);
+            // A call coming ready is announced the moment it does.
+            if (airstrikeReady > 0 && (airstrikeReady -= dt) <= 0) { airstrikeReady = 0; sfx.Say("strike_ready", 5f); }
+            if (gunshipReady > 0 && (gunshipReady -= dt) <= 0) { gunshipReady = 0; sfx.Say("gunship_ready", 5f); }
+            if (spectreReady > 0 && (spectreReady -= dt) <= 0) { spectreReady = 0; sfx.Say("spectre_ready", 5f); }
 
             foreach (int c in touched) unitCell[c] = null;
             touched.Clear();

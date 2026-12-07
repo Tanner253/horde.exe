@@ -366,6 +366,13 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .sp-voice { position: absolute; left: 0; right: 0; bottom: 82px; font-size: 19px; -unity-text-align: middle-center; }
 .sp-help { position: absolute; left: 0; right: 0; bottom: 46px; font-size: 14px; -unity-text-align: middle-center; }
 .sp-danger { position: absolute; left: 0; right: 0; top: 62%; font-size: 32px; -unity-text-align: middle-center; }
+.sp-zoom { position: absolute; left: 52px; top: 30%; height: 34%; width: 60px; align-items: center; }
+.sp-zoom-t { font-size: 13px; margin-bottom: 6px; }
+.sp-zoom-track { flex-grow: 1; width: 4px; background-color: rgba(255, 255, 255, 0.25); }
+.sp-zoom-now { position: absolute; left: -10px; width: 24px; height: 4px; margin-top: -2px; background-color: rgb(255, 255, 255); }
+.sp-zoom-lens { position: absolute; left: 6px; width: 12px; height: 2px; margin-top: -1px; background-color: rgba(255, 255, 255, 0.7); }
+.compact .sp-zoom { left: 20px; top: 24%; height: 22%; }
+.touch .sp-zoom-t { display: none; }
 .sp-tools { position: absolute; right: 52px; top: 118px; flex-direction: row; }
 .sp-tools .btn { margin-left: 6px; min-height: 44px; --fill: rgba(0, 0, 0, 0.45); }
 .sp-fire { position: absolute; right: 40px; bottom: 34px; width: 132px; height: 132px; border-radius: 66px; border-width: 3px; border-color: rgb(255, 255, 255); background-color: rgba(0, 0, 0, 0.4); align-items: center; justify-content: center; }

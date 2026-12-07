@@ -206,9 +206,10 @@ namespace Horde
             public VisualElement cool;
             public Func<int> price;
             public Func<float> wait;
-            public Func<bool> active;
+            public Func<bool> active, busy;
             public Action act;
-            public float full;
+            // The whole cooldown, so the ring empties exactly as the timer runs out.
+            public Func<float> full;
             public string title, text;
         }
 
@@ -289,11 +290,11 @@ namespace Horde
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
             }
             var a = AddCard(2, "AIRSTRIKE", "Bombs a line", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
-            a.wait = () => game.airstrikeReady; a.full = Game.AirstrikeCooldown; a.active = () => ctrl.mode == OrderMode.Airstrike;
+            a.wait = () => game.airstrikeReady; a.full = () => Game.AirstrikeCooldown * game.up.strikeCd; a.busy = () => game.airstrikeBusy; a.active = () => ctrl.mode == OrderMode.Airstrike;
             a = AddCard(2, "GUNSHIP", "Hunts an area", icons[19], null, "Gunship", "A helicopter hunts the whole area for half a minute with cannon and rockets.", () => game.GunshipPrice, () => ctrl.SetMode(OrderMode.Gunship));
-            a.wait = () => game.gunshipReady; a.full = Game.GunshipCooldown; a.active = () => ctrl.mode == OrderMode.Gunship;
-            a = AddCard(2, "AC-130", "You take the guns", icons[20], null, "AC-130", "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm, anywhere on the map.", () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
-            a.wait = () => game.spectreReady; a.full = Game.SpectreCooldown; a.active = () => ctrl.mode == OrderMode.Spectre;
+            a.wait = () => game.gunshipReady; a.full = () => Game.GunshipCooldown * game.up.strikeCd; a.busy = () => game.gunship != null; a.active = () => ctrl.mode == OrderMode.Gunship;
+            a = AddCard(2, "AC-130", "You take the guns", icons[20], null, "AC-130", "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm. Sight moves anywhere.", () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
+            a.wait = () => game.spectreReady; a.full = () => Game.SpectreCooldown * game.up.strikeCd; a.busy = () => game.spectre != null; a.active = () => ctrl.mode == OrderMode.Spectre;
             foreach (var c in decks[2]) c.el.AddToClassList("wide3");
             ShowDeck();
         }
@@ -786,12 +787,13 @@ namespace Horde
                 {
                     int price = c.price();
                     float wait = c.wait != null ? c.wait() : 0;
-                    bool poor = game.supply < price;
-                    c.el.EnableInClassList("poor", poor || wait > 0);
+                    bool poor = game.supply < price, busy = c.busy != null && c.busy();
+                    c.el.EnableInClassList("poor", poor || wait > 0 || busy);
                     c.el.EnableInClassList("on", c.active != null && c.active());
-                    Ui.Set(c.cost, wait > 0 ? Mathf.CeilToInt(wait) + " s" : price.ToString());
-                    c.cost.style.color = poor && wait <= 0 ? Red : Amber;
-                    c.cool.style.height = Length.Percent(wait > 0 ? 100f * Mathf.Clamp01(wait / c.full) : 0);
+                    // A call still in the air shows UP and a full ring; it starts to rearm when it is over.
+                    Ui.Set(c.cost, busy ? "UP" : wait > 0 ? Mathf.CeilToInt(wait) + " s" : price.ToString());
+                    c.cost.style.color = poor && wait <= 0 && !busy ? Red : Amber;
+                    c.cool.style.height = Length.Percent(busy ? 100f : wait > 0 ? 100f * Mathf.Clamp01(wait / c.full()) : 0);
                 }
             int fix = game.RestorePrice();
             bool restore = fix > 0 && (game.lostWorks.Count > 0 || fix >= 12) && (open == 1 || !game.waveActive) && !(Ui.Compact && open < 0 && n > 0);

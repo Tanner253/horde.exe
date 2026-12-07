@@ -436,7 +436,7 @@ namespace Horde
 
         // ---- the gunner's screen -------------------------------------------------------------
 
-        VisualElement sight, spTape, spFire;
+        VisualElement sight, spTape, spFire, spZoomNow, spZoomLens;
         Label spMode, spTime, spKills, spData, spVoice, spDanger, spHelp;
         readonly Label[] spTapeT = new Label[9];
         readonly Btn[] spGun = new Btn[3];
@@ -466,6 +466,12 @@ namespace Horde
             Ui.Button(tools, "HOT / COLD", "", () => { if (onSwap != null) onSwap(); });
             Ui.Button(tools, "LEAVE", "", () => { if (onLeave != null) onLeave(); });
             spData = Ui.Text(sight, "", "sp-data sh");
+            // The zoom bar: narrow at the top, wide at the bottom; the mark is the gun in hand's narrowest useful lens.
+            var zoom = Ui.Box(sight, "sp-zoom");
+            Ui.Text(zoom, "ZOOM", "sp-zoom-t sh");
+            var track = Ui.Box(zoom, "sp-zoom-track");
+            spZoomLens = Ui.Box(track, "sp-zoom-lens");
+            spZoomNow = Ui.Box(track, "sp-zoom-now");
             var guns = Ui.Box(sight, "sp-guns");
             for (int i = 0; i < 3; i++)
             {
@@ -502,7 +508,7 @@ namespace Horde
             public string[] name = new string[3], left = new string[3];
             public float[] fill = new float[3];
             public int pick, kills;
-            public float time, head, voiceA, dangerA;
+            public float time, head, voiceA, dangerA, zoom, lens;
             public string mode, data, voice;
             public bool firing;
         }
@@ -518,6 +524,8 @@ namespace Horde
             spVoice.style.opacity = s.voiceA;
             spDanger.style.opacity = s.dangerA;
             spFire.EnableInClassList("down", s.firing);
+            spZoomNow.style.top = Length.Percent(100f * s.zoom);
+            spZoomLens.style.top = Length.Percent(100f * s.lens);
             for (int i = 0; i < 3; i++)
             {
                 spGun[i].EnableInClassList("on", i == s.pick);

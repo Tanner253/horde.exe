@@ -17,8 +17,15 @@ namespace Horde
         public float flameHeat;
 
         Game game;
-        readonly List<AudioSource> pool = new List<AudioSource>();
-        int poolHead;
+        // Two pools, so a stream of gunfire in one cannot cut off the booms in the other:
+        // 8 for the interface and support guns, 20 for sounds out in the world.
+        class Pool
+        {
+            public readonly List<AudioSource> src = new List<AudioSource>();
+            public readonly List<float> ends = new List<float>();
+            public int head;
+        }
+        readonly Pool uiPool = new Pool(), worldPool = new Pool();
         AudioSource ambient, flame;
         readonly Dictionary<AudioClip, float> lastPlayed = new Dictionary<AudioClip, float>();
         System.Random rnd = new System.Random(1234);
@@ -230,7 +237,8 @@ namespace Horde
                 else if (v.name.EndsWith("_down") || v.name.EndsWith("_help")) lossClips.Add(v);
             }
             screams = Resources.LoadAll<AudioClip>("Audio/Scream");
-            for (int i = 0; i < 28; i++) pool.Add(NewSource("Sfx" + i));
+            for (int i = 0; i < 8; i++) { uiPool.src.Add(NewSource("Ui" + i)); uiPool.ends.Add(0); }
+            for (int i = 0; i < 20; i++) { worldPool.src.Add(NewSource("World" + i)); worldPool.ends.Add(0); }
             rotor = Resources.Load<AudioClip>("Audio/rotor");
             foreach (var c in Resources.LoadAll<AudioClip>("Audio/Announcer")) lines[c.name] = c;
             voice = NewSource("Announcer");
@@ -295,11 +303,8 @@ namespace Horde
             int k = Random.Range(0, screams.Length);
             if (k == lastScream) k = (k + 1) % screams.Length;
             lastScream = k;
-            var s = pool[poolHead];
-            poolHead = (poolHead + 1) % pool.Count;
-            s.pitch = Random.Range(0.94f, 1.06f);
+            var s = Free(worldPool, screams[k], Random.Range(0.94f, 1.06f));
             s.volume = ScreamGain * Mathf.Lerp(0.45f, 1f, att) * Master;
-            s.clip = screams[k];
             s.Play();
         }
 
@@ -307,24 +312,59 @@ namespace Horde
 
         readonly Dictionary<string, AudioClip> lines = new Dictionary<string, AudioClip>();
         readonly Dictionary<string, float> saidAt = new Dictionary<string, float>();
-        readonly Queue<AudioClip> sayQueue = new Queue<AudioClip>();
+        struct Line { public AudioClip clip; public int rank; }
+        readonly List<Line> sayQueue = new List<Line>();
         AudioSource voice;
         public static float VoiceGain = 0.85f;
+        // The last line anything asked for, recorded or not (for checks from the Editor).
+        public string lastAsked;
 
-        // Says a line once, unless it was said in the last few seconds; lines wait their turn.
+        // What a line is about decides its place in the queue: danger before economy before info.
+        const int Info = 0, Economy = 1, Danger = 2;
+        static readonly HashSet<string> DangerLines = new HashSet<string>
+        {
+            "incoming", "north", "east", "south", "west", "inside", "post", "overrun", "brutes", "tide", "encircled", "runners",
+            "bloaters", "screamers", "turned", "rising", "fallen", "dangerclose", "massing", "holdinglost", "reckoning", "alpha", "windowlost"
+        };
+        static readonly HashSet<string> EconomyLines = new HashSet<string>
+        {
+            "supply", "cache", "searched", "survivors", "saved", "lost", "upgrade", "force", "reinforce", "crate", "outpost",
+            "captured", "controlled", "suspended", "arsenal", "grade", "plated"
+        };
+
+        static int Rank(string key) { return DangerLines.Contains(key) ? Danger : EconomyLines.Contains(key) ? Economy : Info; }
+
+        // Says a line once, unless it was said in the last few seconds; lines wait their turn, the most urgent first.
+        // A line with no recording is skipped without a word.
         public void Say(string key, float again = 8f)
         {
+            lastAsked = key;
             if (Bench.Running || Intro.Talking || !lines.TryGetValue(key, out var clip)) return;
             float now = Time.unscaledTime;
             if (saidAt.TryGetValue(key, out float t) && now - t < again) return;
             saidAt[key] = now;
-            if (sayQueue.Count < 3 && !sayQueue.Contains(clip)) sayQueue.Enqueue(clip);
+            foreach (var q in sayQueue) if (q.clip == clip) return;
+            int rank = Rank(key);
+            // Danger clears the chatter still waiting.
+            if (rank == Danger) sayQueue.RemoveAll(q => q.rank == Info);
+            if (sayQueue.Count >= 3)
+            {
+                // Full: the newest of the least urgent makes way, if it is less urgent than this one.
+                int drop = -1;
+                for (int i = 0; i < sayQueue.Count; i++) if (sayQueue[i].rank < rank && (drop < 0 || sayQueue[i].rank <= sayQueue[drop].rank)) drop = i;
+                if (drop < 0) return;
+                sayQueue.RemoveAt(drop);
+            }
+            sayQueue.Add(new Line { clip = clip, rank = rank });
         }
 
         void TickVoice()
         {
             if (voice == null || voice.isPlaying || sayQueue.Count == 0) return;
-            voice.clip = sayQueue.Dequeue();
+            int next = 0;
+            for (int i = 1; i < sayQueue.Count; i++) if (sayQueue[i].rank > sayQueue[next].rank) next = i;
+            voice.clip = sayQueue[next].clip;
+            sayQueue.RemoveAt(next);
             voice.volume = Master * VoiceGain;
             voice.Play();
         }
@@ -434,26 +474,43 @@ namespace Horde
             att *= att * Mathf.Lerp(1f, 0.6f, game.rig.Zoom01);
             if (att < 0.02f) return;
             lastPlayed[clip] = now;
-            var s = pool[poolHead];
-            poolHead = (poolHead + 1) % pool.Count;
-            s.pitch = pitch;
+            var s = Free(worldPool, clip, pitch);
             s.volume = vol * att * Master;
-            s.clip = clip;
             s.Play();
         }
 
         public void Ui(AudioClip clip, float vol = 0.7f, float pitch = 1f)
         {
             if (clip == null) return;
-            var s = pool[poolHead];
-            poolHead = (poolHead + 1) % pool.Count;
-            s.pitch = pitch;
+            var s = Free(uiPool, clip, pitch);
             s.volume = vol * Master * UiGain;
-            s.clip = clip;
             s.Play();
         }
 
         public static float UiGain = 0.5f;
+
+        // A source that has finished if there is one. Otherwise a stream of one sound (a burst of shots) takes back
+        // its own oldest copy before anything else, so it cannot cut off a boom; failing that, whatever ends soonest.
+        // When each one ends is kept here rather than asked of the audio thread.
+        static AudioSource Free(Pool pool, AudioClip clip, float pitch)
+        {
+            float now = Time.unscaledTime, least = float.MaxValue, leastSame = float.MaxValue;
+            int n = pool.src.Count, pick = pool.head, same = -1;
+            for (int k = 0; k < n; k++)
+            {
+                int i = (pool.head + k) % n;
+                if (pool.ends[i] <= now) { pick = i; same = -1; break; }
+                if (pool.ends[i] < least) { least = pool.ends[i]; pick = i; }
+                if (pool.src[i].clip == clip && pool.ends[i] < leastSame) { leastSame = pool.ends[i]; same = i; }
+            }
+            if (same >= 0) pick = same;
+            pool.head = (pick + 1) % n;
+            pool.ends[pick] = now + clip.length / Mathf.Max(0.05f, Mathf.Abs(pitch));
+            var s = pool.src[pick];
+            s.clip = clip;
+            s.pitch = pitch;
+            return s;
+        }
 
         public void Scream(Vector3 at)
         {

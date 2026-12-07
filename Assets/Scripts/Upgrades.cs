@@ -17,6 +17,8 @@ namespace Horde
 
         public float[] damage = new float[16], reach = new float[16];
         public float reload = 1f, health = 1f, speed = 1f, cost = 1f, killPay = 1f, bags = 1f, blast = 1f, strikeCd = 1f, door = 1f, regen, fire = 1f;
+        // Air support never rearms faster than this share of its base time, whatever cards stack.
+        public const float MinStrikeCd = 0.4f;
         public int pop, riflePierce, strikes = 8;
         public bool slugs, tracers, safe, chain, lastMan;
         public float station = 40f, slug25 = 1f, bofors = 1f, autoload = 1f, spectreCost = 1f, horde = 1f, income, roof = 1f, guns = 1f, strikeCost = 1f;
@@ -52,7 +54,7 @@ namespace Horde
             new Offer { name = "Bounty", text = "Supply from kills +50%.", icon = 15, max = 2, take = u => u.killPay *= 1.5f },
             new Offer { name = "Reinforced Sandbags", text = "Damage taken by sandbags, wire and nests -50%.", icon = 9, max = 2, take = u => u.bags *= 0.5f },
             new Offer { name = "Barred Doors", text = "Damage taken by doors of held buildings -50%.", icon = 14, take = u => u.door *= 0.5f },
-            new Offer { name = "Forward Air Controller", text = "Airstrike, gunship and AC-130 cooldowns -40%.", icon = 12, take = u => u.strikeCd *= 0.6f },
+            new Offer { name = "Forward Air Controller", text = "Airstrike, gunship and AC-130 cooldowns -40%.", icon = 12, take = u => u.strikeCd = Mathf.Max(MinStrikeCd, u.strikeCd * 0.6f) },
             new Offer { name = "Carpet", text = "Airstrike bombs +5.", icon = 12, take = u => u.strikes += 5 },
             new Offer { name = "Salvage Crews", text = "Income +1 supply a second.", icon = 15, max = 3, take = u => u.income += 1f },
             new Offer { name = "Heavy Barrels", text = "Nest and base gun damage +50%.", icon = 10, max = 2, take = u => u.guns *= 1.5f },
@@ -74,7 +76,7 @@ namespace Horde
             // bargains
             new Offer { name = "Glass Cannons", text = "All damage +60%. Troop health -40%.", icon = 3, rare = 3, take = u => { u.DmgAll(1.6f); u.health *= 0.6f; } },
             new Offer { name = "Blood Money", text = "Supply from kills x2. Waves +25% larger, for good.", icon = 15, rare = 3, take = u => { u.killPay *= 2f; u.horde *= 1.25f; } },
-            new Offer { name = "Air War", text = "Air support cooldowns -50%. Air support costs +40%.", icon = 19, rare = 3, take = u => { u.strikeCd *= 0.5f; u.strikeCost *= 1.4f; } },
+            new Offer { name = "Air War", text = "Air support cooldowns -50%. Air support costs +40%.", icon = 19, rare = 3, take = u => { u.strikeCd = Mathf.Max(MinStrikeCd, u.strikeCd * 0.5f); u.strikeCost *= 1.4f; } },
             new Offer { name = "Skeleton Crew", text = "Recruit cost -50%. Force limit -15.", icon = 16, rare = 3, take = u => { u.cost *= 0.5f; u.pop -= 15; } }
         };
 

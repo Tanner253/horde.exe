@@ -766,8 +766,9 @@ namespace Horde
             }
             int price = mode == OrderMode.Airstrike ? game.AirstrikePrice : mode == OrderMode.Gunship ? game.GunshipPrice : game.SpectrePrice;
             float wait = mode == OrderMode.Airstrike ? game.airstrikeReady : mode == OrderMode.Gunship ? game.gunshipReady : game.spectreReady;
-            tipBad = wait > 0 || game.supply < price;
-            tip = wait > 0 ? "Ready in " + Mathf.CeilToInt(wait) + " s" : price.ToString();
+            bool busy = mode == OrderMode.Airstrike ? game.airstrikeBusy : mode == OrderMode.Gunship ? game.gunship != null : game.spectre != null;
+            tipBad = wait > 0 || busy || game.supply < price;
+            tip = busy ? "Still on station" : wait > 0 ? "Ready in " + Mathf.CeilToInt(wait) + " s" : price.ToString();
             if (mouse)
             {
                 if (!hasGround && !laying) { HideGhosts(); return; }
@@ -794,9 +795,10 @@ namespace Horde
                 ghosts[0].sharedMaterial = tipBad ? softBad : softOk;
                 g.position = aim + Vector3.up * 0.3f;
                 g.rotation = Quaternion.Euler(0, aimYaw, 0);
-                g.localScale = new Vector3((game.up.strikes - 1) * 6.2f + 14f, 0.4f, 15f);
+                g.localScale = new Vector3((game.up.strikes - 1) * 6.2f + 14f * game.up.blast, 0.4f, 15f * game.up.blast);
             }
-            else Circle(0, aim, mode == OrderMode.Gunship ? Gunship.Reach : 46f);
+            // The AC-130 sight is not tied to where it starts, so it gets no ring.
+            else if (mode == OrderMode.Gunship) Circle(0, aim, Gunship.Reach);
         }
 
         void AimBuild(Vector3 gp, bool hasGround, bool press, bool held, bool release)

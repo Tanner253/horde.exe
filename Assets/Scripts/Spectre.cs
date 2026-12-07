@@ -30,14 +30,17 @@ namespace Horde
         };
 
         const float Orbit = 200f, Altitude = 270f;
-        public const float Wide = 52f;
+        // Lenses in degrees: the first sortie opens at 34 (about 365 m of street across a 16:9 screen), 60 shows the whole city.
+        public const float Opening = 34f, Wide = 60f, Narrow = 5f;
+        // The gunner's zoom is his own: kept across gun changes and into the next sortie.
+        public static float kept = Opening;
         const int Friends = 70;
         float stay;
         readonly List<Round> rounds = new List<Round>();
         Game game;
         Vector3 came, centre, look, glide, recoil;
         Vector2 sight;
-        float t, angle, fov = 40f, zoom = 26f, flash = 1f, chainT, hitT, dangerT, shout;
+        float t, angle, fov = 40f, zoom = Opening, flash = 1f, chainT, hitT, dangerAt = -99f, shout;
         int pick, kills, chain, best, hurt;
         bool black, ending;
         CinemachineBrain brain;
@@ -73,7 +76,8 @@ namespace Horde
         {
             var up = game.up;
             stay = up.station;
-            zoom = 26f;
+            zoom = Mathf.Clamp(kept, Narrow, Wide);
+            fov = Mathf.Min(Wide, zoom * 1.4f);
             guns[0].radius *= up.slug25; guns[0].damage *= up.slug25;
             guns[1].clip = Mathf.RoundToInt(guns[1].clip * up.bofors); guns[1].rate /= Mathf.Sqrt(up.bofors);
             guns[2].reload *= up.autoload;
@@ -84,6 +88,8 @@ namespace Horde
             came = game.rig.transform.position;
             game.ctrl.Cancel();
             game.rig.inputEnabled = false;
+            // Registered before the HUD swaps, so the gunner's sight is the screen that comes up.
+            game.spectre = this;
             game.hud.ShowHud(false);
             game.hud.onGun = Choose;
             game.hud.onSwap = Swap;
@@ -101,6 +107,7 @@ namespace Horde
                 if (profile.TryGet<WhiteBalance>(out var w)) { tempWas = w.temperature.value; w.temperature.Override(0f); }
             }
             Shader.SetGlobalFloat("_HordeThermal", 1f);
+            Thin();
             BuildSight();
             Last();
             sight = new Vector2(Screen.width, Screen.height) * 0.5f;
@@ -234,10 +241,20 @@ namespace Horde
 
         void Last() { if (negative != null) negative.transform.SetAsLastSibling(); }
 
-        void Say(string s)
+        // Subtitled always; spoken too when there is a recorded line for it.
+        void Say(string s, string key = null)
         {
             voice = s;
             shout = 2.6f;
+            if (key != null) game.sfx.Say(key, 10f);
+        }
+
+        // The fog is drawn thinner from 270 m up, thinnest in a Fog wave, so the street does not white out.
+        // The director owns the fog; this only sets how much of it is drawn.
+        void Thin()
+        {
+            game.fogScale = game.twist == Game.Twist.Fog ? 0.2f : 0.35f;
+            game.ApplyMood();
         }
 
         // ---- flying and shooting ----------------------------------------------------------------
@@ -253,6 +270,7 @@ namespace Horde
             drone.volume = run ? Sfx.Master * 0.5f * Mathf.Clamp01(t * 0.8f) * Mathf.Clamp01((stay - t) * 0.8f) : 0f;
             if (run) Work(dt, real);
             if (ending) return;
+            game.fogScale = game.twist == Game.Twist.Fog ? 0.2f : 0.35f;
 
             Vector3 orbit = look + new Vector3(Mathf.Cos(angle) * Orbit, Altitude, Mathf.Sin(angle) * Orbit);
             recoil = Vector3.Lerp(recoil, Vector3.zero, 1f - Mathf.Exp(-real * 6f));
@@ -266,11 +284,11 @@ namespace Horde
 
         void Swap() { black = !black; flash = 0.4f; game.sfx.Ui(game.sfx.click, 0.5f, 1.3f); }
 
+        // A new gun keeps the zoom; its lens is only shown as a mark on the zoom bar.
         void Choose(int i)
         {
             if (i == pick) return;
             pick = i;
-            zoom = guns[i].lens;
             flash = Mathf.Max(flash, 0.35f);
             game.sfx.Ui(game.sfx.click, 0.6f, 0.8f + i * 0.1f);
         }
@@ -309,7 +327,7 @@ namespace Horde
                 bool inside = sight.x >= 0 && sight.y >= 0 && sight.x <= Screen.width && sight.y <= Screen.height;
                 sight = new Vector2(Mathf.Clamp(sight.x, 0, Screen.width), Mathf.Clamp(sight.y, 0, Screen.height));
                 float s = m.scroll.ReadValue().y;
-                if (Mathf.Abs(s) > 0.01f) zoom = Mathf.Clamp(zoom * (s > 0 ? 0.85f : 1.18f), 5f, Wide);
+                if (Mathf.Abs(s) > 0.01f) zoom = Mathf.Clamp(zoom * (s > 0 ? 0.85f : 1.18f), Narrow, Wide);
                 trigger = m.leftButton.isPressed && !Ui.Over(sight);
                 // Near the edge of the glass the whole sight slews.
                 if (Application.isFocused && inside)
@@ -319,7 +337,7 @@ namespace Horde
                 }
                 Cursor.visible = Ui.Over(sight);
             }
-            glide = Vector3.Lerp(glide, Vector3.ClampMagnitude(move, 1f) * (22f + fov * 2f), 1f - Mathf.Exp(-real * 5f));
+            glide = Vector3.Lerp(glide, Vector3.ClampMagnitude(move, 1f) * (30f + fov * 2.5f), 1f - Mathf.Exp(-real * 5f));
             look += glide * real;
             // It covers the whole city.
             float lim = MapGrid.Half - 20f;
@@ -394,7 +412,7 @@ namespace Horde
             if (now.Count >= 2)
             {
                 float a = (was[0] - was[1]).magnitude, b = (now[0] - now[1]).magnitude;
-                if (a > 1f && b > 1f) zoom = fov = Mathf.Clamp(zoom * a / b, 5f, Wide);
+                if (a > 1f && b > 1f) zoom = fov = Mathf.Clamp(zoom * a / b, Narrow, Wide);
             }
             else if (now.Count == 1 && game.GroundPoint(was[0], out Vector3 p0) && game.GroundPoint(now[0], out Vector3 p1))
                 look += new Vector3(p0.x - p1.x, 0, p0.z - p1.z);
@@ -434,6 +452,14 @@ namespace Horde
             }
             else if (g == guns[1]) game.sfx.Ui(game.sfx.heavy ?? game.sfx.shot, 0.65f, Random.Range(0.72f, 0.78f));
             else game.sfx.Ui(game.sfx.mg, 0.34f, Random.Range(0.62f, 0.68f));
+            if (game.up.safe || Time.unscaledTime - dangerAt < 10f) return;
+            foreach (var u in game.units)
+                if (!u.dead && !u.Air && !u.OnRoof && (u.transform.position - at).sqrMagnitude < g.radius * g.radius * 0.64f + 9f)
+                {
+                    dangerAt = Time.unscaledTime;
+                    Say("Danger close.", "dangerclose");
+                    break;
+                }
         }
 
         void Land(Round r)
@@ -514,7 +540,7 @@ namespace Horde
             if (valid)
             {
                 Vector3 edge = game.cam.WorldToScreenPoint(at + game.cam.transform.right * gun.radius), mid = game.cam.WorldToScreenPoint(at);
-                gap = Mathf.Max(10f, Mathf.Abs(edge.x - mid.x) / sf);
+                gap = Mathf.Max(10f, Mathf.Abs(edge.x - mid.x)) / sf;
             }
             // The reticle of the gun in hand, drawn to the size of its blast; it closes as the gun comes ready.
             float open = gun.loading > 0 ? 1f + 0.35f * gun.loading / gun.reload : 1f;
@@ -556,7 +582,7 @@ namespace Horde
                 var box = friend[n++];
                 if (!box.gameObject.activeSelf) box.gameObject.SetActive(true);
                 box.anchoredPosition = new Vector2(sp.x, sp.y) / sf;
-                box.sizeDelta = Vector2.one * Mathf.Clamp((u.Infantry ? 300f : 760f) / fov, 14f, 110f);
+                box.sizeDelta = Vector2.one * Mathf.Max(Mathf.Clamp((u.Infantry ? 300f : 760f) / fov, 14f, 110f), 10f / sf);
             }
             for (int i = n; i < Friends; i++) if (friend[i].gameObject.activeSelf) friend[i].gameObject.SetActive(false);
             panel.dangerA = danger && !game.up.safe ? (Mathf.Repeat(Time.unscaledTime, 0.4f) < 0.25f ? 1f : 0.25f) : 0f;
@@ -564,10 +590,15 @@ namespace Horde
             Vector3 cp = game.cam.transform.position;
             float head = game.cam.transform.eulerAngles.y, slant = (at - cp).magnitude, el = -Mathf.Asin((cp.y - at.y) / Mathf.Max(1f, slant)) * Mathf.Rad2Deg;
             panel.data = "ALT  " + Mathf.RoundToInt(cp.y * 32.8f) + " FT\nRNG  " + Mathf.RoundToInt(slant * 10f) + " M\nEL  " + el.ToString("0.0") +
-                "\nGRID  " + Mathf.RoundToInt(5000 + at.x * 10).ToString("0000") + " " + Mathf.RoundToInt(5000 + at.z * 10).ToString("0000") + "\nLENS  " + (26f / fov).ToString("0.0") + "x";
+                "\nGRID  " + Mathf.RoundToInt(5000 + at.x * 10).ToString("0000") + " " + Mathf.RoundToInt(5000 + at.z * 10).ToString("0000") + "\nLENS  " + (Opening / fov).ToString("0.0") + "x";
+            panel.zoom = Zoom01(fov);
+            panel.lens = Zoom01(gun.lens);
             panel.head = head;
             game.hud.ShowSight(panel);
         }
+
+        // Where a lens sits on the zoom bar: 0 at the narrowest, 1 at the widest.
+        static float Zoom01(float lens) { return Mathf.Clamp01(Mathf.Log(lens / Narrow) / Mathf.Log(Wide / Narrow)); }
 
         void Restore()
         {
@@ -585,6 +616,7 @@ namespace Horde
         {
             if (ending) return;
             ending = true;
+            kept = zoom;
             foreach (var r in rounds) Land(r);
             rounds.Clear();
             Restore();
@@ -595,7 +627,7 @@ namespace Horde
             game.hud.ShowHud(true);
             if (game.state == GameState.Playing)
                 game.hud.Banner(kills + " KILLS", "AC-130 off station. Best shell " + best + (hurt > 0 ? ". Friendly hits " + hurt : "") + ".", Palette.Accent, 3.5f);
-            game.spectre = null;
+            game.SpectreOver();
             Destroy(gameObject);
         }
 

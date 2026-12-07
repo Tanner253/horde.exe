@@ -474,14 +474,19 @@ namespace Horde
 
         float dark, mist;
         bool moodSaved;
+        // How much of the fog is drawn: 1 normally, less while the AC-130 looks down through it from high up.
+        public float fogScale = 1f;
+        float fogApplied = 1f;
         float fogWas, sunWas, skyExpWas;
         Color skyWas, equatorWas, groundWas, fogColWas;
         Light sunLight;
 
+        // Right now, between steps too (the gunner leaving after the run has ended).
+        public void ApplyMood() { TickMood(0f); }
+
         void TickMood(float dt)
         {
-            float wantDark = twist == Twist.Night ? 1f : 0f, wantMist = twist == Twist.Fog ? 1f : 0f;
-            if (Mathf.Approximately(dark, wantDark) && Mathf.Approximately(mist, wantMist)) return;
+            // The clear-day values are taken before anything here has changed them.
             if (!moodSaved)
             {
                 moodSaved = true;
@@ -494,6 +499,9 @@ namespace Horde
                 sunWas = sunLight != null ? sunLight.intensity : 1f;
                 skyExpWas = RenderSettings.skybox != null && RenderSettings.skybox.HasProperty("_Exposure") ? RenderSettings.skybox.GetFloat("_Exposure") : 1f;
             }
+            float wantDark = twist == Twist.Night ? 1f : 0f, wantMist = twist == Twist.Fog ? 1f : 0f;
+            if (Mathf.Approximately(dark, wantDark) && Mathf.Approximately(mist, wantMist) && fogScale == fogApplied) return;
+            fogApplied = fogScale;
             dark = Mathf.MoveTowards(dark, wantDark, dt / 5f);
             mist = Mathf.MoveTowards(mist, wantMist, dt / 5f);
             float light = Mathf.Lerp(1f, 0.32f, dark);
@@ -506,7 +514,7 @@ namespace Horde
             if (sunLight != null) { sunLight.intensity = sunWas * light; sunLight.color = Color.Lerp(new Color(1f, 0.94f, 0.87f), new Color(0.62f, 0.72f, 1f), dark); }
             if (RenderSettings.skybox != null && RenderSettings.skybox.HasProperty("_Exposure")) RenderSettings.skybox.SetFloat("_Exposure", skyExpWas * Mathf.Lerp(1f, 0.18f, dark));
             RenderSettings.fogColor = Color.Lerp(Color.Lerp(fogColWas, new Color(0.08f, 0.09f, 0.12f), dark), new Color(0.6f, 0.6f, 0.6f), mist * (1f - dark));
-            RenderSettings.fogDensity = fogWas * (1f + 3.2f * mist + 1.2f * dark);
+            RenderSettings.fogDensity = fogWas * (1f + 3.2f * mist + 1.2f * dark) * fogScale;
             cam.backgroundColor = RenderSettings.fogColor;
             sight = 1f - 0.25f * mist - 0.18f * dark;
         }

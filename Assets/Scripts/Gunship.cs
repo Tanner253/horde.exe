@@ -22,13 +22,22 @@ namespace Horde
         Transform body, disc, tailDisc;
         AudioSource voice;
 
-        public static void Call(Game g, Vector3 at)
+        public static Gunship Call(Game g, Vector3 at)
         {
             var s = new GameObject("Gunship").AddComponent<Gunship>();
             s.game = g;
             s.centre = at;
             s.Build();
+            return s;
         }
+
+        // Off station: the game starts its cooldown. Once, whether it flies off or is removed.
+        void Leave()
+        {
+            if (game != null) game.GunshipOver(this);
+        }
+
+        void OnDestroy() { Leave(); }
 
         static Transform Part(string model, Transform parent, Vector3 at)
         {
@@ -123,7 +132,7 @@ namespace Horde
                 wantHeight = Height + Mathf.Sin(weave * 0.55f) * 1.6f;
                 Vector3 look = aimAt >= 0 && aimAt < game.horde.count ? new Vector3(game.horde.px[aimAt] - p.x, 0, game.horde.pz[aimAt] - p.z) : inward;
                 wantYaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
-                if (work > Stay) phase = Phase.Out;
+                if (work > Stay) { phase = Phase.Out; Leave(); }
             }
             else
             {

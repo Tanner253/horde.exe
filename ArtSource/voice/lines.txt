@@ -37,3 +37,8 @@ intro3|Alright, we're down. That tent is your command post. Lose it and it's ove
 intro4|Recruit squads from the panel below. Drag to select them, right-click to move.
 intro5|Take buildings, search them for supplies, and grab the drops in the streets.
 intro6|They come in waves, louder every time. Hold the cordon!
+strike_ready|Air strike is rearmed and ready.
+gunship_ready|Gunship's refuelled. Ready when you are.
+spectre_ready|Spectre is back on call.
+offstation|Air support is off station.
+dangerclose|Danger close! Friendlies in the blast!
