@@ -174,6 +174,9 @@ namespace Horde
 
         public bool Asleep(int i) { return sleep[i]; }
 
+        // Back to wandering: after the opening, nothing is coming for you until something wakes it.
+        public void SleepAll() { for (int i = 0; i < count; i++) sleep[i] = true; }
+
         // One of the city's: wanders slowly until it hears or sees something.
         public bool SpawnSleeper(float x, float z, float health)
         {

@@ -1,4 +1,4 @@
-"""The sergeant: gideon/<key>.wav, trimmed, with a light field-radio edge, into the game's Announcer folder.
+"""The sergeant: el/<key>.mp3 (ElevenLabs, Gideon), trimmed, with a light field-radio edge, into the game's Announcer folder.
 
     python process_gideon.py <outDir>
 Kept natural: a gentle band limit and a little compression so it cuts through the fight, a short squelch before and
@@ -12,12 +12,12 @@ here = os.path.dirname(os.path.abspath(__file__))
 out = sys.argv[1]
 for f in os.listdir(out):
     if f.endswith('.wav'): os.remove(os.path.join(out, f))
-for f in sorted(os.listdir(os.path.join(here, 'gideon'))):
-    if not f.endswith('.wav'): continue
-    with wave.open(os.path.join(here, 'gideon', f)) as w:
-        R = w.getframerate(); ch = w.getnchannels()
-        x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
-    if ch > 1: x = x.reshape(-1, ch).mean(1)
+import soundfile
+for f in sorted(os.listdir(os.path.join(here, 'el'))):
+    if not f.endswith('.mp3'): continue
+    x, R = soundfile.read(os.path.join(here, 'el', f), dtype='float64')
+    if x.ndim > 1: x = x.mean(1)
+    f = f[:-4] + '.wav'
     env = np.convolve(np.abs(x), np.ones(int(0.02 * R)) / int(0.02 * R), 'same')
     on = np.nonzero(env > 0.02 * env.max())[0]
     x = x[max(0, on[0] - int(0.04 * R)): on[-1] + int(0.12 * R)]

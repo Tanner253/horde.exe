@@ -342,8 +342,9 @@ namespace Horde
             rig.Focus(hq.pos + new Vector3(0, 0, Ui.Compact ? 12f : 4f), Ui.Compact ? 96f : 118f);
             PlanWave();
             if (!Bench.On) SeedCity();
-            sfx.Say("start");
             hud.OnStateChanged();
+            if (Intro.Wanted && !Bench.Running && !autopilot && Application.isPlaying) { Intro.Play(this); return; }
+            sfx.Say("start");
             hud.Banner("HOLD THE CORDON", "Red marks show where they will come from. Dig in.", Palette.Accent, 3.5f);
         }
 

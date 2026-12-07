@@ -226,6 +226,7 @@ namespace Horde
                 PlayerPrefs.SetFloat("volume", Sfx.Master);
             });
             Choice(p, "Graphics", new[] { "AUTO", "HIGH", "MEDIUM", "LOW" }, () => Ui.Graphics, Ui.SetGraphics);
+            Choice(p, "Opening film", new[] { "FIRST RUN ONLY", "EVERY RUN" }, () => PlayerPrefs.GetInt("intro", 0), k => { PlayerPrefs.SetInt("intro", k); if (k == 1) PlayerPrefs.SetInt("introSeen", 0); });
             Choice(p, "Interface size", new[] { "SMALL", "NORMAL", "LARGE" }, () => Ui.SizeChoice, Ui.SetSize);
             if (Ui.CanFullscreen) Choice(p, "Full screen", new[] { "TURN ON OR OFF" }, () => -1, k => Ui.Fullscreen());
             return p;

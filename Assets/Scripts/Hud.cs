@@ -582,7 +582,7 @@ namespace Horde
         {
             Ui.Show(play, on);
             Ui.Show(markLayer, on);
-            Ui.Show(sight, !on);
+            Ui.Show(sight, !on && game.spectre != null);
         }
 
         public bool PointerOverUi()

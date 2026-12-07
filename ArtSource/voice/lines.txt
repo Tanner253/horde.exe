@@ -31,3 +31,9 @@ supply|Not enough supply.
 force|We're at full strength. No more room.
 fallen|The cordon has fallen.
 reinforce|Reinforcements are here.
+intro1|Command, this is Sergeant Hale. The city's gone. We are the last cordon.
+intro2|Air support is clearing the park. We're taking fire. Brace, brace, brace!
+intro3|Alright, we're down. That tent is your command post. Lose it and it's over.
+intro4|Recruit squads from the panel below. Drag to select them, right-click to move.
+intro5|Take buildings, search them for supplies, and grab the drops in the streets.
+intro6|They come in waves, louder every time. Hold the cordon!
