@@ -184,6 +184,10 @@ namespace Horde
             if (wave >= 1 && rescue == null && Rng.Field.Value() < 0.8f) StartRescue();
         }
 
+        // The wave's main body is gone (or no wave is on): whoever is still awake is a straggler or a stray. They charge
+        // the nearest troops instead of the buildings, and doze off again after a while (ZombieHorde.HuntFor).
+        public bool Straggling { get { return !waveActive || toSpawn == 0 && horde.awake < waveTotal * 0.2f; } }
+
         void TickWaves(float dt)
         {
             TickMood(dt);
@@ -197,7 +201,7 @@ namespace Horde
             }
             waveClock += dt;
             sinceSpawn += dt;
-            rush = toSpawn == 0 && horde.awake < waveTotal * 0.2f ? 2.2f : 1f;
+            rush = Straggling ? 2.2f : 1f;
             foreach (var p in pushes)
             {
                 if (!p.told && waveClock >= p.start - 10f)
@@ -268,6 +272,14 @@ namespace Horde
             if (noise.Count < 32) noise.Add(new Vector4(p.x, p.z, radius, 0));
         }
 
+        // One of your buildings within r: new sleepers are not put down beside your base.
+        bool NearBase(Vector3 p, float r)
+        {
+            foreach (var s in structures)
+                if (s.works != null && !s.dead && (s.pos - p).sqrMagnitude < r * r) return true;
+            return false;
+        }
+
         public bool AnyUnitWithin(float x, float z, float r)
         {
             float r2 = r * r;
@@ -318,7 +330,7 @@ namespace Horde
             if (grid.solid[c] != MapGrid.Open || grid.ground[c] == MapGrid.Park && (r != null ? r.Value() : Random.value) < 0.6f) return false;
             Vector3 p = MapGrid.Center(c);
             float d = (p - hq.pos).magnitude;
-            if (d < near || d > far || AnyUnitWithin(p.x, p.z, 45f)) return false;
+            if (d < near || d > far || AnyUnitWithin(p.x, p.z, 45f) || NearBase(p, 45f)) return false;
             int n = r != null ? r.Range(3, 12) : Random.Range(3, 12);
             for (int i = 0; i < n; i++)
             {

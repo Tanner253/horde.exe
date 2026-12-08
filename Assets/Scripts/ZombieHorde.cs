@@ -133,6 +133,7 @@ namespace Horde
             bruteWalk = lib.Find("walk_monster");
             if (bruteWalk < 0) bruteWalk = shambleSet[0];
             clipHit = lib.Find("hit");
+            clipSlump = lib.Find(slumpName);
             clipScream = lib.Find("scream");
             bodyPolice = Mathf.Max(0, lib.FindBody("police"));
             bodyPatient = Mathf.Max(0, lib.FindBody("patient"));
@@ -164,7 +165,18 @@ namespace Horde
         // Asleep on their feet until something wakes them; how long left climbing over a wall, and how high.
         readonly bool[] sleep = new bool[Max];
         readonly float[] wander = new float[Max], heading = new float[Max], climb = new float[Max], lift = new float[Max];
-        public int awake, dormant;
+        // How long a stray or straggler has hunted without reaching a man, and how long it has been unable to move.
+        readonly float[] lone = new float[Max], stuck = new float[Max];
+        public int awake, dormant, hunters;
+        // Stragglers and strays still awake after this long, with nobody to bite, doze off where they stand,
+        // so a wave never waits on the last few.
+        public const float HuntFor = 25f;
+        // A sleeper standing still is slumped over (the end of the slam, bent at the waist, arms hanging), breathing
+        // a little, so it is not mistaken for one stuck walking into a wall.
+        public string slumpName = "attack_slam";
+        public float slumpAt = 0.95f;
+        int clipSlump = -1;
+        public int unstuck, dozed;
         int tickNo;
         readonly List<Vector3> pops = new List<Vector3>();
         int bodyPolice, bodyPatient, clipScream;
@@ -209,6 +221,52 @@ namespace Horde
             }
         }
 
+        // Back to sleep where it stands, slumped: a straggler or stray that found nobody to bite.
+        void Doze(int i)
+        {
+            sleep[i] = true;
+            fromWave[i] = false;
+            wander[i] = Random.Range(6f, 14f);
+            heading[i] = float.NaN;
+            rage[i] = 0;
+            lone[i] = stuck[i] = 0;
+            attacking[i] = false;
+            dozed++;
+        }
+
+        // Somewhere the player could be looking.
+        bool Seen(float x, float z)
+        {
+            var cam = game.cam;
+            if (cam == null) return false;
+            Vector3 v = cam.WorldToViewportPoint(new Vector3(x, 1f, z));
+            return v.z > 0 && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f;
+        }
+
+        // Out of sight, a body that has not moved for a while is put a few metres on, on the cell nearest to
+        // where it is going. False if there was nowhere better.
+        bool Unstick(int i, int cx, int cy, int[] field)
+        {
+            int self = field[cy * N + cx], best = self, bestI = -1;
+            for (int oy = -3; oy <= 3; oy++)
+            for (int ox = -3; ox <= 3; ox++)
+            {
+                int xx = cx + ox, yy = cy + oy;
+                if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+                int c = yy * N + xx;
+                if (grid.solid[c] != MapGrid.Open || field[c] >= best) continue;
+                best = field[c];
+                bestI = c;
+            }
+            if (bestI < 0) return false;
+            Vector3 p = MapGrid.Center(bestI);
+            px[i] = p.x + (phase[i] % 1f - 0.5f) * 1.2f;
+            pz[i] = p.z + ((phase[i] * 7.31f) % 1f - 0.5f) * 1.2f;
+            stuck[i] = 0;
+            unstuck++;
+            return true;
+        }
+
         public void Wipe() { count = 0; }
 
         // As it was before anything came.
@@ -228,6 +286,7 @@ namespace Horde
             rage[i] = 0;
             sleep[i] = false;
             climb[i] = lift[i] = 0;
+            lone[i] = stuck[i] = 0;
             scream[i] = Random.Range(3f, 8f);
             px[i] = x;
             pz[i] = z;
@@ -301,6 +360,7 @@ namespace Horde
             if (i == last) return;
             px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last]; maxHp[i] = maxHp[last];
             sleep[i] = sleep[last]; wander[i] = wander[last]; heading[i] = heading[last]; climb[i] = climb[last]; lift[i] = lift[last];
+            lone[i] = lone[last]; stuck[i] = stuck[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
             attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last]; fromWave[i] = fromWave[last];
             body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
@@ -601,11 +661,25 @@ namespace Horde
             float lim = MapGrid.Half - 0.6f;
             bool anim = lib != null;
             float blendStep = dt / 0.22f, rateEase = 1f - Mathf.Exp(-dt * 9f);
+            bool straggle = game.Straggling;
+            hunters = 0;
             for (int i = count - 1; i >= 0; i--)
             {
                 float x = px[i], z = pz[i];
                 int cx = MapGrid.CX(x), cy = MapGrid.CY(z);
                 int ci = cy * N + cx;
+                // Shut inside something solid (a building put down over a sleeper): out onto the nearest open ground.
+                if (climb[i] <= 0 && grid.solid[ci] != MapGrid.Open)
+                {
+                    int o = grid.NearestOpen(cx, cy, 8);
+                    if (o >= 0)
+                    {
+                        Vector3 q = MapGrid.Center(o);
+                        x = px[i] = q.x; z = pz[i] = q.z;
+                        cx = o % N; cy = o / N; ci = o;
+                        unstuck++;
+                    }
+                }
 
                 if (burn[i] > 0)
                 {
@@ -682,7 +756,15 @@ namespace Horde
                 float mx = 0, mz = 0;
                 bool biting = false, dozing = sleep[i];
                 if (dozing && (i + tickNo) % 12 == 0 && game.AnyUnitWithin(x, z, 16f * game.sight)) { Wake(i, true); dozing = false; }
+                // Strays, and a wave's stragglers once its main body is gone, hunt the men, not the buildings; after a
+                // while with nobody to bite they doze off where they stand.
+                bool hunt = !dozing && (straggle || !fromWave[i]);
+                if (!hunt) lone[i] = 0;
+                else if (lone[i] > HuntFor && climb[i] <= 0) { Doze(i); dozing = true; hunt = false; }
+                if (hunt) hunters++;
                 Unit prey = dozing ? null : game.UnitNear(x, z, 1.25f);
+                if (hunt) lone[i] = prey != null ? 0f : lone[i] + dt;
+                int[] field = hunt && grid.hunt[ci] != int.MaxValue ? grid.hunt : grid.dist;
                 if (dozing)
                 {
                     // Drifting about, or standing swaying.
@@ -730,7 +812,7 @@ namespace Horde
                 }
                 else
                 {
-                    int ni = grid.FlowNextSpread(cx, cy, (int)(phase[i] * 977f) + cx * 31 + cy * 17);
+                    int ni = grid.FlowNextSpread(cx, cy, (int)(phase[i] * 977f) + cx * 31 + cy * 17, field);
                     if (ni >= 0)
                     {
                         Vector3 t = MapGrid.Center(ni);
@@ -836,6 +918,19 @@ namespace Horde
                 if (Passable(MapGrid.CY(nz) * N + MapGrid.CX(nx), over)) { x = nx; z = nz; }
                 else if (Passable(cy * N + MapGrid.CX(nx), over)) x = nx;
                 else if (Passable(MapGrid.CY(nz) * N + cx, over)) z = nz;
+                // Trying to go somewhere and getting nowhere: after a few seconds, and only out of sight, it is moved on.
+                if (!dozing && !biting && !over && flinch[i] <= 0 && want > 0.4f)
+                {
+                    float got = dt > 0 ? Mathf.Sqrt((x - ox0) * (x - ox0) + (z - oz0) * (z - oz0)) / dt : want;
+                    stuck[i] = got < want * 0.15f ? stuck[i] + dt : Mathf.Max(0f, stuck[i] - dt * 2f);
+                    if (stuck[i] > 4f)
+                    {
+                        if (Seen(x, z)) stuck[i] = 2f;
+                        else if (Unstick(i, cx, cy, field)) { x = px[i]; z = pz[i]; }
+                        else stuck[i] = 0f;
+                    }
+                }
+                else if (!dozing) stuck[i] = Mathf.Max(0f, stuck[i] - dt);
                 lift[i] = Mathf.MoveTowards(lift[i], over && grid.solid[MapGrid.CY(z) * N + MapGrid.CX(x)] == MapGrid.Built ? 1.05f : 0f, dt * 2.2f);
                 px[i] = x;
                 pz[i] = z;
@@ -855,6 +950,13 @@ namespace Horde
                 {
                     SetClip(i, atkClip[i], false);
                     targetRate = 1.15f;
+                }
+                else if (dozing && float.IsNaN(heading[i]) && clipSlump >= 0)
+                {
+                    // Slumped where it stands: one bent frame, held, with a slow breath through it.
+                    SetClip(i, clipSlump, false);
+                    timeA[i] = Mathf.Clamp(clips[clipSlump].frames * slumpAt + Mathf.Sin(Time.time * 0.9f + phase[i]) * 0.7f, 0f, clips[clipSlump].frames - 1f);
+                    rate[i] = targetRate = 0f;
                 }
                 else
                 {

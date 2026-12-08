@@ -641,7 +641,7 @@ namespace Horde
             float bd = reach * reach;
             foreach (var u in units)
             {
-                if (u.dead || !u.Air) continue;
+                if (u.dead || !(u.Air || u.OnRoof)) continue;
                 Vector3 p = u.transform.position;
                 float d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
                 if (u.Air) d *= 0.4f;
@@ -650,6 +650,7 @@ namespace Horde
             return best;
         }
 
+        public const float RoofStone = 16f * 0.4f;
         class Rock { public Transform t; public Vector3 from, to; public Unit at; public float k, dur; }
         readonly List<Rock> rocks = new List<Rock>();
 
@@ -678,7 +679,8 @@ namespace Horde
                     continue;
                 }
                 // A moving helicopter is hard to hit: the stone goes where it was.
-                if (r.at != null && !r.at.dead && (r.at.transform.position - r.to).magnitude < (r.at.Air ? 4.5f : 2.2f)) r.at.Damage(r.at.Air ? 24f : 16f);
+                // Men on a roof are behind its parapet: a stone that finds one does 0.4 of what it would in the open.
+                if (r.at != null && !r.at.dead && (r.at.transform.position - r.to).magnitude < (r.at.Air ? 4.5f : 2.2f)) r.at.Damage(r.at.Air ? 24f : RoofStone);
                 fx.Dust(r.to, 0.4f, 2, 1.2f, 0.7f);
                 sfx.Play(sfx.stone ?? sfx.shot, r.to, 0.4f, Random.Range(1.3f, 1.6f), 0.05f);
                 Destroy(r.t.gameObject);
@@ -1407,6 +1409,8 @@ namespace Horde
                 flowCells.Add(MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x));
                 flowCosts.Add(0);
             }
+            // Strays and stragglers want the men alone: a field from the troops only, while there are any to follow it.
+            if (horde.hunters > 0 || Straggling) grid.ComputeFlow(flowCells, flowCosts, flowCells.Count, grid.hunt);
             for (int i = 0; i < structures.Count; i++)
             {
                 var s = structures[i];

@@ -21,6 +21,9 @@ namespace Horde
         public readonly int[] buildingAt = new int[N * N], doorOf = new int[N * N];
         public readonly Structure[] structAt = new Structure[N * N];
         public readonly int[] dist = new int[N * N];
+        // The same, toward your troops alone: what strays and stragglers follow, so they come for the men and
+        // not for the buildings (a woken stray used to walk to the nearest Barracks and chew it).
+        public readonly int[] hunt = new int[N * N];
         // Zombies per cell last frame; the flow field treats packed cells as slower, so the horde
         // spreads across the whole street instead of queueing down one line.
         public readonly byte[] crowd = new byte[N * N];
@@ -48,11 +51,14 @@ namespace Horde
         }
 
         // Distance field the horde walks down. Sources are the things zombies want to reach.
-        public void ComputeFlow(List<int> cells, List<int> costs)
+        public void ComputeFlow(List<int> cells, List<int> costs) { ComputeFlow(cells, costs, cells.Count, dist); }
+
+        // From the first n sources only, into the given field.
+        public void ComputeFlow(List<int> cells, List<int> costs, int n, int[] dist)
         {
             for (int i = 0; i < dist.Length; i++) dist[i] = int.MaxValue;
             int head = 0, tail = 0, count = 0;
-            for (int i = 0; i < cells.Count; i++)
+            for (int i = 0; i < n; i++)
             {
                 int c = cells[i];
                 if (costs[i] >= dist[c]) continue;
@@ -83,8 +89,9 @@ namespace Horde
 
         // The neighbouring cell a zombie in (x, y) should head for, or -1 if it is already there
         // or cut off.
-        public int FlowNext(int x, int y)
+        public int FlowNext(int x, int y, int[] dist = null)
         {
+            if (dist == null) dist = this.dist;
             int best = dist[y * N + x], bestI = -1;
             for (int k = 0; k < 8; k++)
             {
@@ -103,8 +110,9 @@ namespace Horde
         // Like FlowNext, but picks among every neighbour that is nearly as good as the best one,
         // using a per-zombie number. Parallel lanes down a street are near-equal, so the horde
         // fills the whole width instead of filing along one line.
-        public int FlowNextSpread(int x, int y, int pick)
+        public int FlowNextSpread(int x, int y, int pick, int[] dist = null)
         {
+            if (dist == null) dist = this.dist;
             int self = dist[y * N + x], best = self;
             for (int k = 0; k < 8; k++)
             {
@@ -129,9 +137,9 @@ namespace Horde
                     if (pass == 0) count++;
                     else if (seen++ == want) return ni;
                 }
-                if (count == 0) return FlowNext(x, y);
+                if (count == 0) return FlowNext(x, y, dist);
             }
-            return FlowNext(x, y);
+            return FlowNext(x, y, dist);
         }
 
         // Buildings block sight; sandbags and wire do not.
