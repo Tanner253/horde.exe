@@ -635,3 +635,20 @@ These are the same as K within noise. The mortar change touches nothing before t
   - the Alpha (not built);
   - a run played by hand through wave 8. Desktop control was not available, so the Editor runs were the autopilot plus short takeovers.
 - **Bench noise** is about ±1 wave a seed. One H6c grenadier run read median 10, and the final build read 8.5. Read single runs with care.
+
+### 4.8 After the gait merge
+
+The infected run gaits (merge `209f190`) replaced the human run clips the hard round was tuned on. Their paces are all about 5.0 m/s, where the old run set averaged 5.14 and the wave sprinters 5.45. So by the numbers a wave runner is about 8% slower and the 7 m/s sprinters are gone. The fix commit `c6b7c10` took the per-body cadence back out of the speed cap. Re-measured with K values, web limits, seeded twists and perks off, to death or wave 25:
+
+| Set | post | build | skilled | skilled: first loss by wave 3 | real loss in wave 4-5 | wave 1 clean |
+|---|---|---|---|---|---|---|
+| Before the merge (`1ecad35`), seeds 1-16 | 4 | 5 | 4 | 13 of 16 | 16 of 16 | all |
+| Now (`c6b7c10`), seeds 1-16 | 4 | 5 | 4 | 10 of 16 | 16 of 16 | all |
+| Now, runner pace put back (`Horde.sprintPace=1.09`, `Horde.runPace=1.03`), seeds 1-16 | 4 | 5.5 | 4 | 10 of 16 | 15 of 16 | all |
+| Before the merge, skilled, seeds 1-32 | | | 4 (20 in wave 4, 11 in 5, 1 in 6) | 22 of 32 | 32 of 32 | all |
+| Now, skilled, seeds 1-32 | | | 4 (20 in wave 4, 11 in 5, 1 in 6) | 23 of 32 | 32 of 32 | all |
+
+Medians are the wave of death. Mean seconds per wave (1-4) are 2-5 s shorter now, not longer: the slower runners do not reach the wall later in any way the bench can see.
+
+- **No balance change.** Over 32 seeds the skilled policy dies in exactly the same waves as before the merge, and its first loss falls by wave 3 as often. The dip on seeds 1-16 (10 of 16) was noise, and putting the old pace back did not move it.
+- **Kept as bench knobs:** `ZombieHorde.runPace` and `sprintPace` (1 = the gait bake's pace) and the `Horde.` tune prefix. They are 1 in the game.

@@ -46,6 +46,9 @@ namespace Horde
         int[] zombieBodies, runSet, sprintSet, humanRunSet, humanSprintSet, shambleSet, lameSet, attackSet, shotDeaths;
         public string[] humanRuns = { "run_sprint", "run_charge_m", "run_charge_f" };
         public float humanRunShare = 0.05f;
+        // Ground speed of runners against their own run cycle: x1 is the gait bake's pace (all about 5 m/s). The
+        // human run set the hard round was tuned on was faster: plain runners about 3% and wave sprinters about 9%.
+        public static float runPace = 1f, sprintPace = 1f;
         // Some sorts read by their gait: the armoured come on upright and heavy, screamers in a frenzy, throwers
         // lurching. The heavy charge is theirs alone.
         public string heavyRun = "run_heavy", screamRun = "run_frenzy", throwRun = "run_lurch";
@@ -353,6 +356,7 @@ namespace Horde
                 {
                     walkClip[i] = (short)lameSet[Random.Range(0, lameSet.Length)];
                     float effort = Mathf.Lerp(0.68f, 1.0f, Mathf.InverseLerp(2f, 5f, speed)) * Random.Range(0.95f, 1.05f);
+                    effort *= sprint ? sprintPace : runPace;
                     spd[i] = clips[runClip[i]].pace * size[i] * stride[body[i]] * effort;
                 }
                 else

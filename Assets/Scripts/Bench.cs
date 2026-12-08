@@ -163,6 +163,13 @@ namespace Horde
                     gf.SetValue(null, gf.FieldType == typeof(int) ? (object)Mathf.RoundToInt(v) : v);
                     continue;
                 }
+                // Horde.sprintPace=1.09: runners' ground speed against their run cycle (ZombieHorde statics).
+                if (p[0] == "Horde")
+                {
+                    var hf = typeof(ZombieHorde).GetField(p[1]);
+                    hf.SetValue(null, v);
+                    continue;
+                }
                 // Sk.N=9: how far out the skilled autopilot's wall stands on that side (N, E, S, W), in cells.
                 if (p[0] == "Sk") { Game.SkD["NESW".IndexOf(p[1][0])] = (int)v; continue; }
                 if (p[0] == "Nest") { if (p[1] == "cost") Game.CostNest = (int)v; else Game.nestDamage = v; continue; }
