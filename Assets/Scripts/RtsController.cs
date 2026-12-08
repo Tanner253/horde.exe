@@ -321,17 +321,18 @@ namespace Horde
         {
             if (game == null) return;
             var k = Keyboard.current;
-            if (game.state == GameState.Title) return;
-            if (game.spectre != null) return;
+            if (game.state == GameState.Title || game.spectre != null) { Stale(); return; }
             tip = null;
             tipBad = false;
             if (k != null) Keys(k);
-            if (game.state != GameState.Playing || game.Held)
+            // The opening film too: a finger held to skip it would otherwise land on whatever the film's camera shows.
+            if (game.state != GameState.Playing || game.Held || Intro.Running)
             {
                 HideGhosts();
                 ShowSlots(false);
                 fingers.Clear();
                 gesture = Gesture.None;
+                Stale();
                 return;
             }
             for (int i = picked.Count - 1; i >= 0; i--) if (picked[i].dead) picked.RemoveAt(i);
@@ -524,6 +525,16 @@ namespace Horde
 
         struct Raw { public int id; public Vector2 pos; public bool up; }
         readonly List<Raw> raw = new List<Raw>();
+        // Fingers that were already down while the world took no fingers (the film, a menu, the tree, a draft, the
+        // title, the gunship): when it takes them again, those never reach it. Lifting one ends it as usual.
+        readonly List<int> stale = new List<int>();
+
+        void Stale()
+        {
+            ReadFingers();
+            stale.Clear();
+            foreach (var r in raw) if (!r.up) stale.Add(r.id);
+        }
 
         // Every touch this frame, those that ended in it included, so a tap shorter than a frame still counts.
         void ReadFingers()
@@ -548,6 +559,12 @@ namespace Horde
             Outline(house);
             touchTip = null;
             ReadFingers();
+            for (int i = stale.Count - 1; i >= 0; i--)
+            {
+                bool still = false;
+                foreach (var r in raw) if (r.id == stale[i]) still = true;
+                if (!still) stale.RemoveAt(i);
+            }
             foreach (var f in fingers) f.live = false;
             foreach (var r in raw)
             {
@@ -555,7 +572,7 @@ namespace Horde
                 for (int i = 0; i < fingers.Count; i++) if (fingers[i].id == r.id) { f = fingers[i]; break; }
                 if (f == null)
                 {
-                    f = new Finger { id = r.id, start = r.pos, pos = r.pos, was = r.pos, t = Time.unscaledTime, ui = Ui.Over(r.pos) };
+                    f = new Finger { id = r.id, start = r.pos, pos = r.pos, was = r.pos, t = Time.unscaledTime, ui = Ui.Over(r.pos) || stale.Contains(r.id) };
                     fingers.Add(f);
                 }
                 f.was = f.pos;
