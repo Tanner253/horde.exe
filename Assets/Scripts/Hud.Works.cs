@@ -136,8 +136,15 @@ namespace Horde
             Ui.Set(infoSub, state + (state.Length > 0 ? "     " : "") + Mathf.CeilToInt(health * 100f) + "%");
             bool trains = spec.trains.Length > 0;
             Ui.Show(trainWrap, trains);
-            Ui.Show(trainNext, trains && trainSlide.MoreAfter);
-            Ui.Show(trainPrev, trains && trainSlide.MoreBefore);
+            // When the row does not fit, both arrows keep their own room at the ends, so no troop sits under one;
+            // an arrow with nothing further its way is dimmed.
+            bool over = trains && trainRow.layout.width > trainWrap.layout.width + 1f;
+            float gap = over ? 38f : 0f;
+            if (trainWrap.style.paddingRight.value.value != gap) { trainWrap.style.paddingRight = gap; trainWrap.style.paddingLeft = gap; }
+            Ui.Show(trainNext, over);
+            Ui.Show(trainPrev, over);
+            trainNext.EnableInClassList("off", !trainSlide.MoreAfter);
+            trainPrev.EnableInClassList("off", !trainSlide.MoreBefore);
             Ui.Show(queueBox, trains);
             Ui.Show(worksNote, !trains && !Ui.Compact);
             if (!trains) Ui.Set(worksNote, spec.gives ?? spec.line);

@@ -289,7 +289,7 @@ namespace Horde
                 var t = (UnitType)i;
                 var s = UnitSpec.All[i];
                 // Trained one man at a time at whichever building that makes them is least busy.
-                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t), () => game.Train(t));
+                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t) * game.DeckOrder(t), () => game.Train(t));
                 c.needs = () => game.Classic ? null : game.Needs(t, true);
                 c.needsLong = () => game.Classic ? null : game.Needs(t, false);
                 c.tech = TechFor(t);
@@ -299,7 +299,8 @@ namespace Horde
                 c.el.Add(c.padlock);
                 Ui.Show(c.padlock, false);
                 int squad = s.squad;
-                c.countText = () => game.Classic ? (squad > 1 ? "x" + squad : "") : game.Queued(t) > 0 ? "+" + game.Queued(t) : "";
+                // Queued men first; else "x2" when a Double Bay would train this order as a pair.
+                c.countText = () => game.Classic ? (squad > 1 ? "x" + squad : "") : game.Queued(t) > 0 ? "+" + game.Queued(t) : game.DeckOrder(t) > 1 ? "x2" : "";
             }
             // Buildings first, then the defences.
             foreach (var t in new[] { StructType.Depot, StructType.Barracks, StructType.Armory })
@@ -749,6 +750,8 @@ namespace Horde
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb != null && kb.iKey.wasPressedThisFrame && !game.Held) ToggleStats();
             if (statsOn && (statT -= dt) <= 0) { statT = 0.5f; Ui.Set(statText, RunText(false)); }
+            // On a phone the run stats sit where a picked building's card has its name: the card wins.
+            Ui.Show(statPanel, statsOn && !(Ui.Compact && Ui.Shown(info)));
             UpdateMarks();
 
             // What a click here would do, beside the pointer.

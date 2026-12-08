@@ -127,7 +127,8 @@ namespace Horde
         // Open the tree; from a locked card, with the way to it lit.
         public void OpenTech(bool on, string lit = null)
         {
-            if (on && (game.state != GameState.Playing || game.Drafting || game.spectre != null)) return;
+            // Not over the opening film either: Y there would freeze the film under its own voice.
+            if (on && (game.state != GameState.Playing || game.Drafting || game.spectre != null || Intro.Running)) return;
             if (techRoot == null) return;
             techFor = on ? lit : null;
             Ui.Show(techRoot, on);
@@ -162,7 +163,8 @@ namespace Horde
         void UpdateTech()
         {
             if (techRoot == null) return;
-            bool want = game.techOpen && game.state == GameState.Playing && game.spectre == null;
+            // A draft card offer that comes up while it is open takes the screen: the tree closes under it.
+            bool want = game.techOpen && game.state == GameState.Playing && game.spectre == null && !game.Drafting;
             if (!want && Ui.Shown(techRoot)) { Ui.Show(techRoot, false); if (game.techOpen) game.ShowTech(false); }
             if (!want) return;
             if ((techT -= Time.unscaledDeltaTime) > 0) return;
@@ -269,7 +271,8 @@ namespace Horde
                 if (!onPath.Contains(key)) continue;
                 var n = techAt[key];
                 bool done = n.el.ClassListContains("built");
-                steps.Add(n.name.text.Substring(0, 1) + n.name.text.Substring(1).ToLowerInvariant().Replace("annex", "Annex").Replace("bay", "Bay").Replace("pool", "Pool").Replace("tower", "Tower") + (done ? " (done)" : ""));
+                // A building that is not in the game yet says so on the way too, so nobody hunts for it.
+                steps.Add(n.name.text.Substring(0, 1) + n.name.text.Substring(1).ToLowerInvariant().Replace("annex", "Annex").Replace("bay", "Bay").Replace("pool", "Pool").Replace("tower", "Tower") + (done ? " (done)" : n.later ? " (next update)" : ""));
             }
             return steps.Count == 0 ? "" : "THE WAY THERE:   " + string.Join("   >   ", steps);
         }

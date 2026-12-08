@@ -744,6 +744,15 @@ namespace Horde
             return supply >= ManPrice(t) * 2 && Population + us.force * 2 <= PopCap ? 2 : 1;
         }
 
+        // How many men a press of the troops deck makes, at the building it would train at: the deck's price must
+        // be what is paid, and a Double Bay there makes it two.
+        public int DeckOrder(UnitType t)
+        {
+            if (Classic) return 1;
+            var at = BestTrainer(t);
+            return at == null ? 1 : OrderSize(at, t);
+        }
+
         void Refuse(string why)
         {
             sfx.Ui(sfx.deny, 0.5f);
@@ -857,7 +866,8 @@ namespace Horde
             RefundQueue(s.works);
             RemoveSite(s);
             PurgeQueues();
-            fx.Explosion(s.pos + Vector3.up, 2.5f);
+            // Taken down by its own crew: a thump heard close by, not a blast that wakes the blocks round the base.
+            fx.Explosion(s.pos + Vector3.up, 2.5f, 15f);
             hud.Toast(s.works.spec.name + " demolished: +" + back);
         }
 
@@ -885,7 +895,8 @@ namespace Horde
             if (s.works.Done && !Done(s.type)) lostKind.Add(s.type);
             if (s.works.Has(AddOn.Annex) && !Done(AddOn.Annex)) lostAnnex = true;
             PurgeQueues();
-            fx.Explosion(s.pos + Vector3.up * 2f, 5f);
+            // Heard as far as a collapse, not across the district (a lost Barracks used to wake everything within 100 m).
+            fx.Explosion(s.pos + Vector3.up * 2f, 5f, HeardFrom);
             fx.Dust(s.pos, 4f, 16, 4f, 2.5f);
             hud.Toast(s.works.spec.name + " destroyed");
             Raise(s.pos, s.works.spec.name.ToUpperInvariant() + " LOST");
