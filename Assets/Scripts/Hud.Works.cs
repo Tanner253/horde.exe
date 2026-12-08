@@ -61,6 +61,7 @@ namespace Horde
                 b.padlock.AddToClassList("train-lock");
                 b.el.Add(b.padlock);
                 b.el.hover = on => { hoverTrain = on ? k : hoverTrain == k ? -1 : hoverTrain; };
+                b.el.hold = on => { if (on) TrainInfo(k); else HideInfo(); };
                 Ui.Show(b.el, false);
                 trainBtn[i] = b;
             }
@@ -138,7 +139,8 @@ namespace Horde
             Ui.Show(trainWrap, trains);
             // When the row does not fit, both arrows keep their own room at the ends, so no troop sits under one;
             // an arrow with nothing further its way is dimmed.
-            bool over = trains && trainRow.layout.width > trainWrap.layout.width + 1f;
+            // A phone fits all eight: it has no arrows, and the row slides with a fade if it ever does not.
+            bool over = trains && !Ui.Compact && trainRow.layout.width > trainWrap.layout.width + 1f;
             float gap = over ? 38f : 0f;
             if (trainWrap.style.paddingRight.value.value != gap) { trainWrap.style.paddingRight = gap; trainWrap.style.paddingLeft = gap; }
             Ui.Show(trainNext, over);
@@ -172,7 +174,7 @@ namespace Horde
                     Ui.Set(b.cost, locked ? (why == "ANNEX" || why == "ARMORY" ? "NEEDS " + why : why) : price.ToString());
                     // A price you cannot pay is red; there is no error until it is pressed.
                     b.cost.style.color = locked ? Dim : game.supply < price ? Red : Amber;
-                    Ui.Set(b.meta, locked ? "" : Mathf.RoundToInt(us.train) + " s  ·  force " + us.force * n);
+                    Ui.Set(b.meta, locked ? "" : Ui.Compact ? Mathf.RoundToInt(us.train) + " s" : Mathf.RoundToInt(us.train) + " s  ·  force " + us.force * n);
                     Ui.Show(b.padlock, locked);
                     b.el.EnableInClassList("locked", locked);
                     b.el.EnableInClassList("poor", locked || game.supply < price || w.queue.Count >= Game.QueueMax);
@@ -189,7 +191,8 @@ namespace Horde
                     float k = has && i == 0 ? Mathf.Clamp01(w.train / UnitSpec.Of(w.queue[0]).train) : 0f;
                     q.fill.style.width = Length.Percent(100f * k);
                 }
-                Ui.Set(queueHint, w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel, Esc the last") : "QUEUE  ·  empty");
+                Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? "QUEUE\ntap one to cancel" : "QUEUE\nempty")
+                    : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel, Esc the last") : "QUEUE  ·  empty");
             }
             if (spec.Pad) AddonOffers(s);
             if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
@@ -205,11 +208,12 @@ namespace Horde
             {
                 // Two presses, so a slip of the finger does not knock down a building.
                 bool sure = confirmSell == s && Time.unscaledTime - confirmT < 3f;
-                Offer(sure ? "Press again to demolish" : "Demolish", "get " + game.SellRefund(s) + " back (half)", true, () =>
+                Offer(sure ? (Ui.Touch ? "TAP AGAIN: DEMOLISH" : "Press again to demolish") : "Demolish", "get " + game.SellRefund(s) + " back (half)", true, () =>
                 {
                     if (confirmSell == s && Time.unscaledTime - confirmT < 3f) { confirmSell = null; game.SellSite(s); ctrl.Unpick(); }
                     else { confirmSell = s; confirmT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
                 }, true);
+                Fixed();
             }
             return health;
         }
@@ -264,11 +268,18 @@ namespace Horde
                 sub = lost > 0 ? "takes " + lost + " of your defences" : "10 s fuse, your men step out";
             }
             else sub = price == 0 ? "first one free: room to build" : "clears room to build";
-            Offer(sure ? "Press again: set charges" : "Demolish   " + (price == 0 ? "FREE" : price.ToString()), sub, why == null, () =>
+            Offer(sure ? (Ui.Touch ? "TAP AGAIN: SET CHARGES" : "Press again: set charges") : "Demolish   " + (price == 0 ? "FREE" : price.ToString()), sub, why == null, () =>
             {
                 if (DemolishArmed == b) { confirmHouse = null; game.Demolish(b); }
                 else { confirmHouse = b; confirmHouseT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
             }, true, why != null ? game.ChargeProblem(b) : null);
+            Fixed();
+        }
+
+        // The last button offered keeps one width whatever it says, so a second press lands where the first did.
+        void Fixed()
+        {
+            if (infoN > 0) infoBtn[infoN - 1].el.EnableInClassList("fixed", true);
         }
 
         // ---- marks over your buildings -----------------------------------------------------------
@@ -329,7 +340,10 @@ namespace Horde
                 Vector3 sp = game.cam.WorldToScreenPoint(s.pos + Vector3.up * (w.spec.height * Mathf.Max(0.35f, w.built) + 1.6f));
                 if (sp.z < 0) continue;
                 Vector2 p = Local(sp);
-                if (p.x < f0.xMin || p.x > f0.xMax || p.y < f0.yMin || p.y > f0.yMax + 60) continue;
+                // On a phone the view is close, so a tall building's mark can stand under the top bar: it is kept just below it.
+                // (p is the foot of the mark; the badge and the name stand about 60 above it.)
+                if (Ui.Compact && p.y < f0.yMin + 62f && p.y > f0.yMin - 80f) p.y = f0.yMin + 62f;
+                if (p.x < f0.xMin || p.x > f0.xMax || p.y < f0.yMin || p.y > f0.yMax + (Ui.Compact ? 0 : 60) || Blocked(p)) continue;
                 if (card.width > 1f && card.Contains(p + new Vector2(Ui.Safe.x, Ui.Safe.z))) continue;
                 var m = siteMarks[n++];
                 Ui.Show(m.el, true);

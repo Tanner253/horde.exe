@@ -19,9 +19,9 @@ namespace Horde
         };
         static readonly string[][] TouchKeys =
         {
-            new[] { "TROOPS", "Tap a soldier", "pick his squad", "Tap the ground", "send them there", "Tap a building", "put them on its roof", "Hold, then drag", "box, or a line of men" },
-            new[] { "BUY AND BUILD", "Bottom buttons", "recruit, build, support", "Drag", "draw a wall", "Tap a wall or gun", "repair, improve, remove" },
-            new[] { "VIEW", "Drag", "move", "Two fingers", "zoom and turn", "Tap the map", "jump there" }
+            new[] { "TROOPS", "Tap a soldier", "pick his squad (again: only him)", "Tap twice", "every one of his kind", "ALL   IDLE", "everyone, or those doing nothing", "Tap the ground", "send them there", "Drag from a soldier", "send them with an arrow", "Tap a building", "put them on its roof", "Hold a soldier", "add or take away his squad", "Hold the ground, drag", "pick everyone in the box", "LINE UP, then drag", "form a line", "+ GROUP", "keep those picked as a group" },
+            new[] { "BUY AND BUILD", "RECRUIT   BUILD   SUPPORT", "the cards", "Drag", "draw a wall", "Tap a wall or gun", "repair, improve, remove", "Tap your building", "its card: train, add-on, demolish", "REPEAT", "keeps training the last troop", "Hold any button", "what it is and does", "TECH", "what each building unlocks" },
+            new[] { "VIEW", "Drag", "move", "Two fingers", "zoom and turn", "The arrow on the map", "face north again", "Tap the map", "jump there", "CALL NOW", "the next wave, for supply" }
         };
 
         // A screen of choices down the left and one page at a time on the right. The arrow keys and Enter work it.
@@ -203,7 +203,7 @@ namespace Horde
             return p;
         }
 
-        void Choice(VisualElement p, string name, string[] options, Func<int> now, Action<int> set)
+        VisualElement Choice(VisualElement p, string name, string[] options, Func<int> now, Action<int> set)
         {
             var row = Ui.Box(p, "set-row");
             Ui.Text(row, name, "set-name");
@@ -215,6 +215,7 @@ namespace Horde
                 b[i] = Ui.Button(box, options[i], "set-option", () => { game.sfx.Ui(game.sfx.click, 0.6f); set(k); Refill(); });
             }
             shown.Add(() => { int n = now(); for (int i = 0; i < b.Length; i++) b[i].EnableInClassList("on", i == n); });
+            return row;
         }
 
         VisualElement SettingsPage()
@@ -227,7 +228,12 @@ namespace Horde
             });
             Choice(p, "Graphics", new[] { "AUTO", "HIGH", "MEDIUM", "LOW" }, () => Ui.Graphics, Ui.SetGraphics);
             Choice(p, "Opening film", new[] { "FIRST RUN ONLY", "EVERY RUN" }, () => PlayerPrefs.GetInt("intro", 0), k => { PlayerPrefs.SetInt("intro", k); if (k == 1) PlayerPrefs.SetInt("introSeen", 0); });
-            Choice(p, "Interface size", new[] { "SMALL", "NORMAL", "LARGE" }, () => Ui.SizeChoice, Ui.SetSize);
+            // On a phone the interface is sized to the screen, so this does nothing there and is not shown.
+            var size = Choice(p, "Interface size", new[] { "SMALL", "NORMAL", "LARGE" }, () => Ui.SizeChoice, Ui.SetSize);
+            // A phone has no T or Tab: seeing inside buildings and the street view are switched here.
+            var cut = Choice(p, "Cut roofs away", new[] { "OFF", "ON" }, () => game.cutawayAll ? 1 : 0, k => game.cutawayAll = k == 1);
+            var street = Choice(p, "Street view", new[] { "OFF", "ON" }, () => game.rig.street ? 1 : 0, k => { if (game.rig.street != (k == 1)) game.rig.ToggleStreet(); });
+            shown.Add(() => { Ui.Show(size, !Ui.Compact); Ui.Show(cut, Ui.Touch); Ui.Show(street, Ui.Touch); });
             if (Ui.CanFullscreen) Choice(p, "Full screen", new[] { "TURN ON OR OFF" }, () => -1, k => Ui.Fullscreen());
             return p;
         }
@@ -291,6 +297,9 @@ namespace Horde
         readonly OfferCard[] offerCards = new OfferCard[3];
         Btn rerollBtn;
         Label draftSub;
+        // The draft opens by itself after a wave, often under a finger about to tap the ground: its cards wait a moment.
+        float draftAt = -10f;
+        const float DraftGuard = 0.5f;
 
         void BuildDraft()
         {
@@ -303,7 +312,7 @@ namespace Horde
             {
                 int k = i;
                 var c = new OfferCard();
-                c.el = Ui.Button(row, "", "offer", () => { game.TakeOffer(k); AfterDraft(); });
+                c.el = Ui.Button(row, "", "offer", () => { if (Time.unscaledTime - draftAt < DraftGuard) return; game.TakeOffer(k); AfterDraft(); });
                 c.edge = Ui.Box(c.el, "offer-edge");
                 Ui.Text(c.el, (i + 1).ToString(), "offer-key name dim");
                 c.icon = Ui.Icon(c.el, null, "offer-icon");
@@ -327,6 +336,7 @@ namespace Horde
 
         void ShowDraft(bool on)
         {
+            if (on && !Ui.Shown(draftRoot)) draftAt = Time.unscaledTime;
             Ui.Show(draftRoot, on);
             if (!on) return;
             draftSub.text = "The fight waits while you choose." + (game.offersOwed > 1 ? "  " + game.offersOwed + " to take." : "");
@@ -389,8 +399,13 @@ namespace Horde
                 stat[i] = Ui.Text(s, "", "stat-n name amber");
                 Ui.Text(s, names[i], "stat-l dim");
             }
-            taken = Ui.Text(endRoot, "", "taken dim");
-            ledger = Ui.Text(endRoot, "", "ledger dim");
+            // The cards taken and the ledger slide when they are long, so the buttons stay on the screen.
+            var list = new Slide(false);
+            list.AddToClassList("end-slide");
+            endRoot.Add(list);
+            list.inner.style.alignItems = Align.Center;
+            taken = Ui.Text(list.inner, "", "taken dim");
+            ledger = Ui.Text(list.inner, "", "ledger dim");
             endMenu = new Menu { root = endRoot, list = Ui.Box(endRoot, "end-btns"), body = new Plate() };
             Item(endMenu, "PLAY AGAIN", "go", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
             Item(endMenu, "UPGRADES AND TITLE", "", () => StartCoroutine(FadeThen(() => game.Restart())));
@@ -490,6 +505,27 @@ namespace Horde
             spFire.name = "sp-fire";
             Ui.Text(spFire, "FIRE", "sp-fire-t");
             Ui.Show(sight, false);
+        }
+
+        // Every menu keeps clear of a notch and the home bar; its backdrop still runs to the screen's edge.
+        void RelayoutMenus()
+        {
+            var s = Ui.Safe;
+            foreach (var r in new[] { titleRoot, pauseRoot, endRoot, draftRoot })
+            {
+                if (r == null) continue;
+                r.style.paddingLeft = s.x;
+                r.style.paddingRight = s.y;
+                r.style.paddingTop = s.z;
+                r.style.paddingBottom = s.w;
+            }
+            // On a phone a page slides inside the safe canvas less 24, its title and the plate's edges.
+            float tall = Ui.Size.y - s.z - s.w - 84f;
+            root.Query<Slide>(className: "page-slide").ForEach(sl =>
+            {
+                if (Ui.Compact) sl.style.maxHeight = Mathf.Max(120f, tall);
+                else sl.style.maxHeight = StyleKeyword.Null;
+            });
         }
 
         void RelayoutSight()

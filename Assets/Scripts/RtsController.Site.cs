@@ -72,7 +72,8 @@ namespace Horde
             siteAimed = false;
             // On a phone the ghost starts in the middle of the open view, above the deck and the prompt bar, so it is clear
             // what is being placed and how big it is.
-            if (Ui.Touch && game.GroundPoint(new Vector2(Screen.width * 0.5f, Screen.height * (Ui.Compact ? 0.66f : 0.56f)), out Vector3 mid)) { MoveSite(mid); siteAimed = true; }
+            Vector2 start = Ui.Compact ? game.hud.FieldCentre() : new Vector2(Screen.width * 0.5f, Screen.height * 0.56f);
+            if (Ui.Touch && game.GroundPoint(start, out Vector3 mid)) { MoveSite(mid); siteAimed = true; }
         }
 
         public string SitePrompt

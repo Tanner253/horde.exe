@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.EnhancedTouch;
 using UnityEngine.Rendering;
 
 namespace Horde
@@ -10,7 +12,8 @@ namespace Horde
 
     // What a mouse, a keyboard or fingers do: picking squads, sending them, drawing lines of men or of wall, and
     // aiming support. A mouse gives orders with its right button. Fingers move the view; a tap picks, and with
-    // something picked a tap sends it.
+    // something picked a tap sends it; a drag from a soldier sends him with an arrow; a finger held still on the
+    // ground and then dragged draws a box; a finger held on a soldier adds his squad; on a building, opens its card.
     public partial class RtsController : MonoBehaviour
     {
         public readonly List<Unit> selected = new List<Unit>();
@@ -20,8 +23,11 @@ namespace Horde
         public StructType placing;
         public TouchTool tool;
         public Vector2 pointer;
-        public string tip;
+        public string tip, touchTip;
         public bool tipBad, didMove;
+        // The groups a phone has chips for: the same lists Shift and Alt with 1 to 3 use.
+        public const int PhoneGroups = 3;
+        const float HoldTime = 0.35f;
 
         Game game;
         float lastClickT, lastGroupT;
@@ -88,10 +94,86 @@ namespace Horde
 
         public void JumpTo(UnitType t)
         {
+            scratch.Clear();
+            foreach (var u in game.units) if (u.type == t && !u.dead) scratch.Add(u);
+            CentreOn(scratch);
+        }
+
+        readonly List<Unit> scratch = new List<Unit>();
+
+        // The view goes to the one of them nearest their middle: the middle of two squads at opposite ends of town is
+        // an empty street.
+        public void CentreOn(List<Unit> set)
+        {
             Vector3 c = Vector3.zero;
             int n = 0;
-            foreach (var u in game.units) if (u.type == t && !u.dead) { c += u.transform.position; n++; }
-            if (n > 0) game.rig.MoveTo(c / n);
+            foreach (var u in set) if (u != null && !u.dead) { c += u.transform.position; n++; }
+            if (n == 0) return;
+            c /= n;
+            Unit best = null;
+            float bd = float.MaxValue;
+            foreach (var u in set)
+            {
+                if (u == null || u.dead) continue;
+                float d = (u.transform.position - c).sqrMagnitude;
+                if (d < bd) { bd = d; best = u; }
+            }
+            game.rig.MoveTo(best.transform.position);
+        }
+
+        // A kind added to what is picked, or taken out of it if all of them are in.
+        public void ToggleType(UnitType t)
+        {
+            if (mode != OrderMode.None) Cancel();
+            Unpick();
+            bool all = true;
+            int n = 0;
+            foreach (var u in game.units) if (u.type == t && !u.dead) { n++; if (!u.selected) all = false; }
+            if (n == 0) return;
+            if (all)
+            {
+                for (int i = selected.Count - 1; i >= 0; i--)
+                    if (selected[i] != null && selected[i].type == t) { selected[i].SetSelected(false); selected.RemoveAt(i); }
+            }
+            else foreach (var u in game.units) if (u.type == t) Select(u, true);
+            game.sfx.Ui(game.sfx.click, 0.4f, all ? 0.9f : 1.5f);
+        }
+
+        // Everyone standing about with nothing to do; centred, the view goes to the one nearest the middle of it.
+        public void SelectIdle(bool centre)
+        {
+            if (mode != OrderMode.None) Cancel();
+            ClearSelection();
+            Unpick();
+            foreach (var u in game.units) if (u.Idle) Select(u, true);
+            game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
+            if (!centre || selected.Count == 0) return;
+            Vector3 mid = game.rig.transform.position;
+            Unit best = null;
+            float bd = float.MaxValue;
+            foreach (var u in selected)
+            {
+                float d = (u.transform.position - mid).sqrMagnitude;
+                if (d < bd) { bd = d; best = u; }
+            }
+            game.rig.MoveTo(best.transform.position);
+        }
+
+        // The control groups, for the chips.
+        public List<Unit> Group(int i)
+        {
+            var g = groups[i];
+            if (g != null) g.RemoveAll(u => u == null || u.dead);
+            return g;
+        }
+
+        public void SetGroup(int i) { groups[i] = new List<Unit>(selected); }
+        public void ClearGroup(int i) { groups[i] = null; }
+
+        public int FreeGroup()
+        {
+            for (int i = 0; i < PhoneGroups; i++) { var g = Group(i); if (g == null || g.Count == 0) return i; }
+            return -1;
         }
 
         public void ClearSelection()
@@ -266,7 +348,16 @@ namespace Horde
             else if (Mouse.current != null) UpdateMouse(Mouse.current, k);
             ShowPicked();
             ShowGoals();
+            // On a touch screen a picked man's ring is at least 14 CSS px across, however far out the view is.
+            if (selected.Count > 0)
+            {
+                float perMetre = Screen.height / (2f * Mathf.Max(1f, game.rig.distance) * Mathf.Tan(15f * Mathf.Deg2Rad)) / Ui.Dpr;
+                float rk = Ui.Touch ? Mathf.Max(1f, 14f / (1.42f * perMetre)) : 1f;
+                foreach (var u in selected) if (u != null) u.RingScale(rk);
+            }
         }
+
+        KeyControl[] digits;
 
         void Keys(Keyboard k)
         {
@@ -281,7 +372,7 @@ namespace Horde
                 else game.TogglePause();
             }
             if (game.state != GameState.Playing) return;
-            var digits = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key, k.digit0Key };
+            if (digits == null) digits = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key, k.digit0Key };
             if (game.Drafting)
             {
                 for (int i = 0; i < 3; i++) if (digits[i].wasPressedThisFrame) { game.TakeOffer(i); return; }
@@ -324,7 +415,7 @@ namespace Horde
             }
         }
 
-        void Recall(int i)
+        public void Recall(int i)
         {
             if (groups[i] == null) return;
             groups[i].RemoveAll(u => u == null || u.dead);
@@ -416,31 +507,60 @@ namespace Horde
 
         // ---- fingers -----------------------------------------------------------------------------
 
-        enum Gesture { None, Wait, Pan, Box, Line, Aim, Two, Dead }
+        enum Gesture { None, Wait, Pan, Box, Line, Aim, Two, Dead, Arrow, Hold }
         class Finger { public int id; public Vector2 start, pos, was; public float t; public bool ui, live; }
         readonly List<Finger> fingers = new List<Finger>();
         Gesture gesture;
+        Unit downUnit, lastTapped;
+        Vector2 lastTapAt;
+        Vector3 boxWorld, arrowTo;
+        bool boxWorldSet, turning;
+        float twist;
+
+        // For trying gestures in the Editor: fingers as (id, x, y) in screen pixels. While UseTestFingers is on the
+        // touchscreen is not read; a finger taken out of the list has been lifted.
+        public static bool UseTestFingers;
+        public static readonly List<Vector3> TestFingers = new List<Vector3>();
+
+        struct Raw { public int id; public Vector2 pos; public bool up; }
+        readonly List<Raw> raw = new List<Raw>();
+
+        // Every touch this frame, those that ended in it included, so a tap shorter than a frame still counts.
+        void ReadFingers()
+        {
+            raw.Clear();
+            if (UseTestFingers)
+            {
+                foreach (var v in TestFingers) raw.Add(new Raw { id = (int)v.x, pos = new Vector2(v.y, v.z) });
+                return;
+            }
+            if (Touchscreen.current == null) return;
+            if (!EnhancedTouchSupport.enabled) EnhancedTouchSupport.Enable();
+            foreach (var t in UnityEngine.InputSystem.EnhancedTouch.Touch.activeTouches)
+            {
+                var ph = t.phase;
+                raw.Add(new Raw { id = t.touchId, pos = t.screenPosition, up = ph == UnityEngine.InputSystem.TouchPhase.Ended || ph == UnityEngine.InputSystem.TouchPhase.Canceled });
+            }
+        }
 
         void UpdateTouch()
         {
             Outline(house);
-            var ts = Touchscreen.current;
-            if (ts == null) return;
+            touchTip = null;
+            ReadFingers();
             foreach (var f in fingers) f.live = false;
-            foreach (var t in ts.touches)
+            foreach (var r in raw)
             {
-                if (!t.press.isPressed) continue;
-                int id = t.touchId.ReadValue();
-                Vector2 p = t.position.ReadValue();
-                var f = fingers.Find(x => x.id == id);
+                Finger f = null;
+                for (int i = 0; i < fingers.Count; i++) if (fingers[i].id == r.id) { f = fingers[i]; break; }
                 if (f == null)
                 {
-                    f = new Finger { id = id, start = p, pos = p, was = p, t = Time.unscaledTime, ui = Ui.Over(p) };
+                    f = new Finger { id = r.id, start = r.pos, pos = r.pos, was = r.pos, t = Time.unscaledTime, ui = Ui.Over(r.pos) };
                     fingers.Add(f);
                 }
                 f.was = f.pos;
-                f.pos = p;
-                f.live = true;
+                f.pos = r.pos;
+                f.live = !r.up;
             }
             Finger a = null, b = null;
             foreach (var f in fingers)
@@ -450,18 +570,24 @@ namespace Horde
             }
             if (b != null && a.live && b.live)
             {
+                // A second finger: whatever the first was drawing is dropped, and the two move the view. Turning
+                // starts only once the pair has twisted 15 degrees, so a pinch does not also spin the city.
                 if (gesture != Gesture.Two)
                 {
                     StopGesture();
                     gesture = Gesture.Two;
                     a.was = a.pos;
                     b.was = b.pos;
+                    twist = 0;
+                    turning = false;
                 }
                 Vector2 d0 = b.was - a.was, d1 = b.pos - a.pos;
                 if (d0.magnitude > 1f && d1.magnitude > 1f)
                 {
                     game.rig.ZoomBy(d0.magnitude / d1.magnitude);
-                    game.rig.TurnBy(Vector2.SignedAngle(d0, d1));
+                    float turn = Vector2.SignedAngle(d0, d1);
+                    if (turning) game.rig.TurnBy(turn);
+                    else if (Mathf.Abs(twist += turn) > 15f) turning = true;
                 }
                 game.rig.PanBy((a.was + b.was) * 0.5f, (a.pos + b.pos) * 0.5f);
             }
@@ -469,17 +595,19 @@ namespace Horde
             for (int i = fingers.Count - 1; i >= 0; i--) if (!fingers[i].live) fingers.RemoveAt(i);
             bool any = false;
             foreach (var f in fingers) if (!f.ui) any = true;
-            if (!any) gesture = Gesture.None;
+            if (!any) { if (gesture == Gesture.Arrow) StopGesture(); gesture = Gesture.None; }
             else if (gesture == Gesture.Two && (a == null || b == null || !a.live || !b.live)) gesture = Gesture.Dead;
             if (mode == OrderMode.None) HideGhosts();
             else if (gesture != Gesture.Aim) Aim(aim, aimed, false, false, false, false);
             if (gesture != Gesture.Line) ShowSlots(false);
+            if (gesture != Gesture.Arrow) ShowArrow(false, Vector3.zero, Vector3.zero);
         }
 
         void StopGesture()
         {
             if (gesture == Gesture.Box) game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
             if (gesture == Gesture.Aim && mode == OrderMode.Build) { laying = false; aimed = false; HideGhosts(); }
+            if (gesture == Gesture.Arrow) { ShowArrow(false, Vector3.zero, Vector3.zero); touchTip = null; }
             boxing = lining = false;
         }
 
@@ -490,14 +618,15 @@ namespace Horde
             bool up = !f.live;
             if (gesture == Gesture.None)
             {
+                downUnit = null;
                 // Placing a building: a finger on the ghost drags it; anywhere else a tap moves it there and a drag moves the view.
                 if (Siting) { if (siteAimed && hasGround && OnGhost(gp)) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); } else gesture = Gesture.Wait; }
                 else if (mode != OrderMode.None) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); }
-                else if (tool == TouchTool.Box) gesture = Gesture.Box;
+                // LINE UP was pressed: this drag is the line.
                 else if (tool == TouchTool.Line && selected.Count > 0) { gesture = Gesture.Line; lineFrom = gp; }
-                else gesture = Gesture.Wait;
+                else { gesture = Gesture.Wait; downUnit = UnitAt(f.start, 26f); }
             }
-            float moved = (f.pos - f.start).magnitude, slop = Ui.Px(10f);
+            float moved = (f.pos - f.start).magnitude, slop = Ui.Px(10f), held = Time.unscaledTime - f.t;
             switch (gesture)
             {
                 case Gesture.Wait:
@@ -506,28 +635,38 @@ namespace Horde
                         Tap(f.pos, hasGround, gp);
                         break;
                     }
-                    if (moved > slop) { gesture = Gesture.Pan; f.was = f.pos; }
-                    else if (Time.unscaledTime - f.t > 0.38f && mode == OrderMode.None)
+                    if (downUnit != null && mode == OrderMode.None)
                     {
-                        // Held still: the next thing it draws is a box, or a line for whoever is picked.
-                        gesture = selected.Count > 0 ? Gesture.Line : Gesture.Box;
-                        lineFrom = gp;
-                        game.fx.Ping(gp);
-                        game.sfx.Ui(game.sfx.click, 0.4f, 1.5f);
+                        // A drag that starts on a soldier is an order for him (or for everyone picked, if he is one).
+                        if (moved > Ui.Px(12f)) StartArrow();
+                        else if (held > HoldTime) HoldUnit();
                     }
+                    else if (moved > slop) { gesture = Gesture.Pan; f.was = f.pos; }
+                    else if (held > HoldTime && mode == OrderMode.None) HoldGround(f, hasGround, gp);
                     break;
                 case Gesture.Pan:
                     game.rig.PanBy(f.was, f.pos);
                     break;
                 case Gesture.Box:
-                    game.hud.SetSelectionBox(!up && moved > slop, f.start, f.pos);
+                {
+                    // The box keeps hold of the ground it started on, so the view can be pushed along under it.
+                    Vector2 from = f.start;
+                    if (boxWorldSet) { Vector3 bs = game.cam.WorldToScreenPoint(boxWorld); if (bs.z > 0) from = bs; }
+                    if (!up) EdgePush(f.pos);
+                    bool big = (f.pos - from).magnitude > slop;
+                    game.hud.SetSelectionBox(!up && big, from, f.pos);
                     if (!up) break;
-                    if (moved > slop) BoxSelect(f.start, f.pos, false);
-                    tool = TouchTool.None;
+                    if (big) BoxSelect(from, f.pos, false);
+                    break;
+                }
+                case Gesture.Arrow:
+                    Arrow(f, up, hasGround, gp);
                     break;
                 case Gesture.Line:
                 {
-                    if (!game.GroundPoint(f.start, out lineFrom)) break;
+                    if (!game.GroundPoint(f.start, out Vector3 ls)) break;
+                    if (!up) EdgePush(f.pos);
+                    lineFrom = ls;
                     bool line = moved > slop && hasGround;
                     if (line) PlanLine(lineFrom, gp);
                     ShowSlots(line && !up);
@@ -537,9 +676,96 @@ namespace Horde
                     break;
                 }
                 case Gesture.Aim:
+                    if (!up && (laying || Siting)) EdgePush(f.pos);
                     Aim(gp, hasGround, false, !up, up, false);
                     break;
             }
+        }
+
+        // A finger held still on a soldier: his squad is added to what is picked, or taken out if it is in.
+        void HoldUnit()
+        {
+            var u = downUnit;
+            gesture = Gesture.Hold;
+            lastTapped = null;
+            Unpick();
+            bool all = true;
+            foreach (var o in game.units) if (o.squad == u.squad && !o.dead && !o.selected) { all = false; break; }
+            if (all && selected.Count > 0)
+            {
+                for (int i = selected.Count - 1; i >= 0; i--)
+                    if (selected[i] != null && selected[i].squad == u.squad) { selected[i].SetSelected(false); selected.RemoveAt(i); }
+            }
+            else SelectSquad(u, true);
+            game.fx.Ping(u.transform.position);
+            game.sfx.Ui(game.sfx.click, 0.45f, all ? 0.9f : 1.6f);
+        }
+
+        // A finger held still on a building opens its card, whatever is picked; on open ground it starts a box.
+        void HoldGround(Finger f, bool hasGround, Vector3 gp)
+        {
+            var ray = game.cam.ScreenPointToRay(f.pos);
+            var s = game.SiteUnder(ray) ?? (hasGround ? game.StructureAt(gp) : null);
+            var b = game.BuildingUnder(ray);
+            lastTapped = null;
+            if (s != null && (s.works != null || b == null)) { Pick(s); gesture = Gesture.Hold; game.sfx.Ui(game.sfx.click, 0.45f, 1.2f); return; }
+            if (b != null) { Pick(b); gesture = Gesture.Hold; game.sfx.Ui(game.sfx.click, 0.45f, 1.2f); return; }
+            gesture = Gesture.Box;
+            boxWorldSet = game.GroundPoint(f.start, out boxWorld);
+            if (hasGround) game.fx.Ping(gp);
+            game.sfx.Ui(game.sfx.click, 0.4f, 1.5f);
+        }
+
+        // A drag from a soldier: his squad is picked unless he is already among the picked, and an arrow follows the finger.
+        void StartArrow()
+        {
+            gesture = Gesture.Arrow;
+            lastTapped = null;
+            Unpick();
+            if (!downUnit.selected) SelectSquad(downUnit, false);
+            game.sfx.Ui(game.sfx.click, 0.3f, 1.3f);
+        }
+
+        void Arrow(Finger f, bool up, bool hasGround, Vector3 gp)
+        {
+            if (downUnit == null || downUnit.dead || selected.Count == 0) { gesture = Gesture.Dead; ShowArrow(false, Vector3.zero, Vector3.zero); return; }
+            bool overUi = Ui.Over(f.pos), near = (f.pos - f.start).magnitude < Ui.Px(20f);
+            var b = !overUi && !near ? game.BuildingUnder(game.cam.ScreenPointToRay(f.pos)) : null;
+            if (b != null && (b.rubble || Foot == 0)) b = null;
+            if (hasGround && !overUi) arrowTo = gp;
+            if (!up)
+            {
+                EdgePush(f.pos);
+                bool show = !overUi && !near && hasGround;
+                ShowArrow(show, downUnit.transform.position, b != null ? b.center : arrowTo);
+                if (b != null)
+                {
+                    tipBad = b.garrison.Count >= Building.MaxGarrison || b.Charged;
+                    touchTip = b.Charged ? "CHARGES SET" : tipBad ? "FULL" : "TAKE ROOF   " + b.garrison.Count + " / " + Building.MaxGarrison;
+                }
+                else if (show) touchTip = "MOVE";
+                return;
+            }
+            // Let go: on the interface or close to where it began, nothing; on a building they go in; else they go there.
+            ShowArrow(false, Vector3.zero, Vector3.zero);
+            gesture = Gesture.Dead;
+            if (overUi || near || !hasGround) return;
+            if (b != null) { game.OrderGarrison(b, selected); didMove = true; }
+            else Send(arrowTo, false);
+        }
+
+        // Near the edge of the screen a finger that is drawing pushes the view that way, faster the nearer it is.
+        void EdgePush(Vector2 screen)
+        {
+            Vector2 p = Ui.ToPanel(screen);
+            const float reach = 28f;
+            float l = p.x - Ui.Safe.x, r = Ui.Size.x - Ui.Safe.y - p.x, t = p.y - Ui.Safe.z, b = Ui.Size.y - Ui.Safe.w - p.y;
+            Vector2 dir = Vector2.zero;
+            if (l < reach) dir.x -= 1f - Mathf.Max(0, l) / reach;
+            if (r < reach) dir.x += 1f - Mathf.Max(0, r) / reach;
+            if (t < reach) dir.y += 1f - Mathf.Max(0, t) / reach;
+            if (b < reach) dir.y -= 1f - Mathf.Max(0, b) / reach;
+            if (dir != Vector2.zero) game.rig.Push(dir, Time.unscaledDeltaTime);
         }
 
         // With troops picked a tap sends them; otherwise it picks whatever is there.
@@ -549,29 +775,74 @@ namespace Horde
             var u = UnitAt(at, 26f);
             if (u != null)
             {
-                bool dbl = lastClicked != null && lastClicked.type == u.type && Time.unscaledTime - lastClickT < 0.4f;
+                // Twice quickly: all of his kind on screen. Again later on one of the squad already picked: only him.
+                bool dbl = lastTapped != null && lastTapped.type == u.type && Time.unscaledTime - lastClickT < 0.35f && (at - lastTapAt).magnitude < Ui.Px(24f);
+                bool squadOnly = selected.Count > 1 && selected.Contains(u);
+                if (squadOnly) foreach (var o in selected) if (o != null && o.squad != u.squad) { squadOnly = false; break; }
                 lastClickT = Time.unscaledTime;
-                lastClicked = u;
+                lastTapped = u;
+                lastTapAt = at;
                 Unpick();
-                if (dbl) foreach (var o in game.units) { if (o.type == u.type && OnScreen(o)) Select(o, true); }
+                if (dbl) { ClearSelection(); foreach (var o in game.units) if (o.type == u.type && OnScreen(o)) Select(o, true); }
+                else if (squadOnly) Select(u, false);
                 else SelectSquad(u, false);
                 game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
                 return;
             }
-            var b = game.BuildingUnder(game.cam.ScreenPointToRay(at));
-            var s = game.SiteUnder(game.cam.ScreenPointToRay(at)) ?? (hasGround ? game.StructureAt(gp) : null);
+            lastTapped = null;
+            var ray = game.cam.ScreenPointToRay(at);
+            var b = game.BuildingUnder(ray);
+            var s = game.SiteUnder(ray) ?? (hasGround ? game.StructureAt(gp) : null);
+            if (s == null && hasGround) s = game.StructureAt(gp - Quaternion.Euler(0, game.rig.yaw, 0) * Vector3.forward * 2f) is Structure n && (n.type == StructType.HQ || n.type == StructType.Fob) ? n : null;
             if (s != null && s.works != null) b = null;
+            if (b != null && b.rubble) b = null;
             if (selected.Count > 0)
             {
-                if (b != null && Foot > 0) { game.OrderGarrison(b, selected); didMove = true; return; }
-                if (s != null && s.type != StructType.Wire) { Pick(s); return; }
-                if (hasGround && b == null) Send(gp, false);
+                // Your own building, wall or gun opens its card and the troops stay picked; a city building takes them in.
+                if (s != null && s.type != StructType.Wire && b == null) { Pick(s); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); return; }
+                if (b != null && Foot > 0) { Unpick(); game.OrderGarrison(b, selected); didMove = true; return; }
+                if (hasGround) { Unpick(); Send(gp, false); }
                 return;
             }
-            if (s != null) Pick(s);
+            if (s != null && b == null) Pick(s);
             else if (b != null) Pick(b);
             else if (hasGround && game.BuildingAny(gp) is Building r && r.rubble && r.fob == null) Pick(r);
             else Unpick();
+        }
+
+        // ---- the order arrow ---------------------------------------------------------------------
+
+        MeshRenderer orderArrow;
+        Mesh arrowMesh;
+        readonly Vector3[] arrowV = new Vector3[7];
+        static readonly int[] ArrowT = { 0, 1, 2, 0, 2, 3, 4, 5, 6, 0, 2, 1, 0, 3, 2, 4, 6, 5 };
+
+        // A flat arrow on the ground from the soldier to the finger, as thick as it needs to be to be seen.
+        void ShowArrow(bool on, Vector3 from, Vector3 to)
+        {
+            if (!on) { if (orderArrow != null && orderArrow.gameObject.activeSelf) orderArrow.gameObject.SetActive(false); return; }
+            if (orderArrow == null)
+            {
+                arrowMesh = new Mesh { name = "OrderArrow" };
+                arrowMesh.MarkDynamic();
+                orderArrow = Piece("OrderArrow", arrowMesh, markMat);
+            }
+            from.y = to.y = 0.25f;
+            Vector3 d = to - from;
+            float len = d.magnitude;
+            if (len < 0.5f) { ShowArrow(false, from, to); return; }
+            d /= len;
+            Vector3 side = new Vector3(d.z, 0, -d.x);
+            float w = Mathf.Clamp(game.rig.distance * 0.006f, 0.2f, 1.2f), head = Mathf.Min(len * 0.5f, w * 5f);
+            Vector3 neck = to - d * head;
+            arrowV[0] = from - side * w * 0.5f; arrowV[1] = from + side * w * 0.5f;
+            arrowV[2] = neck + side * w * 0.5f; arrowV[3] = neck - side * w * 0.5f;
+            arrowV[4] = neck - side * w * 1.6f; arrowV[5] = neck + side * w * 1.6f; arrowV[6] = to;
+            // Drawn from both sides, so it shows whichever way it points.
+            arrowMesh.vertices = arrowV;
+            arrowMesh.triangles = ArrowT;
+            arrowMesh.RecalculateBounds();
+            if (!orderArrow.gameObject.activeSelf) orderArrow.gameObject.SetActive(true);
         }
 
         // ---- picking -----------------------------------------------------------------------------

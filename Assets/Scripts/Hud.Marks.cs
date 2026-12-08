@@ -59,12 +59,17 @@ namespace Horde
 
         readonly List<Building> near = new List<Building>();
 
-        // The part of the screen the marks may use, in units: clear of the bars.
+        // The part of the screen the marks may use, in units: clear of the bars. On a phone that is everything
+        // between the top bar and whatever has the bottom edge (the strip, an order row, a drawer or a card);
+        // the map and the alert pills are kept clear of separately (Blocked, Clear).
         Rect Field()
         {
             float top = Ui.Shown(coach) || Ui.Shown(banner) ? 1f : 0f;
-            return Ui.Compact ? Rect.MinMaxRect(126, 84 + top * 44, Ui.Size.x - Ui.Safe.x - Ui.Safe.y - 112, Ui.Size.y - 74)
-                : Rect.MinMaxRect(Margin + 70, 140 + top * 50, Ui.Size.x - Margin - 70, Ui.Size.y - 262);
+            if (!Ui.Compact) return Rect.MinMaxRect(Margin + 70, 140 + top * 50, Ui.Size.x - Margin - 70, Ui.Size.y - 262);
+            float w = Ui.Size.x - Ui.Safe.x - Ui.Safe.y, h = Ui.Size.y - Ui.Safe.z - Ui.Safe.w, low = h - 56f;
+            Rect b = bottom.worldBound;
+            if (!float.IsNaN(b.yMin) && b.height > 1f) low = Mathf.Min(low, b.yMin - Ui.Safe.z - 4f);
+            return Rect.MinMaxRect(8f, 40f + (stack.visible ? top * 44f : 0f), w - 8f, Mathf.Max(120f, low));
         }
 
         void UpdateMarks()
@@ -97,7 +102,7 @@ namespace Horde
                 if (sp.z < 0) continue;
                 Vector2 p = Local(sp);
                 var f0 = Field();
-                if (p.x < f0.xMin || p.x > f0.xMax || p.y < f0.yMin || p.y > f0.yMax + 60) continue;
+                if (p.x < f0.xMin || p.x > f0.xMax || p.y < f0.yMin || p.y > f0.yMax + (Ui.Compact ? 0 : 60) || Blocked(p)) continue;
                 n++;
                 m.house = b;
                 Ui.Show(m.el, true);
@@ -157,7 +162,7 @@ namespace Horde
             {
                 Vector2 d = p - mid;
                 float s = Mathf.Min(f.width * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.x)), f.height * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.y)));
-                p = mid + d * s;
+                p = Clear(mid + d * s);
                 turn = Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg;
             }
             var pin = pins[k];

@@ -512,3 +512,213 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .sp-help { display: none; }
 .compact .sp-data { right: 20px; bottom: 16px; font-size: 12px; }
 .compact .sp-danger { font-size: 22px; }
+
+/* ==== the phone layout (Docs/MOBILE_UX.md): rules here come last and win over the older .compact ones ==== */
+.touch .key, .touch .card-key, .touch .train-key { display: none; }
+.mouse .touch-only { display: none; }
+.wide .phone-only { display: none; }
+.compact .desk-only, .compact .top-gap { display: none; }
+.wave-block { align-items: center; }
+.draft-btn { margin-left: 6px; }
+.info-top { flex-direction: row; align-items: center; }
+.info-left { flex-grow: 1; flex-shrink: 1; flex-basis: 0; }
+
+/* A: one top bar, 40 high, its buttons drawn 30 high with the whole 40 to press */
+.compact .top { height: 40px; padding-top: 0; padding-bottom: 0; align-items: center; }
+.compact .top-side { flex-grow: 0; flex-basis: auto; flex-shrink: 0; }
+.compact .top-mid { width: auto; flex-grow: 1; flex-shrink: 1; flex-basis: 0; flex-direction: row; justify-content: center; align-items: center; }
+.compact .wave-block { width: 180px; flex-shrink: 1; }
+.compact .supply-icon { width: 16px; height: 16px; margin-right: 3px; }
+.compact .supply { font-size: 18px; min-width: 0; height: 24px; }
+.compact .income { font-size: 11px; margin-left: 4px; margin-right: 6px; }
+.compact .force-icon { width: 14px; height: 14px; margin-left: 2px; margin-right: 3px; }
+.compact .force { font-size: 15px; height: 22px; }
+.compact .wave { font-size: 14px; letter-spacing: 2px; height: 17px; }
+.compact .wave-bar { width: 170px; height: 3px; margin: 1px 0 1px 0; }
+.compact .wave-fill { height: 3px; }
+.compact .wave-sub { font-size: 11px; height: 14px; }
+.compact .call { margin: 0 0 0 4px; height: 40px; min-height: 40px; padding: 0 10px; --inset: 5; }
+.compact .call .btn-text { font-size: 13px; }
+.compact .draft-btn { margin: 0 4px 0 0; --edge: rgb(240, 172, 66); }
+.compact .draft-btn .btn-text { color: rgb(240, 172, 66); }
+.compact .hq { width: 66px; height: 40px; margin-right: 4px; justify-content: center; }
+.compact .hq-row { margin-bottom: 2px; }
+.compact .hq-text { font-size: 11px; }
+.compact .hq-bar { height: 5px; padding: 0; }
+.compact .hq-fill { height: 5px; }
+.compact .tool { width: 40px; height: 40px; min-height: 40px; margin-left: 0; --inset: 5; }
+.compact .tool .btn-text { font-size: 14px; }
+
+/* B: the map under the bar, and the compass on its corner */
+.compact .map { position: absolute; top: 40px; width: 88px; height: 88px; padding: 3px; }
+.compass { position: absolute; left: 0; top: 0; width: 40px; height: 40px; min-height: 40px; padding: 0; --fill: rgba(0, 0, 0, 0); --edge: rgba(0, 0, 0, 0); --line: 0; }
+.compass-ring { position: absolute; left: 6px; top: 6px; width: 28px; height: 28px; border-radius: 14px; background-color: rgba(10, 11, 10, 0.9); border-width: 1px; border-color: rgba(240, 172, 66, 0.85); }
+.compass-arrow { position: absolute; left: 6px; top: 5px; width: 15px; height: 17px; }
+
+/* C: notices under the map; D: the banner or the coach line under the bar */
+.compact .toasts { top: 134px; width: 300px; }
+.compact .toast { font-size: 12px; margin-bottom: 2px; white-space: normal; max-height: 32px; overflow: hidden; }
+.compact .stack { top: 40px; }
+.compact .banner { margin-top: 0; }
+.compact .banner-title { font-size: 24px; letter-spacing: 3px; height: 30px; }
+.compact .banner-sub { font-size: 12px; width: 420px; }
+.compact .coach { margin-top: 0; }
+.compact .coach-box { padding: 0 0 0 10px; min-height: 40px; --inset: 5; }
+.compact .coach-text { font-size: 12px; margin-right: 4px; }
+.compact .coach-x { height: 40px; min-height: 40px; width: 56px; padding: 0; margin-left: 4px; --inset: 5; }
+.compact .coach-x .btn-text { font-size: 12px; }
+
+/* E: alert pills down the right under the bar */
+.alerts { position: absolute; top: 40px; right: 8px; align-items: flex-end; }
+.compact .alerts .restore, .compact .alerts .depot-btn { width: auto; height: 40px; min-height: 40px; max-width: 200px; margin: 0 0 4px 0; padding: 0 10px; --inset: 0; align-self: flex-end; }
+.compact .alerts .btn-text { font-size: 12px; }
+
+/* F: the bottom strip: the army on the left, four tabs on the right */
+.compact .bottom { flex-direction: column; align-items: stretch; }
+.compact .base-row { flex-direction: row; align-items: flex-end; margin-top: 4px; height: 44px; }
+.compact .army-slide { flex-grow: 1; flex-basis: 0; height: 44px; margin: 0 4px 0 0; }
+.compact .tabs { width: 272px; flex-shrink: 0; margin: 0; flex-direction: row; }
+.compact .tab, .compact .tab-tech { width: 64px; flex-grow: 0; flex-basis: auto; min-height: 44px; height: 44px; margin: 0 0 0 4px; padding: 0; flex-direction: column; }
+.compact .tab .btn-text, .compact .tab-tech .btn-text { font-size: 11px; height: 14px; }
+.compact .tab .icon { width: 16px; height: 16px; margin: 0 0 2px 0; }
+.compact .tab-glyph { width: 16px; height: 16px; margin: 0 0 2px 0; }
+.compact .army { flex-wrap: nowrap; flex-direction: row; }
+.compact .chip { width: 52px; height: 44px; min-height: 44px; margin: 0 4px 0 0; padding: 0; flex-shrink: 0; flex-direction: column; justify-content: center; align-items: center; }
+.compact .chip .chip-icon { width: 30px; height: 18px; margin: 0; }
+.compact .chip-n { font-size: 14px; height: 18px; }
+.chip-word { font-size: 12px; height: 15px; -unity-text-align: middle-center; margin-top: 3px; }
+.word-chip .chip-n { height: 20px; }
+.group-chip { width: 44px; justify-content: center; }
+.compact .group-chip { width: 44px; }
+.group-num { font-size: 15px; height: 19px; -unity-text-align: middle-center; margin-top: 3px; }
+.group-n { font-size: 11px; height: 14px; -unity-text-align: middle-center; }
+.add-group, .compact .add-group { width: 64px; justify-content: center; }
+.add-group .btn-text { font-size: 12px; }
+.chip.fresh, .touch .chip.fresh { --edge: rgb(146, 190, 106); --fill: rgba(44, 66, 30, 0.96); }
+
+/* G: the order row over the right thumb, while troops are picked */
+.compact .orders { flex-direction: row; align-items: center; justify-content: flex-end; margin-bottom: 4px; }
+.sel-box { flex-shrink: 1; }
+.compact .sel-box { margin-right: 6px; align-items: flex-end; padding: 2px 6px; background-color: rgba(8, 9, 8, 0.55); }
+.compact .sel-text { font-size: 13px; height: 17px; margin-right: 0; }
+.sel-bar { width: 60px; height: 4px; background-color: rgba(0, 0, 0, 0.6); margin-top: 2px; }
+.sel-fill { height: 4px; }
+.compact .orders .acts { flex-wrap: nowrap; }
+.compact .orders .act { width: auto; height: 44px; min-height: 44px; margin: 0 0 0 4px; padding: 0 10px; align-items: center; }
+.compact .orders .act-name { font-size: 12px; height: 16px; }
+
+/* H: the drawer: one row of 64 x 60 cards, ten fit */
+.compact .deck { flex-direction: column; }
+.compact .deck-body { height: 66px; padding: 3px 0 3px 3px; --fill: rgba(10, 11, 10, 0.86); }
+.compact .deck-body .slide { height: 60px; }
+.compact .card, .compact .card.wide3 { width: 64px; height: 60px; min-height: 60px; margin: 0 4px 0 0; }
+.compact .card-icon, .compact .card.wide3 .card-icon { width: 40px; height: 22px; margin-top: 3px; }
+.compact .card-name, .compact .card.wide3 .card-name { font-size: 11px; top: 25px; height: 15px; }
+.compact .card-cost, .compact .card.wide3 .card-cost { font-size: 13px; bottom: 1px; height: 17px; }
+.compact .card-count { right: 4px; top: 1px; font-size: 12px; }
+.compact .card-lock { left: 3px; right: auto; top: auto; bottom: 4px; width: 9px; height: 11px; }
+.compact .card.locked .card-cost { font-size: 11px; padding-left: 11px; }
+
+/* I: placing or aiming: the prompt takes the bottom strip */
+.compact .modebar { position: relative; left: auto; right: auto; bottom: auto; align-items: stretch; margin-top: 4px; }
+.compact .mode-box { flex-direction: row; align-items: center; padding: 0 2px 0 10px; height: 48px; --fill: rgba(10, 11, 10, 0.94); }
+.compact .mode-text { font-size: 12px; flex-grow: 1; flex-shrink: 1; max-width: 380px; margin-right: auto; white-space: normal; }
+.compact .mode-btn { min-height: 44px; height: 44px; margin-left: 4px; padding: 0 12px; }
+.compact .mode-btn .btn-text { font-size: 13px; }
+
+/* J: a building's card is a sheet on the bottom edge */
+.compact .info { padding: 4px 8px 6px 8px; align-self: stretch; width: auto; max-width: none; --fill: rgba(10, 11, 10, 0.94); --cut: 10; }
+.compact .info-top { height: 40px; }
+.compact .info-name { font-size: 14px; height: 18px; margin-right: 0; }
+.compact .info-sub { font-size: 11px; height: 14px; overflow: hidden; text-overflow: ellipsis; }
+.compact .info-bar { width: 80px; height: 4px; margin: 1px 0 2px 0; }
+.compact .info-fill { height: 4px; }
+.card-repeat { width: 64px; height: 40px; min-height: 40px; padding: 0; margin-left: 6px; }
+.card-repeat .btn-text { font-size: 11px; white-space: normal; -unity-text-align: middle-center; }
+.card-close { width: 56px; height: 40px; min-height: 40px; padding: 0; margin-left: 6px; }
+.card-close .btn-text { font-size: 12px; }
+.compact .queue { margin: 0 0 0 6px; flex-direction: row; align-items: center; }
+.compact .queue-hint { font-size: 11px; white-space: normal; width: 64px; margin: 0 4px 0 0; }
+.compact .qslot { width: 38px; height: 40px; min-height: 40px; margin-right: 2px; --inset: 3; }
+.compact .qslot-icon { width: 30px; height: 20px; }
+.compact .works-row { margin-top: 2px; }
+.compact .train-wrap { padding: 0; height: 62px; }
+.compact .train { width: 64px; height: 60px; min-height: 60px; margin-right: 4px; }
+.compact .train-icon { width: 36px; height: 16px; margin: 2px 0 0 0; }
+.compact .train-name { font-size: 11px; height: 14px; margin: 0; }
+.compact .train-cost { font-size: 13px; height: 15px; margin: 0; }
+.compact .train-meta { font-size: 11px; height: 13px; margin: 0; }
+.compact .train-lock { right: 4px; top: 3px; width: 9px; height: 11px; }
+.compact .train.locked .train-cost { font-size: 11px; }
+.compact .info .acts { flex-wrap: nowrap; flex-direction: row; margin-top: 2px; }
+.compact .info .act { width: auto; min-width: 0; max-width: 170px; height: 40px; min-height: 40px; margin: 2px 4px 0 0; padding: 0 10px; flex-shrink: 1; }
+.compact .info .act-name { font-size: 13px; height: 17px; }
+.compact .info .act-sub { font-size: 11px; }
+.compact .info .act.bad { margin-left: auto; margin-right: 0; }
+.compact .info .act.fixed { width: 180px; max-width: 180px; flex-shrink: 0; }
+
+/* the plate a held finger brings up: what a thing is */
+.sheet-wrap { position: absolute; left: 0; right: 0; top: 44px; align-items: center; }
+.wide .sheet-wrap { top: 130px; }
+.sheet { width: 320px; padding: 8px 12px 10px 12px; --fill: rgba(10, 11, 10, 0.96); --edge: rgba(240, 172, 66, 0.8); }
+.sheet-name { font-size: 14px; white-space: normal; }
+.sheet-line { font-size: 13px; margin: 1px 0 4px 0; white-space: normal; }
+.sheet-text { font-size: 12px; white-space: normal; }
+.sheet-lock { font-size: 12px; margin-top: 4px; white-space: normal; }
+.compact .tip { font-size: 13px; padding: 3px 8px; }
+
+/* 7.2: the tech tree slides; on a touch screen a tap picks a node and the footer acts */
+.tech-slide { width: 100%; max-width: 1400px; flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.tech-node.sel, .touch .tech-node.sel { --edge: rgb(240, 172, 66); --line: 3; --fill: rgba(44, 36, 18, 0.98); }
+.tech-foot { flex-direction: row; align-items: center; width: 100%; max-width: 1400px; min-height: 52px; padding: 4px 4px 4px 12px; margin-top: 4px; flex-shrink: 0; --fill: rgba(20, 21, 18, 0.97); --edge: rgba(222, 214, 194, 0.3); }
+.tech-foot-text { font-size: 14px; white-space: normal; flex-grow: 1; flex-shrink: 1; margin-right: 10px; }
+.tech-go { min-height: 44px; height: 44px; padding: 0 16px; flex-shrink: 0; --fill: rgba(240, 172, 66, 0.92); }
+.tech-go .btn-text { color: rgb(14, 14, 12); font-size: 15px; }
+.tech-go.off { --fill: rgba(60, 58, 52, 0.9); }
+.tech-go.off .btn-text { color: rgb(222, 214, 194); }
+.compact .tech-foot { min-height: 52px; height: 52px; padding: 4px 4px 4px 10px; }
+.compact .tech-foot-text { font-size: 12px; max-height: 44px; overflow: hidden; }
+.compact .tech-go .btn-text { font-size: 13px; }
+.compact .tech-head { height: 44px; }
+.compact .tech-glyph { width: 16px; height: 15px; }
+.compact .tech-name { font-size: 13px; }
+.compact .tech-state { font-size: 11px; }
+.compact .tech-text { font-size: 11px; }
+.compact .tech-addons { font-size: 11px; letter-spacing: 1px; margin: -3px 0 3px 8px; }
+
+/* 7.3: the draft on a phone: a darker scrim, three 200 x 196 cards, a 44 high footer */
+.compact .draft { background-color: rgba(4, 5, 4, 0.92); }
+.compact .draft-title { font-size: 22px; height: 28px; }
+.compact .draft-sub { font-size: 12px; margin-bottom: 6px; }
+.compact .offer { width: 200px; height: 196px; margin: 0 4px; padding: 8px; }
+.compact .offer-icon { width: 80px; height: 44px; margin-bottom: 2px; }
+.compact .offer-rank { font-size: 11px; }
+.compact .offer-name { font-size: 18px; white-space: normal; }
+.compact .offer-text { font-size: 13px; white-space: normal; }
+.compact .offer-change { font-size: 12px; }
+.compact .draft-foot { margin-top: 10px; }
+.compact .draft-foot .btn { min-height: 44px; height: 44px; padding: 0 18px; }
+.compact .draft-foot .btn-text { font-size: 14px; }
+
+/* 7.4: How to play in 12 u on a phone */
+.compact .key-k { font-size: 12px; }
+.compact .key-t { font-size: 12px; }
+
+/* settings on a phone: six rows of 40 high buttons fit the page */
+.compact .set-name { font-size: 14px; width: 112px; }
+.compact .set-row { margin-bottom: 4px; }
+.compact .set-option { min-height: 40px; height: 40px; margin: 0 5px 0 0; }
+
+/* 7.4: menus and the end screen on a phone */
+.end-slide { flex-shrink: 1; min-height: 0; }
+.compact .end-slide { max-height: 110px; margin-bottom: 8px; }
+.compact .menu-title { font-size: 28px; height: 34px; margin-bottom: 4px; }
+.compact .end .menu-title { font-size: 30px; height: 38px; }
+.compact .menu-item { width: 200px; min-height: 44px; height: 44px; margin-bottom: 6px; }
+.compact .end-btns .menu-item { width: auto; min-height: 46px; height: 46px; }
+.compact .stat-n { font-size: 28px; }
+.compact .stat-l { font-size: 11px; letter-spacing: 1px; }
+.compact .taken { font-size: 11px; }
+.compact .ledger { font-size: 11px; margin-top: 0; }
+.compact .perk-buy { min-height: 40px; height: 40px; }
+.compact .logo { font-size: 50px; height: 64px; margin-bottom: 2px; }
