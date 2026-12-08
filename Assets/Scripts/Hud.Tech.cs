@@ -19,9 +19,12 @@ namespace Horde
             public bool later, path;
         }
 
-        VisualElement techRoot, techBoard, techWires;
-        Label techPath, techSub, techSupply;
-        Btn techTab;
+        VisualElement techRoot, techBoard, techWires, techFoot;
+        Label techPath, techSub, techSupply, techFootText;
+        Btn techTab, techGo;
+        Slide techSlide;
+        // On a touch screen a tap on a node picks it, and the button under the tree does what it says.
+        TechNode techSel;
         readonly List<TechNode> techNodes = new List<TechNode>();
         readonly Dictionary<string, TechNode> techAt = new Dictionary<string, TechNode>();
         // Lines between nodes: needs on the left, gives on the right; add-ons hang under their building.
@@ -79,7 +82,11 @@ namespace Horde
             var close = Ui.Button(head, "CLOSE", "tech-close", () => OpenTech(false));
             Ui.Text(close, "Y", "key name dim");
             techPath = Ui.Text(techRoot, "", "tech-path amber");
-            techBoard = Ui.Box(techRoot, "tech-board");
+            // The tree slides up and down where it does not fit, as on a phone.
+            techSlide = new Slide(false);
+            techSlide.AddToClassList("tech-slide");
+            techRoot.Add(techSlide);
+            techBoard = Ui.Box(techSlide.inner, "tech-board");
             techWires = new VisualElement { pickingMode = PickingMode.Ignore };
             techWires.AddToClassList("tech-wires");
             techWires.generateVisualContent += DrawWires;
@@ -103,6 +110,9 @@ namespace Horde
             c4.AddToClassList("last");
             Node(c4, "helipad", "helipad", "HELIPAD", "Trains Light Helicopters. With a Comms Tower: the AC-130.").later = true;
             foreach (var n in techNodes) n.el.RegisterCallback<GeometryChangedEvent>(e => techWires.MarkDirtyRepaint());
+            techFoot = Ui.Plate(techRoot, "tech-foot touch-only");
+            techFootText = Ui.Text(techFoot, "", "tech-foot-text");
+            techGo = Ui.Button(techFoot, " ", "tech-go", () => { if (techSel != null && !techSel.later) TechPress(techSel); });
             Ui.Show(techRoot, false);
         }
 
@@ -111,7 +121,7 @@ namespace Horde
         TechNode Node(VisualElement col, string key, string glyph, string name, string text, bool small = false)
         {
             var n = new TechNode { key = key };
-            n.el = Ui.Button(col, "", "tech-node" + (small ? " small" : ""), () => TechPress(n));
+            n.el = Ui.Button(col, "", "tech-node" + (small ? " small" : ""), () => { if (Ui.Touch) TechSelect(n); else TechPress(n); });
             var head = Ui.Box(n.el, "tech-node-head");
             n.glyph = new Glyph(glyph, 0);
             n.glyph.AddToClassList("tech-glyph");
@@ -138,8 +148,16 @@ namespace Horde
             techRoot.style.paddingRight = 16 + Ui.Safe.y;
             techRoot.style.paddingTop = (Ui.Compact ? 6 : 26) + Ui.Safe.z;
             techT = 0;
-            Ui.Set(techSub, Ui.Compact ? "What each building needs and unlocks. Tap one to build it. Paused." : "What each building needs and unlocks. " + (Ui.Touch ? "Tap" : "Click") + " one you can build to place it. The fight waits while this is open.");
-            if (on) RefreshTech();
+            Ui.Set(techSub, Ui.Touch ? "What each building needs and unlocks. Tap one to see what it does. Paused."
+                : "What each building needs and unlocks. Click one you can build to place it. The fight waits while this is open.");
+            if (on)
+            {
+                // Opened from a locked card: the node it was opened for starts picked.
+                techSel = null;
+                if (!string.IsNullOrEmpty(lit)) techAt.TryGetValue(lit.Split(' ')[lit.Split(' ').Length - 1], out techSel);
+                techSlide.Nudge(10000f);
+                RefreshTech();
+            }
         }
 
         // The nodes on the way to the lit ones.
@@ -244,6 +262,7 @@ namespace Horde
                 n.state.style.color = n.later || locked ? Dim : built ? Green : game.supply < Cost(n.key) ? Red : Amber;
             }
             Ui.Set(techSupply, "SUPPLY  " + game.supply);
+            if (Ui.Touch) RefreshTechFoot();
             Ui.Show(techPath, !string.IsNullOrEmpty(techFor));
             if (!string.IsNullOrEmpty(techFor)) Ui.Set(techPath, PathWords());
             techWires.MarkDirtyRepaint();
@@ -275,6 +294,49 @@ namespace Horde
                 steps.Add(n.name.text.Substring(0, 1) + n.name.text.Substring(1).ToLowerInvariant().Replace("annex", "Annex").Replace("bay", "Bay").Replace("pool", "Pool").Replace("tower", "Tower") + (done ? " (done)" : n.later ? " (next update)" : ""));
             }
             return steps.Count == 0 ? "" : "THE WAY THERE:   " + string.Join("   >   ", steps);
+        }
+
+        void TechSelect(TechNode n)
+        {
+            game.sfx.Ui(game.sfx.click, 0.4f, 1.15f);
+            techSel = n;
+            RefreshTech();
+        }
+
+        // The line under the tree: what the picked node is, and one button that says exactly what it will do.
+        void RefreshTechFoot()
+        {
+            foreach (var o in techNodes) o.el.EnableInClassList("sel", o == techSel);
+            var n = techSel;
+            if (n == null)
+            {
+                Ui.Set(techFootText, "Tap a building to see what it does and how to get it.");
+                Ui.Show(techGo, false);
+                return;
+            }
+            Ui.Show(techGo, true);
+            string go;
+            bool can = !n.later;
+            switch (n.key)
+            {
+                case "post": go = "SHOW ME THE COMMAND POST"; break;
+                case "depot": case "barracks": case "armory":
+                {
+                    var t = n.key == "depot" ? StructType.Depot : n.key == "barracks" ? StructType.Barracks : StructType.Armory;
+                    string need = game.SiteNeeds(t, false);
+                    can = need == null;
+                    go = need != null ? need.ToUpperInvariant() : "BUILD " + n.name.text + "   " + SiteSpec.Of(t).cost;
+                    break;
+                }
+                case "annex": case "bay":
+                    can = game.Done(StructType.Barracks);
+                    go = !can ? "NEEDS A BARRACKS" : FreePad() != null ? "PICK A BARRACKS FOR THE " + n.name.text : "SHOW ME THE BARRACKS";
+                    break;
+                default: go = "NOT IN THE GAME YET"; break;
+            }
+            Ui.Set(techFootText, n.text.text);
+            Ui.Set(techGo.label, go);
+            techGo.EnableInClassList("off", !can);
         }
 
         void TechPress(TechNode n)

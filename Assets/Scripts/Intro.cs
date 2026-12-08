@@ -163,7 +163,7 @@ namespace Horde
             // Hold to skip, with a ring that fills: a tap never throws the film away by accident.
             skip = Text(root, 17, new Vector2(0.5f, 0), new Vector2(14, 14), new Vector2(420, 30));
             skip.color = new Color(0.66f, 0.64f, 0.57f);
-            skip.text = Touchscreen.current != null && Keyboard.current == null ? "HOLD TO SKIP" : "HOLD SPACE TO SKIP";
+            skip.text = "HOLD SPACE TO SKIP";
             var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
             for (int y = 0; y < 64; y++)
             for (int x = 0; x < 64; x++)
@@ -221,8 +221,39 @@ namespace Horde
             if (t >= Length) Finish();
         }
 
+        float fitFor = -1f;
+
+        // On a phone the words are sized in the interface's units and sit above the home bar; a browser on a phone
+        // reports a keyboard too, so the prompt goes by Ui.Touch rather than by which devices exist.
+        void FitWords()
+        {
+            float key = Screen.height * 7919f + Ui.Scale * 31f + Ui.Safe.w + (Ui.Compact ? 0.5f : 0f) + (Ui.Touch ? 0.25f : 0f);
+            if (key == fitFor || skip == null) return;
+            fitFor = key;
+            skip.text = Ui.Touch ? "HOLD ANYWHERE TO SKIP" : "HOLD SPACE TO SKIP";
+            if (!Ui.Compact)
+            {
+                skip.fontSize = 17; subtitle.fontSize = 30;
+                skip.rectTransform.anchoredPosition = new Vector2(14, 14);
+                subtitle.rectTransform.anchoredPosition = new Vector2(0, 52);
+                ring.rectTransform.anchoredPosition = ringBack.rectTransform.anchoredPosition = new Vector2(Ui.Touch ? -122 : -96, 29);
+                ring.rectTransform.sizeDelta = ringBack.rectTransform.sizeDelta = new Vector2(26, 26);
+                return;
+            }
+            float f = Ui.Scale * 1080f / Mathf.Max(1, Screen.height), low = (Ui.Safe.w + 8f) * f;
+            skip.fontSize = 12f * f;
+            subtitle.fontSize = 14f * f;
+            skip.rectTransform.sizeDelta = new Vector2(240f * f, 18f * f);
+            skip.rectTransform.anchoredPosition = new Vector2(12f * f, low);
+            subtitle.rectTransform.sizeDelta = new Vector2(1500, 34f * f);
+            subtitle.rectTransform.anchoredPosition = new Vector2(0, low + 17f * f);
+            ring.rectTransform.anchoredPosition = ringBack.rectTransform.anchoredPosition = new Vector2(-84f * f, low + 9f * f);
+            ring.rectTransform.sizeDelta = ringBack.rectTransform.sizeDelta = new Vector2(20f * f, 20f * f);
+        }
+
         void Skippable()
         {
+            FitWords();
             var k = Keyboard.current;
             var m = Mouse.current;
             var s = Touchscreen.current;
