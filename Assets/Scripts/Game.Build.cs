@@ -24,7 +24,10 @@ namespace Horde
             new StructSpec { type = StructType.HQ, name = "Command post", plural = "Command post", cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = "Fortify", upText = "Much stronger, second gun" },
             new StructSpec { type = StructType.Depot, name = "Depot", plural = "Depot", cost = 100, upCost = 0, hp = 1200, icon = 13, text = "" },
             new StructSpec { type = StructType.Barracks, name = "Barracks", plural = "Barracks", cost = 150, upCost = 0, hp = 2000, icon = 14, text = "" },
-            new StructSpec { type = StructType.Armory, name = "Armory", plural = "Armory", cost = 175, upCost = 0, hp = 2000, icon = 14, text = "" }
+            new StructSpec { type = StructType.Armory, name = "Armory", plural = "Armory", cost = 175, upCost = 0, hp = 2000, icon = 14, text = "" },
+            new StructSpec { type = StructType.Comms, name = "Comms Tower", plural = "Comms Tower", cost = 150, upCost = 0, hp = 1200, icon = 14, text = "" },
+            new StructSpec { type = StructType.Motor, name = "Motor Pool", plural = "Motor Pool", cost = 225, upCost = 0, hp = 2500, icon = 14, text = "" },
+            new StructSpec { type = StructType.Helipad, name = "Helipad", plural = "Helipad", cost = 250, upCost = 0, hp = 2000, icon = 14, text = "" }
         };
 
         static readonly Dictionary<StructType, StructSpec> map = new Dictionary<StructType, StructSpec>();

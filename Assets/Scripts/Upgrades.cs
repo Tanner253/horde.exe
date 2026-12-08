@@ -21,6 +21,8 @@ namespace Horde
         public const float MinStrikeCd = 0.4f;
         public int pop, riflePierce, strikes = 8;
         public bool slugs, tracers, safe, chain, lastMan;
+        // Set while the Armory's research is in the game: the cards it duplicates are not drawn.
+        public bool research;
         public float station = 40f, slug25 = 1f, bofors = 1f, autoload = 1f, spectreCost = 1f, horde = 1f, income, roof = 1f, guns = 1f, strikeCost = 1f;
         readonly Dictionary<string, int> taken = new Dictionary<string, int>();
         public readonly List<string> list = new List<string>();
@@ -47,7 +49,7 @@ namespace Horde
             new Offer { name = "Spotters", text = "Sniper range +30%.", icon = 4, take = u => u.reach[(int)UnitType.Sniper] *= 1.3f },
             new Offer { name = "High Explosive", text = "Grenade, shell and rocket blast radius +35%.", icon = 5, max = 2, take = u => u.blast *= 1.35f },
             new Offer { name = "Thickened Fuel", text = "Flamethrower range +38%, burn damage +60%.", icon = 6, take = u => { u.reach[(int)UnitType.Flamer] *= 1.38f; u.fire *= 1.6f; } },
-            new Offer { name = "Ceramic Plates", text = "Troop health +35%.", icon = 7, max = 2, take = u => u.health *= 1.35f },
+            new Offer { name = "Ceramic Plates", text = "Troop health +35%.", icon = 7, max = 2, take = u => u.health *= 1.35f, when = u => !u.research },
             new Offer { name = "Field Dressings", text = "Troops out of combat heal 4 health a second.", icon = 7, take = u => u.regen += 4f },
             new Offer { name = "Conscription", text = "Force limit +10.", icon = 16, max = 4, take = u => u.pop += 10 },
             new Offer { name = "Supply Line", text = "Recruit cost -20%.", icon = 15, max = 2, take = u => u.cost *= 0.8f },
@@ -72,7 +74,7 @@ namespace Horde
             new Offer { name = "Danger Close", text = "Your own blasts no longer hurt your troops.", icon = 12, rare = 2, take = u => u.safe = true },
             new Offer { name = "Chain Reaction", text = "Each kill has a 3.3% chance to burst, hurting everything within 3.2 m.", icon = 6, rare = 2, take = u => u.chain = true },
             new Offer { name = "Last Stand", text = "With 10 troops or fewer, damage x2.", icon = 0, rare = 2, take = u => u.lastMan = true },
-            new Offer { name = "Elite Training", text = "All damage +25%.", icon = 0, rare = 2, max = 2, take = u => u.DmgAll(1.25f) },
+            new Offer { name = "Elite Training", text = "All damage +25%.", icon = 0, rare = 2, max = 2, take = u => u.DmgAll(1.25f), when = u => !u.research },
             // bargains
             new Offer { name = "Glass Cannons", text = "All damage +60%. Troop health -40%.", icon = 3, rare = 3, take = u => { u.DmgAll(1.6f); u.health *= 0.6f; } },
             new Offer { name = "Blood Money", text = "Supply from kills x2. Waves +25% larger, for good.", icon = 15, rare = 3, take = u => { u.killPay *= 2f; u.horde *= 1.25f; } },

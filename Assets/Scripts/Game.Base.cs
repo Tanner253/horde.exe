@@ -28,9 +28,18 @@ namespace Horde
                 // Basic men first; the rest need its Tech Annex (and the last two an Armory as well).
                 trains = new[] { UnitType.Rifle, UnitType.Assault, UnitType.Medic, UnitType.Breacher, UnitType.Gunner, UnitType.Sniper, UnitType.Grenadier, UnitType.Flamer },
                 line = "Trains Riflemen, Assault troopers and Medics. Takes one add-on on the strip beside it." },
-            new SiteSpec { type = StructType.Armory, name = "Armory", role = "Unlocks weapons", w = 6, d = 6, body = 6, cost = 175, time = 40, hp = 2000, height = 5.6f, needs = StructType.Barracks,
+            new SiteSpec { type = StructType.Armory, name = "Armory", role = "Arms research", w = 6, d = 6, body = 6, cost = 175, time = 40, hp = 2000, height = 5.6f, needs = StructType.Barracks,
                 line = "Unlocks Grenadiers and Flamers at a Barracks with a Tech Annex, and the Mortar pit.",
-                gives = "Unlocks Grenadier and Flamer (at a Barracks with a Tech Annex) and the Mortar pit. Weapon and armour research comes in the next update." },
+                gives = "Unlocks Grenadier and Flamer (at a Barracks with a Tech Annex) and the Mortar pit. Researches weapons, armour and special rounds." },
+            new SiteSpec { type = StructType.Comms, name = "Comms Tower", role = "Air support", w = 4, d = 4, body = 4, cost = 150, time = 30, hp = 1200, height = 9f, needs = StructType.Barracks,
+                line = "Unlocks the Airstrike call. Researches the Gunship call, then the AC-130 (with a Helipad).",
+                gives = "Unlocks the Airstrike call on the SUPPORT tab. Research here unlocks the Gunship, then the AC-130 once a Helipad stands." },
+            new SiteSpec { type = StructType.Motor, name = "Motor Pool", role = "Trains trucks", w = 11, d = 7, body = 8, cost = 225, time = 45, hp = 2500, height = 7f, door = true, needs = StructType.Armory,
+                trains = new[] { UnitType.Humvee },
+                line = "Trains Gun Trucks. Takes one add-on: a Tech Annex for truck research, or a Double Bay for two trucks an order." },
+            new SiteSpec { type = StructType.Helipad, name = "Helipad", role = "Helicopters", w = 7, d = 7, body = 7, cost = 250, time = 45, hp = 2000, height = 3f, needs = StructType.Motor,
+                trains = new[] { UnitType.Heli },
+                line = "Trains Light Helicopters. With it, the Comms Tower can research the AC-130." },
         };
 
         public static SiteSpec Of(StructType t)
@@ -40,7 +49,7 @@ namespace Horde
         }
 
         // The ones the player can put down.
-        public static bool Placeable(StructType t) { return t == StructType.Depot || t == StructType.Barracks || t == StructType.Armory; }
+        public static bool Placeable(StructType t) { return Of(t) != null && t != StructType.HQ; }
 
         public bool Pad { get { return w > body; } }
 
@@ -65,6 +74,19 @@ namespace Horde
             line = "Every order trains two men in the time of one, for two prices." };
 
         public static AddOnSpec Of(AddOn a) { return a == AddOn.Annex ? Annex : a == AddOn.Bay ? Bay : null; }
+
+        // On a Motor Pool the same two add-ons do the truck version of their job.
+        public string Brief(StructType on)
+        {
+            if (on != StructType.Motor) return brief;
+            return kind == AddOn.Annex ? "truck research" : "two trucks per order";
+        }
+
+        public string Line(StructType on)
+        {
+            if (on != StructType.Motor) return line;
+            return kind == AddOn.Annex ? "Unlocks Armour Plating and Twin Gun research for Gun Trucks here." : "Every order trains two trucks in the time of one, for two prices.";
+        }
     }
 
     // A building of yours: where it stands, how far its building has got, what it is training and where they go.
@@ -97,6 +119,13 @@ namespace Horde
         public Unit rallyUnit;
         public readonly int[] squadOf = new int[UnitSpec.Count];
         public Transform body, scaffold;
+        // The research going on here (one at a time), how far it has got and what was paid for it.
+        public Tech research = Tech.None;
+        public float researchT;
+        public int researchPaid, researchLevel;
+        public bool Researching { get { return research != Tech.None; } }
+        // A lamp that blinks once it is finished (the Comms Tower's mast light).
+        public Transform lamp;
         public bool Done { get { return built >= 1f; } }
         public Vector3 Front { get { return Quaternion.Euler(0, rot * 90f, 0) * Vector3.forward; } }
 
@@ -253,6 +282,13 @@ namespace Horde
             if (need != null) return need;
             if (SiteCount >= MaxSites) return "At most " + MaxSites + " buildings: demolish one first";
             if (!InReach(SiteCentre(x0, y0, w, h))) return "Too far from your base: build inside the outline";
+            // A truck is four metres wide: the two cells in front of a Motor Pool's door stay open.
+            if (s.type == StructType.Motor)
+                for (int i = s.body / 2 - 1; i <= s.body / 2; i++)
+                {
+                    var p = SiteCell(s, x0, y0, rot, i, s.d);
+                    if (!grid.Walkable(p.x, p.y) || grid.structAt[p.y * MapGrid.N + p.x] != null) return "Leave the way out of its door open: trucks need two cells";
+                }
             if (!Reachable(SiteBody(s, x0, y0, rot), SiteDoor(s, x0, y0, rot), s.door)) return "Would wall in your post or a door: leave a way through";
             return null;
         }
@@ -475,6 +511,8 @@ namespace Horde
                     if (dust && Random.value < 0.5f) fx.Dust(PadCentre(w) + Vector3.up * 0.3f, 1.4f, 2, 2f, 1.2f);
                     if (w.addonBuilt >= 1f) AddonDone(s);
                 }
+                if (w.Researching) TickResearch(s, dt);
+                if (w.lamp != null && w.lamp.gameObject.activeSelf != elapsed % 1.6f < 0.25f) w.lamp.gameObject.SetActive(!w.lamp.gameObject.activeSelf);
                 if (w.queue.Count == 0) { w.train = 0; if (w.repeat && w.ordered) KeepTraining(s); continue; }
                 w.train += dt;
                 if (w.train < UnitSpec.Of(w.queue[0]).train) continue;
@@ -499,7 +537,9 @@ namespace Horde
             sfx.Say("built", 4f, false);
             lostKind.Remove(s.type);
             if (s.type == StructType.Depot) hud.Toast("Depot ready: force limit " + PopCap);
-            else if (s.type == StructType.Armory) hud.Toast(Done(AddOn.Annex) ? "Armory ready: Grenadiers and Flamers unlocked at your Tech Annex" : "Armory ready: Mortar pits unlocked. Grenadiers and Flamers need a Tech Annex");
+            else if (s.type == StructType.Armory) hud.Toast(Done(AddOn.Annex) ? "Armory ready: Grenadiers and Flamers unlocked at your Tech Annex. Research is on its card" : "Armory ready: Mortar pits unlocked, research on its card. Grenadiers and Flamers need a Tech Annex");
+            else if (s.type == StructType.Comms) hud.Toast("Comms Tower ready: Airstrike unlocked on the SUPPORT tab. Research the Gunship on its card");
+            else if (s.type == StructType.Helipad) hud.Toast(Done(StructType.Comms) ? "Helipad ready: it trains helicopters, and the Comms Tower can research the AC-130" : "Helipad ready: it trains helicopters. A Comms Tower can research the AC-130");
             else hud.Toast(w.spec.name + " ready: it can train now");
         }
 
@@ -514,6 +554,8 @@ namespace Horde
             Vector3 at = DoorPoint(w);
             Vector3 side = new Vector3(w.Front.z, 0, -w.Front.x) * (pair * 1.2f);
             var u = SpawnUnit(t, at + side + new Vector3(Random.Range(-0.4f, 0.4f), 0, Random.Range(-0.4f, 0.4f)), sq);
+            // A helicopter lifts off from the middle of its pad.
+            if (u.Air) u.transform.position = s.pos + side;
             u.transform.rotation = Quaternion.LookRotation(w.Front);
             if (pair == 0) sfx.Play(sfx.click, at, 0.4f, 0.8f, 0.1f);
             var house = RallyFrom(s).rallyHouse;
@@ -586,6 +628,8 @@ namespace Horde
                 var w = s.works;
                 if (w == null || s.dead || !w.Done) continue;
                 kindDone[(int)s.type] = true;
+                // The Annex and Bay a soldier waits on are a Barracks's; a Motor Pool's do the truck version.
+                if (s.type != StructType.Barracks) continue;
                 if (w.Has(AddOn.Annex)) annexDone = true;
                 if (w.Has(AddOn.Bay)) bayDone = true;
             }
@@ -613,13 +657,13 @@ namespace Horde
             return best;
         }
 
-        public float Rising(AddOn a)
+        public float Rising(AddOn a, StructType on = StructType.Barracks)
         {
             float best = -1f;
             foreach (var s in structures)
             {
                 var w = s.works;
-                if (w == null || s.dead || w.addon != a || !w.AddonRising) continue;
+                if (w == null || s.dead || s.type != on || w.addon != a || !w.AddonRising) continue;
                 float left = (1f - w.addonBuilt) * AddOnSpec.Of(a).time;
                 if (best < 0 || left < best) best = left;
             }
@@ -637,6 +681,21 @@ namespace Horde
         {
             var sp = SiteSpec.Of(t);
             return Missing(sp.name, Rising(t), lostKind.Contains(t), brief, sp.name.ToUpperInvariant());
+        }
+
+        // "Needs a Helipad: build an Armory, then a Motor Pool, then a Helipad": the whole way when more than one is missing.
+        public string Way(StructType t)
+        {
+            var way = new List<StructType>();
+            for (var at = t; at != StructType.HQ && !Done(at); at = SiteSpec.Of(at).needs) way.Insert(0, at);
+            if (way.Count <= 1) return way.Count == 0 ? null : MissingSite(t, false);
+            var words = new List<string>();
+            foreach (var k in way)
+            {
+                string n = SiteSpec.Of(k).name;
+                words.Add((n.StartsWith("A") ? "an " : "a ") + n + (Rising(k) >= 0 ? " (going up)" : lostKind.Contains(k) ? " (yours was destroyed)" : ""));
+            }
+            return "Needs " + words[words.Count - 1] + ": build " + string.Join(", then ", words);
         }
 
         // What has to stand before a building (or a Mortar pit) can be put down, or null.
@@ -693,8 +752,8 @@ namespace Horde
             switch (t)
             {
                 case UnitType.Rifle: return brief ? "POST" : "Needs the Command Post";
-                case UnitType.Humvee: return brief ? "MOTOR POOL" : "Needs a Motor Pool (not in the game yet: coming in the next update)";
-                case UnitType.Heli: return brief ? "HELIPAD" : "Needs a Helipad (not in the game yet: coming in the next update)";
+                case UnitType.Humvee: return brief ? MissingSite(StructType.Motor, true) : Way(StructType.Motor);
+                case UnitType.Heli: return brief ? MissingSite(StructType.Helipad, true) : Way(StructType.Helipad);
             }
             if (!Done(StructType.Barracks))
             {
@@ -876,6 +935,7 @@ namespace Horde
             if (s == null || s.dead || s.works == null || !s.works.Done || s == hq) return;
             int back = SellRefund(s);
             if (s.works.AddonRising) back += AddonRefund(s.works);
+            if (s.works.Researching) { back += s.works.researchPaid; s.works.research = Tech.None; }
             Earn(back, Source.Refund);
             RefundQueue(s.works);
             RemoveSite(s);
@@ -905,9 +965,10 @@ namespace Horde
             foreach (int c in s.works.pad) { grid.structAt[c] = null; grid.solid[c] = MapGrid.Open; }
             LotsUnder(s, false);
             RefundQueue(s.works);
+            RefundResearch(s, false);
             KindsChanged();
             if (s.works.Done && !Done(s.type)) lostKind.Add(s.type);
-            if (s.works.Has(AddOn.Annex) && !Done(AddOn.Annex)) lostAnnex = true;
+            if (s.type == StructType.Barracks && s.works.Has(AddOn.Annex) && !Done(AddOn.Annex)) lostAnnex = true;
             PurgeQueues();
             // Heard as far as a collapse, not across the district (a lost Barracks used to wake everything within 100 m).
             fx.Explosion(s.pos + Vector3.up * 2f, 5f, HeardFrom);
@@ -983,7 +1044,7 @@ namespace Horde
             SiteModels.DressAddon(s);
             fx.Dust(PadCentre(w) + Vector3.up * 0.3f, 2.5f, 8, 2.5f, 1.4f);
             sfx.Play(sfx.place, PadCentre(w), 0.8f, 0.9f);
-            if (swap) PurgeQueues();
+            if (swap) { PurgeQueues(); if (w.Researching && TechSpec.Of(w.research).annex) RefundResearch(s, true); }
             hud.Toast(spec.name + (swap ? " going up in place of the old add-on: " : " going up: ") + spec.time + " s");
             didAddon++;
             return true;
@@ -1022,12 +1083,13 @@ namespace Horde
             sfx.Play(sfx.place, s.pos, 1f, 0.85f);
             sfx.Ui(sfx.buy, 0.5f, 1.3f);
             sfx.Say("built", 4f, false);
-            if (w.addon == AddOn.Annex)
+            if (w.addon == AddOn.Annex && s.type == StructType.Motor) hud.Toast("Tech Annex ready: Armour Plating and Twin Gun research on this Motor Pool's card");
+            else if (w.addon == AddOn.Annex)
             {
                 lostAnnex = false;
                 hud.Toast(Done(StructType.Armory) ? "Tech Annex ready: Breachers, Gunners, Snipers, Grenadiers and Flamers" : "Tech Annex ready: Breachers, Gunners and Snipers. An Armory adds Grenadiers and Flamers");
             }
-            else hud.Toast("Double Bay ready: every order here trains two men");
+            else hud.Toast(s.type == StructType.Motor ? "Double Bay ready: every order here trains two trucks" : "Double Bay ready: every order here trains two men");
             hud.Unlocked(s);
         }
 

@@ -278,7 +278,7 @@ namespace Horde
 
         // Numbers as the upgrades taken have made them.
         float Reach { get { return range * game.up.reach[(int)type] * (OnRoof && game.up.roof > 1f ? 1.25f : 1f) * game.sight; } }
-        float Power { get { return spec.damage * game.up.damage[(int)type] * (OnRoof ? game.up.roof : 1f) * (game.up.lastMan && game.units.Count <= 10 ? 2f : 1f); } }
+        float Power { get { return spec.damage * game.up.damage[(int)type] * (Infantry ? game.WeaponMult : 1f) * (OnRoof ? game.up.roof : 1f) * (game.up.lastMan && game.units.Count <= 10 ? 2f : 1f); } }
         public float healT, kills;
 
         public void Heal(float amount)
@@ -292,7 +292,8 @@ namespace Horde
 
         void TickCare(float dt)
         {
-            float want = spec.hp * game.up.health;
+            // Body Armour for men on foot, Armour Plating for trucks.
+            float want = spec.hp * game.up.health * (Infantry ? game.ArmourMult : type == UnitType.Humvee ? game.TruckHealth : 1f);
             if (maxHp < want) { hp += want - maxHp; maxHp = want; }
             healT -= dt;
             if (healT > 0) return;
@@ -709,6 +710,7 @@ namespace Horde
             Vector3 dir = (tp - muzzle).normalized;
             if (actor != null) actor.Kick();
             cd = spec.interval * Random.Range(0.9f, 1.15f);
+            if (type == UnitType.Humvee) cd /= game.TruckFire;
             if (type == UnitType.Rifle && ammo % 4 == 1) cd += Random.Range(0.25f, 0.5f);
             ammo--;
             switch (type)
@@ -719,7 +721,7 @@ namespace Horde
                     game.sfx.Play(game.sfx.heavy ?? game.sfx.shot, p, 0.4f, Random.Range(1.2f, 1.4f), 0.05f);
                     break;
                 case UnitType.Sniper:
-                    horde.DamageLine(p.x, p.z, dir.x, dir.z, reach + 8f, 0.55f, Power, spec.pierce + 1, t, true);
+                    horde.DamageLine(p.x, p.z, dir.x, dir.z, reach + 8f, 0.55f, Power, spec.pierce + 1, t, true, 0f, game.Piercing ? 1.25f : 1f);
                     if (game.up.tracers) { game.fx.Explosion(tp, 1.4f); horde.DamageRadius(tp.x, tp.z, 2.4f, 90f); }
                     game.fx.Tracer(muzzle, muzzle + dir * Mathf.Min(reach, (tp - muzzle).magnitude + 6f));
                     game.sfx.Play(game.sfx.heavy ?? game.sfx.shot, p, 0.5f, Random.Range(1.0f, 1.12f), 0.1f);
@@ -728,8 +730,12 @@ namespace Horde
                     if (Random.value > spec.spread)
                     {
                         int through = spec.pierce + (type == UnitType.Rifle ? game.up.riflePierce : 0);
-                        if (through > 0) horde.DamageLine(p.x, p.z, dir.x, dir.z, (tp - p).magnitude + 5f, 0.4f, Power, through + 1, t, type == UnitType.Humvee);
-                        else horde.Damage(t, Power);
+                        // Incendiary and armour-piercing rounds, once researched, for the rifle and the machine gun.
+                        bool rounds = type == UnitType.Rifle || type == UnitType.Gunner;
+                        bool ap = rounds && game.Piercing;
+                        float burn = rounds && game.Incendiary ? 1f : 0f, brute = ap ? 1.25f : 1f;
+                        if (through > 0) horde.DamageLine(p.x, p.z, dir.x, dir.z, (tp - p).magnitude + 5f, 0.4f, Power, through + 1, t, type == UnitType.Humvee || ap, burn, brute);
+                        else horde.Damage(t, Power, true, ap, burn, brute);
                     }
                     else tp += new Vector3(Random.Range(-1f, 1f), -1f, Random.Range(-1f, 1f));
                     game.fx.Tracer(muzzle, tp);

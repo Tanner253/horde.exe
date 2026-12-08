@@ -373,10 +373,13 @@ namespace Horde
             if (bloodCount[k] < cap) bloodCount[k]++;
         }
 
-        public void Damage(int i, float dmg, bool gore = true, bool heavy = false)
+        // heavy: goes through armour. burnFor: sets it burning (incendiary rounds). brute: more against brutes (armour-piercing).
+        public void Damage(int i, float dmg, bool gore = true, bool heavy = false, float burnFor = 0f, float brute = 1f)
         {
             if (i < 0 || i >= count) return;
             if (sort[i] == Armoured && !heavy) dmg *= 0.35f;
+            if (sort[i] == Brute) dmg *= brute;
+            if (burnFor > 0) burn[i] = Mathf.Max(burn[i], burnFor);
             if (sleep[i]) Wake(i, true);
             hp[i] -= dmg;
             if (hp[i] <= 0) { Kill(i, gore); return; }
@@ -467,7 +470,7 @@ namespace Horde
         static readonly float[] lineAt = new float[64];
 
         // A round that goes through the first few bodies along its path. `first` is always among them.
-        public void DamageLine(float x, float z, float dx, float dz, float length, float width, float dmg, int bodies, int first, bool heavy = false)
+        public void DamageLine(float x, float z, float dx, float dz, float length, float width, float dmg, int bodies, int first, bool heavy = false, float burnFor = 0f, float brute = 1f)
         {
             float m = Mathf.Sqrt(dx * dx + dz * dz);
             if (m < 1e-4f) return;
@@ -493,7 +496,7 @@ namespace Horde
             n = Mathf.Min(n, bodies);
             // Highest index first: a kill moves the last body into the hole it leaves.
             System.Array.Sort(lineHit, 0, n);
-            for (int k = n - 1; k >= 0; k--) Damage(lineHit[k], dmg, true, heavy);
+            for (int k = n - 1; k >= 0; k--) Damage(lineHit[k], dmg, true, heavy, burnFor, brute);
         }
 
         // A shotgun: the nearest few in a cone, hurt less with distance.

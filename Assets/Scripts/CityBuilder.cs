@@ -30,7 +30,7 @@ namespace Horde
         public float Radius { get { return Mathf.Sqrt(width * width + depth * depth) * 0.5f; } }
     }
 
-    public enum StructType { Sandbag, Wire, HQ, Nest, Fob, Barrier, Barrel, Mortar, Depot, Barracks, Armory }
+    public enum StructType { Sandbag, Wire, HQ, Nest, Fob, Barrier, Barrel, Mortar, Depot, Barracks, Armory, Comms, Motor, Helipad }
 
     public class Structure
     {

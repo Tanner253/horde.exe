@@ -4,7 +4,7 @@ using System.Text;
 namespace Horde
 {
     public enum Source { Start, Kills, Strays, WaveBonus, Outposts, Landmarks, HoldBonus, Crates, Loot, Windows, Survivors, EarlyCall, Alpha, Cards, Refund, Debug }
-    public enum Sink { Units, Fortifications, Calls, Repairs, Holdings, Rerolls, Demolish, Ammo, Buildings }
+    public enum Sink { Units, Fortifications, Calls, Repairs, Holdings, Rerolls, Demolish, Ammo, Buildings, Research }
 
     // Every supply that comes in or goes out, by where it came from and what it bought. One row per wave:
     // the break before it and the wave itself.
@@ -12,7 +12,7 @@ namespace Horde
     {
         public static readonly int Sources = System.Enum.GetValues(typeof(Source)).Length, Sinks = System.Enum.GetValues(typeof(Sink)).Length;
         static readonly string[] SourceName = { "Start", "Kills", "Strays", "Wave bonus", "Outposts", "Landmarks", "Hold bonus", "Crates", "Loot", "Windows", "Survivors", "Early call", "Alpha", "Cards", "Refunds", "Debug" };
-        static readonly string[] SinkName = { "Troops", "Fortifications", "Air support", "Repairs", "Holdings", "Rerolls", "Demolition", "Ammunition", "Buildings" };
+        static readonly string[] SinkName = { "Troops", "Fortifications", "Air support", "Repairs", "Holdings", "Rerolls", "Demolition", "Ammunition", "Buildings", "Research" };
         public static string NameOf(Source s) { return SourceName[(int)s]; }
         public static string NameOf(Sink s) { return SinkName[(int)s]; }
 

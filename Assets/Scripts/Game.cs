@@ -560,6 +560,8 @@ namespace Horde
         List<Upgrades.Offer> DrawOffers(int reroll)
         {
             var k = owedKeys.Count > 0 ? owedKeys.Peek() : new Vector2Int(wave, 99);
+            // Flat damage and health come from the Armory's research now, not the draft (the bench keeps the old pool).
+            up.research = !Classic;
             var list = up.Draw(3, Rng.For(Rng.DraftStream, k.x, k.y * 64 + reroll));
             var names = new List<string>();
             foreach (var o in list) names.Add(o.name);
@@ -607,7 +609,10 @@ namespace Horde
 
         public bool CallSpectre(Vector3 at)
         {
-            if (state != GameState.Playing || spectre != null || spectreReady > 0 || !Spend(SpectrePrice, Sink.Calls)) return false;
+            if (state != GameState.Playing || spectre != null || spectreReady > 0) return false;
+            string why = CallNeeds(OrderMode.Spectre, false);
+            if (why != null) { Refuse(why); return false; }
+            if (!Spend(SpectrePrice, Sink.Calls)) return false;
             speedWas = speed;
             SetSpeed(1f);
             spectre = Spectre.Call(this, at);
@@ -689,6 +694,8 @@ namespace Horde
                 hud.Toast("The gunship is still on station");
                 return false;
             }
+            string why = CallNeeds(OrderMode.Gunship, false);
+            if (why != null) { Refuse(why); return false; }
             if (!Spend(GunshipPrice, Sink.Calls)) return false;
             gunship = Gunship.Call(this, at);
             hud.Toast("Gunship inbound");
@@ -1020,6 +1027,8 @@ namespace Horde
                 hud.Toast(airstrikeBusy ? "Airstrike already inbound" : "Airstrike rearming");
                 return false;
             }
+            string why = CallNeeds(OrderMode.Airstrike, false);
+            if (why != null) { Refuse(why); return false; }
             if (!Spend(AirstrikePrice, Sink.Calls)) return false;
             airstrikeBusy = true;
             StartCoroutine(AirstrikeRoutine(at, axis));
