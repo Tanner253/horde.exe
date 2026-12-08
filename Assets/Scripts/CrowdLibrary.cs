@@ -15,6 +15,7 @@ namespace Horde
         public bool loop;
         public float pace;      // ground speed (m/s) at which this cycle's feet stay planted, for a 1x body
         public Vector3 end;     // where the hips finish relative to where they started (one-shot clips)
+        public float rowRate = 1f;  // rows played per 1/fps second: a gait with fast limbs is baked with more rows
     }
 
     // One character model: meshes from detailed to cheap, a material for each, and its own matrix texture.
