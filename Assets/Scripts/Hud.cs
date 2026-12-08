@@ -221,6 +221,8 @@ namespace Horde
             // The whole cooldown, so the ring empties exactly as the timer runs out.
             public Func<float> full;
             public string title, text;
+            // A name too wide for a phone's 64-wide card, and the shorter one it shows there (COMMS).
+            public string label, shortLabel;
             // Where it sits in the tech tree, lit when a locked card is pressed.
             public string tech;
         }
@@ -312,6 +314,7 @@ namespace Horde
                 var type = t;
                 var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role, null, SiteGlyph(t), sp.name,
                     sp.line + " Takes " + sp.time + " s to build.", () => sp.cost, () => ctrl.Place(type));
+                if (sp.tag != null) { c.label = sp.name.ToUpperInvariant(); c.shortLabel = sp.tag; }
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
                 c.facts = () => sp.cost + " supply   ·   " + sp.time + " s to build" + (sp.force > 0 ? "   ·   force +" + sp.force : "");
                 if (sp.needs != StructType.HQ) Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), TechFor(type));
@@ -369,8 +372,9 @@ namespace Horde
             Ui.Text(c.el, role, "card-role dim");
             c.cost = Ui.Text(c.el, "", "card-cost name amber");
             c.cool = Ui.Box(c.el, "card-cool");
-            // Keys 1 to 9 and 0 press the first ten; a card past them has no key to show.
-            c.key = Ui.Text(c.el, decks[where].Count < 10 ? ((decks[where].Count + 1) % 10).ToString() : "", "card-key name dim");
+            // Keys 1 to 9 and 0 press the first ten, - and = the next two.
+            int at = decks[where].Count;
+            c.key = Ui.Text(c.el, at < 10 ? ((at + 1) % 10).ToString() : at == 10 ? "-" : at == 11 ? "=" : "", "card-key name dim");
             c.el.hover = on => { if (on) hoverCard = c; else if (hoverCard == c) hoverCard = null; };
             // A finger held on a card says what it is, in full, without buying it.
             c.el.hold = on => { if (on) CardInfo(c); else HideInfo(); };
@@ -611,6 +615,14 @@ namespace Horde
             }
             infoFill.style.width = Length.Percent(f * 100f);
             infoFill.style.backgroundColor = works && !run[0].works.Done ? Amber : run.Count == 0 && b.Charged ? Red : Color.Lerp(Red, Green, f);
+            // On a phone the red buttons (cancel, demolish) keep together at the right end: only the first pushes.
+            bool pushed = false;
+            for (int i = 0; i < infoN; i++)
+            {
+                bool bad = infoBtn[i].el.ClassListContains("bad");
+                infoBtn[i].el.EnableInClassList("push", bad && !pushed);
+                pushed |= bad;
+            }
             for (int i = infoN; i < infoBtn.Length; i++) Ui.Show(infoBtn[i].el, false);
         }
 
@@ -989,6 +1001,7 @@ namespace Horde
                     c.el.EnableInClassList("locked", locked != null);
                     c.el.EnableInClassList("on", c.active != null && c.active());
                     if (c.padlock != null) Ui.Show(c.padlock, locked != null);
+                    if (c.shortLabel != null) Ui.Set(c.name, Ui.Compact ? c.shortLabel : c.label);
                     if (c.count != null) Ui.Set(c.count, c.countText());
                     // A call still in the air shows UP and a full ring; it starts to rearm when it is over.
                     Ui.Set(c.cost, locked ?? (busy ? "UP" : wait > 0 ? Mathf.CeilToInt(wait) + " s" : price.ToString()));

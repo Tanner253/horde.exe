@@ -30,7 +30,7 @@ namespace Horde
                 line = "Rifle and machine-gun hits set the infected burning for a second." },
             new TechSpec { id = Tech.Piercing, at = StructType.Armory, name = "Armour-Piercing Rounds", tag = "AP ROUNDS", cost = 200, time = 50, icon = 4, gain = "vs armour",
                 line = "Rifle, machine-gun and sniper rounds go through armour: full damage to the armoured infected, and 25% more to brutes." },
-            new TechSpec { id = Tech.Plating, at = StructType.Motor, annex = true, name = "Armour Plating", tag = "PLATING", cost = 150, time = 40, icon = 7, gain = "+40% health",
+            new TechSpec { id = Tech.Plating, at = StructType.Motor, annex = true, name = "Armour Plating", tag = "PLATING", cost = 150, time = 40, icon = 7, gain = "+40% hp",
                 line = "Gun Trucks have 40% more health." },
             new TechSpec { id = Tech.TwinGun, at = StructType.Motor, annex = true, name = "Twin Gun", tag = "TWIN GUN", cost = 175, time = 45, icon = 3, gain = "+50% fire",
                 line = "Gun Trucks fire 50% faster." },
@@ -114,14 +114,13 @@ namespace Horde
         public bool Incendiary { get { return techLevel[(int)Tech.Incendiary] > 0; } }
         public bool Piercing { get { return techLevel[(int)Tech.Piercing] > 0; } }
 
-        // What one more level would do, in a few words for a button.
+        // What one more level would do, in a few words for a button (its name says what goes up: "WEAPONS II").
         public string TechGain(Tech t)
         {
             var sp = TechSpec.Of(t);
             if (!sp.levels) return sp.gain;
             int now = Level(t);
-            int step = Mathf.RoundToInt((Step(now + 1) - Step(now)) * 100f);
-            return "+" + step + "% " + (t == Tech.Weapons ? "damage" : "health");
+            return "+" + Mathf.RoundToInt((Step(now + 1) - Step(now)) * 100f) + "%";
         }
 
         // The building where this line is being researched now, or null.

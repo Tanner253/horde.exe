@@ -17,6 +17,9 @@ namespace Horde
         public StructType needs = StructType.HQ;
         // Words for the tech tree: what it unlocks, and its research (later).
         public string gives;
+        // The word on a padlocked card or button, which is 64 wide on a phone: COMMS, not COMMS TOWER.
+        public string tag;
+        public string Tag { get { return tag ?? name.ToUpperInvariant(); } }
 
         public static readonly SiteSpec[] All =
         {
@@ -31,7 +34,7 @@ namespace Horde
             new SiteSpec { type = StructType.Armory, name = "Armory", role = "Arms research", w = 6, d = 6, body = 6, cost = 175, time = 40, hp = 2000, height = 5.6f, needs = StructType.Barracks,
                 line = "Unlocks Grenadiers and Flamers at a Barracks with a Tech Annex, and the Mortar pit.",
                 gives = "Unlocks Grenadier and Flamer (at a Barracks with a Tech Annex) and the Mortar pit. Researches weapons, armour and special rounds." },
-            new SiteSpec { type = StructType.Comms, name = "Comms Tower", role = "Air support", w = 4, d = 4, body = 4, cost = 150, time = 30, hp = 1200, height = 9f, needs = StructType.Barracks,
+            new SiteSpec { type = StructType.Comms, name = "Comms Tower", tag = "COMMS", role = "Air support", w = 4, d = 4, body = 4, cost = 150, time = 30, hp = 1200, height = 9f, needs = StructType.Barracks,
                 line = "Unlocks the Airstrike call. Researches the Gunship call, then the AC-130 (with a Helipad).",
                 gives = "Unlocks the Airstrike call on the SUPPORT tab. Research here unlocks the Gunship, then the AC-130 once a Helipad stands." },
             new SiteSpec { type = StructType.Motor, name = "Motor Pool", role = "Trains trucks", w = 11, d = 7, body = 8, cost = 225, time = 45, hp = 2500, height = 7f, door = true, needs = StructType.Armory,
@@ -673,14 +676,15 @@ namespace Horde
         // How a missing building is put in a lock: still going up, lost, or never built.
         string Missing(string name, float rising, bool lost, bool brief, string word)
         {
-            if (rising >= 0) return brief ? word + " " + Mathf.CeilToInt(rising) + "s" : name + " still being built: " + Mathf.CeilToInt(rising) + " s";
+            // Going up, the word is cut to its first part so the seconds fit: MOTOR 41s.
+            if (rising >= 0) return brief ? word.Split(' ')[0] + " " + Mathf.CeilToInt(rising) + "s" : name + " still being built: " + Mathf.CeilToInt(rising) + " s";
             return brief ? word : "Needs " + (name.StartsWith("A") ? "an " : "a ") + name + (lost ? ": yours was destroyed" : "");
         }
 
         string MissingSite(StructType t, bool brief)
         {
             var sp = SiteSpec.Of(t);
-            return Missing(sp.name, Rising(t), lostKind.Contains(t), brief, sp.name.ToUpperInvariant());
+            return Missing(sp.name, Rising(t), lostKind.Contains(t), brief, sp.Tag);
         }
 
         // "Needs a Helipad: build an Armory, then a Motor Pool, then a Helipad": the whole way when more than one is missing.

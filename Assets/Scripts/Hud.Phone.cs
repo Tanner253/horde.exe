@@ -178,8 +178,10 @@ namespace Horde
                 var w = worksShown.works;
                 int level = w.research == r ? w.researchLevel : game.NextLevel(r);
                 string why = game.ResearchProblem(worksShown, r, false);
-                ShowInfo(game.TechName(r, level).ToUpperInvariant(), "RESEARCH   ·   " + game.TechCost(r, level) + " supply   ·   " + Mathf.RoundToInt(game.TechTime(r, level)) + " s",
-                    ResearchWords(worksShown, r), why != null && !why.EndsWith(" is done") ? why : null);
+                bool done = !TechSpec.Of(r).levels && game.Researched(r), here = w.research == r;
+                string facts = done ? "RESEARCH   ·   DONE" : here ? "RESEARCHING   ·   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left   ·   " + w.researchPaid + " paid"
+                    : "RESEARCH   ·   " + game.TechCost(r, level) + " supply   ·   " + Mathf.RoundToInt(game.TechTime(r, level)) + " s";
+                ShowInfo(game.TechName(r, level).ToUpperInvariant(), facts, ResearchWords(worksShown, r, true), done || here ? null : why);
                 return;
             }
             var t = trainBtn[i].t;

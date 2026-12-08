@@ -116,16 +116,19 @@ namespace Horde
             refresh = 0;
         }
 
-        // What a research button says it does, for the line under the card and a held finger.
-        string ResearchWords(Structure s, Tech t)
+        // What a research button says it does, for the line under the card and a held finger. The held sheet
+        // already shows the name, price and time above it (body), so it gets only what the research does.
+        string ResearchWords(Structure s, Tech t, bool body = false)
         {
             var w = s.works;
             int level = w.research == t ? w.researchLevel : game.NextLevel(t);
             var sp = TechSpec.Of(t);
             string head = game.TechName(t, level);
-            if (!sp.levels && game.Researched(t)) return head + " (done): " + sp.line;
-            return head + ": " + sp.line + (sp.levels ? " Now +" + Mathf.RoundToInt(((t == Tech.Weapons ? game.WeaponMult : game.ArmourMult) - 1f) * 100f) + "%." : "")
-                + "  " + game.TechCost(t, level) + " supply, " + Mathf.RoundToInt(game.TechTime(t, level)) + " s.";
+            int now = sp.levels ? Mathf.RoundToInt(((t == Tech.Weapons ? game.WeaponMult : game.ArmourMult) - 1f) * 100f) : 0;
+            string line = sp.line + (now > 0 ? " Now +" + now + "%." : "");
+            if (!sp.levels && game.Researched(t)) return body ? "Done. " + sp.line : head + " (done): " + sp.line;
+            if (body) return line;
+            return head + ": " + line + "  " + game.TechCost(t, level) + " supply, " + Mathf.RoundToInt(game.TechTime(t, level)) + " s.";
         }
 
         // Number keys press the train buttons of the picked building, in order.
@@ -165,8 +168,10 @@ namespace Horde
             string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + (w.queueN[0] > 1 ? " x" + w.queueN[0] : "") + "   " + Mathf.CeilToInt(UnitSpec.Of(w.queue[0]).train - w.train) + " s"
                 : spec.trains.Length > 0 ? "IDLE" : s.type == StructType.Depot ? "FORCE +" + spec.force : "";
             var techs = TechSpec.At(s.type);
-            if (techs.Length > 0 && spec.trains.Length == 0) state = w.Researching ? "" : "IDLE";
-            if (w.Researching) state += (state.Length > 0 ? "     " : "") + "RESEARCHING " + game.TechLabel(w.research, w.researchLevel) + "  " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s";
+            if (techs.Length > 0 && spec.trains.Length == 0) state = "IDLE";
+            // Research in place of IDLE; while it also trains, the training is named and the research button counts down
+            // (both ran past the card on a Motor Pool).
+            if (w.Researching && w.queue.Count == 0) state = "RESEARCHING " + game.TechLabel(w.research, w.researchLevel) + "  " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s";
             if (w.AddonRising) state += (state.Length > 0 ? "     " : "") + add.tag + " " + Mathf.FloorToInt(w.addonBuilt * 100f) + "%";
             Ui.Set(infoSub, state + (state.Length > 0 ? "     " : "") + Mathf.CeilToInt(health * 100f) + "%");
             bool trains = spec.trains.Length > 0, research = techs.Length > 0, items = trains || research;
@@ -240,12 +245,13 @@ namespace Horde
                     : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel, Esc the last") : "QUEUE  ·  empty");
             }
             if (spec.Pad) AddonOffers(s);
-            // One research at a time here, and the state line names it, so the button only says what it does.
-            if (w.Researching)
-                Offer("Cancel research", "all " + w.researchPaid + " back   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left", true, () => game.CancelResearch(s), true);
             if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
             int fix = game.RepairPrice(s);
             if (fix > 0) Offer("Repair   " + fix, "1 supply for 8 health", game.supply > 0, () => game.Repair(new List<Structure> { s }));
+            // One research at a time here, and the state line names it, so the button only says what it does. It goes
+            // next to Demolish, the two red ones together.
+            if (w.Researching)
+                Offer("Cancel research", "all " + w.researchPaid + " back   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left", true, () => game.CancelResearch(s), true);
             if (s == game.hq)
             {
                 var hs = StructSpec.Of(StructType.HQ);
@@ -256,7 +262,9 @@ namespace Horde
             {
                 // Two presses, so a slip of the finger does not knock down a building.
                 bool sure = confirmSell == s && Time.unscaledTime - confirmT < 3f;
-                Offer(sure ? (Ui.Touch ? "TAP AGAIN: DEMOLISH" : "Press again to demolish") : "Demolish", "get " + game.SellRefund(s) + " back (half)", true, () =>
+                // What demolishing gives back: half the building, and all of a research or add-on under way there.
+                int extra = (w.Researching ? w.researchPaid : 0) + (w.AddonRising ? game.AddonRefund(w) : 0);
+                Offer(sure ? (Ui.Touch ? "TAP AGAIN: DEMOLISH" : "Press again to demolish") : "Demolish", "get " + (game.SellRefund(s) + extra) + " back" + (extra > 0 ? "" : " (half)"), true, () =>
                 {
                     if (confirmSell == s && Time.unscaledTime - confirmT < 3f) { confirmSell = null; game.SellSite(s); ctrl.Unpick(); }
                     else { confirmSell = s; confirmT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
@@ -310,8 +318,11 @@ namespace Horde
                 if (w.addon == a.kind) continue;
                 bool swap = w.addon != AddOn.None;
                 string why = game.AddonProblem(s, a.kind);
-                string sub = why ?? (swap ? "the " + AddOnSpec.Of(w.addon).name + " goes" : a.Brief(s.type));
-                Offer((swap ? "Swap to " : "") + a.name + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.BuildAddon(s, a.kind), false, why);
+                // A swap says so underneath ("Swap to Double Bay   75" ran past its button), and that research
+                // on the Annex stops with it, all paid back.
+                bool stops = swap && w.Researching && TechSpec.Of(w.research).annex;
+                string sub = why ?? (stops ? "swap: research refunded" : swap ? "swap: the " + AddOnSpec.Of(w.addon).name + " goes" : a.Brief(s.type));
+                Offer(a.name + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.BuildAddon(s, a.kind), false, why);
             }
         }
 

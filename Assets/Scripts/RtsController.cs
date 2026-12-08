@@ -373,7 +373,7 @@ namespace Horde
                 else game.TogglePause();
             }
             if (game.state != GameState.Playing) return;
-            if (digits == null) digits = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key, k.digit0Key };
+            if (digits == null) digits = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key, k.digit0Key, k.minusKey, k.equalsKey };
             if (game.Drafting)
             {
                 for (int i = 0; i < 3; i++) if (digits[i].wasPressedThisFrame) { game.TakeOffer(i); return; }
@@ -402,7 +402,8 @@ namespace Horde
                 if (k.f10Key.wasPressedThisFrame) { game.autopilot = !game.autopilot; game.hud.Toast(game.autopilot ? "Autopilot on" : "Autopilot off"); }
                 if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 13000);
             }
-            for (int i = 0; i < 10; i++)
+            // 1 to 0, then - and = for the eleventh and twelfth card (the BUILD drawer has twelve).
+            for (int i = 0; i < digits.Length; i++)
             {
                 if (!digits[i].wasPressedThisFrame) continue;
                 // Numbers take cards. Shift stores a group, Alt recalls it: in a browser Ctrl with a number changes tab.

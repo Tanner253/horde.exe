@@ -238,7 +238,15 @@ namespace Horde
         // A built building whose card holds research: the tree sends a press there rather than placing another.
         bool ResearchHere(string key) { return (key == "armory" || key == "comms") && Count(SiteKey(key)) > 0; }
 
-        static string Cap(string tag) { return tag == "AC-130" ? tag : tag == "AP ROUNDS" ? "AP rounds" : tag.Substring(0, 1) + tag.Substring(1).ToLowerInvariant(); }
+        // WEAPONS: Weapons, TWIN GUN: Twin Gun, AP ROUNDS: AP rounds.
+        static string Cap(string tag)
+        {
+            if (tag == "AC-130") return tag;
+            if (tag == "AP ROUNDS") return "AP rounds";
+            var words = tag.Split(' ');
+            for (int i = 0; i < words.Length; i++) words[i] = words[i].Substring(0, 1) + words[i].Substring(1).ToLowerInvariant();
+            return string.Join(" ", words);
+        }
 
         // "Research: Weapons II 175, Armour I 100, Incendiary (done), AP rounds 200".
         string ResearchLine(StructType at, string head)
