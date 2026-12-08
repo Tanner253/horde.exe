@@ -168,11 +168,24 @@ namespace Horde
             return true;
         }
 
-        // Whether one open cell can still be walked to from another with a box of cells counted as solid.
-        // Four-way steps, stopping as soon as it gets there.
-        public bool Reaches(int from, int to, RectInt box)
+        readonly int[] goal = new int[N * N];
+        int goalId;
+
+        // Whether every goal cell can still be walked to from one open cell, with a box of cells counted as solid,
+        // and (with far above zero) whether the walk also gets further than far cells from the start, so it is not
+        // shut in. Four-way steps, stopping as soon as all of that is found.
+        public bool Reaches(int from, List<int> goals, RectInt box, int far)
         {
-            if (from < 0 || to < 0) return false;
+            if (from < 0) return false;
+            goalId++;
+            int left = 0;
+            foreach (int g in goals)
+            {
+                if (g < 0) return false;
+                if (goal[g] != goalId) { goal[g] = goalId; left++; }
+            }
+            bool outside = far <= 0;
+            int fx = from % N, fy = from / N;
             stampId++;
             int head = 0, tail = 0;
             queue[tail++] = from;
@@ -180,8 +193,10 @@ namespace Horde
             while (head < tail)
             {
                 int c = queue[head++];
-                if (c == to) return true;
                 int x = c % N, y = c / N;
+                if (goal[c] == goalId) { goal[c] = 0; left--; }
+                if (!outside && (Math.Abs(x - fx) > far || Math.Abs(y - fy) > far)) outside = true;
+                if (left == 0 && outside) return true;
                 for (int k = 0; k < 4; k++)
                 {
                     int nx = x + DX[k], ny = y + DY[k];

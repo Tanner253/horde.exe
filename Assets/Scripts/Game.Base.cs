@@ -198,7 +198,7 @@ namespace Horde
             if (why != null) return why;
             if (SiteCount >= MaxSites) return "At most " + MaxSites + " buildings: demolish one first";
             if (!InReach(SiteCentre(x0, y0, w, h))) return "Too far from your base: build inside the outline";
-            if (s.door && !Reachable(SiteBody(s, x0, y0, rot), SiteDoor(s, x0, y0, rot))) return "Would wall in your post: leave a way to the door";
+            if (!Reachable(SiteBody(s, x0, y0, rot), SiteDoor(s, x0, y0, rot), s.door)) return "Would wall in your post or a door: leave a way through";
             return null;
         }
 
@@ -250,15 +250,41 @@ namespace Horde
             }
         }
 
-        // Can a man still walk from the post to the door with this body standing?
-        bool Reachable(RectInt body, int door)
+        readonly List<int> doorGoals = new List<int>();
+
+        // With this body standing, can a man still walk from the post out into the city, to the new door, and to the
+        // door of every other building of yours? A Depot has no door, but it can still shut the post in or block a Barracks.
+        bool Reachable(RectInt body, int door, bool hasDoor)
         {
             int from = OpenBeside(hq.works, body);
             if (from < 0) return false;
-            int to = door;
-            if (to < 0 || grid.solid[to] != MapGrid.Open || body.Contains(new Vector2Int(to % MapGrid.N, to / MapGrid.N)))
-                to = OpenBeside(body, door, body);
-            return to >= 0 && grid.Reaches(from, to, body);
+            doorGoals.Clear();
+            if (hasDoor) doorGoals.Add(DoorGoal(body, door, body));
+            foreach (var s in structures)
+            {
+                var w = s.works;
+                if (w == null || s.dead || s == hq || w.door < 0) continue;
+                doorGoals.Add(DoorGoal(new RectInt(w.x0, w.y0, w.w, w.h), w.door, body));
+            }
+            // Past the furthest any building can stand, nothing of yours can be closing it in.
+            int far = Mathf.CeilToInt(ReachFar / MapGrid.Cell) + 8;
+            if (grid.Reaches(from, doorGoals, body, far)) return true;
+            // Shut in already, before this one (a closed ring of sandbags, say): then it is not this building's fault,
+            // and all it needs is a way from the post to its own door.
+            var none = new RectInt(0, 0, 0, 0);
+            if (hasDoor) doorGoals.RemoveAt(0);
+            if (grid.Reaches(OpenBeside(hq.works, none), doorGoals, none, far)) return false;
+            if (!hasDoor) return true;
+            doorGoals.Clear();
+            doorGoals.Add(DoorGoal(body, door, body));
+            return grid.Reaches(from, doorGoals, body, 0);
+        }
+
+        // The door cell if it is open, or the open cell beside the building nearest to it.
+        int DoorGoal(RectInt box, int door, RectInt avoid)
+        {
+            if (door >= 0 && grid.solid[door] == MapGrid.Open && !avoid.Contains(new Vector2Int(door % MapGrid.N, door / MapGrid.N))) return door;
+            return OpenBeside(box, door, avoid);
         }
 
         int OpenBeside(Works w, RectInt avoid)
@@ -415,7 +441,8 @@ namespace Horde
             var u = SpawnUnit(t, at + new Vector3(Random.Range(-0.4f, 0.4f), 0, Random.Range(-0.4f, 0.4f)), sq);
             u.transform.rotation = Quaternion.LookRotation(w.Front);
             sfx.Play(sfx.click, at, 0.4f, 0.8f, 0.1f);
-            if (w.rallyHouse != null && !w.rallyHouse.destroyed && u.Infantry && u.Garrison(w.rallyHouse)) return;
+            var house = RallyFrom(s).rallyHouse;
+            if (house != null && !house.destroyed && u.Infantry && u.Garrison(house)) return;
             Vector3 dest = RallyPoint(s);
             Vector3 f = w.Front, r = new Vector3(f.z, 0, -f.x);
             u.MoveTo(dest + r * ((n % 2) * 1.8f - 0.9f) - f * ((n / 2) * 1.8f));
@@ -428,12 +455,20 @@ namespace Horde
             return c >= 0 ? MapGrid.Center(c) : MapGrid.Center(w.x0 + w.w / 2, w.y0 + w.h / 2);
         }
 
+        // Whose rally a building follows: its own, or else the post's, which is the base rally for every building.
+        Works RallyFrom(Structure s)
+        {
+            var w = s.works;
+            return w.rallied || hq.works == null || !hq.works.rallied ? w : hq.works;
+        }
+
         // Its own rally point, or the one set at the post, or the ground in front of its door.
         public Vector3 RallyPoint(Structure s)
         {
             var w = s.works;
-            if (w.rallyUnit != null && !w.rallyUnit.dead) return w.rallyUnit.transform.position;
-            if (w.rallied) return w.rally;
+            var r = RallyFrom(s);
+            if (r.rallyUnit != null && !r.rallyUnit.dead) return r.rallyUnit.transform.position;
+            if (r.rallied) return r.rally;
             if (hasRally) return rally;
             return DoorPoint(w) + w.Front * 6f;
         }
@@ -454,6 +489,8 @@ namespace Horde
 
         // ---- training ----------------------------------------------------------------------------
 
+        const string NotYet = " (not in the game yet: coming in a later update)";
+
         // What is missing before this kind of soldier can be trained, or null.
         public string Needs(UnitType t, bool brief)
         {
@@ -465,10 +502,11 @@ namespace Horde
             {
                 case UnitType.Rifle: return brief ? "POST" : "Needs the Command Post";
                 case UnitType.Assault: case UnitType.Medic: return brief ? "BARRACKS" : "Needs a Barracks";
-                case UnitType.Breacher: case UnitType.Gunner: case UnitType.Sniper: return brief ? "ANNEX" : "Needs a Barracks with a Tech Annex";
-                case UnitType.Grenadier: case UnitType.Flamer: return brief ? "ARMORY" : "Needs a Barracks with a Tech Annex, and an Armory";
-                case UnitType.Humvee: return brief ? "MOTOR POOL" : "Needs a Motor Pool";
-                default: return brief ? "HELIPAD" : "Needs a Helipad";
+                // These buildings come in later steps; until then the lock says so, so nobody hunts for them.
+                case UnitType.Breacher: case UnitType.Gunner: case UnitType.Sniper: return brief ? "ANNEX" : "Needs a Barracks with a Tech Annex" + NotYet;
+                case UnitType.Grenadier: case UnitType.Flamer: return brief ? "ARMORY" : "Needs a Barracks with a Tech Annex, and an Armory" + NotYet;
+                case UnitType.Humvee: return brief ? "MOTOR POOL" : "Needs a Motor Pool" + NotYet;
+                default: return brief ? "HELIPAD" : "Needs a Helipad" + NotYet;
             }
         }
 

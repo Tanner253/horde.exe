@@ -184,6 +184,9 @@ namespace Horde
             int n = 0;
             var f0 = Field();
             Structure picked = ctrl.picked.Count > 0 ? ctrl.picked[0] : null;
+            // Nothing is drawn over the command card: on a phone it fills the middle of the screen.
+            Rect card = Ui.Shown(info) ? info.worldBound : new Rect();
+            if (card.width > 1f) card = Rect.MinMaxRect(card.xMin - 60f, card.yMin - 8f, card.xMax + 60f, card.yMax + 50f);
             foreach (var s in game.structures)
             {
                 var w = s.works;
@@ -195,6 +198,7 @@ namespace Horde
                 if (sp.z < 0) continue;
                 Vector2 p = Local(sp);
                 if (p.x < f0.xMin || p.x > f0.xMax || p.y < f0.yMin || p.y > f0.yMax + 60) continue;
+                if (card.width > 1f && card.Contains(p + new Vector2(Ui.Safe.x, Ui.Safe.z))) continue;
                 var m = siteMarks[n++];
                 Ui.Show(m.el, true);
                 m.el.style.translate = new Translate(p.x, p.y);
@@ -232,7 +236,9 @@ namespace Horde
             for (int i = n; i < siteMarks.Count; i++) Ui.Show(siteMarks[i].el, false);
 
             // Under a building being placed: what it is and its price, or why it cannot go there.
-            bool note = ctrl.siteShown && ctrl.Siting && !string.IsNullOrEmpty(ctrl.siteNote);
+            // A phone shows the price and the reason in the prompt bar under the ghost instead (Hud.Refresh): down here
+            // a label would cover the ghost's door arrow, and up top it would run under the wave header.
+            bool note = !Ui.Compact && ctrl.siteShown && ctrl.Siting && !string.IsNullOrEmpty(ctrl.siteNote);
             Ui.Show(siteLabel, note);
             if (note)
             {

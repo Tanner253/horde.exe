@@ -246,7 +246,14 @@ namespace Horde
             for (int i = picked.Count - 1; i >= 0; i--) if (picked[i].dead) picked.RemoveAt(i);
             if (house != null && house.destroyed && !house.rubble) house = null;
             for (int i = selected.Count - 1; i >= 0; i--) if (selected[i] == null || selected[i].dead) selected.RemoveAt(i);
-            if (Ui.Touch) UpdateTouch();
+            if (Ui.Touch)
+            {
+                // No pointer hovers on a touch screen; and a building being placed is drawn every frame, so it shows
+                // as soon as its card is picked and follows each tap, not only while a finger drags it.
+                hoverSite = null;
+                UpdateTouch();
+                if (Siting) DrawSite();
+            }
             else if (Mouse.current != null) UpdateMouse(Mouse.current, k);
             ShowPicked();
             ShowGoals();

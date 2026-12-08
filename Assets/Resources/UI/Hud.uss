@@ -260,20 +260,20 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .site-mark-fill { height: 4px; }
 .site-note { position: absolute; left: 0; top: 0; padding: 4px 12px; background-color: rgba(8, 9, 8, 0.86); font-size: 17px; white-space: nowrap; }
 .card-count { position: absolute; right: 8px; top: 2px; font-size: 14px; }
-.card-lock { position: absolute; right: 9px; top: 24px; width: 13px; height: 15px; }
+.card-lock { position: absolute; right: 9px; top: 6px; width: 13px; height: 15px; }
 .card.locked .card-cost { font-size: 13px; }
 .touch .train-key { display: none; }
-.compact .train { width: 80px; height: 68px; min-height: 68px; margin-right: 4px; }
-.compact .train-icon { width: 42px; height: 22px; margin-top: 3px; }
+.compact .train { width: 80px; height: 70px; min-height: 70px; margin-right: 4px; }
+.compact .train-icon { width: 40px; height: 18px; margin-top: 3px; }
 .compact .train-name { font-size: 12px; height: 15px; }
+.compact .train-meta { font-size: 10px; height: 13px; }
 .compact .train-cost { font-size: 15px; height: 18px; }
-.compact .train-meta { font-size: 10px; }
 .compact .queue-hint { font-size: 11px; }
 .compact .site-note { font-size: 13px; padding: 3px 8px; }
 .compact .site-mark { width: 100px; margin-left: -50px; }
-.compact .depot-btn { height: 36px; min-height: 36px; margin-left: 4px; padding: 0 8px; }
+.compact .depot-btn { width: auto; height: 30px; min-height: 30px; margin-left: 6px; padding: 0 8px; }
 .compact .depot-btn .btn-text { font-size: 12px; }
-.compact .card-lock { right: 5px; top: 16px; width: 11px; height: 13px; }
+.compact .card-lock { right: 5px; top: 5px; width: 11px; height: 13px; }
 .compact .card.locked .card-cost { font-size: 11px; }
 .compact .mode-text { max-width: 420px; }
 

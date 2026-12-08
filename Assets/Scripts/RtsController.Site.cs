@@ -70,8 +70,9 @@ namespace Horde
             siteDirty = true;
             reachT = 0;
             siteAimed = false;
-            // On a phone the ghost starts in the middle of the view, so it is clear what is being placed and how big it is.
-            if (Ui.Touch && game.GroundPoint(new Vector2(Screen.width * 0.5f, Screen.height * 0.55f), out Vector3 mid)) { MoveSite(mid); siteAimed = true; }
+            // On a phone the ghost starts in the middle of the open view, above the deck and the prompt bar, so it is clear
+            // what is being placed and how big it is.
+            if (Ui.Touch && game.GroundPoint(new Vector2(Screen.width * 0.5f, Screen.height * (Ui.Compact ? 0.66f : 0.56f)), out Vector3 mid)) { MoveSite(mid); siteAimed = true; }
         }
 
         public string SitePrompt
@@ -116,6 +117,8 @@ namespace Horde
             {
                 if (press) dragOffset = SiteCentre() - gp;
                 if (held && hasGround) { MoveSite(gp + dragOffset); siteAimed = true; }
+                // On touch the ghost is drawn once a frame from Update.
+                return;
             }
             DrawSite();
         }

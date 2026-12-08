@@ -295,7 +295,7 @@ namespace Horde
             {
                 var sp = SiteSpec.Of(t);
                 var type = t;
-                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role + " · " + sp.time + " s", null, t == StructType.Depot ? "depot" : "barracks", sp.name,
+                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role, null, t == StructType.Depot ? "depot" : "barracks", sp.name,
                     sp.line + " Takes " + sp.time + " s to build.", () => sp.cost, () => ctrl.Place(type));
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
             }
@@ -850,11 +850,16 @@ namespace Horde
             Ui.Show(modeBar, mode && !game.Drafting);
             if (mode)
             {
-                Ui.Set(modeText, ctrl.Prompt);
+                // On a phone the bar sits right under the ghost, so it carries the reason a spot is refused, in red.
+                bool refused = Ui.Compact && ctrl.Siting && ctrl.siteShown && ctrl.siteBad;
+                Ui.Set(modeText, refused ? ctrl.siteNote : ctrl.Prompt);
+                modeText.style.color = refused ? Red : Bone;
                 Ui.Show(modeTurn, ctrl.CanTurn);
                 Ui.Show(modeUndo, ctrl.mode == OrderMode.Build && game.CanUndo);
                 Ui.Show(modeOk, ctrl.NeedsConfirm);
                 Ui.Set(modeOk.label, ctrl.Siting ? "BUILD" : "CONFIRM");
+                // Dimmed while the spot is refused or cannot be paid for; pressing it still says why.
+                modeOk.EnableInClassList("off", ctrl.Siting && ctrl.siteShown && ctrl.siteBad);
                 Ui.Set(modeTurn.label, ctrl.Siting ? "ROTATE" : "TURN");
                 Ui.Set(modeEnd.label, ctrl.Siting ? (Ui.Touch && ctrl.placing == StructType.Depot ? "DONE" : "CANCEL") : ctrl.mode == OrderMode.Build ? "DONE" : "CANCEL");
                 modeBar.style.bottom = Ui.Compact ? (open >= 0 ? 142 : 58) : 266;
