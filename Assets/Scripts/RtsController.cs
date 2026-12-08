@@ -11,7 +11,7 @@ namespace Horde
     // What a mouse, a keyboard or fingers do: picking squads, sending them, drawing lines of men or of wall, and
     // aiming support. A mouse gives orders with its right button. Fingers move the view; a tap picks, and with
     // something picked a tap sends it.
-    public class RtsController : MonoBehaviour
+    public partial class RtsController : MonoBehaviour
     {
         public readonly List<Unit> selected = new List<Unit>();
         public readonly List<Structure> picked = new List<Structure>();
@@ -137,6 +137,8 @@ namespace Horde
             tool = TouchTool.None;
             boxing = lining = rightDown = laying = false;
             aimed = false;
+            siteAimed = false;
+            rallyFor = null;
             tip = null;
             game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
             HideGhosts();
@@ -158,6 +160,7 @@ namespace Horde
             if (off) return;
             mode = OrderMode.Build;
             placing = t;
+            if (SiteSpec.Placeable(t)) StartSite();
         }
 
         public void SetMode(OrderMode m)
@@ -169,18 +172,20 @@ namespace Horde
             aimYaw = Mathf.Round(game.rig.yaw / 45f) * 45f;
         }
 
-        public bool CanTurn { get { return mode == OrderMode.Airstrike || mode == OrderMode.Build && StructSpec.Of(placing).wall; } }
-        public bool NeedsConfirm { get { return Ui.Touch && aimed && (mode == OrderMode.Airstrike || mode == OrderMode.Gunship || mode == OrderMode.Spectre); } }
+        public bool CanTurn { get { return mode == OrderMode.Airstrike || mode == OrderMode.Build && (StructSpec.Of(placing).wall || Siting); } }
+        public bool NeedsConfirm { get { return Ui.Touch && (aimed && (mode == OrderMode.Airstrike || mode == OrderMode.Gunship || mode == OrderMode.Spectre) || Siting && siteAimed); } }
 
         public void Turn()
         {
             if (mode == OrderMode.Airstrike) aimYaw = Mathf.Repeat(aimYaw + 45f, 180f);
+            else if (Siting) { siteRot = (siteRot + 1) & 3; siteDirty = true; }
             else wallYaw = Mathf.Repeat(wallYaw + 45f, 180f);
             game.sfx.Ui(game.sfx.click, 0.4f, 1.2f);
         }
 
         public void Confirm()
         {
+            if (Siting) { if (siteAimed) BuildSite(false); return; }
             if (!aimed) return;
             Call();
         }
@@ -194,12 +199,15 @@ namespace Horde
                 switch (mode)
                 {
                     case OrderMode.Build:
+                        if (Siting) return SitePrompt;
                         if (StructSpec.Of(placing).wall) return t ? "Drag to draw a line. Two fingers move the view." : "Click, or drag to draw a line.";
                         return placing == StructType.Fob ? (t ? "Touch open ground or rubble." : "Click open ground or rubble.") : t ? "Touch where it should go." : "Click where it should go.";
                     case OrderMode.Airstrike: return t ? "Touch where the bombs should fall." : "Click to call it. Hold and drag to turn the line.";
                     case OrderMode.Gunship: return t ? "Touch where it should hunt." : "Click where it should hunt.";
                     case OrderMode.Spectre: return t ? "Touch where to begin." : "Click where to begin. You can fly anywhere from there.";
-                    case OrderMode.Rally: return t ? "Touch where new troops should go." : "Click where new troops should go.";
+                    case OrderMode.Rally:
+                        if (rallyFor != null) return (t ? "Tap" : "Click") + " where new men from the " + rallyFor.works.spec.name + " should go. On a building they go in; on a soldier they join him.";
+                        return t ? "Touch where new troops should go." : "Click where new troops should go.";
                 }
                 return "";
             }
@@ -251,6 +259,7 @@ namespace Horde
                 if (game.state != GameState.Playing || k.pKey.wasPressedThisFrame) game.TogglePause();
                 else if (game.Drafting) game.OpenDraft(false);
                 else if (mode != OrderMode.None) Cancel();
+                else if (Trainer != null && Trainer.works.queue.Count > 0) game.CancelQueue(Trainer, Trainer.works.queue.Count - 1);
                 else if (picked.Count > 0 || house != null) Unpick();
                 else game.TogglePause();
             }
@@ -274,7 +283,7 @@ namespace Horde
             if (k.zKey.wasPressedThisFrame) game.Undo();
             if (k.fKey.wasPressedThisFrame) SelectAll();
             if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 4f), 118f);
-            if (k.deleteKey.wasPressedThisFrame && picked.Count > 0 && picked[0].type != StructType.HQ && picked[0].type != StructType.Fob) { game.Salvage(picked); Unpick(); }
+            if (k.deleteKey.wasPressedThisFrame && picked.Count > 0 && picked[0].type != StructType.HQ && picked[0].type != StructType.Fob && picked[0].works == null) { game.Salvage(picked); Unpick(); }
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
             if (Application.platform != RuntimePlatform.WebGLPlayer)
             {
@@ -330,6 +339,7 @@ namespace Horde
                 return;
             }
             HideGhosts();
+            hoverSite = !overUi ? game.SiteUnder(game.cam.ScreenPointToRay(mp)) : null;
 
             if (m.leftButton.wasPressedThisFrame && !overUi)
             {
@@ -359,7 +369,12 @@ namespace Horde
             }
             if (m.rightButton.wasPressedThisFrame && !overUi)
             {
-                if (selected.Count == 0) Unpick();
+                if (selected.Count == 0)
+                {
+                    // A building that trains is picked: right-click says where its new men go.
+                    if (Trainer != null && hasGround) RallyClick(mp, gp);
+                    else Unpick();
+                }
                 else if (hasGround)
                 {
                     rightDown = true;
@@ -455,7 +470,9 @@ namespace Horde
             bool up = !f.live;
             if (gesture == Gesture.None)
             {
-                if (mode != OrderMode.None) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); }
+                // Placing a building: a finger on the ghost drags it; anywhere else a tap moves it there and a drag moves the view.
+                if (Siting) { if (siteAimed && hasGround && OnGhost(gp)) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); } else gesture = Gesture.Wait; }
+                else if (mode != OrderMode.None) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); }
                 else if (tool == TouchTool.Box) gesture = Gesture.Box;
                 else if (tool == TouchTool.Line && selected.Count > 0) { gesture = Gesture.Line; lineFrom = gp; }
                 else gesture = Gesture.Wait;
@@ -470,7 +487,7 @@ namespace Horde
                         break;
                     }
                     if (moved > slop) { gesture = Gesture.Pan; f.was = f.pos; }
-                    else if (Time.unscaledTime - f.t > 0.38f)
+                    else if (Time.unscaledTime - f.t > 0.38f && mode == OrderMode.None)
                     {
                         // Held still: the next thing it draws is a box, or a line for whoever is picked.
                         gesture = selected.Count > 0 ? Gesture.Line : Gesture.Box;
@@ -508,6 +525,7 @@ namespace Horde
         // With troops picked a tap sends them; otherwise it picks whatever is there.
         void Tap(Vector2 at, bool hasGround, Vector3 gp)
         {
+            if (Siting) { if (hasGround) { MoveSite(gp); siteAimed = true; } return; }
             var u = UnitAt(at, 26f);
             if (u != null)
             {
@@ -521,7 +539,8 @@ namespace Horde
                 return;
             }
             var b = game.BuildingUnder(game.cam.ScreenPointToRay(at));
-            var s = hasGround ? game.StructureAt(gp) : null;
+            var s = game.SiteUnder(game.cam.ScreenPointToRay(at)) ?? (hasGround ? game.StructureAt(gp) : null);
+            if (s != null && s.works != null) b = null;
             if (selected.Count > 0)
             {
                 if (b != null && Foot > 0) { game.OrderGarrison(b, selected); didMove = true; return; }
@@ -590,6 +609,8 @@ namespace Horde
                 return;
             }
             lastClicked = null;
+            var site = game.SiteUnder(game.cam.ScreenPointToRay(at));
+            if (site != null) { if (!shift) ClearSelection(); Pick(site); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); return; }
             var s = hasGround ? game.StructureAt(gp) : null;
             if (s == null && hasGround) s = game.StructureAt(gp - Quaternion.Euler(0, game.rig.yaw, 0) * Vector3.forward * 2f) is Structure n && (n.type == StructType.HQ || n.type == StructType.Fob) ? n : null;
             var b = game.BuildingUnder(game.cam.ScreenPointToRay(at));
@@ -756,10 +777,18 @@ namespace Horde
                 if (mouse || held) { aim = gp; aimed = true; }
                 if (press && mouse || release)
                 {
-                    game.rally = aim;
-                    game.hasRally = true;
-                    game.hud.Toast("New troops will go here");
-                    game.sfx.Ui(game.sfx.click, 0.6f);
+                    if (rallyFor != null && !rallyFor.dead)
+                    {
+                        var who = UnitAt(pointer, Ui.Touch ? 26f : 18f);
+                        game.SetRally(rallyFor, aim, who == null ? game.BuildingUnder(game.cam.ScreenPointToRay(pointer)) : null, who);
+                    }
+                    else
+                    {
+                        game.rally = aim;
+                        game.hasRally = true;
+                        game.hud.Toast("New troops will go here");
+                        game.sfx.Ui(game.sfx.click, 0.6f);
+                    }
                     Cancel();
                 }
                 return;
@@ -803,6 +832,7 @@ namespace Horde
 
         void AimBuild(Vector3 gp, bool hasGround, bool press, bool held, bool release)
         {
+            if (Siting) { AimSite(gp, hasGround, press, held, Ui.Touch == false); return; }
             HideGhosts();
             if (!hasGround && !laying) return;
             var spec = StructSpec.Of(placing);
@@ -924,6 +954,7 @@ namespace Horde
         {
             foreach (var g in ghosts) if (g.gameObject.activeSelf) g.gameObject.SetActive(false);
             foreach (var c in circles) if (c.gameObject.activeSelf) c.gameObject.SetActive(false);
+            HideSite();
         }
 
         Transform outline;
@@ -1003,9 +1034,11 @@ namespace Horde
                 if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
                 bool post = s.type == StructType.HQ || s.type == StructType.Fob;
                 t.position = s.pos + Vector3.up * 0.1f;
-                t.localScale = post ? new Vector3(Mathf.Max(10f, 0), 0.2f, 7f) : new Vector3(2.1f, 0.2f, 2.1f);
+                t.localScale = s.works != null ? new Vector3(s.works.w * MapGrid.Cell + 0.6f, 0.2f, s.works.h * MapGrid.Cell + 0.6f)
+                    : post ? new Vector3(Mathf.Max(10f, 0), 0.2f, 7f) : new Vector3(2.1f, 0.2f, 2.1f);
             }
             for (int i = n; i < plots.Count; i++) if (plots[i].gameObject.activeSelf) plots[i].gameObject.SetActive(false);
+            ShowRally();
             if (mode != OrderMode.None || picked.Count == 0) return;
             float r = StructSpec.Of(picked[0].type).range;
             if (r > 0) Circle(0, picked[0].pos, r);

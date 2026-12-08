@@ -62,7 +62,7 @@ namespace Horde
 
         Label supplyText, incomeText, forceText, waveText, waveSub, killsText, hqText, bannerTitle, bannerSub, coachText, tipLabel, modeText;
         VisualElement waveFill, hqFill, banner, toasts, coach, modeBar;
-        Btn callBtn, draftBtn, speedBtn, fullBtn, modeOk, modeTurn, modeUndo, modeEnd;
+        Btn callBtn, draftBtn, speedBtn, fullBtn, modeOk, modeTurn, modeUndo, modeEnd, depotBtn;
         readonly List<Label> toast = new List<Label>();
         readonly List<float> toastLife = new List<float>();
         readonly VisualElement[] coachPip = new VisualElement[5];
@@ -88,6 +88,9 @@ namespace Horde
             incomeText = Ui.Text(left, "", "income green sh");
             Ui.Icon(left, icons[16], "force-icon dim");
             forceText = Ui.Text(left, "", "force num sh");
+            // Close to the force limit: one press starts placing a Depot.
+            depotBtn = Ui.Button(left, "BUILD DEPOT", "tool depot-btn", () => { if (game.state == GameState.Playing && !game.Drafting) ctrl.Place(StructType.Depot); });
+            Ui.Show(depotBtn, false);
 
             Ui.Box(top, "top-mid");
             var stack = Ui.Box(play, "stack");
@@ -208,6 +211,10 @@ namespace Horde
             public Func<float> wait;
             public Func<bool> active, busy;
             public Action act;
+            // A kind of soldier not yet trainable: what is missing, in a word and in full.
+            public Func<string> needs, needsLong, countText;
+            public Label count;
+            public Glyph padlock;
             // The whole cooldown, so the ring empties exactly as the timer runs out.
             public Func<float> full;
             public string title, text;
@@ -222,7 +229,7 @@ namespace Horde
         Label tipName, tipCost, tipText;
         Btn restoreBtn;
 
-        static readonly string[] Short = { "RIFLES", "ASSAULT", "BREACHERS", "GUNNER", "SNIPERS", "GRENADIER", "FLAMER", "MEDIC", "GUN TRUCK", "HELICOPTER" };
+        static readonly string[] Short = { "RIFLEMAN", "ASSAULT", "BREACHER", "GUNNER", "SNIPER", "GRENADIER", "FLAMER", "MEDIC", "GUN TRUCK", "HELICOPTER" };
         static readonly string[] Role = { "All-round", "Fast, close in", "Close, tough", "Holds a line", "Long range", "Blasts crowds", "Burns crowds", "Heals", "Armoured, fast", "Flies anywhere" };
         static string RoleOf(StructType t)
         {
@@ -271,17 +278,28 @@ namespace Horde
             {
                 var t = (UnitType)i;
                 var s = UnitSpec.All[i];
-                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text + (s.squad > 1 ? "" : ""), () => game.CostOf(t), () => game.Buy(t));
-                if (s.squad > 1)
-                {
-                    var n = Ui.Text(c.el, "x" + s.squad, "name dim");
-                    n.style.position = Position.Absolute;
-                    n.style.right = 8;
-                    n.style.top = 2;
-                    n.style.fontSize = 13;
-                }
+                // Trained one man at a time at whichever building that makes them is least busy.
+                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t), () => game.Train(t));
+                c.needs = () => game.Classic ? null : game.Needs(t, true);
+                c.needsLong = () => game.Classic ? null : game.Needs(t, false);
+                c.count = Ui.Text(c.el, "", "card-count name amber");
+                c.padlock = new Glyph("lock", 0);
+                c.padlock.AddToClassList("card-lock");
+                c.el.Add(c.padlock);
+                Ui.Show(c.padlock, false);
+                int squad = s.squad;
+                c.countText = () => game.Classic ? (squad > 1 ? "x" + squad : "") : game.Queued(t) > 0 ? "+" + game.Queued(t) : "";
             }
-            foreach (var t in new[] { StructType.Sandbag, StructType.Barrier, StructType.Wire, StructType.Barrel, StructType.Nest, StructType.Mortar, StructType.Fob })
+            // Buildings first, then the defences.
+            foreach (var t in new[] { StructType.Depot, StructType.Barracks })
+            {
+                var sp = SiteSpec.Of(t);
+                var type = t;
+                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role + " · " + sp.time + " s", null, t == StructType.Depot ? "depot" : "barracks", sp.name,
+                    sp.line + " Takes " + sp.time + " s to build.", () => sp.cost, () => ctrl.Place(type));
+                c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
+            }
+            foreach (var t in new[] { StructType.Sandbag, StructType.Barrier, StructType.Wire, StructType.Barrel, StructType.Nest, StructType.Mortar })
             {
                 var s = StructSpec.Of(t);
                 var type = t;
@@ -340,6 +358,7 @@ namespace Horde
 
         public bool DeckKey(int i)
         {
+            if (WorksKey(i)) return true;
             if (open < 0 || i >= decks[open].Count) return false;
             Press(decks[open][i]);
             return true;
@@ -416,6 +435,7 @@ namespace Horde
             infoName = Ui.Text(head, "", "info-name name");
             infoSub = Ui.Text(head, "", "info-sub dim");
             infoFill = Ui.Box(Ui.Box(info, "info-bar"), "info-fill");
+            BuildWorksCard();
             var row = Ui.Box(info, "acts");
             for (int i = 0; i < infoBtn.Length; i++)
             {
@@ -435,6 +455,7 @@ namespace Horde
             b.el.EnableInClassList("off", !able);
             b.el.EnableInClassList("bad", bad);
             infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast("Not enough supply"); };
+            b.el.EnableInClassList("confirm", false);
             Ui.Show(b.el, true);
             infoN++;
         }
@@ -449,7 +470,11 @@ namespace Horde
             if (Ui.Compact && open >= 0) { open = -1; ShowDeck(); }
             infoN = 0;
             float f = 1f;
-            if (run.Count > 0)
+            bool works = run.Count > 0 && run[0].works != null;
+            Ui.Show(worksRow, works);
+            if (!works) worksShown = null;
+            if (works) f = UpdateWorks(run[0]);
+            else if (run.Count > 0)
             {
                 var s = run[0];
                 var spec = StructSpec.Of(s.type);
@@ -459,7 +484,7 @@ namespace Horde
                 f = Mathf.Clamp01(hp / Mathf.Max(1, max));
                 Ui.Set(infoName, spec.plural + (run.Count > 1 ? "  x" + run.Count : "") + (s.level > 1 ? "  II" : ""));
                 Ui.Set(infoSub, Mathf.CeilToInt(f * 100) + "%");
-                if (post)
+                if (post && game.Classic)
                 {
                     bool here = game.arrival == s || (game.arrival == null && s == game.hq);
                     if (!here) Offer("Reinforce here", "recruits arrive here", true, () => { game.arrival = s == game.hq ? null : s; game.hasRally = false; Toast("Reinforcements will arrive here"); });
@@ -474,7 +499,7 @@ namespace Horde
             {
                 Ui.Set(infoName, "Rubble");
                 Ui.Set(infoSub, "Flat enough to build on");
-                Offer("Forward base   " + Game.CostFob, "a second post here", game.supply >= Game.CostFob, () => { if (game.BuildFob(b)) ctrl.Unpick(); });
+                if (game.Classic) Offer("Forward base   " + Game.CostFob, "a second post here", game.supply >= Game.CostFob, () => { if (game.BuildFob(b)) ctrl.Unpick(); });
             }
             else
             {
@@ -489,11 +514,11 @@ namespace Horde
                     Offer("Pick them", "everyone inside", true, () => ctrl.SelectOnly(new List<Unit>(b.garrison)));
                     Offer("Everyone out", "back to the street", true, () => { foreach (var u in b.garrison.ToArray()) u.MoveTo(u.DoorStep); });
                 }
-                if (!b.secured) Offer("Make depot   " + Game.CostSecure, "+1.5 supply a second", game.supply >= Game.CostSecure, () => game.Secure(b));
+                if (!b.secured && game.Classic) Offer("Make depot   " + Game.CostSecure, "+1.5 supply a second", game.supply >= Game.CostSecure, () => game.Secure(b));
                 Offer("Demolish   " + Game.CostDemolish, "crushes what is near", game.supply >= Game.CostDemolish, () => { if (game.Demolish(b)) ctrl.Unpick(); }, true);
             }
             infoFill.style.width = Length.Percent(f * 100f);
-            infoFill.style.backgroundColor = Color.Lerp(Red, Green, f);
+            infoFill.style.backgroundColor = works && !run[0].works.Done ? Amber : Color.Lerp(Red, Green, f);
             for (int i = infoN; i < infoBtn.Length; i++) Ui.Show(infoBtn[i].el, false);
         }
 
@@ -696,13 +721,20 @@ namespace Horde
             Refresh(hq);
         }
 
+        bool wasTight;
         readonly int[] have = new int[UnitSpec.Count], chosen = new int[UnitSpec.Count];
         readonly float[] health = new float[UnitSpec.Count];
 
         void Refresh(float hq)
         {
-            Ui.Set(forceText, game.Population + " / " + game.PopCap);
-            forceText.style.color = game.Population + 1 > game.PopCap ? Red : Bone;
+            int pop = game.Population, cap = game.PopCap;
+            Ui.Set(forceText, pop + " / " + cap);
+            // Two from the limit the readout turns amber and offers a Depot; the announcer says it once.
+            bool tight = !game.Classic && pop >= cap - 2;
+            forceText.style.color = pop >= cap ? Red : tight ? Amber : Bone;
+            Ui.Show(depotBtn, tight && ctrl.mode == OrderMode.None);
+            if (tight && !wasTight) game.sfx.Say("force", 45f);
+            wasTight = tight;
             Ui.Set(killsText, game.horde.kills.ToString("N0"));
             Ui.Set(incomeText, game.incomeRate > 0 ? "+" + game.incomeRate.ToString("0.#") + "/s" : "");
             Ui.Set(hqText, (Ui.Compact || Ui.Size.x < 1200f ? "POST  " : "COMMAND POST  ") + Mathf.RoundToInt(hq * 100) + "%");
@@ -788,11 +820,15 @@ namespace Horde
                     int price = c.price();
                     float wait = c.wait != null ? c.wait() : 0;
                     bool poor = game.supply < price, busy = c.busy != null && c.busy();
-                    c.el.EnableInClassList("poor", poor || wait > 0 || busy);
+                    string locked = c.needs != null ? c.needs() : null;
+                    c.el.EnableInClassList("poor", poor || wait > 0 || busy || locked != null);
+                    c.el.EnableInClassList("locked", locked != null);
                     c.el.EnableInClassList("on", c.active != null && c.active());
+                    if (c.padlock != null) Ui.Show(c.padlock, locked != null);
+                    if (c.count != null) Ui.Set(c.count, c.countText());
                     // A call still in the air shows UP and a full ring; it starts to rearm when it is over.
-                    Ui.Set(c.cost, busy ? "UP" : wait > 0 ? Mathf.CeilToInt(wait) + " s" : price.ToString());
-                    c.cost.style.color = poor && wait <= 0 && !busy ? Red : Amber;
+                    Ui.Set(c.cost, locked ?? (busy ? "UP" : wait > 0 ? Mathf.CeilToInt(wait) + " s" : price.ToString()));
+                    c.cost.style.color = locked != null ? Dim : poor && wait <= 0 && !busy ? Red : Amber;
                     c.cool.style.height = Length.Percent(busy ? 100f : wait > 0 ? 100f * Mathf.Clamp01(wait / c.full()) : 0);
                 }
             int fix = game.RestorePrice();
@@ -803,9 +839,10 @@ namespace Horde
             Ui.Show(deckTip, tip);
             if (tip)
             {
+                string why = hoverCard.needsLong != null ? hoverCard.needsLong() : null;
                 Ui.Set(tipName, hoverCard.title);
-                Ui.Set(tipCost, hoverCard.price() + " supply");
-                Ui.Set(tipText, hoverCard.text);
+                Ui.Set(tipCost, why != null ? "LOCKED" : hoverCard.price() + " supply");
+                Ui.Set(tipText, why != null ? why + ".  " + hoverCard.text : hoverCard.text);
             }
 
             // What is being placed, and how to finish.
@@ -817,7 +854,9 @@ namespace Horde
                 Ui.Show(modeTurn, ctrl.CanTurn);
                 Ui.Show(modeUndo, ctrl.mode == OrderMode.Build && game.CanUndo);
                 Ui.Show(modeOk, ctrl.NeedsConfirm);
-                Ui.Set(modeEnd.label, ctrl.mode == OrderMode.Build ? "DONE" : "CANCEL");
+                Ui.Set(modeOk.label, ctrl.Siting ? "BUILD" : "CONFIRM");
+                Ui.Set(modeTurn.label, ctrl.Siting ? "ROTATE" : "TURN");
+                Ui.Set(modeEnd.label, ctrl.Siting ? (Ui.Touch && ctrl.placing == StructType.Depot ? "DONE" : "CANCEL") : ctrl.mode == OrderMode.Build ? "DONE" : "CANCEL");
                 modeBar.style.bottom = Ui.Compact ? (open >= 0 ? 142 : 58) : 266;
             }
         }
@@ -826,7 +865,7 @@ namespace Horde
     // A small drawing, sharp at any size.
     public class Glyph : VisualElement
     {
-        readonly string kind;
+        string kind;
         public Color ink = new Color(0.87f, 0.84f, 0.76f);
 
         public Glyph(string kind, float size)
@@ -843,6 +882,7 @@ namespace Horde
         }
 
         public void Ink(Color c) { if (ink != c) { ink = c; MarkDirtyRepaint(); } }
+        public void SetKind(string k) { if (kind != k) { kind = k; MarkDirtyRepaint(); } }
 
         void Draw(MeshGenerationContext ctx)
         {
@@ -893,6 +933,25 @@ namespace Horde
                     poly(new[] { 0.62f, 0.02f, 0.8f, 0.12f, 0.42f, 0.76f, 0.24f, 0.66f });
                     line(new[] { 0.6f, 0.42f, 0.86f, 0.88f });
                     poly(new[] { 0.1f, 0.78f, 0.56f, 0.78f, 0.62f, 0.94f, 0.04f, 0.94f });
+                    break;
+                case "depot":
+                    // Two containers below, one on top, drawn as ribbed slats.
+                    for (int i = 0; i < 6; i++) poly(new[] { 0.04f + i * 0.155f, 0.56f, 0.16f + i * 0.155f, 0.56f, 0.16f + i * 0.155f, 0.94f, 0.04f + i * 0.155f, 0.94f });
+                    for (int i = 0; i < 4; i++) poly(new[] { 0.04f + i * 0.155f, 0.14f, 0.16f + i * 0.155f, 0.14f, 0.16f + i * 0.155f, 0.5f, 0.04f + i * 0.155f, 0.5f });
+                    break;
+                case "barracks":
+                case "post":
+                    // A long tent with a dark doorway, and a flag beside it.
+                    poly(new[] { 0.1f, 0.94f, 0.1f, 0.62f, 0.32f, 0.38f, 0.42f, 0.38f, 0.42f, 0.94f });
+                    poly(new[] { 0.58f, 0.94f, 0.58f, 0.38f, 0.78f, 0.38f, 1.0f, 0.62f, 1.0f, 0.94f });
+                    poly(new[] { 0.42f, 0.38f, 0.58f, 0.38f, 0.58f, 0.58f, 0.42f, 0.58f });
+                    line(new[] { 0.05f, 0.96f, 0.05f, 0.04f });
+                    poly(new[] { 0.05f, 0.04f, 0.32f, 0.12f, 0.05f, 0.2f });
+                    if (kind == "post") line(new[] { 0.9f, 0.38f, 0.9f, 0.08f });
+                    break;
+                case "lock":
+                    poly(new[] { 0.18f, 0.46f, 0.82f, 0.46f, 0.82f, 0.96f, 0.18f, 0.96f });
+                    line(new[] { 0.32f, 0.46f, 0.32f, 0.26f, 0.42f, 0.12f, 0.58f, 0.12f, 0.68f, 0.26f, 0.68f, 0.46f });
                     break;
                 case "barrel":
                     poly(new[] { 0.24f, 0.06f, 0.76f, 0.06f, 0.76f, 0.28f, 0.24f, 0.28f });

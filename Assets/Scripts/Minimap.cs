@@ -63,7 +63,10 @@ namespace Horde
                 foreach (var g in game.pushes) if (!game.waveActive || g.left > 0) Plot(MapGrid.CX(g.at.x) - 4, MapGrid.CY(g.at.z) - 4, red, 9);
             if (game.rescue != null && Time.unscaledTime % 0.7f < 0.45f) Plot(MapGrid.CX(game.rescue.house.center.x) - 3, MapGrid.CY(game.rescue.house.center.z) - 3, green, 7);
             foreach (var s in game.structures)
-                if (s.type != StructType.HQ) Plot(MapGrid.CX(s.pos.x), MapGrid.CY(s.pos.z), white, 1);
+            {
+                if (s.works != null && s.type != StructType.HQ) foreach (int c in s.cells) Plot(c % MapGrid.N, c / MapGrid.N, white, 1);
+                else if (s.type != StructType.HQ) Plot(MapGrid.CX(s.pos.x), MapGrid.CY(s.pos.z), white, 1);
+            }
             Plot(MapGrid.CX(game.hq.pos.x) - 2, MapGrid.CY(game.hq.pos.z) - 2, gold, 5);
             if (Time.unscaledTime % 0.8f < 0.5f)
                 foreach (var d in game.dropPoints) Plot(MapGrid.CX(d.x) - 2, MapGrid.CY(d.z) - 2, gold, 5);

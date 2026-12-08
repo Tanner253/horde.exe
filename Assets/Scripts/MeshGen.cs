@@ -10,6 +10,8 @@ namespace Horde
         readonly List<Vector3> normals = new List<Vector3>();
         readonly List<Vector2> uvs = new List<Vector2>();
         readonly List<List<int>> subs = new List<List<int>>();
+        // Boxes get texture coordinates in metres, for the tiled library surfaces.
+        public bool metric;
 
         List<int> Sub(int i)
         {
@@ -21,6 +23,7 @@ namespace Horde
         void Face(Vector3 c, Quaternion rot, Vector3 n, Vector3 r, Vector3 u, float hn, float hr, float hu, int sub, Rect uv)
         {
             int b = verts.Count;
+            if (metric) uv = new Rect(0, 0, hr * 2f, hu * 2f);
             Vector3 o = n * hn;
             verts.Add(c + rot * (o - r * hr - u * hu));
             verts.Add(c + rot * (o - r * hr + u * hu));

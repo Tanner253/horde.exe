@@ -20,7 +20,7 @@ namespace Horde
     public partial class Game : MonoBehaviour
     {
         public const int TotalWaves = 8, BasePop = 60;
-        public int PopCap { get { return BasePop + up.pop + 6 * Bases; } }
+        public int PopCap { get { return Classic ? BasePop + up.pop + 6 * Bases : ForceCap; } }
         public int Bases { get { int n = 0; foreach (var b in structures) if (b.type == StructType.Fob) n++; return n; } }
         public Structure arrival;          // the base reinforcements come in at
         public Spectre spectre;
@@ -88,7 +88,8 @@ namespace Horde
         float flowTimer, sinceSpawn, hqAlarm;
         Material sandbagMat, wireMat;
 
-        public int Population { get { return units.Count; } }
+        // Heads for the bench and the autopilot; otherwise the force everyone takes, men still in a queue included.
+        public int Population { get { return Classic ? units.Count : ForceUsed; } }
 
         void Awake()
         {
@@ -306,6 +307,8 @@ namespace Horde
             lamp.range = 30f;
             lamp.intensity = 6f;
             lamp.shadows = LightShadows.None;
+            // It trains riflemen one at a time, out of the north side.
+            hq.works = new Works { spec = SiteSpec.Of(StructType.HQ), x0 = city.hqX - 2, y0 = city.hqY - 1, w = 5, h = 3, door = (city.hqY + 2) * MapGrid.N + city.hqX };
             structures.Add(hq);
         }
 
@@ -892,7 +895,13 @@ namespace Horde
         public void DamageStructure(Structure s, float d)
         {
             if (s == null || s.dead) return;
-            if (s.type != StructType.HQ) d *= up.bags;
+            if (s.works != null && s != hq)
+            {
+                // Bites do half damage to buildings, so there is time to answer when one is hit.
+                d *= 0.5f;
+                s.works.hitT = 1.5f;
+            }
+            else if (s.type != StructType.HQ) d *= up.bags;
             // The command post is hardened: a swarm takes long enough to chew through it that you can respond.
             if (s == hq) d *= 0.3f;
             s.hp -= d;
@@ -914,6 +923,7 @@ namespace Horde
             }
             structures.Remove(s);
             flowTimer = 0;
+            if (s.works != null && s != hq) SiteLost(s);
             Remember(s);
             if (s.type == StructType.Barrel) Explode(s.pos);
             if (s.type == StructType.Fob)
@@ -1450,7 +1460,7 @@ namespace Horde
                         horde.DamageRadius(c.x, c.z, b.Radius + 10f, 9999f);
                         HurtUnits(c, b.Radius + 5f, 160f);
                         foreach (var s2 in structures.ToArray())
-                            if (s2 != hq && (s2.pos - c).magnitude < b.Radius + 6f) DamageStructure(s2, 9999f);
+                            if (s2 != hq && s2.works == null && (s2.pos - c).magnitude < b.Radius + 6f) DamageStructure(s2, 9999f);
                     }
                 }
                 yield return null;
@@ -1597,6 +1607,7 @@ namespace Horde
             }
             TickNests(dt);
             TickWorks(dt);
+            TickSites(dt);
             for (int i = alarms.Count - 1; i >= 0; i--) if ((alarms[i].life -= dt) <= 0) alarms.RemoveAt(i);
             TickEconomy(dt);
             TickDrops(dt);

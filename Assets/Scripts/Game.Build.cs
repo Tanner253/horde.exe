@@ -21,7 +21,9 @@ namespace Horde
             new StructSpec { type = StructType.Nest, name = "MG nest", plural = "MG nest", cost = 190, upCost = 150, hp = 700, upHp = 1.5f, range = 30f, icon = 10, text = "A dug-in machine gun. Fires on its own at anything it can see.", upName = "Twin guns", upText = "Fires twice as fast, and tougher" },
             new StructSpec { type = StructType.Mortar, name = "Mortar pit", plural = "Mortar pit", cost = 240, upCost = 160, hp = 500, upHp = 1.5f, range = 62f, icon = 5, text = "Lobs shells over buildings into the thickest of the crowd, a long way off. Cannot hit anything close.", upName = "Second tube", upText = "Fires half as fast again, and tougher" },
             new StructSpec { type = StructType.Fob, name = "Forward base", plural = "Forward base", cost = Game.CostFob, upCost = 300, hp = 2500, upHp = 1.8f, range = 30f, icon = 14, text = "Needs open ground or rubble. Its own gun, heals and rearms everyone near, +6 force, +2 supply a second. Takes over if the command post falls.", upName = "Fortify", upText = "Nearly twice as strong, second gun" },
-            new StructSpec { type = StructType.HQ, name = "Command post", plural = "Command post", cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = "Fortify", upText = "Much stronger, second gun" }
+            new StructSpec { type = StructType.HQ, name = "Command post", plural = "Command post", cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = "Fortify", upText = "Much stronger, second gun" },
+            new StructSpec { type = StructType.Depot, name = "Depot", plural = "Depot", cost = 100, upCost = 0, hp = 1200, icon = 13, text = "" },
+            new StructSpec { type = StructType.Barracks, name = "Barracks", plural = "Barracks", cost = 150, upCost = 0, hp = 2000, icon = 14, text = "" }
         };
 
         static readonly Dictionary<StructType, StructSpec> map = new Dictionary<StructType, StructSpec>();
@@ -286,6 +288,8 @@ namespace Horde
 
         public int RepairPrice(Structure s)
         {
+            // A building of yours: one supply for every 8 health, once it is finished.
+            if (s.works != null && s != hq) return !s.works.Done || s.hp >= s.maxHp - 1f ? 0 : Mathf.CeilToInt((s.maxHp - s.hp) / 8f);
             float gone = 1f - Mathf.Clamp01(s.hp / s.maxHp);
             return gone < 0.02f ? 0 : Mathf.Max(1, Mathf.CeilToInt(gone * Worth(s.type, s.level) * 0.5f));
         }
@@ -342,7 +346,7 @@ namespace Horde
         public void Salvage(List<Structure> run)
         {
             Earn(SalvageValue(run), Source.Refund);
-            foreach (var s in run.ToArray()) if (!s.dead && s.type != StructType.HQ && s.type != StructType.Fob) Clear(s);
+            foreach (var s in run.ToArray()) if (!s.dead && s.type != StructType.HQ && s.type != StructType.Fob && s.works == null) Clear(s);
             sfx.Ui(sfx.buy, 0.6f, 0.7f);
         }
 

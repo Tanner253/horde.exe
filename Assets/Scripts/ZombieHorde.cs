@@ -712,7 +712,10 @@ namespace Horde
                         {
                             float d2 = mx * mx + mz * mz;
                             // Packed in behind a wall, the ones at the back climb over the ones at the front.
-                            if (d2 < 3.4f && sort[i] != Brute && size[i] < 1.3f && grid.crowd[ci] >= 4 && Random.value < dt * 0.7f) climb[i] = 1.8f;
+                            // Walls and sandbags can be climbed; your buildings cannot.
+                            var wall = grid.structAt[ni];
+                            bool tall = wall != null && wall.works != null && wall.type != StructType.HQ;
+                            if (!tall && d2 < 3.4f && sort[i] != Brute && size[i] < 1.3f && grid.crowd[ci] >= 4 && Random.value < dt * 0.7f) climb[i] = 1.8f;
                             else if (d2 < 3.4f)
                             {
                                 biting = true;

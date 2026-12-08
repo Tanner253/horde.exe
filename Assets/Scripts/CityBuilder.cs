@@ -24,7 +24,7 @@ namespace Horde
         public float Radius { get { return Mathf.Sqrt(width * width + depth * depth) * 0.5f; } }
     }
 
-    public enum StructType { Sandbag, Wire, HQ, Nest, Fob, Barrier, Barrel, Mortar }
+    public enum StructType { Sandbag, Wire, HQ, Nest, Fob, Barrier, Barrel, Mortar, Depot, Barracks }
 
     public class Structure
     {
@@ -35,6 +35,8 @@ namespace Horde
         public GameObject go;
         public bool dead;
         public Vector3 pos;
+        // Set for a building that trains or holds your force (and the command post): its footprint, building work and queue.
+        public Works works;
     }
 
     public class CityInfo
@@ -42,6 +44,8 @@ namespace Horde
         public readonly List<Building> buildings = new List<Building>();
         public readonly List<int> spawnNorth = new List<int>(), spawnEast = new List<int>(), spawnWest = new List<int>();
         public readonly List<Vector3> lamps = new List<Vector3>();
+        // Trees, bins, lamps and other loose things that a building put down on top of them clears away.
+        public readonly List<GameObject> loose = new List<GameObject>();
         public int hqX = 90, hqY = 30;
     }
 
@@ -71,6 +75,7 @@ namespace Horde
         public static CityInfo Build(MapGrid grid, Transform root, System.Random rnd)
         {
             var info = new CityInfo();
+            looseSink = info.loose;
             const int N = MapGrid.N;
 
             for (int y = 0; y < N; y++)
@@ -179,6 +184,8 @@ namespace Horde
             return r;
         }
 
+        static List<GameObject> looseSink;
+
         static GameObject Put(string model, Transform root, Vector3 pos, float yaw, float scale = 1f)
         {
             var pf = EnvLibrary.Model(model);
@@ -187,6 +194,7 @@ namespace Horde
             go.transform.position = pos;
             go.transform.rotation = Quaternion.Euler(0, yaw, 0);
             go.transform.localScale = Vector3.one * scale;
+            if (looseSink != null) looseSink.Add(go);
             return go;
         }
 

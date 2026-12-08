@@ -168,6 +168,34 @@ namespace Horde
             return true;
         }
 
+        // Whether one open cell can still be walked to from another with a box of cells counted as solid.
+        // Four-way steps, stopping as soon as it gets there.
+        public bool Reaches(int from, int to, RectInt box)
+        {
+            if (from < 0 || to < 0) return false;
+            stampId++;
+            int head = 0, tail = 0;
+            queue[tail++] = from;
+            stamp[from] = stampId;
+            while (head < tail)
+            {
+                int c = queue[head++];
+                if (c == to) return true;
+                int x = c % N, y = c / N;
+                for (int k = 0; k < 4; k++)
+                {
+                    int nx = x + DX[k], ny = y + DY[k];
+                    if (!In(nx, ny)) continue;
+                    int ni = ny * N + nx;
+                    if (stamp[ni] == stampId || solid[ni] != Open) continue;
+                    if (nx >= box.xMin && nx < box.xMax && ny >= box.yMin && ny < box.yMax) continue;
+                    stamp[ni] = stampId;
+                    queue[tail++] = ni;
+                }
+            }
+            return false;
+        }
+
         public int NearestOpen(int x, int y, int radius = 8)
         {
             if (Walkable(x, y)) return y * N + x;

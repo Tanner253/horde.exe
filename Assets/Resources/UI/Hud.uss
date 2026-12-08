@@ -231,6 +231,52 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .touch-tool .btn-text { font-size: 15px; }
 .wide .touch-tools { right: 16px; top: 74px; }
 
+/* ---- buildings of yours: the command card, the marks over them, the words under one being placed ---- */
+.works-row { flex-direction: row; align-items: flex-end; margin-top: 6px; }
+.train-row { flex-direction: row; flex-shrink: 1; }
+.train { width: 96px; height: 86px; min-height: 86px; margin: 0 6px 0 0; padding: 0; flex-direction: column; justify-content: flex-start; align-items: center; --cut: 8; }
+.train-key { position: absolute; left: 7px; top: 2px; font-size: 13px; }
+.train-icon { width: 54px; height: 28px; margin-top: 6px; }
+.train-name { font-size: 14px; height: 18px; color: rgb(222, 214, 194); }
+.train-cost { font-size: 17px; height: 21px; }
+.train-meta { font-size: 11px; white-space: nowrap; }
+.train.poor .train-icon, .train.poor .train-name { opacity: 0.45; }
+.queue { margin-left: 8px; flex-shrink: 0; }
+.queue-hint { font-size: 12px; margin-bottom: 3px; white-space: nowrap; }
+.queue-slots { flex-direction: row; }
+.qslot { width: 44px; height: 44px; min-height: 44px; padding: 0; margin-right: 4px; --cut: 6; justify-content: center; }
+.qslot.empty { --fill: rgba(0, 0, 0, 0.35); --edge: rgba(222, 214, 194, 0.12); }
+.qslot-icon { width: 34px; height: 24px; }
+.qslot-fill { position: absolute; left: 3px; bottom: 3px; height: 3px; background-color: rgb(146, 190, 106); }
+.depot-btn { width: auto; padding: 0 12px; margin-left: 10px; --edge: rgb(240, 172, 66); }
+.depot-btn .btn-text { font-size: 14px; color: rgb(240, 172, 66); }
+.site-mark { position: absolute; left: 0; top: 0; width: 118px; margin-left: -59px; margin-top: -42px; padding: 4px 8px 5px 8px; --cut: 6; --fill: rgba(10, 11, 10, 0.82); align-items: center; }
+.site-mark.hit { --edge: rgb(232, 88, 66); --fill: rgba(96, 26, 16, 0.92); }
+.site-mark-name { position: absolute; left: -60px; right: -60px; top: -19px; font-size: 13px; -unity-text-align: middle-center; }
+.site-mark-glyph { margin-right: 6px; }
+.site-mark-icon { width: 30px; height: 18px; margin-right: 6px; }
+.site-mark-text { font-size: 13px; white-space: nowrap; }
+.site-mark-bar { width: 100%; height: 4px; margin-top: 3px; background-color: rgba(0, 0, 0, 0.6); }
+.site-mark-fill { height: 4px; }
+.site-note { position: absolute; left: 0; top: 0; padding: 4px 12px; background-color: rgba(8, 9, 8, 0.86); font-size: 17px; white-space: nowrap; }
+.card-count { position: absolute; right: 8px; top: 2px; font-size: 14px; }
+.card-lock { position: absolute; right: 9px; top: 24px; width: 13px; height: 15px; }
+.card.locked .card-cost { font-size: 13px; }
+.touch .train-key { display: none; }
+.compact .train { width: 80px; height: 68px; min-height: 68px; margin-right: 4px; }
+.compact .train-icon { width: 42px; height: 22px; margin-top: 3px; }
+.compact .train-name { font-size: 12px; height: 15px; }
+.compact .train-cost { font-size: 15px; height: 18px; }
+.compact .train-meta { font-size: 10px; }
+.compact .queue-hint { font-size: 11px; }
+.compact .site-note { font-size: 13px; padding: 3px 8px; }
+.compact .site-mark { width: 100px; margin-left: -50px; }
+.compact .depot-btn { height: 36px; min-height: 36px; margin-left: 4px; padding: 0 8px; }
+.compact .depot-btn .btn-text { font-size: 12px; }
+.compact .card-lock { right: 5px; top: 16px; width: 11px; height: 13px; }
+.compact .card.locked .card-cost { font-size: 11px; }
+.compact .mode-text { max-width: 420px; }
+
 /* ---- the draft ---- */
 .draft { align-items: center; justify-content: center; background-color: rgba(4, 5, 4, 0.80); }
 .draft-title { font-size: 40px; letter-spacing: 6px; margin-bottom: 4px; }

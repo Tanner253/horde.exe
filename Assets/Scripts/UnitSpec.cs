@@ -12,6 +12,9 @@ namespace Horde
         public float hp, speed, range, damage, interval, reloadTime, spread, radius = 0.45f, muzzle, gunZ, blast, burn, heal;
         public int pierce, pellets;
         public Color tint;
+        // Trained one man at a time: his price, how long he takes, and how much of the force limit he fills.
+        public int price, force = 1;
+        public float train;
 
         public static readonly UnitSpec[] All =
         {
@@ -26,6 +29,14 @@ namespace Horde
             new UnitSpec { name = "Gun Truck", plural = "TRUCKS", squad = 1, cost = 300, hp = 750, speed = 8.5f, range = 31f, weapon = "", magazine = 100, reloadTime = 2.5f, damage = 36f, interval = 0.075f, spread = 0.14f, pierce = 2, radius = 2f, tint = Color.white, text = "Armoured, fast, with a roof gun. Runs down whatever is in front of it." },
             new UnitSpec { name = "Light Helicopter", plural = "HELIS", squad = 1, cost = 350, hp = 900, speed = 26f, range = 26f, weapon = "", magazine = 150, reloadTime = 3f, damage = 30f, interval = 0.05f, spread = 0.2f, pierce = 1, blast = 1.3f, radius = 2.4f, tint = Color.white, text = "Fly it anywhere like a truck: select, right-click. Two miniguns. Nothing on foot can touch it, except throwers." }
         };
+
+        static readonly int[] ManPrice = { 35, 45, 75, 120, 95, 110, 130, 60, 280, 340 }, ManForce = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 3 };
+        static readonly float[] ManTime = { 9, 10, 14, 18, 18, 16, 18, 14, 30, 35 };
+
+        static UnitSpec()
+        {
+            for (int i = 0; i < All.Length; i++) { All[i].price = ManPrice[i]; All[i].force = ManForce[i]; All[i].train = ManTime[i]; }
+        }
 
         public static UnitSpec Of(UnitType t) { return All[(int)t]; }
         public static int Count { get { return All.Length; } }

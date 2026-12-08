@@ -41,6 +41,7 @@ namespace Horde
                 Ui.Show(p.el, false);
                 pins.Add(p);
             }
+            BuildSiteMarks();
         }
 
         // Selected troops go in; with nobody selected, whoever is inside is picked up.
@@ -130,6 +131,7 @@ namespace Horde
             foreach (var a in game.alarms) k = PinAt(k, a.pos, a.text, Red, 2, a.pos);
             if (game.hasRally) k = PinAt(k, game.rally, "RALLY", Green, 3, game.rally);
             for (int i = k; i < pins.Count; i++) Ui.Show(pins[i].el, false);
+            UpdateSiteMarks();
         }
 
         Vector2 Local(Vector3 screen) { return Ui.ToPanel(screen) - new Vector2(Ui.Safe.x, Ui.Safe.z); }
