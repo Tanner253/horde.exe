@@ -17,10 +17,10 @@ namespace Horde
 
         public static readonly Perk[] Perks =
         {
-            new Perk { key = "stock", name = "Stockpile", text = "+100 supply at the start", max = 4, price = 8 },
-            new Perk { key = "vets", name = "Veterans", text = "All troops hit 5% harder", max = 4, price = 12 },
-            new Perk { key = "kit", name = "Better Plates", text = "All troops have 8% more health", max = 3, price = 10 },
-            new Perk { key = "beds", name = "Barracks", text = "+4 places in the force", max = 4, price = 10 },
+            new Perk { key = "stock", name = "Stockpile", text = "+50 supply at the start", max = 4, price = 8 },
+            new Perk { key = "vets", name = "Veterans", text = "All troops hit 3% harder", max = 4, price = 12 },
+            new Perk { key = "kit", name = "Better Plates", text = "All troops have 5% more health", max = 3, price = 10 },
+            new Perk { key = "beds", name = "Barracks", text = "+2 places in the force", max = 4, price = 10 },
             new Perk { key = "quarter", name = "Quartermaster", text = "Recruits cost 4% less", max = 3, price = 12 },
             new Perk { key = "look", name = "Second Look", text = "One free reroll in each draft", max = 2, price = 25 }
         };
@@ -43,11 +43,11 @@ namespace Horde
         {
             // Balance runs measure the game as a new player meets it.
             if (Bench.Running) return;
-            g.Earn(100 * Rank("stock"), Source.Start);
-            g.up.pop += 4 * Rank("beds");
-            g.up.health *= 1f + 0.08f * Rank("kit");
+            g.Earn(50 * Rank("stock"), Source.Start);
+            g.up.pop += 2 * Rank("beds");
+            g.up.health *= 1f + 0.05f * Rank("kit");
             g.up.cost *= 1f - 0.04f * Rank("quarter");
-            for (int i = 0; i < g.up.damage.Length; i++) g.up.damage[i] *= 1f + 0.05f * Rank("vets");
+            for (int i = 0; i < g.up.damage.Length; i++) g.up.damage[i] *= 1f + 0.03f * Rank("vets");
         }
 
         // Two for every wave reached and one for every five hundred killed.

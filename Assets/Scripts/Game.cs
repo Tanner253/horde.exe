@@ -50,7 +50,7 @@ namespace Horde
         // The seed the next scene load builds its city from; 0 means a fresh one.
         public static int nextSeed;
         public int seed;
-        public const float AirstrikeCooldown = 40f;
+        public const float AirstrikeCooldown = 60f;
         // The wave curve, prices and clock are static so the bench can sweep them (-tune lines like Game.waveFirst=300).
         // Seconds to the first wave and between waves.
         public static float FirstWave = 45f, BreakTime = 30f;
