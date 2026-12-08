@@ -369,6 +369,9 @@ namespace Horde
 
         public void Restore()
         {
+            // All or nothing: a press that could not pay for everything used to spend the whole bank on part of it.
+            int price = RestorePrice();
+            if (supply < price) { hud.Toast("Needs " + price + " supply to put everything back. Lay or repair pieces one by one meanwhile"); sfx.Ui(sfx.deny, 0.5f); return; }
             int before = supply;
             var all = new List<Structure>(structures);
             foreach (var l in lostWorks.ToArray())

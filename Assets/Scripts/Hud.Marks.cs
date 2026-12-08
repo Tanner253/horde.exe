@@ -131,7 +131,7 @@ namespace Horde
             {
                 if (game.waveActive && push.left <= 0) continue;
                 float wait = game.waveActive ? push.start - game.waveClock : game.waveTimer + push.start;
-                string label = wait > 0.5f ? push.side + "  " + Mathf.CeilToInt(wait) + " s" : push.side + "  " + push.left;
+                string label = wait > 0.5f ? push.side + "  " + Mathf.CeilToInt(wait) + " s" : push.side + "  " + push.left + " more";
                 k = PinAt(k, push.at, label, Red, 0, push.at);
             }
             if (game.waveActive && game.breakerUp) k = PinAt(k, game.breakerAt, "BREAKERS", Red, 0, game.breakerAt);
@@ -189,6 +189,13 @@ namespace Horde
                 float s = Mathf.Min(f.width * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.x)), f.height * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.y)));
                 p = Clear(mid + d * s);
                 turn = Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg;
+            }
+            // Two pins on one spot (a crate by the survivors' building, a gate behind a crate) would print their words
+            // over each other: the later one steps down below the earlier.
+            for (int i = 0; i < k; i++)
+            {
+                Vector2 q = pins[i].at;
+                if (Mathf.Abs(q.x - p.x) < 110f && Mathf.Abs(q.y - p.y) < 34f) { p.y = q.y + 34f; i = -1; }
             }
             var pin = pins[k];
             Ui.Show(pin.el, true);

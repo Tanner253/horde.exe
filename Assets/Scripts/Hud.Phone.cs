@@ -262,6 +262,19 @@ namespace Horde
             game.rig.GlideBy(world - g, 0.2f);
         }
 
+        // Slides a point on the ground into the clear part of the screen, unless it is well inside it already: a ghost
+        // that starts behind the post can start under the prompt strip.
+        public void Frame(Vector3 world)
+        {
+            var f = Field();
+            if (Ui.Compact) f.yMax = Ui.Size.y - Ui.Safe.z - Ui.Safe.w - 58f;
+            Vector3 sp = game.cam.WorldToScreenPoint(world);
+            Vector2 q = Ui.ToPanel(sp) - new Vector2(Ui.Safe.x, Ui.Safe.z);
+            if (sp.z > 0 && q.x > f.xMin + 40f && q.x < f.xMax - 40f && q.y > f.yMin + 50f && q.y < f.yMax - 50f) return;
+            // Only as far as needed: to a little below the middle, so the post mostly stays in view.
+            Glide(world, new Vector2(f.center.x, f.yMin + f.height * 0.6f) + new Vector2(Ui.Safe.x, Ui.Safe.z));
+        }
+
         // The middle of the clear part of the screen, in screen pixels, for a ghost to start at.
         public Vector2 FieldCentre()
         {

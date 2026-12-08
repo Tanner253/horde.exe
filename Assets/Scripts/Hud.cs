@@ -795,8 +795,10 @@ namespace Horde
         public void Toast(string text)
         {
             if (toast.Count == 0) return;
-            if (toast[0].text == text && toastLife[0] > 0) { toastLife[0] = 5f; return; }
-            for (int i = toast.Count - 1; i > 0; i--)
+            // The same line again moves up to the top instead of printing twice.
+            int from = toast.Count - 1;
+            for (int i = 0; i < toast.Count; i++) if (toast[i].text == text && toastLife[i] > 0) { from = i; break; }
+            for (int i = from; i > 0; i--)
             {
                 toast[i].text = toast[i - 1].text;
                 toastLife[i] = toastLife[i - 1];
@@ -1005,6 +1007,8 @@ namespace Horde
             bool restore = fix > 0 && (game.lostWorks.Count > 0 || fix >= 12) && (open == 1 || !game.waveActive) && !(Ui.Compact && (Ui.Shown(info) || ctrl.mode != OrderMode.None));
             Ui.Show(restoreBtn, restore);
             if (restore) Ui.Set(restoreBtn.label, (game.lostWorks.Count > 0 ? (Ui.Compact ? "REBUILD ALL   " : "REBUILD AND REPAIR ALL   ") : "REPAIR ALL   ") + fix);
+            // Greyed while the bank cannot pay for all of it: it never spends on part.
+            restoreBtn.EnableInClassList("off", restore && game.supply < fix);
             Ui.Set(depotBtn.label, Ui.Compact ? "FORCE FULL: BUILD DEPOT" : "BUILD DEPOT");
             bool tip = hoverCard != null && !Ui.Touch;
             Ui.Show(deckTip, tip);

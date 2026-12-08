@@ -309,8 +309,10 @@ namespace Horde
                 {
                     case OrderMode.Build:
                         if (Siting) return SitePrompt;
-                        if (StructSpec.Of(placing).wall) return t ? "Drag to draw a line. Two fingers move the view." : "Click, or drag to draw a line.";
-                        return placing == StructType.Fob ? (t ? "Touch open ground or rubble." : "Click open ground or rubble.") : t ? "Touch where it should go." : "Click where it should go.";
+                        // What one piece costs comes first, so a line can be planned against the supply.
+                        string each = StructSpec.Of(placing).name + "  " + Game.PriceOf(placing) + (StructSpec.Of(placing).wall ? " a piece.  " : ".  ");
+                        if (StructSpec.Of(placing).wall) return each + (t ? "Drag to draw a line. Two fingers move the view." : "Click, or drag to draw a line.");
+                        return each + (placing == StructType.Fob ? (t ? "Touch open ground or rubble." : "Click open ground or rubble.") : t ? "Touch where it should go." : "Click where it should go.");
                     case OrderMode.Airstrike: return t ? "Touch where the bombs should fall." : "Click to call it. Hold and drag to turn the line.";
                     case OrderMode.Gunship: return t ? "Touch where it should hunt." : "Click where it should hunt.";
                     case OrderMode.Spectre: return t ? "Touch where to begin." : "Click where to begin. You can fly anywhere from there.";

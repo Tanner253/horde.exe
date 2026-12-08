@@ -163,6 +163,8 @@ namespace Horde
             var s = new Slide(false);
             s.AddToClassList("page-slide");
             p.Add(s);
+            // The goal before the keys, scrolling with them: what ends the run and where the threat comes from.
+            Ui.Text(s.inner, "Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings.", "page-note dim");
             var box = Ui.Box(s.inner, "keys");
             keyLists.Add(box);
             return p;

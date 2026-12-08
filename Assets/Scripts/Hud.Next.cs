@@ -109,7 +109,7 @@ namespace Horde
             {
                 case 0:
                     if (game.rifleOrders >= 2) return false;
-                    text = (t ? "Tap" : "Select") + " the Command Post and train 2 Riflemen" + (game.rifleOrders == 1 ? "  (1 of 2)" : "");
+                    text = "Train 2 Riflemen: " + (t ? "RECRUIT, then RIFLEMAN" : "RIFLEMAN on the RECRUIT tab, or the 1 key") + (game.rifleOrders == 1 ? "  (1 of 2)" : "");
                     cost = game.ManPrice(UnitType.Rifle);
                     nextAct = () => PickSite(game.hq);
                     return true;
@@ -234,8 +234,10 @@ namespace Horde
                     if (NextStep(i, out text, out cost)) { nextAt = i; break; }
             bool any = tipNow != null || nextAt >= 0;
             // Not over a banner, a card on a phone, the tree or a draft; a step waits while something is being placed,
-            // a tip does not (one of them is about placing).
-            bool show = any && !game.autopilot && !Ui.Shown(banner) && !game.Held && !(Ui.Compact && Ui.Shown(info)) && (tipNow != null || ctrl.mode == OrderMode.None);
+            // a tip does not (one of them is about placing). From wave 2 a step also waits while the main body of a wave
+            // is coming in: the line sits over the top of the field, where pushes arrive, and the fight is what matters then.
+            bool fighting = game.waveActive && game.wave >= 2 && !game.Straggling;
+            bool show = any && !game.autopilot && !Ui.Shown(banner) && !game.Held && !(Ui.Compact && Ui.Shown(info)) && (tipNow != null || ctrl.mode == OrderMode.None && !fighting);
             Ui.Show(coach, show);
             if (!show) return;
             Ui.Set(nextTag, tipNow != null ? "TIP" : "NEXT");

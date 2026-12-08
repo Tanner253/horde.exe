@@ -608,7 +608,25 @@ namespace Horde
             if (r.rallyUnit != null && !r.rallyUnit.dead) return r.rallyUnit.transform.position;
             if (r.rallied) return r.rally;
             if (hasRally) return rally;
+            // With no rally point set anywhere, a new man joins the line by the post, on the side the pushes come from,
+            // instead of waiting at a door that may face out of the base, alone.
+            Vector3 d = TowardPushes();
+            if (s != hq && hq != null && !hq.dead && d != Vector3.zero) return hq.pos + d * 8f;
             return DoorPoint(w) + w.Front * 6f;
+        }
+
+        // From the post towards the gates of the pushes marked now (this wave's, or the next one's in a break), or zero.
+        public Vector3 TowardPushes()
+        {
+            if (hq == null) return Vector3.zero;
+            Vector3 d = Vector3.zero;
+            foreach (var p in pushes)
+            {
+                Vector3 v = p.at - hq.pos;
+                v.y = 0;
+                if (v.sqrMagnitude > 1f) d += v.normalized;
+            }
+            return d.sqrMagnitude < 0.01f ? Vector3.zero : d.normalized;
         }
 
         public void SetRally(Structure s, Vector3 p, Building house, Unit unit)

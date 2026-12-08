@@ -577,11 +577,18 @@ namespace Horde
             var k = owedKeys.Count > 0 ? owedKeys.Peek() : new Vector2Int(wave, 99);
             // Flat damage and health come from the Armory's research now, not the draft (the bench keeps the old pool).
             up.research = !Classic;
-            var list = up.Draw(3, Rng.For(Rng.DraftStream, k.x, k.y * 64 + reroll));
+            var list = up.Draw(3, Rng.For(Rng.DraftStream, k.x, k.y * 64 + reroll), Classic ? null : this);
             var names = new List<string>();
             foreach (var o in list) names.Add(o.name);
             planLog.Add("draft " + KeyName(k) + (reroll > 0 ? " reroll " + reroll : "") + ": " + string.Join(" | ", names));
             return list;
+        }
+
+        // Whether the player has this kind of man, or can train one now: a draft card for it is of use.
+        public bool Fields(UnitType t)
+        {
+            foreach (var u in units) if (u.type == t && !u.dead) return true;
+            return Needs(t, true) == null;
         }
 
         // The bot's choice, from the same keyed dice, so two runs on one seed pick the same cards.

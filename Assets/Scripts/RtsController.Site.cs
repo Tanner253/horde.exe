@@ -72,8 +72,25 @@ namespace Horde
             siteAimed = false;
             // On a phone the ghost starts in the middle of the open view, above the deck and the prompt bar, so it is clear
             // what is being placed and how big it is.
+            // On a touch screen it starts behind the post, on the side away from where the next wave comes from, rather
+            // than in front of it in the field of fire; the view slides there if that is out of sight.
             Vector2 start = Ui.Compact ? game.hud.FieldCentre() : new Vector2(Screen.width * 0.5f, Screen.height * 0.56f);
-            if (Ui.Touch && game.GroundPoint(start, out Vector3 mid)) { MoveSite(mid); siteAimed = true; FreeSpot(); }
+            if (Ui.Touch && game.GroundPoint(start, out Vector3 mid))
+            {
+                Vector3 at = game.hq != null && !game.hq.dead ? BehindPost() : mid;
+                MoveSite(at);
+                siteAimed = true;
+                FreeSpot();
+                game.hud.Frame(SiteCentre());
+            }
+        }
+
+        // A spot 16 m from the post, away from the gates the next pushes are marked at (or towards the camera).
+        Vector3 BehindPost()
+        {
+            Vector3 d = game.TowardPushes();
+            if (d == Vector3.zero) { d = Quaternion.Euler(0, game.rig.yaw, 0) * Vector3.forward; d.y = 0; }
+            return game.hq.pos - d.normalized * 16f;
         }
 
         // A ghost that would start on something (the Depot just put down, a wall) moves to the nearest spot it may
