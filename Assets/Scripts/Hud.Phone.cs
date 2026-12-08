@@ -31,6 +31,8 @@ namespace Horde
             idleChip.dbl = () => ctrl.SelectIdle(true);
             Ui.Text(idleChip, "IDLE", "chip-word name");
             idleN = Ui.Text(idleChip, "", "chip-n name");
+            // Buildings with nothing to train, beside the idle troops.
+            BuildIdleSite(army);
         }
 
         void BuildArmyBack()
@@ -197,10 +199,31 @@ namespace Horde
         {
             var s = ctrl.Trainer;
             if (s == null) return;
+            bool on = !s.works.repeat;
+            // Every building picked together goes the same way.
+            foreach (var o in ctrl.picked) if (o.works != null && o.type == s.type) o.works.repeat = on;
             var w = s.works;
-            w.repeat = !w.repeat;
             game.sfx.Ui(game.sfx.click, 0.5f, w.repeat ? 1.2f : 0.9f);
             if (w.repeat) Toast(w.ordered ? "Repeat on: keeps training " + Plural[(int)w.last].ToLowerInvariant() + " here" : "Repeat on: order a troop here and it keeps coming");
+            refresh = 0;
+        }
+
+        // A right-click on a troop's button: that troop is trained again and again here (or stops being).
+        void LoopTrain(int i)
+        {
+            if (worksShown == null || i >= trainShown || trainBtn[i].tech != Tech.None || game.state != GameState.Playing || game.Held) return;
+            var t = trainBtn[i].t;
+            if (trainBtn[i].locked) { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(game.WhyNot(worksShown, t, false)); return; }
+            var w = worksShown.works;
+            bool on = !(w.repeat && w.ordered && w.last == t);
+            foreach (var o in ctrl.picked)
+            {
+                if (o.works == null || o.type != worksShown.type) continue;
+                o.works.repeat = on;
+                if (on) { o.works.last = t; o.works.ordered = true; }
+            }
+            game.sfx.Ui(game.sfx.click, 0.5f, on ? 1.2f : 0.9f);
+            Toast(on ? "Repeat on: keeps training " + Plural[(int)t].ToLowerInvariant() + " here" : "Repeat off");
             refresh = 0;
         }
 
@@ -306,11 +329,12 @@ namespace Horde
                 compassArrow.style.rotate = new Rotate(CameraRig.NorthYaw - game.rig.yaw);
             }
             var tr = ctrl.Trainer;
-            bool rep = Ui.Compact && tr != null && tr.works.Done && Ui.Shown(info);
+            bool rep = tr != null && tr.works.Done && Ui.Shown(info);
             Ui.Show(repeatBtn, rep);
             if (rep)
             {
-                Ui.Set(repeatBtn.label, tr.works.repeat ? "REPEAT\nON" : "REPEAT\nOFF");
+                string gap = Ui.Compact ? "\n" : "  ";
+                Ui.Set(repeatBtn.label, "REPEAT" + gap + (tr.works.repeat ? "ON" : "OFF"));
                 repeatBtn.EnableInClassList("on", tr.works.repeat);
             }
         }

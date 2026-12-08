@@ -10,7 +10,7 @@ namespace Horde
     public partial class Hud
     {
         // A button on a building's card: a troop to train, or (tech set) a research to start.
-        class TrainBtn { public Btn el; public VisualElement icon, fill; public Label name, cost, meta, key; public Glyph padlock; public UnitType t; public Tech tech = Tech.None; public bool locked; public float fresh; }
+        class TrainBtn { public Btn el; public VisualElement icon, fill; public Label name, cost, meta, key, loop; public Glyph padlock; public UnitType t; public Tech tech = Tech.None; public bool locked; public float fresh; }
         class QueueSlot { public Btn el; public VisualElement icon, fill; public Label n; }
 
         readonly TrainBtn[] trainBtn = new TrainBtn[8];
@@ -65,6 +65,10 @@ namespace Horde
                 b.fill = Ui.Box(b.el, "train-fill");
                 b.el.hover = on => { hoverTrain = on ? k : hoverTrain == k ? -1 : hoverTrain; };
                 b.el.hold = on => { if (on) TrainInfo(k); else HideInfo(); };
+                b.el.alt = () => LoopTrain(k);
+                // REPEAT on, for this troop.
+                b.loop = Ui.Text(b.el, "REPEAT", "train-loop name green");
+                Ui.Show(b.loop, false);
                 Ui.Show(b.el, false);
                 trainBtn[i] = b;
             }
@@ -86,6 +90,20 @@ namespace Horde
 
         int hoverTrain = -1;
 
+        Structure LeastBusy(UnitType t)
+        {
+            Structure best = worksShown;
+            float bd = float.MaxValue;
+            foreach (var s in ctrl.picked)
+            {
+                var w = s.works;
+                if (w == null || s.dead || !w.Done || s.type != worksShown.type || !game.Allowed(w, t)) continue;
+                float d = (w.queue.Count >= Game.QueueMax ? 1e6f : 0f) + w.Busy;
+                if (d < bd) { bd = d; best = s; }
+            }
+            return best;
+        }
+
         void PressTrain(int i)
         {
             if (worksShown == null || i >= trainShown || game.state != GameState.Playing || game.Held) return;
@@ -95,9 +113,11 @@ namespace Horde
             {
                 game.sfx.Ui(game.sfx.deny, 0.5f);
                 Toast(game.WhyNot(worksShown, trainBtn[i].t, false));
+                Tip("locked", "A padlock means something has to be built first, and it says what. TECH (Y) shows the whole tree and the way there.");
                 return;
             }
-            game.TrainAt(worksShown, trainBtn[i].t);
+            // Several of one kind picked (a double-click): the least busy of them trains it.
+            game.TrainAt(LeastBusy(trainBtn[i].t), trainBtn[i].t);
             refresh = 0;
         }
 
@@ -152,7 +172,9 @@ namespace Horde
             worksShown = s;
             float health = Mathf.Clamp01(s.hp / Mathf.Max(1f, s.maxHp));
             var add = AddOnSpec.Of(w.addon);
-            Ui.Set(infoName, spec.name.ToUpperInvariant() + (add != null && !w.AddonRising ? "  +  " + add.name.ToUpperInvariant() : ""));
+            int many = ctrl.picked.Count;
+            Ui.Set(infoName, many > 1 ? spec.name.ToUpperInvariant() + "  x" + many : spec.name.ToUpperInvariant() + (add != null && !w.AddonRising ? "  +  " + add.name.ToUpperInvariant() : ""));
+            if (spec.Pad && w.Done && w.addon == AddOn.None) Tip("addon", "A Barracks or Motor Pool takes one add-on, on the strip beside it: a Tech Annex unlocks more, a Double Bay trains two an order. Pick on its card.");
             if (!w.Done)
             {
                 Ui.Set(infoSub, "BUILDING  " + Mathf.FloorToInt(w.built * 100f) + "%   " + Mathf.CeilToInt((1f - w.built) * spec.time) + " s left");
@@ -229,6 +251,7 @@ namespace Horde
                     b.el.EnableInClassList("locked", locked);
                     b.el.EnableInClassList("poor", locked || game.supply < price || w.queue.Count >= Game.QueueMax);
                     b.el.EnableInClassList("fresh", b.fresh > Time.unscaledTime && Time.unscaledTime % 0.5f < 0.3f);
+                    Ui.Show(b.loop, !locked && w.repeat && w.ordered && w.last == t);
                     trainShown++;
                 }
                 for (int i = 0; i < queueSlot.Length && trains; i++)
@@ -242,7 +265,7 @@ namespace Horde
                     q.fill.style.width = Length.Percent(100f * k);
                 }
                 Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? "QUEUE\ntap to cancel" : "QUEUE\nempty")
-                    : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel, Esc the last") : "QUEUE  ·  empty");
+                    : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel") : "QUEUE  ·  empty");
             }
             if (spec.Pad) AddonOffers(s);
             if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
@@ -279,6 +302,7 @@ namespace Horde
         {
             var w = s.works;
             var sp = TechSpec.Of(t);
+            Ui.Show(b.loop, false);
             bool here = w.research == t;
             int level = here ? w.researchLevel : game.NextLevel(t), price = game.TechCost(t, level);
             string why = here ? null : game.ResearchProblem(s, t, true);

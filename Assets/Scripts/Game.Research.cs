@@ -64,6 +64,8 @@ namespace Horde
     {
         public readonly int[] techLevel = new int[8];
         public int didResearch;
+        // Researches started this run, by kind (the NEXT line waits for Infantry Weapons I).
+        public readonly int[] startedTech = new int[8];
 
         public int Level(Tech t) { return techLevel[(int)t]; }
         public bool Researched(Tech t) { return techLevel[(int)t] > 0; }
@@ -172,6 +174,7 @@ namespace Horde
             w.researchT = 0;
             w.researchPaid = price;
             didResearch++;
+            startedTech[(int)t]++;
             sfx.Ui(sfx.buy, 0.5f, 1.05f);
             hud.Toast("Researching " + TechName(t, level) + ": " + Mathf.RoundToInt(TechTime(t, level)) + " s");
             return true;
@@ -217,6 +220,7 @@ namespace Horde
             w.researchPaid = 0;
             sfx.Ui(sfx.buy, 0.55f, 1.3f);
             hud.Toast("Research complete: " + TechName(t, level) + ". " + TechDone(t));
+            sfx.Say("researched", 4f, false);
             hud.Unlocked(s);
         }
 

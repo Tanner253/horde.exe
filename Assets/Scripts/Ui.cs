@@ -350,6 +350,8 @@ namespace Horde
     {
         public readonly Label label;
         public Action click, dbl;
+        // A right-click by a mouse (on a train button: keep training it).
+        public Action alt;
         public Action<bool> hover;
         // A long press by a finger: true when it starts, false when the finger lifts or slides off.
         public Action<bool> hold;
@@ -368,6 +370,7 @@ namespace Horde
             if (!string.IsNullOrEmpty(text)) Add(label);
             RegisterCallback<PointerDownEvent>(e =>
             {
+                if (e.pointerType == UnityEngine.UIElements.PointerType.mouse && e.button == 1 && alt != null) { alt(); e.StopPropagation(); return; }
                 if (e.pointerType == UnityEngine.UIElements.PointerType.mouse && e.button != 0) return;
                 held = e.pointerId;
                 holding = false;

@@ -227,6 +227,7 @@ namespace Horde
                 PlayerPrefs.SetFloat("volume", Sfx.Master);
             });
             Choice(p, "Graphics", new[] { "AUTO", "HIGH", "MEDIUM", "LOW" }, () => Ui.Graphics, Ui.SetGraphics);
+            Choice(p, "Goals and tips", new[] { "OFF", "ON" }, () => PlayerPrefs.GetInt("nextline", 1), k => PlayerPrefs.SetInt("nextline", k));
             Choice(p, "Opening film", new[] { "FIRST RUN ONLY", "EVERY RUN" }, () => PlayerPrefs.GetInt("intro", 0), k => { PlayerPrefs.SetInt("intro", k); if (k == 1) PlayerPrefs.SetInt("introSeen", 0); });
             // On a phone the interface is sized to the screen, so this does nothing there and is not shown.
             var size = Choice(p, "Interface size", new[] { "SMALL", "NORMAL", "LARGE" }, () => Ui.SizeChoice, Ui.SetSize);

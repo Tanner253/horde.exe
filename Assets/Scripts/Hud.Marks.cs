@@ -140,7 +140,7 @@ namespace Horde
                 Vector3 d = game.dropPoints[i];
                 k = PinAt(k, d, "SUPPLY +250   " + Mathf.CeilToInt(game.DropLife(i)) + " s", Amber, 1, d);
             }
-            foreach (var a in game.alarms) k = PinAt(k, a.pos, a.text, Red, 2, a.pos);
+            foreach (var a in game.alarms) k = PinAt(k, a.pos, a.text, Red, 2, a.pos, a.site);
             if (game.hasRally) k = PinAt(k, game.rally, "RALLY", Green, 3, game.rally);
             for (int i = k; i < pins.Count; i++) Ui.Show(pins[i].el, false);
             pinsUp = k;
@@ -168,7 +168,7 @@ namespace Horde
 
         Vector2 Local(Vector3 screen) { return Ui.ToPanel(screen) - new Vector2(Ui.Safe.x, Ui.Safe.z); }
 
-        int PinAt(int k, Vector3 world, string text, Color ink, int kind, Vector3 target)
+        int PinAt(int k, Vector3 world, string text, Color ink, int kind, Vector3 target, Structure site = null)
         {
             if (k >= pins.Count) return k;
             Vector3 sp = game.cam.WorldToScreenPoint(world + Vector3.up * 2f);
@@ -204,6 +204,8 @@ namespace Horde
                 game.sfx.Ui(game.sfx.click, 0.5f);
                 if (kind == 1) ctrl.Fetch(target);
                 else game.rig.MoveTo(target);
+                // A building of yours under attack: its card opens too, with Repair on it.
+                if (site != null && !site.dead && game.state == GameState.Playing) { ctrl.ClearSelection(); ctrl.Pick(site); refresh = 0; }
             };
             return k + 1;
         }

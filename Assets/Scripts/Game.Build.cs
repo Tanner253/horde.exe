@@ -447,14 +447,29 @@ namespace Horde
 
         // ---- where trouble is, for the marks at the edge of the screen --------------------------
 
-        public class Alarm { public Vector3 pos; public float life; public string text; }
+        // A pin at the edge of the screen; one about a building of yours opens its card when pressed.
+        public class Alarm { public Vector3 pos; public float life; public string text; public Structure site; }
         public readonly List<Alarm> alarms = new List<Alarm>();
 
-        public void Raise(Vector3 p, string text)
+        public void Raise(Vector3 p, string text, Structure site = null)
         {
             foreach (var a in alarms)
-                if ((a.pos - p).sqrMagnitude < 400f) { a.life = 6f; a.text = text; return; }
-            if (alarms.Count < 4) alarms.Add(new Alarm { pos = p, life = 6f, text = text });
+                if ((a.pos - p).sqrMagnitude < 400f) { a.life = 6f; a.text = text; a.site = site; return; }
+            if (alarms.Count < 4) alarms.Add(new Alarm { pos = p, life = 6f, text = text, site = site });
+        }
+
+        // One of your buildings bitten: a red pin over it for as long as it is being hit (pressing it goes there and
+        // opens its card, where Repair is), and a call and a sound at most once in ten seconds for each building.
+        void BaseHit(Structure s)
+        {
+            var w = s.works;
+            Raise(s.pos, w.spec.Tag + " UNDER ATTACK", s);
+            if (w.alarm > 0 || Bench.Running) return;
+            w.alarm = 10f;
+            hud.Toast(w.spec.name + " under attack" + (w.Done ? ": press the red pin to go there" : ""));
+            sfx.Say("base", 12f, false);
+            sfx.Ui(sfx.alert, 0.6f, 0.8f);
+            hud.Tip("attack", "A red pin at the screen's edge points to a building under attack. Press it to go there; REPAIR on its card mends it, 1 supply for 8 health.");
         }
 
         // The nearest squad not already indoors.

@@ -67,12 +67,11 @@ namespace Horde
 
         // ---- play ------------------------------------------------------------------------------
 
-        Label supplyText, incomeText, forceText, waveText, waveSub, killsText, hqText, bannerTitle, bannerSub, coachText, tipLabel, modeText;
+        Label supplyText, incomeText, forceText, waveText, waveSub, killsText, hqText, bannerTitle, bannerSub, tipLabel, modeText;
         VisualElement waveFill, hqFill, banner, toasts, coach, modeBar;
         Btn callBtn, draftBtn, speedBtn, fullBtn, modeOk, modeTurn, modeUndo, modeEnd, depotBtn;
         readonly List<Label> toast = new List<Label>();
         readonly List<float> toastLife = new List<float>();
-        readonly VisualElement[] coachPip = new VisualElement[5];
         Coroutine bannerCo;
 
         static Texture2D Fade(bool up)
@@ -137,14 +136,9 @@ namespace Horde
             bannerSub = Ui.Text(banner, "", "banner-sub sh");
             Ui.Show(banner, false);
 
+            // The NEXT line, and the one-time tips in its place (Hud.Next).
             coach = Ui.Box(stack, "coach");
-            var cb = Ui.Plate(coach, "coach-box");
-            for (int i = 0; i < coachPip.Length; i++) coachPip[i] = Ui.Box(cb, "pip");
-            cb.pickingMode = PickingMode.Ignore;
-            coachText = Ui.Text(cb, "", "coach-text");
-            coachText.style.marginLeft = 8;
-            Ui.Button(cb, "SKIP", "coach-x", () => { coached = true; PlayerPrefs.SetInt("coached", 1); });
-            coached = PlayerPrefs.GetInt("coached", 0) != 0;
+            BuildNext();
 
             // On a phone: Repair all and Build Depot, as pills down the right side under the bar.
             alerts = Ui.Box(play, "alerts");
@@ -391,6 +385,7 @@ namespace Horde
             {
                 game.sfx.Ui(game.sfx.deny, 0.5f);
                 Toast(locked);
+                Tip("locked", "A padlock means something has to be built first, and it says what. TECH (Y) shows the whole tree and the way there.");
                 if (c.tech != null) OpenTech(true, c.tech);
                 return;
             }
@@ -511,8 +506,10 @@ namespace Horde
             infoName = Ui.Text(head, "", "info-name name");
             infoSub = Ui.Text(head, "", "info-sub dim");
             infoFill = Ui.Box(Ui.Box(infoLeft, "info-bar"), "info-fill");
-            repeatBtn = Ui.Button(infoTop, " ", "card-repeat phone-only", ToggleRepeat);
-            repeatBtn.hold = on => { if (on) ShowInfo("REPEAT", "", "While it is on, this building trains the last troop ordered here again whenever its queue is empty, if there is supply and room in the force.", null); else HideInfo(); };
+            repeatBtn = Ui.Button(infoTop, " ", "card-repeat", ToggleRepeat);
+            const string repeatWords = "While it is on, this building trains the last troop ordered here again whenever its queue is empty, if there is supply and room in the force. On a mouse, right-click a troop's button to repeat that one.";
+            repeatBtn.hold = on => { if (on) ShowInfo("REPEAT", "", repeatWords, null); else HideInfo(); };
+            repeatBtn.hover = on => { if (Ui.Touch) return; if (on) ShowInfo("REPEAT", "", repeatWords, null); else HideInfo(); };
             closeBtn = Ui.Button(infoTop, "CLOSE", "card-close phone-only", () => { ctrl.Unpick(); refresh = 0; });
             BuildWorksCard();
             var row = Ui.Box(info, "acts");
@@ -632,21 +629,10 @@ namespace Horde
 
         void UpdateCoach()
         {
-            bool[] done = { game.didSelect, ctrl.didMove, game.didFortify, game.didOccupy, game.didCall || game.wave > 0 };
-            int at = 0;
-            while (at < done.Length && done[at]) at++;
-            if (at == done.Length || game.wave >= 2) { if (!coached && !game.autopilot) PlayerPrefs.SetInt("coached", 1); coached = true; }
-            bool show = !coached && !game.autopilot && !Ui.Shown(banner) && ctrl.mode == OrderMode.None && !game.Held && !(Ui.Compact && Ui.Shown(info));
-            Ui.Show(coach, show);
-            if (!show) return;
-            for (int i = 0; i < coachPip.Length; i++) coachPip[i].EnableInClassList("on", done[i]);
-            bool t = Ui.Touch;
-            string s = at == 0 ? (t ? "Tap a soldier to pick his squad, or ALL below" : "Click a soldier to pick his squad, or drag a box")
-                : at == 1 ? (t ? "Tap the ground to send them there" : "Right-click the ground to send them. Hold and drag to form a line")
-                : at == 2 ? "Open BUILD, take sandbags, drag a wall"
-                : at == 3 ? (t ? "Tap a building to put them on its roof" : "Right-click a building to put them on its roof")
-                : "Ready? Press CALL WAVE";
-            Ui.Set(coachText, s);
+            // A player who has seen wave 2 has been taught: the title opens on the menu, not How to play.
+            if (!coached && game.wave >= 2 && !game.autopilot) { PlayerPrefs.SetInt("coached", 1); coached = true; }
+            UpdateNext();
+            UpdateIdleSite();
         }
 
         // ---- arrangement -------------------------------------------------------------------------
@@ -689,7 +675,8 @@ namespace Horde
                 armySlide.inner.Add(army);
                 Before(modeBar, baseRow);
                 modeBar.style.bottom = StyleKeyword.Null;
-                // The card's top row carries the queue.
+                // The card's top row carries the queue and REPEAT.
+                if (repeatBtn.parent != infoTop) { repeatBtn.RemoveFromHierarchy(); infoTop.Insert(infoTop.IndexOf(closeBtn), repeatBtn); }
                 Before(queueBox, repeatBtn);
                 infoLeft.Add(infoSub);
                 cardSlide.inner.style.flexShrink = 0;
@@ -711,6 +698,7 @@ namespace Horde
                 armySlide.RemoveFromHierarchy();
                 if (modeBar.parent != play) { modeBar.RemoveFromHierarchy(); play.Insert(play.IndexOf(statPanel), modeBar); }
                 worksRow.Add(queueBox);
+                queueBox.Add(repeatBtn);
                 infoHead.Add(infoSub);
                 cardSlide.inner.style.width = Length.Percent(100);
                 cardSlide.inner.style.alignSelf = Align.Stretch;
@@ -894,7 +882,7 @@ namespace Horde
             bool tight = !game.Classic && pop >= cap - 2;
             forceText.style.color = pop >= cap ? Red : tight ? Amber : Bone;
             Ui.Show(depotBtn, tight && ctrl.mode == OrderMode.None && !(Ui.Compact && Ui.Shown(info)));
-            if (tight && !wasTight) game.sfx.Say("force", 45f);
+            if (tight && !wasTight) { game.sfx.Say("force", 45f); Tip("force", "Your force is nearly at its limit: nobody more can be trained past it. Each Depot adds 8. Press BUILD DEPOT."); }
             wasTight = tight;
             Ui.Set(killsText, game.horde.kills.ToString("N0"));
             Ui.Set(incomeText, game.incomeRate > 0 ? "+" + game.incomeRate.ToString("0.#") + "/s" : "");
@@ -1031,6 +1019,8 @@ namespace Horde
             {
                 // On a phone the bar sits right under the ghost, so it carries the reason a spot is refused, in red.
                 bool refused = Ui.Compact && ctrl.Siting && ctrl.siteShown && ctrl.siteBad;
+                if (ctrl.Siting && ctrl.siteShown && ctrl.siteBad && ctrl.siteNote != null && ctrl.siteNote.StartsWith("Blocked by a building"))
+                    Tip("demolish", "City buildings can be knocked down for room. Pick one and press Demolish: the first charge is free, and it leaves open ground.");
                 Ui.Set(modeText, refused ? ctrl.siteNote : ctrl.Prompt);
                 modeText.style.color = refused ? Red : Bone;
                 Ui.Show(modeTurn, ctrl.CanTurn);

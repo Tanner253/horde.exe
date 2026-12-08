@@ -98,6 +98,8 @@ namespace Horde
         public SiteSpec spec;
         public int x0, y0, w, h, rot, door = -1;
         public float built = 1f, placed, train, hitT;
+        // Seconds before another "under attack" call for this building.
+        public float alarm;
         // The open strip kept for the add-on: walkable, but nothing else may be put there.
         public readonly List<int> pad = new List<int>();
         // The front three by three of that strip, where the add-on stands; the rest stays open ground.
@@ -154,6 +156,11 @@ namespace Horde
         public bool Classic { get { return Bench.Running || autopilot; } }
 
         public int didTrain, didSite;
+        // What has been done this run, for the NEXT line: buildings put down by kind, rifleman orders, men out of a
+        // door by kind, Tech Annexes and Double Bays put on a Barracks.
+        public readonly int[] placedKind = new int[16];
+        public readonly int[] trainedKind = new int[UnitSpec.Count];
+        public int rifleOrders, annexPlaced, bayPlaced;
 
         public int ForceUsed
         {
@@ -444,6 +451,7 @@ namespace Horde
             fx.Dust(st.pos + Vector3.up * 0.3f, Mathf.Max(w, h) * 0.6f, 10, 3f, 1.6f);
             sfx.Play(sfx.place, st.pos, 0.9f, 0.8f);
             didSite++;
+            placedKind[(int)t]++;
             return st;
         }
 
@@ -490,6 +498,7 @@ namespace Horde
                 var w = s.works;
                 if (w == null || s.dead) continue;
                 if (w.hitT > 0) w.hitT -= dt;
+                if (w.alarm > 0) w.alarm -= dt;
                 if (!w.Done)
                 {
                     float step = dt / Mathf.Max(0.1f, w.spec.time);
@@ -526,6 +535,9 @@ namespace Horde
                 w.queueN.RemoveAt(0);
                 w.train = 0;
                 for (int k = 0; k < n; k++) TrainOut(s, t, k);
+                trainedKind[(int)t] += n;
+                // Said when a queue runs dry, not for every man, and not while REPEAT is about to fill it again.
+                if (w.queue.Count == 0 && !(w.repeat && w.ordered)) sfx.Say("trained", 20f);
             }
         }
 
@@ -857,6 +869,7 @@ namespace Horde
             w.last = t;
             w.ordered = true;
             didTrain++;
+            if (t == UnitType.Rifle) rifleOrders++;
             sfx.Ui(sfx.buy, 0.5f, 1.1f);
             return true;
         }
@@ -1051,6 +1064,7 @@ namespace Horde
             if (swap) { PurgeQueues(); if (w.Researching && TechSpec.Of(w.research).annex) RefundResearch(s, true); }
             hud.Toast(spec.name + (swap ? " going up in place of the old add-on: " : " going up: ") + spec.time + " s");
             didAddon++;
+            if (s.type == StructType.Barracks) { if (a == AddOn.Annex) annexPlaced++; else bayPlaced++; }
             return true;
         }
 

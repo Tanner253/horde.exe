@@ -922,6 +922,7 @@ namespace Horde
                 // Bites do half damage to buildings, so there is time to answer when one is hit.
                 d *= 0.5f;
                 s.works.hitT = 1.5f;
+                BaseHit(s);
             }
             else if (s.type != StructType.HQ) d *= up.bags;
             // The command post is hardened: a swarm takes long enough to chew through it that you can respond.

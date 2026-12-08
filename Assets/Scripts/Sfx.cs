@@ -324,7 +324,7 @@ namespace Horde
         static readonly HashSet<string> DangerLines = new HashSet<string>
         {
             "incoming", "north", "east", "south", "west", "inside", "post", "overrun", "brutes", "tide", "encircled", "runners",
-            "bloaters", "screamers", "turned", "rising", "fallen", "dangerclose", "massing", "holdinglost", "reckoning", "alpha", "windowlost"
+            "bloaters", "screamers", "turned", "rising", "fallen", "dangerclose", "massing", "holdinglost", "reckoning", "alpha", "windowlost", "base"
         };
         static readonly HashSet<string> EconomyLines = new HashSet<string>
         {
@@ -338,7 +338,7 @@ namespace Horde
         static readonly Dictionary<string, string> Unrecorded = new Dictionary<string, string>
         {
             { "strike_ready", "Airstrike ready" }, { "gunship_ready", "Gunship ready" }, { "spectre_ready", "AC-130 ready" },
-            { "offstation", "Gunship off station" }
+            { "offstation", "Gunship off station" }, { "trained", "Training complete" }
         };
 
         // Says a line once, unless it was said in the last few seconds; lines wait their turn, the most urgent first.

@@ -195,6 +195,24 @@ namespace Horde
             picked.AddRange(game.Run(s));
         }
 
+        Structure lastSite;
+        float lastSiteT;
+
+        // A building of yours picked, or on a second click or tap within a moment every finished one of its kind
+        // (the card trains at whichever of them is least busy).
+        void PickSite(Structure s)
+        {
+            bool dbl = s.works != null && s != game.hq && lastSite != null && lastSite.type == s.type && Time.unscaledTime - lastSiteT < 0.35f;
+            lastSite = s;
+            lastSiteT = Time.unscaledTime;
+            Pick(s);
+            if (!dbl) return;
+            lastSite = null;
+            foreach (var o in game.structures)
+                if (o != s && o.type == s.type && !o.dead && o.works != null && o.works.Done) picked.Add(o);
+            if (picked.Count > 1) game.hud.Toast("All " + picked.Count + " " + s.works.spec.name + (s.type == StructType.Barracks ? "" : "s") + " picked: each order goes to the least busy");
+        }
+
         public void Pick(Building b)
         {
             Unpick();
@@ -395,6 +413,8 @@ namespace Horde
             if (k.zKey.wasPressedThisFrame) game.Undo();
             if (k.fKey.wasPressedThisFrame) SelectAll();
             if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 4f), 118f);
+            // ` (left of 1): the next building with nothing to train.
+            if (k.backquoteKey.wasPressedThisFrame) game.hud.NextIdleSite();
             if (k.deleteKey.wasPressedThisFrame && picked.Count > 0 && picked[0].type != StructType.HQ && picked[0].type != StructType.Fob && picked[0].works == null) { game.Salvage(picked); Unpick(); }
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
             if (Application.platform != RuntimePlatform.WebGLPlayer)
@@ -817,12 +837,12 @@ namespace Horde
             if (selected.Count > 0)
             {
                 // Your own building, wall or gun opens its card and the troops stay picked; a city building takes them in.
-                if (s != null && s.type != StructType.Wire && b == null) { Pick(s); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); return; }
+                if (s != null && s.type != StructType.Wire && b == null) { PickSite(s); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); return; }
                 if (b != null && Foot > 0) { Unpick(); game.OrderGarrison(b, selected); didMove = true; return; }
                 if (hasGround) { Unpick(); Send(gp, false); }
                 return;
             }
-            if (s != null && b == null) Pick(s);
+            if (s != null && b == null) PickSite(s);
             else if (b != null) Pick(b);
             else if (hasGround && game.BuildingAny(gp) is Building r && r.rubble && r.fob == null) Pick(r);
             else Unpick();
@@ -919,7 +939,7 @@ namespace Horde
             }
             lastClicked = null;
             var site = game.SiteUnder(game.cam.ScreenPointToRay(at));
-            if (site != null) { if (!shift) ClearSelection(); Pick(site); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); return; }
+            if (site != null) { if (!shift) ClearSelection(); PickSite(site); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); return; }
             var s = hasGround ? game.StructureAt(gp) : null;
             if (s == null && hasGround) s = game.StructureAt(gp - Quaternion.Euler(0, game.rig.yaw, 0) * Vector3.forward * 2f) is Structure n && (n.type == StructType.HQ || n.type == StructType.Fob) ? n : null;
             var b = game.BuildingUnder(game.cam.ScreenPointToRay(at));
