@@ -12,6 +12,10 @@ Turns Meshy-rigged characters and Meshy animation-library clips into GPU-skinnin
    A clip with a `"gait"` block is a human run made unnatural at bake time (`gait.py`): procedural layers (bent
    spine, dangling or reaching arms, lowered hips with the legs re-solved, a hitch or stutter in the timing, tremor
    and twitches), then the feet are re-planted and the pace measured. See the top of `gait.py` for the layers.
+   Steps can be given uneven lengths and short holds tied to the foot strikes; each leg can be reshaped (shorter
+   stride, turned-out or dragged foot, stiff knee swung round); `"pace"` re-times the cycle to a ground speed, so
+   the gaits in one crowd stay within a few percent of each other; `"rows"` bakes more texture rows per second for
+   a gait with fast limbs (written to `crowd.json` as the clip's `rowRate`, which the horde plays back).
    `strip.py <config> <body> <clip,clip> <out.png>` draws filmstrips of clips (side and front) for tuning.
 4. In Unity, **Horde > Import Crowd** builds `Assets/Crowd/Gen` and `Assets/Resources/Crowd/Library.asset`.
 

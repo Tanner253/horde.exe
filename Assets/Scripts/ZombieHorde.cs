@@ -45,7 +45,14 @@ namespace Horde
         CrowdClip[] clips;
         int[] zombieBodies, runSet, sprintSet, humanRunSet, humanSprintSet, shambleSet, lameSet, attackSet, shotDeaths;
         public string[] humanRuns = { "run_sprint", "run_charge_m", "run_charge_f" };
-        public float humanRunShare = 0.12f;
+        public float humanRunShare = 0.05f;
+        // Some sorts read by their gait: the armoured come on upright and heavy, screamers in a frenzy, throwers
+        // lurching. The heavy charge is theirs alone.
+        public string heavyRun = "run_heavy", screamRun = "run_frenzy", throwRun = "run_lurch";
+        int clipHeavy = -1, clipScreamRun = -1, clipThrowRun = -1;
+        // A runner's own smoothed direction of travel (degrees; NaN until it has one), so it does not swing from
+        // side to side as the route steps from cell to cell.
+        readonly float[] steer = new float[Max];
         // Each body's own stride: the same gait at a slightly different cadence, so neighbours never step together.
         readonly float[] cadence = new float[Max];
         int bruteBody, bruteWalk, clipHit, deathBlown, deathBurn, deathForward;
@@ -130,7 +137,7 @@ namespace Horde
             int[] walks = lib.OfKind("walk"), runs = lib.OfKind("run");
             // Most runners use the infected gaits made at bake time (feral, broken, lurching, reaching, frenzied);
             // the human runs they were made from are kept for a few.
-            int[] infected = Pick(runs, c => System.Array.IndexOf(humanRuns, c.name) < 0, runs);
+            int[] infected = Pick(runs, c => System.Array.IndexOf(humanRuns, c.name) < 0 && c.name != heavyRun, runs);
             int[] human = Pick(runs, c => System.Array.IndexOf(humanRuns, c.name) >= 0, infected);
             runSet = Pick(infected, c => c.pace < 6.5f, infected);
             sprintSet = infected;
@@ -140,6 +147,9 @@ namespace Horde
             lameSet = Pick(walks, c => c.name.Contains("limp") || c.name.Contains("stumble") || c.name.Contains("unsteady"), shambleSet);
             attackSet = lib.OfKind("attack");
             if (attackSet.Length == 0) attackSet = shambleSet;
+            clipHeavy = lib.Find(heavyRun);
+            clipScreamRun = lib.Find(screamRun);
+            clipThrowRun = lib.Find(throwRun);
             bruteWalk = lib.Find("walk_monster");
             if (bruteWalk < 0) bruteWalk = shambleSet[0];
             clipHit = lib.Find("hit");
@@ -308,6 +318,7 @@ namespace Horde
             face[i] = Random.value * 360f;
             seed[i] = (byte)Random.Range(0, 256);
             cadence[i] = Random.Range(0.96f, 1.04f);
+            steer[i] = float.NaN;
             attacking[i] = false;
             lame[i] = false;
             flinch[i] = 0;
@@ -357,13 +368,21 @@ namespace Horde
                 walkClip[i] = (short)lameSet[Random.Range(0, lameSet.Length)];
                 spd[i] = clips[walkClip[i]].pace * size[i] * stride[bruteBody] * 1.8f;
             }
-            else if (what == Armoured) body[i] = (byte)bodyPolice;
-            else if (what == Thrower) { body[i] = (byte)Mathf.Max(0, lib.FindBody("worker")); size[i] = Random.Range(1.15f, 1.22f); }
-            else if (what == Screamer) body[i] = (byte)bodyPatient;
+            else if (what == Armoured) { body[i] = (byte)bodyPolice; RunWith(i, clipHeavy); }
+            else if (what == Thrower) { body[i] = (byte)Mathf.Max(0, lib.FindBody("worker")); size[i] = Random.Range(1.15f, 1.22f); RunWith(i, clipThrowRun); }
+            else if (what == Screamer) { body[i] = (byte)bodyPatient; RunWith(i, clipScreamRun); }
             int start = runner[i] ? runClip[i] : walkClip[i];
             clipA[i] = clipB[i] = (short)start;
             timeA[i] = timeB[i] = Random.value * clips[start].frames;
             return true;
+        }
+
+        // Gives a runner this run, keeping the effort it was given on the run it had.
+        void RunWith(int i, int clip)
+        {
+            if (clip < 0 || runClip[i] == clip) return;
+            if (runner[i]) spd[i] *= clips[clip].pace / Mathf.Max(0.05f, clips[runClip[i]].pace);
+            runClip[i] = (short)clip;
         }
 
         void Remove(int i)
@@ -372,7 +391,7 @@ namespace Horde
             if (i == last) return;
             px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last]; maxHp[i] = maxHp[last];
             sleep[i] = sleep[last]; wander[i] = wander[last]; heading[i] = heading[last]; climb[i] = climb[last]; lift[i] = lift[last];
-            lone[i] = lone[last]; stuck[i] = stuck[last]; cadence[i] = cadence[last];
+            lone[i] = lone[last]; stuck[i] = stuck[last]; cadence[i] = cadence[last]; steer[i] = steer[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
             attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last]; fromWave[i] = fromWave[last];
             body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
@@ -766,7 +785,7 @@ namespace Horde
                 }
 
                 float mx = 0, mz = 0;
-                bool biting = false, dozing = sleep[i];
+                bool biting = false, dozing = sleep[i], steered = false;
                 if (dozing && (i + tickNo) % 12 == 0 && game.AnyUnitWithin(x, z, 16f * game.sight)) { Wake(i, true); dozing = false; }
                 // Strays, and a wave's stragglers once its main body is gone, hunt the men, not the buildings; after a
                 // while with nobody to bite they doze off where they stand.
@@ -835,6 +854,19 @@ namespace Horde
                             // Each zombie aims for its own spot in the cell, not the dead centre.
                             mx += (phase[i] % 1f - 0.5f) * 1.6f;
                             mz += ((phase[i] * 7.31f) % 1f - 0.5f) * 1.6f;
+                            if (runner[i] && !lame[i])
+                            {
+                                // A runner holds its line through the steps of the route (a quarter-second lag)
+                                // instead of swinging from side to side over its feet from cell to cell.
+                                float aim = Mathf.Atan2(mx, mz) * Mathf.Rad2Deg;
+                                float st = float.IsNaN(steer[i]) ? face[i] : steer[i];
+                                st += Mathf.DeltaAngle(st, aim) * (1f - Mathf.Exp(-dt * 4f));
+                                steer[i] = st;
+                                float l0 = Mathf.Sqrt(mx * mx + mz * mz);
+                                mx = Mathf.Sin(st * Mathf.Deg2Rad) * l0;
+                                mz = Mathf.Cos(st * Mathf.Deg2Rad) * l0;
+                                steered = true;
+                            }
                         }
                         if (grid.solid[ni] == MapGrid.Built && climb[i] <= 0)
                         {
@@ -858,6 +890,8 @@ namespace Horde
                         }
                     }
                 }
+
+                if (!steered) steer[i] = float.NaN;
 
                 // The gait decides how fast this body can really go: a cycle only stretches so far before
                 // the feet stop matching the ground.
@@ -978,7 +1012,7 @@ namespace Horde
                 }
                 rate[i] += (targetRate - rate[i]) * rateEase;
                 var ca = clips[clipA[i]];
-                float ta = timeA[i] + dt * fps * rate[i];
+                float ta = timeA[i] + dt * fps * rate[i] * ca.rowRate;
                 if (ca.loop) { if (ta >= ca.frames) ta -= ca.frames * Mathf.Floor(ta / ca.frames); }
                 else if (ta > ca.frames) ta = ca.frames;
                 timeA[i] = ta;
@@ -986,7 +1020,7 @@ namespace Horde
                 {
                     fade[i] -= blendStep;
                     var cb = clips[clipB[i]];
-                    float tb = timeB[i] + dt * fps * rate[i];
+                    float tb = timeB[i] + dt * fps * rate[i] * cb.rowRate;
                     if (cb.loop) { if (tb >= cb.frames) tb -= cb.frames * Mathf.Floor(tb / cb.frames); }
                     else if (tb > cb.frames) tb = cb.frames;
                     timeB[i] = tb;

@@ -11,10 +11,25 @@ and amplitudes by name}. Layers run in order, each over the whole loop:
 
     rot     turn a bone and everything below it about its joint
     aim     point a bone ("dir" + waves of "dir") with weight "w" (reaching arms); "rest": true aims it from its rest
-            angle, steadier when the aim is far from what the clip does
-    dangle  a dead arm: elbow and hand hang from the shoulder as a damped chain under gravity and drag
-    hips    lower ("drop" m) and sway ("side" waves, m) the hips; the legs are re-solved so the feet stay put
-    tremor  small shaking of some bones; twitch: sudden jerks of one bone at given moments
+            angle, steadier when the aim is far from what the clip does, by way of
+            hanging down unless "via": "rest" (best for an arm held out to the side)
+    dangle  a dead arm: elbow and hand hang from the shoulder as a damped chain under gravity and drag ("push":
+            waves of extra force, so the arm is flung about and lags behind it; "cone": how far from hanging straight
+            down the upper arm may swing, degrees)
+Top-level "surge" (m) caps how far the body runs ahead of or behind its steady pace inside the loop.
+
+    hips    lower ("drop" m), sway ("side" waves, m) and flatten the bounce ("flat" 0..1) of the hips; "strike" sags
+            them (and leans the body, "roll") as a given foot lands, a buckling knee; the legs are re-solved so the
+            feet stay put
+    leg     one leg made wrong: shorter step ("stride"), wider ("out" m), foot turned out ("turn", degrees; negative
+            turns it in), kept low in the swing ("lift" 0..1, a dragged foot, its toe scraping), a stiff knee that
+            swings round the side ("stiff" 0..1), knee pushed in or out ("knee" m)
+    tremor  small shaking of some bones; twitch: sudden jerks of one bone at given moments, or "on" a foot landing
+
+The warp can also go step by step: "steps" weights how long each step takes (a hitch, or a gallop of two quick
+steps and a long one; "first": "Left" or "Right" says whose landing starts the first step) and "hold" stops the body for a moment (seconds) just after a foot lands, so a stutter never
+freezes a runner in mid-air. "rows" bakes the loop at that many times the usual rows per second, for gaits whose
+limbs move fast (the game plays it back at the same rate).
 
 Then the hips are moved along the cycle so whichever foot is on the ground stays planted while the body travels at a
 constant pace (the pace comes out of the result), which is what lets time warps (hitches, stutters) keep feet still.
@@ -74,6 +89,49 @@ def waves(spec, u, key):
     return total
 
 
+def envelope(f, n, ats, rise=1.5, hold=1.0, fall=6.0):
+    """0..1: a quick rise, a hold and an eased fall after each moment in `ats` (frames), wrapping round the loop."""
+    env = 0.0
+    for at in ats:
+        t = (f - at) % n
+        if t < rise:
+            e = t / rise
+        elif t < rise + hold:
+            e = 1.0
+        elif t < rise + hold + fall:
+            x = (t - rise - hold) / fall
+            e = 1 - x * x * (3 - 2 * x)
+        else:
+            e = 0.0
+        env = max(env, e)
+    return env
+
+
+LEGS = {"Left": ("LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"), "Right": ("RightUpLeg", "RightLeg", "RightFoot", "RightToeBase")}
+
+
+def strikes(P):
+    """Frames where each foot comes down: {"Left": [...], "Right": [...]}."""
+    n = P.n
+    hs = {}
+    for side, (_, _, a, t) in LEGS.items():
+        hs[side] = np.array([min(wp[J[a]][1], wp[J[t]][1]) for wp in (P.pos(f) for f in range(n))])
+    g = min(h.min() for h in hs.values())
+    out = {}
+    for side, h in hs.items():
+        on = h < g + 0.04
+        out[side] = [f for f in range(n) if on[f] and not on[f - 1]]
+    return out
+
+
+def strike_frames(P, on, pick=None):
+    st = P.st
+    ats = sorted(st["Left"] + st["Right"]) if on == "both" else st[on]
+    if pick is not None:
+        ats = [ats[i % len(ats)] for i in pick] if ats else []
+    return ats
+
+
 class Pose:
     """A loop as world rotations (F,NJ,3,3) and hips positions (F,3) in metres, on one skeleton."""
 
@@ -118,6 +176,12 @@ class Pose:
         rest angle instead of its animated one, which keeps the twist steady when the aim is far from the clip's."""
         if from_rest:
             self.rest(f, j)
+            if from_rest == "down":
+                # by way of hanging straight down, as a shoulder lifts an arm from the side: the twist then only
+                # flips for an aim straight up, never for an arm swung across the body (for arms held forward or
+                # hanging; an arm held out sideways turns least straight from its rest angle)
+                wp = self.pos(f)
+                self.turn(f, j, rig.arc(wp[child] - wp[j], np.array([0.0, -1.0, 0.0])))
         wp = self.pos(f)
         cur = wp[child] - wp[j]
         want = target - wp[j]
@@ -183,6 +247,57 @@ def warp(q, hips, spec):
     return out_q, out_h
 
 
+def warp_steps(sk, q, hips, spec, fps):
+    """Re-times a loop step by step, from one foot landing to the next: "steps" weights each step's length (cycled),
+    "hold" (seconds, cycled) keeps the body nearly still just after that landing, then it catches up."""
+    n = len(q)
+    m = max(4, int(round(n * spec.get("frames", 1.0))))
+    st = strikes(Pose(sk, q, hips))
+    S = sorted(set(st["Left"] + st["Right"]))
+    if len(S) < 2:
+        return warp(q, hips, spec)
+    if spec.get("first") in st and st[spec["first"]]:
+        # the weights start from this foot's landing
+        k0 = S.index(st[spec["first"]][0])
+        S = S[k0:] + S[:k0]
+    K = len(S)
+    ws = spec.get("steps", [1.0])
+    hold = spec.get("hold", [0.0])
+    floor = spec.get("floor", 0.12)
+    base = np.array([((S[(k + 1) % K] - S[k]) % n) or n for k in range(K)], dtype=np.float64)
+    L = base * np.array([ws[k % len(ws)] for k in range(K)])
+    L *= m / L.sum()
+    O = np.concatenate([[0.0], np.cumsum(L)])
+    grid = np.linspace(0, 1, 401)
+    prof = []
+    for k in range(K):
+        a = min(0.6, hold[k % len(hold)] * fps / L[k])
+        r = np.ones_like(grid)
+        if a > 0:
+            # nearly still until a, then a quick (smoothed) catch-up
+            x = np.clip((grid - a) / 0.12, 0, 1)
+            r = floor + (1 - floor) * x * x * (3 - 2 * x)
+        c = np.concatenate([[0.0], np.cumsum(r[:-1] + r[1:])])
+        prof.append(c / c[-1])
+    out_q = np.zeros((m, rig.NJ, 4))
+    out_h = np.zeros((m, 3))
+    for i in range(m):
+        k = min(K - 1, int(np.searchsorted(O, i, side="right")) - 1)
+        x = (i - O[k]) / L[k]
+        s = (S[k] + base[k] * float(np.interp(x, grid, prof[k]))) % n
+        a = int(np.floor(s)) % n
+        b = (a + 1) % n
+        t = s - np.floor(s)
+        for j in range(rig.NJ):
+            qa, qb = q[a, j], q[b, j]
+            if np.dot(qa, qb) < 0:
+                qb = -qb
+            v = qa + (qb - qa) * t
+            out_q[i, j] = v / np.linalg.norm(v)
+        out_h[i] = hips[a] + (hips[b] - hips[a]) * t
+    return out_q, out_h
+
+
 # ---- layers ----
 
 def layer_rot(P, L):
@@ -201,7 +316,8 @@ def layer_aim(P, L):
         u = f / P.n
         d = np.asarray(L["dir"], dtype=np.float64) + waves(L, u, "dir")
         wp = P.pos(f)
-        P.point(f, j, child, wp[j] + d / np.linalg.norm(d), float(L.get("w", 1.0)), bool(L.get("rest", False)))
+        rest = L.get("rest", False)
+        P.point(f, j, child, wp[j] + d / np.linalg.norm(d), float(L.get("w", 1.0)), (L.get("via", "down") if rest else False))
 
 
 def push_out(x, a, b, r):
@@ -227,9 +343,11 @@ def layer_dangle(P, L, fps):
     grav = np.array([s * L.get("out", 1.0), -L.get("grav", 9.8), -L.get("drag", 3.0)])
     damp = 1 - np.exp(-L.get("damp", 4.0) / (fps * 6))   # "damp": how fast a swing dies away, per second
     bend = L.get("bend", 0.35)        # how far the forearm prefers to fold forward
+    fold = np.array([0.0, -1.0, bend]) / np.sqrt(1 + bend * bend)
     spring = 1 - np.exp(-L.get("spring", 8.0) / (fps * 6))   # pull toward that fold, per second (no backward elbows)
     sub = 6
     h = 1.0 / (fps * sub)
+    cone_c, cone_s = np.cos(np.radians(L.get("cone", 75.0))), np.sin(np.radians(L.get("cone", 75.0)))
     n = P.n
     # the elbow's hinge, in the upper arm's own frame, from how the clip bends it
     hinge = np.zeros(3)
@@ -254,16 +372,23 @@ def layer_dangle(P, L, fps):
                 t = k / sub
                 wp = a0 + (a1 - a0) * t
                 sh = wp[ja]
-                ne = e + (e - pe) * (1 - damp) + grav * h * h
-                nh = hd + (hd - ph) * (1 - damp) + grav * h * h
+                force = grav + waves(L, (f + t) / n, "push")
+                ne = e + (e - pe) * (1 - damp) + force * h * h
+                nh = hd + (hd - ph) * (1 - damp) + force * h * h
                 pe, ph, e, hd = e, hd, ne, nh
-                up = e - sh
-                fold = up / max(1e-9, np.linalg.norm(up)) + np.array([0, 0, bend])
-                rest = e + fold / np.linalg.norm(fold) * l2
+                # the forearm is pulled to hang a little forward of straight down: a fixed pull, so it cannot
+                # feed the swing it causes (a pull that turned with the upper arm kept a dead arm windmilling)
+                rest = e + fold * l2
                 hd = hd + (rest - hd) * spring
-                for _ in range(3):
+                for _ in range(4):
                     v = e - sh
-                    e = sh + v / max(1e-9, np.linalg.norm(v)) * l1
+                    v = v / max(1e-9, np.linalg.norm(v))
+                    if v[1] > -cone_c:
+                        # a hanging arm swings, it does not windmill: the elbow stays within "cone" degrees of down
+                        sd = np.array([v[0], 0.0, v[2]])
+                        sd = sd / max(1e-9, np.linalg.norm(sd))
+                        v = sd * cone_s - np.array([0.0, cone_c, 0.0])
+                    e = sh + v * l1
                     v = hd - e
                     hd = e + v / max(1e-9, np.linalg.norm(v)) * l2
                     # keep the hanging arm out of the body and the legs
@@ -279,9 +404,10 @@ def layer_dangle(P, L, fps):
                             hd = p
     # spread any leftover gap between the end and the start over the loop, so it wraps without a pop
     gap = np.array([e, hd]) - rec[0]
+    prev = None
     for f in range(n):
         rec[f] -= gap * (f / n)
-        P.point(f, ja, je, rec[f, 0], from_rest=True)
+        P.point(f, ja, je, rec[f, 0], from_rest="down")
         # the forearm only folds about the hinge, forward, at most 150 degrees: no backward or twisted elbows
         P.rest(f, je)
         wp = P.pos(f)
@@ -292,7 +418,12 @@ def layer_dangle(P, L, fps):
         d -= ax * np.dot(d, ax)
         a = a - ax * np.dot(a, ax)
         ang = np.arctan2(np.dot(np.cross(a, d), ax), np.dot(a, d)) if np.linalg.norm(d) > 1e-6 else 0.0
-        P.turn(f, je, rotvec(ax * float(np.clip(ang, 0.0, np.radians(150)))))
+        top = np.radians(150)
+        if not 0.0 <= ang <= top:
+            # a hand that would need a backward elbow: keep the fold it had, not a jump to the other end
+            ang = prev if prev is not None else (top if ang > top or ang < -np.pi + (np.pi - top) / 2 else 0.0)
+        prev = ang
+        P.turn(f, je, rotvec(ax * float(ang)))
         if L.get("droop"):
             P.turn(f, jh, euler(L["droop"]))
 
@@ -316,18 +447,82 @@ def two_bone(P, f, hip, knee, ankle, target, pole):
 
 
 def layer_hips(P, L):
-    legs = [("LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"), ("RightUpLeg", "RightLeg", "RightFoot", "RightToeBase")]
+    legs = [LEGS["Left"], LEGS["Right"]]
+    low_y = P.H[:, 1].min()
+    sags = []
+    for sg in L.get("strike", []):
+        sags.append((sg, strike_frames(P, sg.get("leg", "both"), sg.get("pick"))))
     for f in range(P.n):
         u = f / P.n
         wp = P.pos(f)
         keep = {leg: (wp[J[leg[2]]].copy(), wp[J[leg[1]]].copy(), P.WR[f, J[leg[2]]].copy(), P.WR[f, J[leg[3]]].copy()) for leg in legs}
-        P.H[f] += np.array([float(waves(L, u, "side")), -L.get("drop", 0.0) + float(waves(L, u, "bob")), 0.0])
+        drop = L.get("drop", 0.0)
+        for sg, ats in sags:
+            e = envelope(f, P.n, ats, sg.get("rise", 1.0), sg.get("hold", 0.5), sg.get("fall", 5.0))
+            drop += sg.get("drop", 0.0) * e
+            if sg.get("roll") or sg.get("pitch"):
+                P.turn(f, 0, euler(sg.get("pitch", 0.0) * e, 0.0, sg.get("roll", 0.0) * e))
+        # flatten the bounce from the top down, so a leg on the ground can still reach it
+        P.H[f, 1] -= (P.H[f, 1] - low_y) * L.get("flat", 0.0)
+        P.H[f] += np.array([float(waves(L, u, "side")), -drop + float(waves(L, u, "bob")), 0.0])
         for leg in legs:
             ankle, knee, rf, rt = keep[leg]
             # the knee goes forward of where it was, so a lowered body bends at the knee, not backwards
             two_bone(P, f, J[leg[0]], J[leg[1]], J[leg[2]], ankle, knee + np.array([0, 0, 0.3]))
             P.WR[f, J[leg[2]]] = rf
             P.WR[f, J[leg[3]]] = rt
+
+
+def layer_leg(P, L):
+    side = L["leg"]
+    s = 1.0 if side == "Left" else -1.0
+    up, kn, an, to = (J[x] for x in LEGS[side])
+    n = P.n
+    wps = [P.pos(f) for f in range(n)]
+    ank = np.array([w[an] for w in wps])
+    toe = np.array([w[to] for w in wps])
+    ga, gt = ank[:, 1].min(), toe[:, 1].min()
+    rel = ank - P.H
+    mz = rel[:, 2].mean()
+    full = float(np.linalg.norm(P.off[kn]) + np.linalg.norm(P.off[an]))
+    stride, out, lift = L.get("stride", 1.0), L.get("out", 0.0), L.get("lift", 1.0)
+    stiff, turn, toe_down, kout = L.get("stiff", 0.0), L.get("turn", 0.0), L.get("toe", 0.0), L.get("knee", 0.0)
+    for f in range(n):
+        wp = P.pos(f)
+        rf, rt = P.WR[f, an].copy(), P.WR[f, to].copy()
+        r = rel[f].copy()
+        r[2] = mz + (r[2] - mz) * stride
+        r[0] += s * out
+        tgt = P.H[f] + r
+        h = max(0.0, tgt[1] - ga)
+        tgt[1] = ga + h * lift
+        air = min(1.0, h / 0.1)
+        air = air * air * (3 - 2 * air)
+        if stiff > 0 and air > 0:
+            # a knee that will not bend: the leg stays long, so it swings round the side to clear the ground
+            hip = wp[up]
+            v = tgt - hip
+            d = float(np.linalg.norm(v))
+            v *= (d + (full * 0.97 - d) * stiff * air) / max(1e-9, d)
+            need = ga + 0.015 + h * lift * 0.4
+            for _ in range(40):
+                if hip[1] + v[1] >= need:
+                    break
+                v = rotvec([0, 0, s * np.radians(2.0)]) @ v
+            tgt = hip + v
+        pole = wp[kn] + np.array([s * kout, 0, 0.3])
+        two_bone(P, f, up, kn, an, tgt, pole)
+        R = euler(toe_down * air, s * turn, 0.0)
+        P.WR[f, an] = R @ rf
+        P.WR[f, to] = R @ rt
+        # the toe never goes through the ground: it scrapes along it instead
+        for _ in range(30):
+            tp = P.pos(f)[to]
+            if tp[1] >= gt - 0.005:
+                break
+            Rx = euler(-2.0)
+            P.WR[f, an] = Rx @ P.WR[f, an]
+            P.WR[f, to] = Rx @ P.WR[f, to]
 
 
 def layer_tremor(P, L, fps):
@@ -349,30 +544,20 @@ def layer_tremor(P, L, fps):
 
 def layer_twitch(P, L):
     j = J[L["twitch"]]
-    rise, hold, fall = L.get("rise", 1.5), L.get("hold", 1.0), L.get("fall", 6.0)
+    ats = strike_frames(P, L["on"], L.get("pick")) if "on" in L else [at * P.n for at in L["at"]]
+    ats = [a + L.get("delay", 0.0) for a in ats]
     for f in range(P.n):
-        env = 0.0
-        for at in L["at"]:
-            t = (f - at * P.n) % P.n
-            if t < rise:
-                e = t / rise
-            elif t < rise + hold:
-                e = 1.0
-            elif t < rise + hold + fall:
-                x = (t - rise - hold) / fall
-                e = 1 - x * x * (3 - 2 * x)
-            else:
-                e = 0.0
-            env = max(env, e)
+        env = envelope(f, P.n, ats, L.get("rise", 1.5), L.get("hold", 1.0), L.get("fall", 6.0))
         if env > 0:
             P.turn(f, j, euler(L.get("pitch", 0.0) * env, L.get("yaw", 0.0) * env, L.get("roll", 0.0) * env))
 
 
 # ---- feet ----
 
-def plant(sk, q, hips, fps, feet_track):
+def plant(sk, q, hips, fps, feet_track, cap=None):
     """Moves the hips forward and back along the loop so the foot on the ground stays put while the body travels at
-    one constant pace. Returns (hips, pace m/s, worst stance slip m/s)."""
+    one constant pace. Returns (hips, pace m/s, worst stance slip m/s). With `cap` (m) the body's surge back and
+    forth is held to that, at the cost of a little foot slide, so the body stays near where the game has it."""
     unit = float(np.linalg.norm(sk.arm_world[:3, 0]))
     n = len(q)
     pos, hgt, hip = feet_track(sk, q, hips)
@@ -382,9 +567,11 @@ def plant(sk, q, hips, fps, feet_track):
     low = mid < hgt.min() + 0.06
     v = np.full(n, np.nan)
     for f in range(n):
-        if low[f].any():
-            k = [i for i in range(2) if low[f, i]]
-            v[f] = back[f, min(k, key=lambda i: mid[f, i])]
+        # of the feet near the ground, the one carrying the body is going backward (a dragged foot scraping
+        # forward in its swing is not)
+        k = [i for i in range(2) if low[f, i] and back[f, i] > 0]
+        if k:
+            v[f] = back[f, max(k, key=lambda i: back[f, i])]
     ok = ~np.isnan(v)
     if not ok.any():
         return hips, 4.0, 0.0, 0.0
@@ -393,6 +580,8 @@ def plant(sk, q, hips, fps, feet_track):
     pace = float(v.mean())
     r = np.concatenate([[0.0], np.cumsum(v - pace)[:-1]]) / fps
     r -= r.mean()
+    if cap and r.max() - r.min() > cap:
+        r *= cap / (r.max() - r.min())
     out = hips.copy()
     out[:, 2] = hips[:, 2].mean() + r / unit
     # how much a planted foot still slides once the body moves at the pace
@@ -408,14 +597,30 @@ def build(sk, q, hips, fps, spec, feet_track):
     """One seamless base cycle (no repeated last row) -> (rows q, rows hips, frames, pace, note).
     With "pace" (m/s) the loop is re-timed (faster or slower legs) until the planted feet travel at that pace, so a
     gait keeps the speed the game expects of a runner."""
+    fps = fps * spec.get("rows", 1.0)
     out = make(sk, q, hips, fps, spec, feet_track)
     want = spec.get("pace")
     if want:
-        for _ in range(2):
+        best, best_spec = out, spec
+        for _ in range(8):
+            if abs(out[3] / want - 1) < 0.01:
+                break
             w = dict(spec.get("warp") or {})
             w["frames"] = w.get("frames", 1.0) * out[3] / want
             spec = dict(spec, warp=w)
             out = make(sk, q, hips, fps, spec, feet_track)
+            if abs(out[3] / want - 1) < abs(best[3] / want - 1):
+                best, best_spec = out, spec
+        if abs(best[3] / want - 1) > 0.01:
+            # the measured pace steps a little with the row count: try the neighbouring counts too
+            w = dict(best_spec.get("warp") or {})
+            f0 = w.get("frames", 1.0)
+            for d in (-2, -1, 1, 2):
+                w2 = dict(w, frames=f0 * (best[2] + d) / best[2])
+                o = make(sk, q, hips, fps, dict(best_spec, warp=w2), feet_track)
+                if abs(o[3] / want - 1) < abs(best[3] / want - 1):
+                    best = o
+        out = best
     return out
 
 
@@ -424,9 +629,13 @@ def make(sk, q, hips, fps, spec, feet_track):
     if rep > 1:
         q = np.concatenate([q] * rep)
         hips = np.concatenate([hips] * rep)
-    if spec.get("warp"):
-        q, hips = warp(q, hips, spec["warp"])
+    w = spec.get("warp")
+    if w and ("steps" in w or "hold" in w):
+        q, hips = warp_steps(sk, q, hips, w, fps)
+    elif w:
+        q, hips = warp(q, hips, w)
     P = Pose(sk, q, hips)
+    P.st = strikes(P)   # landings as the clip has them, before any layer drags a foot
     for L in spec.get("layers", []):
         if "rot" in L:
             layer_rot(P, L)
@@ -436,6 +645,8 @@ def make(sk, q, hips, fps, spec, feet_track):
             layer_dangle(P, L, fps)
         elif "hips" in L:
             layer_hips(P, L)
+        elif "leg" in L:
+            layer_leg(P, L)
         elif "tremor" in L:
             layer_tremor(P, L, fps)
         elif "twitch" in L:
@@ -443,7 +654,7 @@ def make(sk, q, hips, fps, spec, feet_track):
         else:
             raise SystemExit("unknown gait layer %s" % L)
     q, hips = P.local()
-    hips, pace, slip, surge = plant(sk, q, hips, fps, feet_track)
+    hips, pace, slip, surge = plant(sk, q, hips, fps, feet_track, spec.get("surge"))
     n = len(q)
     rows_q = np.concatenate([q, q[:1]])
     rows_h = np.concatenate([hips, hips[:1]])

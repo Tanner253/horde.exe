@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Horde.CrowdLibrary
   fps: 30
   texWidth: 72
-  texHeight: 1912
+  texHeight: 1956
   clips:
   - name: walk_monster
     kind: walk
@@ -23,6 +23,7 @@ MonoBehaviour:
     loop: 1
     pace: 0.7236604
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: walk_orc
     kind: walk
     start: 124
@@ -30,6 +31,7 @@ MonoBehaviour:
     loop: 1
     pace: 0.31438226
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: walk_unsteady
     kind: walk
     start: 290
@@ -37,6 +39,7 @@ MonoBehaviour:
     loop: 1
     pace: 0.7666447
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: walk_limp1
     kind: walk
     start: 380
@@ -44,6 +47,7 @@ MonoBehaviour:
     loop: 1
     pace: 0.7335831
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: walk_limp
     kind: walk
     start: 427
@@ -51,6 +55,7 @@ MonoBehaviour:
     loop: 1
     pace: 0.83546084
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: walk_stumble
     kind: walk
     start: 533
@@ -58,6 +63,7 @@ MonoBehaviour:
     loop: 1
     pace: 1.1944627
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: walk_mummy
     kind: walk
     start: 612
@@ -65,6 +71,7 @@ MonoBehaviour:
     loop: 1
     pace: 0.3347726
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: run_sprint
     kind: run
     start: 758
@@ -72,6 +79,7 @@ MonoBehaviour:
     loop: 1
     pace: 4.552846
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: run_charge_m
     kind: run
     start: 776
@@ -79,6 +87,7 @@ MonoBehaviour:
     loop: 1
     pace: 5.327779
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: run_charge_f
     kind: run
     start: 792
@@ -86,111 +95,135 @@ MonoBehaviour:
     loop: 1
     pace: 5.3163176
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1
   - name: run_feral
     kind: run
     start: 808
-    frames: 23
+    frames: 40
     loop: 1
-    pace: 5.880493
+    pace: 5.0490355
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1.6
   - name: run_broken
     kind: run
-    start: 832
-    frames: 44
+    start: 849
+    frames: 39
     loop: 1
-    pace: 4.603532
+    pace: 4.8829546
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1.6
   - name: run_lurch
     kind: run
-    start: 877
-    frames: 35
+    start: 889
+    frames: 33
     loop: 1
-    pace: 4.239989
+    pace: 4.922962
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1.4
   - name: run_reach
     kind: run
-    start: 913
-    frames: 23
+    start: 923
+    frames: 27
     loop: 1
-    pace: 5.3335834
+    pace: 5.006777
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1.25
   - name: run_frenzy
     kind: run
-    start: 937
-    frames: 31
+    start: 951
+    frames: 37
     loop: 1
-    pace: 5.897712
+    pace: 5.071524
     end: {x: -0, y: 0, z: 0}
+    rowRate: 1.6
+  - name: run_heavy
+    kind: run
+    start: 989
+    frames: 23
+    loop: 1
+    pace: 4.910795
+    end: {x: -0, y: 0, z: 0}
+    rowRate: 1.5
   - name: attack_slam
     kind: attack
-    start: 969
+    start: 1013
     frames: 104
     loop: 1
     pace: 0
     end: {x: 0, y: -0, z: 0}
+    rowRate: 1
   - name: attack_combo
     kind: attack
-    start: 1074
+    start: 1118
     frames: 74
     loop: 1
     pace: 0
     end: {x: 0, y: -0, z: -0}
+    rowRate: 1
   - name: scream
     kind: idle
-    start: 1149
+    start: 1193
     frames: 84
     loop: 1
     pace: 0
     end: {x: 0.001, y: -0, z: 0.001}
+    rowRate: 1
   - name: hit
     kind: hit
-    start: 1234
+    start: 1278
     frames: 90
     loop: 0
     pace: 0
     end: {x: -0.019, y: -0.012, z: -0.095}
+    rowRate: 1
   - name: death_fallback
     kind: death
-    start: 1325
+    start: 1369
     frames: 105
     loop: 0
     pace: 0
     end: {x: 0.314, y: -0.734, z: -1.034}
+    rowRate: 1
   - name: death_blown
     kind: death
-    start: 1431
+    start: 1475
     frames: 80
     loop: 0
     pace: 0
     end: {x: -0.008, y: -0.722, z: -4.324}
+    rowRate: 1
   - name: death_forward
     kind: death
-    start: 1512
+    start: 1556
     frames: 65
     loop: 0
     pace: 0
     end: {x: 0.049, y: -0.661, z: 0.905}
+    rowRate: 1
   - name: death_knock
     kind: death
-    start: 1578
+    start: 1622
     frames: 75
     loop: 0
     pace: 0
     end: {x: -0.042, y: -0.722, z: -0.707}
+    rowRate: 1
   - name: death_back
     kind: death
-    start: 1654
+    start: 1698
     frames: 66
     loop: 0
     pace: 0
     end: {x: 0.055, y: -0.742, z: -0.773}
+    rowRate: 1
   - name: death_burn
     kind: death
-    start: 1721
+    start: 1765
     frames: 190
     loop: 0
     pace: 0
     end: {x: 0.408, y: -0.748, z: 0.923}
+    rowRate: 1
   bodies:
   - name: office
     kind: zombie

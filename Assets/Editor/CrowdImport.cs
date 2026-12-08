@@ -13,7 +13,7 @@ namespace Horde.EditorTools
 
         [Serializable] class JLod { public int verts, tris; public float[] min, max; }
         [Serializable] class JBody { public string name, kind, texture; public JLod[] lods; public float height; }
-        [Serializable] class JClip { public string name, kind; public int start, frames; public bool loop; public float pace; public float[] end; }
+        [Serializable] class JClip { public string name, kind; public int start, frames; public bool loop; public float pace; public float[] end; public float rowRate; }
         [Serializable] class JTable { public int joints, texWidth, texHeight; public float fps; public JClip[] clips; public JBody[] bodies; }
 
         static string Source => Path.Combine(Directory.GetParent(Application.dataPath).FullName, "ArtSource", Folder);
@@ -72,7 +72,7 @@ namespace Horde.EditorTools
             for (int i = 0; i < table.clips.Length; i++)
             {
                 var c = table.clips[i];
-                lib.clips[i] = new CrowdClip { name = c.name, kind = c.kind, start = c.start, frames = c.frames, loop = c.loop, pace = c.pace, end = c.end != null && c.end.Length == 3 ? new Vector3(c.end[0], c.end[1], c.end[2]) : Vector3.zero };
+                lib.clips[i] = new CrowdClip { name = c.name, kind = c.kind, start = c.start, frames = c.frames, loop = c.loop, pace = c.pace, rowRate = c.rowRate > 0 ? c.rowRate : 1f, end = c.end != null && c.end.Length == 3 ? new Vector3(c.end[0], c.end[1], c.end[2]) : Vector3.zero };
             }
 
             lib.bodies = new CrowdBody[table.bodies.Length];

@@ -189,11 +189,12 @@ def load_clips(cfg, fps):
                 for j in upper:
                     s["q"][f, j] = s2["q"][k, j]
         loop = bool(c.get("loop", False))
-        entry = {"name": c["name"], "kind": c.get("kind", ""), "loop": loop, "skel": sk, "s": s, "note": ""}
+        entry = {"name": c["name"], "kind": c.get("kind", ""), "loop": loop, "skel": sk, "s": s, "note": "", "rowRate": 1.0}
         if loop and c.get("gait"):
             # a human gait made unnatural: procedural layers on one seamless cycle, feet re-planted (gait.py)
             q, h, cyc, _, note = close_cycle(sk, s)
             s["q"], s["hips"], entry["frames"], entry["pace"], entry["note"] = gait.build(sk, q[:cyc], h[:cyc], fps, c["gait"], feet_track)
+            entry["rowRate"] = float(c["gait"].get("rows", 1.0))   # rows per 1/fps second
         elif loop and c.get("kind") in ("walk", "run"):
             s["q"], s["hips"], entry["frames"], entry["pace"], entry["note"] = prepare_loop(sk, s, c.get("kind"))
         elif loop:
@@ -234,7 +235,7 @@ def main():
     width = NJ * 3
     print("clips: %d, rows %d, texture %dx%d" % (len(clips), height, width, height))
     for e in clips:
-        print("  %-18s %-6s start %4d frames %3d %s pace %.3f end %s %s" % (e["name"], e["kind"], e["start"], e["frames"], "loop" if e["loop"] else "once", e["pace"], e["end"], e["note"]))
+        print("  %-18s %-6s start %4d frames %3d %s pace %.3f end %s %s" % (e["name"], e["kind"], e["start"], e["frames"], "loop" if e["loop"] else "once", e["pace"], e["end"], e["note"] + (" rows x%.2f" % e["rowRate"] if e["rowRate"] != 1 else "")))
 
     # 2. bodies
     bodies = []
@@ -293,7 +294,7 @@ def main():
             pv.sheet(b["name"], meshdata, tex, clips, g0, os.path.join(out, "preview_%s.jpg" % b["name"]))
 
     table = {"joints": NJ, "texWidth": width, "texHeight": height, "fps": fps,
-             "clips": [{k: e[k] for k in ("name", "kind", "start", "frames", "loop", "pace", "end")} for e in clips],
+             "clips": [{k: e[k] for k in ("name", "kind", "start", "frames", "loop", "pace", "end", "rowRate")} for e in clips],
              "bodies": bodies}
     with open(os.path.join(out, "crowd.json"), "w", encoding="utf-8") as f:
         json.dump(table, f, indent=1)

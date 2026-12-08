@@ -47,6 +47,7 @@ def main():
         rt = rig.Retarget(e["skel"], sk)
         s = e["s"]
         pace = e["pace"] * stride
+        cfps = fps * e.get("rowRate", 1.0)
         # seam: biggest bone turn from the last frame back to the first, against the median frame-to-frame turn
         q = s["q"]
         steps = [float(np.abs(np.abs((q[f] * q[f + 1]).sum(1)) - 1).max()) for f in range(e["frames"] - 1)]
@@ -75,7 +76,7 @@ def main():
                 cv2.line(sheet, (x0 + 4, gy), (x0 + cell - 4, gy), (90, 90, 90), 1)
                 if row == 0:
                     for m in range(-12, 13):
-                        z = m * 0.4 - (pace * t / fps) % 0.4
+                        z = m * 0.4 - (pace * t / cfps) % 0.4
                         px = int(x0 + cell * 0.5 - z * cell / 2.4)
                         if x0 + 2 < px < x0 + cell - 2:
                             cv2.line(sheet, (px, gy), (px, gy + 6), (150, 150, 150), 1)
