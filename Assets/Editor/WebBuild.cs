@@ -113,6 +113,11 @@ namespace Horde.EditorTools
         public static void Build()
         {
             var web = NamedBuildTarget.WebGL;
+            // URP picks the shader variants to keep from the active platform's quality levels. With another platform
+            // active (an Editor reopened on Windows) it keeps the desktop Forward+ ones, which the web renderer's
+            // filtering then removes, and the city and ground are not drawn at all.
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.WebGL, BuildTarget.WebGL);
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
             PlayerSettings.WebGL.decompressionFallback = false;
             PlayerSettings.WebGL.nameFilesAsHashes = false;

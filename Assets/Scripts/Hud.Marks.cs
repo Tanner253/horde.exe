@@ -191,11 +191,12 @@ namespace Horde
                 turn = Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg;
             }
             // Two pins on one spot (a crate by the survivors' building, a gate behind a crate) would print their words
-            // over each other: the later one steps down below the earlier.
+            // over each other: the later one steps down below the earlier. The test is a little tighter than the step,
+            // so a step whose sum rounds down still clears the pin and the loop always ends.
             for (int i = 0; i < k; i++)
             {
                 Vector2 q = pins[i].at;
-                if (Mathf.Abs(q.x - p.x) < 110f && Mathf.Abs(q.y - p.y) < 34f) { p.y = q.y + 34f; i = -1; }
+                if (Mathf.Abs(q.x - p.x) < 110f && Mathf.Abs(q.y - p.y) < 33.5f) { p.y = q.y + 34f; i = -1; }
             }
             var pin = pins[k];
             Ui.Show(pin.el, true);

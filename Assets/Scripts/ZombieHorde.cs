@@ -948,7 +948,8 @@ namespace Horde
                 if (anim)
                 {
                     gait = running ? runClip[i] : walkClip[i];
-                    natural = Mathf.Max(0.05f, clips[gait].pace * size[i] * stride[body[i]] * cadence[i]);
+                    // Cadence is only how the cycle is played (below), not how fast the body may go.
+                    natural = Mathf.Max(0.05f, clips[gait].pace * size[i] * stride[body[i]]);
                     maxRate = running ? 1.3f : 1.9f;
                 }
                 float len = Mathf.Sqrt(mx * mx + mz * mz);
@@ -958,7 +959,8 @@ namespace Horde
                     mx /= len;
                     mz /= len;
                     float heading = Mathf.Atan2(mx, mz) * Mathf.Rad2Deg;
-                    face[i] = Mathf.MoveTowardsAngle(face[i], heading, (running ? 300f : 200f) * dt);
+                    // A spitter winding up or standing to throw keeps facing what it aims at.
+                    if (sort[i] != Thrower || flinch[i] <= 0) face[i] = Mathf.MoveTowardsAngle(face[i], heading, (running ? 300f : 200f) * dt);
                     if (dozing) want = spd[i] * 0.22f;
                     else if (!biting)
                     {
@@ -1036,7 +1038,8 @@ namespace Horde
                 if (flinch[i] > 0)
                 {
                     flinch[i] -= dt;
-                    if (clipA[i] != clipHit && clipA[i] != clipScream && sort[i] != Thrower) { SetClip(i, clipHit, false); timeA[i] = 3f; }
+                    // A spitter keeps its throw through a hit; shot while running, it reels like the rest.
+                    if (clipA[i] != clipHit && clipA[i] != clipScream && (sort[i] != Thrower || clipA[i] != atkClip[i])) { SetClip(i, clipHit, false); timeA[i] = 3f; }
                     targetRate = 1.5f;
                 }
                 else if (biting)
@@ -1055,7 +1058,7 @@ namespace Horde
                 {
                     SetClip(i, gait, true);
                     float moved = dt > 0 ? Mathf.Sqrt((x - ox0) * (x - ox0) + (z - oz0) * (z - oz0)) / dt : 0f;
-                    targetRate = Mathf.Clamp(moved / natural, running ? 0.45f : 0.35f, maxRate);
+                    targetRate = Mathf.Clamp(moved / (natural * cadence[i]), running ? 0.45f : 0.35f, maxRate / cadence[i]);
                 }
                 rate[i] += (targetRate - rate[i]) * rateEase;
                 var ca = clips[clipA[i]];
