@@ -1427,7 +1427,10 @@ namespace Horde
         }
 
         // Buildings standing between the camera and what it is looking at sink to a low stub so
-        // the street behind them stays readable. T cuts away everything nearby.
+        // the street behind them stays readable. T cuts away everything nearby. Never during the opening film
+        // or a filmed shot (NoCutaway): there the city must stand at full height.
+        public static bool NoCutaway;
+
         void UpdateCutaway()
         {
             Vector3 f = rig.transform.position;
@@ -1445,7 +1448,7 @@ namespace Horde
                 Vector3 v = b.center - f;
                 v.y = 0;
                 bool hide;
-                if (b.garrison.Count > 0 || spectre != null) hide = false;
+                if (b.garrison.Count > 0 || spectre != null || Intro.Running || NoCutaway) hide = false;
                 else if (cutawayAll) hide = v.magnitude < 75f + b.Radius;
                 else if (rig.street) hide = false;
                 else
