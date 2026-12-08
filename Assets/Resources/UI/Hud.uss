@@ -173,7 +173,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .act.bad .act-name { color: rgb(255, 214, 200); }
 .info-head { flex-direction: row; align-items: center; justify-content: space-between; }
 .info-name { font-size: 22px; height: 29px; margin-right: 18px; }
-.info-sub { font-size: 16px; }
+.info-sub { font-size: 16px; white-space: nowrap; }
 .info-bar { height: 5px; background-color: rgba(0, 0, 0, 0.6); margin: 4px 0 2px 0; }
 .info-fill { height: 5px; background-color: rgb(146, 190, 106); }
 .wide .mid, .wide .map { --fill: rgba(10, 11, 10, 0.88); }

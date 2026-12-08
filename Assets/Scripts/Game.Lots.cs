@@ -119,7 +119,8 @@ namespace Horde
             hud.Toast(b.chargeFree ? "Charges off: the free charge is kept" : "Charges off: " + b.chargePaid + " back");
         }
 
-        // Everyone in it, or inside the red line, walks out past it.
+        // Everyone in it, or inside the red line, walks out past it. A rally on it moves out past the line too,
+        // so men trained during the fuse do not walk into it.
         void ClearOut(Building b)
         {
             var r = BlastRect(b);
@@ -128,13 +129,25 @@ namespace Horde
             {
                 if (u.dead || u.Air || u.Sheltered) continue;
                 Vector3 p = u.transform.position;
-                if (!Inside(r, p)) continue;
-                // Out over the nearest edge of the line, to open ground.
-                float l = p.x - r.xMin, rt = r.xMax - p.x, d = p.z - r.yMin, t = r.yMax - p.z, m = Mathf.Min(Mathf.Min(l, rt), Mathf.Min(d, t));
-                Vector3 to = m == l ? new Vector3(r.xMin - 3f, 0, p.z) : m == rt ? new Vector3(r.xMax + 3f, 0, p.z) : m == d ? new Vector3(p.x, 0, r.yMin - 3f) : new Vector3(p.x, 0, r.yMax + 3f);
-                int c = grid.NearestOpen(MapGrid.CX(to.x), MapGrid.CY(to.z), 6);
-                if (c >= 0) u.MoveTo(MapGrid.Center(c));
+                if (Inside(r, p)) u.MoveTo(PastLine(r, p));
             }
+            foreach (var s in structures)
+            {
+                var w = s.works;
+                if (w == null || !w.rallied || w.rallyHouse != b && !Inside(r, w.rally)) continue;
+                w.rallyHouse = null;
+                w.rally = PastLine(r, w.rally);
+                if (s == hq) rally = w.rally;
+            }
+        }
+
+        // Out over the nearest edge of the line, to open ground.
+        Vector3 PastLine(Rect r, Vector3 p)
+        {
+            float l = p.x - r.xMin, rt = r.xMax - p.x, d = p.z - r.yMin, t = r.yMax - p.z, m = Mathf.Min(Mathf.Min(l, rt), Mathf.Min(d, t));
+            Vector3 to = m == l ? new Vector3(r.xMin - 3f, 0, p.z) : m == rt ? new Vector3(r.xMax + 3f, 0, p.z) : m == d ? new Vector3(p.x, 0, r.yMin - 3f) : new Vector3(p.x, 0, r.yMax + 3f);
+            int c = grid.NearestOpen(MapGrid.CX(to.x), MapGrid.CY(to.z), 6);
+            return c >= 0 ? MapGrid.Center(c) : to;
         }
 
         // The red line on the ground and a charge with a light at each corner of the building.

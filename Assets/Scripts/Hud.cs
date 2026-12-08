@@ -512,7 +512,8 @@ namespace Horde
             {
                 f = b.fuse / Game.ChargeFuse;
                 Ui.Set(infoName, "Building");
-                Ui.Set(infoSub, "CHARGES SET   " + Mathf.CeilToInt(b.fuse) + " s" + (Ui.Compact ? "" : "   keep clear of the red line"));
+                // Short, so it stays on one line beside the name; the red line and the toast say keep clear.
+                Ui.Set(infoSub, "CHARGES SET   " + Mathf.CeilToInt(b.fuse) + " s");
                 Offer("Disarm", b.chargeFree ? "keep the free charge" : "all " + b.chargePaid + " back", true, () => game.Disarm(b));
             }
             else

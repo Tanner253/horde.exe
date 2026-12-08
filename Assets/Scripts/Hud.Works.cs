@@ -172,7 +172,7 @@ namespace Horde
             else if (sure)
             {
                 int lost = game.ChargeLosses(b);
-                sub = lost > 0 ? "takes " + lost + " of your defences" : "10 s fuse, red line clear";
+                sub = lost > 0 ? "takes " + lost + " of your defences" : "10 s fuse, your men step out";
             }
             else sub = price == 0 ? "first one free: room to build" : "clears room to build";
             Offer(sure ? "Press again: set charges" : "Demolish   " + (price == 0 ? "FREE" : price.ToString()), sub, why == null, () =>

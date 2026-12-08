@@ -48,6 +48,8 @@ namespace Horde
         void ClickMark(Mark m)
         {
             if (m.house == null) return;
+            // Charges set: nobody can go in, so open its card, where Disarm is.
+            if (m.house.Charged) { ctrl.Pick(m.house); return; }
             var send = new List<Unit>();
             foreach (var u in ctrl.selected) if (u != null && u.Infantry && u.house != m.house && !u.Sheltered) send.Add(u);
             if (send.Count > 0 && m.house.garrison.Count < Building.MaxGarrison) game.OrderGarrison(m.house, send);
