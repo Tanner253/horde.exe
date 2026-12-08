@@ -19,6 +19,12 @@ namespace Horde
         public float door = DoorHp;
         public int doorCell = -1;
         public Structure fob;
+        // Charges set: seconds until it comes down, what was paid, and the red line round it while it burns.
+        public float fuse;
+        public int chargePaid;
+        public bool chargeFree;
+        public GameObject warn;
+        public bool Charged { get { return fuse > 0 && !destroyed; } }
         public Vector3 center;
         public float width, depth;
         public float Radius { get { return Mathf.Sqrt(width * width + depth * depth) * 0.5f; } }
@@ -529,7 +535,7 @@ namespace Horde
             apronR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        class GroundMesh
+        public class GroundMesh
         {
             readonly List<Vector3> v = new List<Vector3>();
             readonly List<Vector3> n = new List<Vector3>();
@@ -548,6 +554,19 @@ namespace Horde
                 uv.Add(new Vector2(x0 / tile, z0 / tile)); uv.Add(new Vector2(x0 / tile, z1 / tile));
                 uv.Add(new Vector2(x1 / tile, z1 / tile)); uv.Add(new Vector2(x1 / tile, z0 / tile));
                 t.Add(b); t.Add(b + 1); t.Add(b + 2); t.Add(b); t.Add(b + 2); t.Add(b + 3);
+            }
+
+            public Mesh ToMesh(string name)
+            {
+                var m = new Mesh { name = name };
+                if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                m.SetVertices(v);
+                m.SetNormals(n);
+                m.SetUVs(0, uv);
+                m.SetTangents(tan);
+                m.SetTriangles(t, 0);
+                m.RecalculateBounds();
+                return m;
             }
 
             public void Create(string name, Transform root, Material mat)

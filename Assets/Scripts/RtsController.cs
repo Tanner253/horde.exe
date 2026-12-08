@@ -1046,6 +1046,7 @@ namespace Horde
             }
             for (int i = n; i < plots.Count; i++) if (plots[i].gameObject.activeSelf) plots[i].gameObject.SetActive(false);
             ShowRally();
+            ShowDanger();
             if (mode != OrderMode.None || picked.Count == 0) return;
             float r = StructSpec.Of(picked[0].type).range;
             if (r > 0) Circle(0, picked[0].pos, r);

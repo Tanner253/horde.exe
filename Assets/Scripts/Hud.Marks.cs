@@ -9,7 +9,7 @@ namespace Horde
     // they are out of sight, where the next wave will come from, supply drops and trouble.
     public partial class Hud
     {
-        class Mark { public Btn el; public Label text, tag; public VisualElement bar; public Building house; }
+        class Mark { public Btn el; public Label text, tag; public VisualElement bar, icon; public Building house; }
         class Pin { public Btn el; public Glyph arrow; public Label text; public Action act; }
 
         readonly List<Mark> marks = new List<Mark>();
@@ -21,7 +21,7 @@ namespace Horde
             {
                 var m = new Mark();
                 m.el = Ui.Button(markLayer, "", "mark", () => ClickMark(m));
-                Ui.Icon(m.el, icons[16], "");
+                m.icon = Ui.Icon(m.el, icons[16], "");
                 m.text = Ui.Text(m.el, "", "mark-text name");
                 m.tag = Ui.Text(m.el, "", "mark-tag sh");
                 m.bar = Ui.Box(m.el, "mark-bar");
@@ -79,18 +79,19 @@ namespace Horde
             {
                 if (b.destroyed) continue;
                 // Occupied buildings always say so; empty ones only near the troops you could send.
-                bool flare = game.rescue != null && game.rescue.house == b;
+                bool flare = game.rescue != null && game.rescue.house == b || b.Charged;
                 if (b.garrison.Count > 0 || flare || (foot && ctrl.mode == OrderMode.None && game.rig.distance < 150f && (b.center - at).magnitude < 34f + b.Radius)) near.Add(b);
             }
-            near.Sort((x, y) => (y.garrison.Count > 0).CompareTo(x.garrison.Count > 0) * 1000 + (x.center - at).sqrMagnitude.CompareTo((y.center - at).sqrMagnitude));
+            near.Sort((x, y) => (y.Charged || y.garrison.Count > 0).CompareTo(x.Charged || x.garrison.Count > 0) * 1000 + (x.center - at).sqrMagnitude.CompareTo((y.center - at).sqrMagnitude));
             int free = 0;
             foreach (var b in near)
             {
                 if (n >= marks.Count) break;
                 bool held = b.garrison.Count > 0;
-                if (!held && ++free > 5) continue;
+                if (!held && !b.Charged && ++free > 5) continue;
                 var m = marks[n];
-                Vector3 sp = game.cam.WorldToScreenPoint(b.center + Vector3.up * (b.height + 2.5f));
+                // A building with charges on it has its countdown low on the wall, where it is in view.
+                Vector3 sp = game.cam.WorldToScreenPoint(b.center + Vector3.up * (b.Charged ? 4f : b.height + 2.5f));
                 if (sp.z < 0) continue;
                 Vector2 p = Local(sp);
                 var f0 = Field();
@@ -107,10 +108,13 @@ namespace Horde
                     : sos ? "SURVIVORS  " + Mathf.CeilToInt(game.rescue.life) + " s"
                     : held && !b.searched ? "SEARCHING " + Mathf.FloorToInt(b.search * 100) + "%"
                     : held ? "" : b.searched ? "OCCUPY" : "SEARCH  +" + b.loot;
+                // Charges set: the countdown, and a red bar running out.
+                if (b.Charged) { tag = "CHARGES SET"; f = b.fuse / Game.ChargeFuse; Ui.Set(m.text, Mathf.CeilToInt(b.fuse) + " s"); m.text.style.color = Red; }
+                Ui.Show(m.icon, !b.Charged);
                 Ui.Set(m.tag, tag);
-                m.tag.style.color = held && f < 0.98f || sos ? Red : held ? Green : Amber;
-                m.bar.style.width = held ? 82f * f : 0f;
-                m.bar.style.backgroundColor = Color.Lerp(Red, Green, f);
+                m.tag.style.color = held && f < 0.98f || sos || b.Charged ? Red : held ? Green : Amber;
+                m.bar.style.width = held || b.Charged ? 82f * f : 0f;
+                m.bar.style.backgroundColor = b.Charged ? Red : Color.Lerp(Red, Green, f);
             }
             for (int i = n; i < marks.Count; i++) Ui.Show(marks[i].el, false);
 

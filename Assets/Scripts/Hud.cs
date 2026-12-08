@@ -149,7 +149,8 @@ namespace Horde
 
             bottom = Ui.Box(play, "bottom");
             map = Ui.Plate(bottom, "map");
-            map.Add(new Minimap(game));
+            minimap = new Minimap(game);
+            map.Add(minimap);
             mid = Ui.Plate(bottom, "mid");
             idle = Ui.Box(mid, "idle");
             Ui.Text(idle, "NOTHING PICKED", "info-name name");
@@ -445,8 +446,14 @@ namespace Horde
             Ui.Show(info, false);
         }
 
+        Minimap minimap;
+
+        // A building came down: the map's backdrop is drawn again.
+        public void MapChanged() { if (minimap != null) minimap.Repaint(); }
+
         int infoN;
-        void Offer(string text, string sub, bool able, Action act, bool bad = false)
+        // A button on the card. One that cannot be used says why when pressed: deny, or else that supply is short.
+        void Offer(string text, string sub, bool able, Action act, bool bad = false, string deny = null)
         {
             if (infoN >= infoBtn.Length) return;
             var b = infoBtn[infoN];
@@ -454,7 +461,7 @@ namespace Horde
             Ui.Set(b.sub, sub);
             b.el.EnableInClassList("off", !able);
             b.el.EnableInClassList("bad", bad);
-            infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast("Not enough supply"); };
+            infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(deny ?? "Not enough supply"); };
             b.el.EnableInClassList("confirm", false);
             Ui.Show(b.el, true);
             infoN++;
@@ -501,6 +508,13 @@ namespace Horde
                 Ui.Set(infoSub, "Flat enough to build on");
                 if (game.Classic) Offer("Forward base   " + Game.CostFob, "a second post here", game.supply >= Game.CostFob, () => { if (game.BuildFob(b)) ctrl.Unpick(); });
             }
+            else if (b.Charged)
+            {
+                f = b.fuse / Game.ChargeFuse;
+                Ui.Set(infoName, "Building");
+                Ui.Set(infoSub, "CHARGES SET   " + Mathf.CeilToInt(b.fuse) + " s" + (Ui.Compact ? "" : "   keep clear of the red line"));
+                Offer("Disarm", b.chargeFree ? "keep the free charge" : "all " + b.chargePaid + " back", true, () => game.Disarm(b));
+            }
             else
             {
                 f = Mathf.Clamp01(b.door / Building.DoorHp);
@@ -515,10 +529,10 @@ namespace Horde
                     Offer("Everyone out", "back to the street", true, () => { foreach (var u in b.garrison.ToArray()) u.MoveTo(u.DoorStep); });
                 }
                 if (!b.secured && game.Classic) Offer("Make depot   " + Game.CostSecure, "+1.5 supply a second", game.supply >= Game.CostSecure, () => game.Secure(b));
-                Offer("Demolish   " + Game.CostDemolish, "crushes what is near", game.supply >= Game.CostDemolish, () => { if (game.Demolish(b)) ctrl.Unpick(); }, true);
+                DemolishOffer(b);
             }
             infoFill.style.width = Length.Percent(f * 100f);
-            infoFill.style.backgroundColor = works && !run[0].works.Done ? Amber : Color.Lerp(Red, Green, f);
+            infoFill.style.backgroundColor = works && !run[0].works.Done ? Amber : run.Count == 0 && b.Charged ? Red : Color.Lerp(Red, Green, f);
             for (int i = infoN; i < infoBtn.Length; i++) Ui.Show(infoBtn[i].el, false);
         }
 

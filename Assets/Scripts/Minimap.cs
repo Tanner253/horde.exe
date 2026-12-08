@@ -27,6 +27,12 @@ namespace Horde
             RegisterCallback<PointerCancelEvent>(e => down = false);
             basePx = new Color32[S * S];
             px = new Color32[S * S];
+            Repaint();
+        }
+
+        // The fixed backdrop, again when a building comes down and leaves open ground.
+        public void Repaint()
+        {
             Color32 road = Palette.Asphalt * 0.8f, walk = Palette.Sidewalk * 0.55f, park = Palette.Grass * 0.7f, lot = Palette.Asphalt, wall = Palette.RoofProp;
             for (int i = 0; i < basePx.Length; i++)
             {
@@ -36,6 +42,13 @@ namespace Horde
                 c.a = 255;
                 basePx[i] = c;
             }
+            // Cleared lots show pale, as open ground.
+            Color32 clear = Palette.Sidewalk * 0.8f;
+            clear.a = 255;
+            foreach (var cl in game.lots)
+                for (int y = cl.cells.yMin; y < cl.cells.yMax; y++)
+                for (int x = cl.cells.xMin; x < cl.cells.xMax; x++)
+                    basePx[y * S + x] = clear;
         }
 
         void Plot(int x, int y, Color32 c, int size)

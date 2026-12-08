@@ -385,7 +385,7 @@ namespace Horde
             {
                 var b = city.buildings[Rng.Field.Range(0, city.buildings.Count)];
                 float d = (b.center - hq.pos).magnitude;
-                if (b.destroyed || b.garrison.Count > 0 || b.doorCell < 0 || d < 55f || d > 125f) continue;
+                if (b.destroyed || b.Charged || b.garrison.Count > 0 || b.doorCell < 0 || d < 55f || d > 125f) continue;
                 best = b;
             }
             if (best == null) return;

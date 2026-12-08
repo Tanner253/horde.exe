@@ -170,7 +170,12 @@ namespace Horde
             if (grid.solid[c] != MapGrid.Open)
             {
                 int id = grid.buildingAt[c];
-                if (id >= 0) { rank = 5; return city.buildings[id].rubble ? "Rubble in the way" : "Blocked by a building: demolish it to build here"; }
+                if (id >= 0)
+                {
+                    rank = 5;
+                    var cb = city.buildings[id];
+                    return cb.Charged ? "Charges set: open ground in " + Mathf.CeilToInt(cb.fuse + 3f) + " s" : cb.destroyed ? "Still coming down" : "Blocked by a building: demolish it to build here";
+                }
                 rank = 3;
                 return "A wreck is in the way: try another spot";
             }
@@ -340,6 +345,7 @@ namespace Horde
             structures.Add(st);
             flowTimer = 0;
             ClearLoose(x0, y0, w, h);
+            LotsUnder(st, true);
             StepAside(st);
             SiteModels.Dress(this, st, world);
             fx.Dust(st.pos + Vector3.up * 0.3f, Mathf.Max(w, h) * 0.6f, 10, 3f, 1.6f);
@@ -626,6 +632,7 @@ namespace Horde
             foreach (int c in s.works.pad) grid.structAt[c] = null;
             structures.Remove(s);
             flowTimer = 0;
+            LotsUnder(s, false);
             fx.Dust(s.pos + Vector3.up * 0.5f, Mathf.Max(s.works.w, s.works.h) * 0.7f, 14, 3f, 2f);
             sfx.Play(sfx.collapse ?? sfx.place, s.pos, 0.6f, 1.3f);
             if (s.go != null) Destroy(s.go);
@@ -635,6 +642,7 @@ namespace Horde
         void SiteLost(Structure s)
         {
             foreach (int c in s.works.pad) grid.structAt[c] = null;
+            LotsUnder(s, false);
             RefundQueue(s.works);
             fx.Explosion(s.pos + Vector3.up * 2f, 5f);
             fx.Dust(s.pos, 4f, 16, 4f, 2.5f);

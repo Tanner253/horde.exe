@@ -52,6 +52,9 @@ namespace Horde
             Face(c, rot, Vector3.down, Vector3.right, Vector3.back, h.y, h.x, h.z, sub, uv);
         }
 
+        // Makes sure there are at least n submeshes, so a material list always lines up.
+        public void Reserve(int n) { if (n > 0) Sub(n - 1); }
+
         public void Box(Vector3 c, Vector3 size, int sub = 0)
         {
             Box(c, size, Quaternion.identity, sub);

@@ -302,9 +302,10 @@ namespace Horde
 
         // The layers of a car going up, scaled to the blast: flash, fireball, the smoke it turns into, a black
         // column, dust rolled out along the ground with a ring ahead of it, sparks, embers and thrown ground.
-        public void Explosion(Vector3 p, float radius)
+        // How far it is heard can be given; a blast is heard further the bigger it is.
+        public void Explosion(Vector3 p, float radius, float heard = -1f)
         {
-            game.Noise(p, 55f + radius * 9f);
+            game.Noise(p, heard >= 0 ? heard : 55f + radius * 9f);
             float k = radius / 3.0f;
             Vector3 foot = new Vector3(p.x, 0.05f, p.z);
             System.Func<Vector3> any = () => Random.onUnitSphere;

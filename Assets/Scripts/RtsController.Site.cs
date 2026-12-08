@@ -310,6 +310,28 @@ namespace Horde
             qt.Add(b); qt.Add(b + 1); qt.Add(b + 2); qt.Add(b); qt.Add(b + 2); qt.Add(b + 3);
         }
 
+        // ---- the red line of a demolition waiting for its second press ----------------------------
+
+        MeshRenderer danger;
+        Building dangerFor;
+
+        void ShowDanger()
+        {
+            var b = game.hud.DemolishArmed;
+            if (b == null) { Show(danger, false); return; }
+            if (danger == null) danger = Piece("Danger", null, Mats.Unlit(Palette.Danger, 1.5f));
+            if (dangerFor != b)
+            {
+                dangerFor = b;
+                var mb = new MeshBuilder();
+                Game.DangerLine(mb, Game.BlastRect(b), 0.14f);
+                var mf = danger.GetComponent<MeshFilter>();
+                if (mf.sharedMesh != null) Destroy(mf.sharedMesh);
+                mf.sharedMesh = mb.Build("Danger");
+            }
+            Show(danger, true);
+        }
+
         // ---- the rally flag of the picked building -----------------------------------------------
 
         void ShowRally()

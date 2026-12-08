@@ -42,7 +42,7 @@ namespace Horde
         public static int CostGunship = 350;
         public const float GunshipCooldown = 75f;
         public static int HordeCap = 2600;
-        public static int CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostDemolish = 250, CostSecure = 200, CostFob = 400, StartSupply = 500;
+        public static int CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostSecure = 200, CostFob = 400, StartSupply = 500;
         // The sleeper goal the city fills back up to, by platform.
         public const int SleepersWeb = 260, SleepersDesktop = 420, LiveCapWeb = 2600, LiveCapDesktop = 15000;
         // Web limits (live cap, sleeper goal) everywhere when set: always in the browser, and in the bench unless -desktop.
@@ -807,7 +807,7 @@ namespace Horde
             else
             {
                 sfx.Ui(sfx.deny, 0.5f);
-                hud.Toast(b.garrison.Count >= Building.MaxGarrison ? "That building is full" : "They cannot get in there");
+                hud.Toast(b.Charged ? "Charges are set on that building" : b.garrison.Count >= Building.MaxGarrison ? "That building is full" : "They cannot get in there");
             }
             return n;
         }
@@ -1366,115 +1366,6 @@ namespace Horde
             return b.destroyed ? null : b;
         }
 
-        public bool Demolish(Building b)
-        {
-            if (state != GameState.Playing || b == null || b.destroyed) return false;
-            if (!Spend(CostDemolish, Sink.Demolish)) return false;
-            b.destroyed = true;
-            StartCoroutine(DemolishRoutine(b));
-            return true;
-        }
-
-        IEnumerator DemolishRoutine(Building b)
-        {
-            hud.Toast("Charges set");
-            for (int i = 0; i < 5; i++)
-            {
-                sfx.Play(sfx.beep, b.center, 0.8f, 1f + i * 0.06f);
-                fx.Glow(b.center + new Vector3(b.width * 0.5f, 0, -b.depth * 0.5f), Palette.Danger, 30f, 14f, 0.15f);
-                yield return Wait(0.42f - i * 0.05f);
-            }
-            sfx.Play(sfx.collapse, b.center, 1f);
-            if (sfx.stone != null) sfx.Play(sfx.stone, b.center, 1f, 0.8f);
-            Vector3 c = b.center;
-            for (int i = 0; i < 6; i++)
-                fx.Explosion(c + new Vector3(Random.Range(-0.5f, 0.5f) * b.width, 1f, Random.Range(-0.5f, 0.5f) * b.depth), 4f);
-            // The shell breaks into floor-sized blocks: lower floors give way first and the rest
-            // pancakes down on top of them, throwing dust as each block lands.
-            var shell = b.go.GetComponent<MeshRenderer>();
-            Material blockMat = shell != null ? shell.sharedMaterials[0] : Mats.Lit(Palette.Rubble, 0.05f);
-            foreach (var u in b.garrison.ToArray()) u.Evict(9999f);
-            b.go.SetActive(false);
-            int nx = Mathf.Clamp(Mathf.CeilToInt(b.width / 5f), 2, 6), ny = Mathf.Clamp(Mathf.CeilToInt(b.height / 3.6f), 2, 10), nz = Mathf.Clamp(Mathf.CeilToInt(b.depth / 5f), 2, 6);
-            Vector3 size = new Vector3(b.width / nx, b.height / ny, b.depth / nz);
-            int total = nx * ny * nz;
-            var blocks = new Transform[total];
-            var vel = new Vector3[total];
-            var spin = new Vector3[total];
-            var delay = new float[total];
-            var rest = new float[total];
-            var landed = new bool[total];
-            int n = 0;
-            for (int iy = 0; iy < ny; iy++)
-            for (int ix = 0; ix < nx; ix++)
-            for (int iz = 0; iz < nz; iz++)
-            {
-                var go = new GameObject("Block");
-                go.transform.SetParent(world, false);
-                Vector3 local = new Vector3((ix + 0.5f) * size.x - b.width * 0.5f, (iy + 0.5f) * size.y, (iz + 0.5f) * size.z - b.depth * 0.5f);
-                go.transform.position = c + local;
-                go.transform.localScale = size * 0.98f;
-                go.AddComponent<MeshFilter>().sharedMesh = meshCube;
-                go.AddComponent<MeshRenderer>().sharedMaterial = blockMat;
-                blocks[n] = go.transform;
-                Vector3 outward = new Vector3(local.x, 0, local.z).normalized;
-                vel[n] = outward * Random.Range(0.3f, 2.6f) * (0.4f + iy / (float)ny);
-                spin[n] = Random.insideUnitSphere * Random.Range(10f, 70f);
-                delay[n] = iy * 0.07f + Random.Range(0f, 0.22f);
-                rest[n] = Random.Range(0.3f, 1.9f) * (1f - Mathf.Clamp01(new Vector2(local.x / b.width, local.z / b.depth).magnitude));
-                n++;
-            }
-            float t = 0, dur = 3.0f;
-            bool struck = false;
-            while (t < dur)
-            {
-                if (state != GameState.Paused)
-                {
-                    float dt = Time.deltaTime;
-                    t += dt;
-                    for (int k = 0; k < total; k++)
-                    {
-                        if (landed[k] || t < delay[k]) continue;
-                        vel[k].y -= 16f * dt;
-                        Transform tr = blocks[k];
-                        Vector3 p = tr.position + vel[k] * dt;
-                        tr.Rotate(spin[k] * dt, Space.World);
-                        float floor = rest[k] + size.y * 0.25f;
-                        if (p.y <= floor)
-                        {
-                            p.y = floor;
-                            landed[k] = true;
-                            if (Random.value < 0.5f) fx.Dust(p, 2.5f, 2, Random.Range(6f, 12f), Random.Range(2.5f, 4.5f));
-                        }
-                        tr.position = p;
-                    }
-                    for (int k = 0; k < 3; k++)
-                    {
-                        Vector3 edge = new Vector3(Random.Range(-0.6f, 0.6f) * b.width, Random.Range(0f, b.height * Mathf.Clamp01(1f - t / 1.6f)), Random.Range(-0.6f, 0.6f) * b.depth);
-                        fx.Dust(c + edge, 2.5f, 1, Mathf.Lerp(5f, 12f, t / dur), Random.Range(2.5f, 4.5f));
-                    }
-                    if (t < 2.2f) rig.Shake(0.4f, c);
-                    if (!struck && t > 0.8f)
-                    {
-                        struck = true;
-                        horde.DamageRadius(c.x, c.z, b.Radius + 10f, 9999f);
-                        HurtUnits(c, b.Radius + 5f, 160f);
-                        foreach (var s2 in structures.ToArray())
-                            if (s2 != hq && s2.works == null && (s2.pos - c).magnitude < b.Radius + 6f) DamageStructure(s2, 9999f);
-                    }
-                }
-                yield return null;
-            }
-            for (int k = 0; k < total; k++) Destroy(blocks[k].gameObject);
-            Destroy(b.go);
-            b.go = CityBuilder.BuildRubble(b, world, Rng.Rubble);
-            b.rubble = true;
-            for (int i = 0; i < 26; i++)
-                fx.Dust(c + new Vector3(Random.Range(-0.7f, 0.7f) * b.width, Random.Range(0f, 4f), Random.Range(-0.7f, 0.7f) * b.depth), 4f, 1, Random.Range(9f, 16f), Random.Range(3f, 6f));
-            fx.Scorch(c, b.Radius * 0.7f);
-            rig.Shake(1.4f, c);
-        }
-
         // ---- frame -------------------------------------------------------------------------
 
         void RebuildFlow()
@@ -1608,6 +1499,7 @@ namespace Horde
             TickNests(dt);
             TickWorks(dt);
             TickSites(dt);
+            TickCharges(dt);
             for (int i = alarms.Count - 1; i >= 0; i--) if ((alarms[i].life -= dt) <= 0) alarms.RemoveAt(i);
             TickEconomy(dt);
             TickDrops(dt);

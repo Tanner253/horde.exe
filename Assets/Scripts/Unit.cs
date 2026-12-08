@@ -220,7 +220,7 @@ namespace Horde
         // Walk to the building's door, go in, climb, and come out on the roof.
         public bool Garrison(Building b)
         {
-            if (!Infantry || dead || b == null || b.destroyed) return false;
+            if (!Infantry || dead || b == null || b.destroyed || b.Charged) return false;
             if (house == b && post != Post.None) return true;
             if (Sheltered || b.garrison.Count >= Building.MaxGarrison) return false;
             then.Clear();

@@ -432,6 +432,37 @@ namespace Horde
             return hit;
         }
 
+        // Everything inside a box on the ground, for a building coming down on top of them.
+        public int DamageBox(float x0, float z0, float x1, float z1, float dmg)
+        {
+            int hit = 0;
+            float cx = (x0 + x1) * 0.5f, cz = (z0 + z1) * 0.5f;
+            for (int i = count - 1; i >= 0; i--)
+            {
+                if (px[i] < x0 || px[i] > x1 || pz[i] < z0 || pz[i] > z1) continue;
+                hit++;
+                hp[i] -= dmg;
+                if (hp[i] <= 0) Kill(i, dmg < 500, CauseBlast, cx, cz);
+                else if (flinch[i] <= 0) flinch[i] = 0.5f;
+            }
+            return hit;
+        }
+
+        // How many awake ones stand inside a box, looked up by the cells it covers.
+        public int AwakeIn(float x0, float z0, float x1, float z1)
+        {
+            int n = 0;
+            int ax = MapGrid.CX(x0), az = MapGrid.CY(z0), bx = MapGrid.CX(x1), bz = MapGrid.CY(z1);
+            for (int y = az; y <= bz; y++)
+            for (int x = ax; x <= bx; x++)
+                for (int j = head[y * N + x]; j >= 0; j = next[j])
+                {
+                    if (j >= count) break;
+                    if (!sleep[j] && px[j] >= x0 && px[j] <= x1 && pz[j] >= z0 && pz[j] <= z1) n++;
+                }
+            return n;
+        }
+
         static readonly int[] lineHit = new int[64];
         static readonly float[] lineAt = new float[64];
 

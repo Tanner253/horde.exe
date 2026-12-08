@@ -150,6 +150,38 @@ namespace Horde
             return health;
         }
 
+        // ---- demolishing a city building ----------------------------------------------------------
+
+        Building confirmHouse;
+        float confirmHouseT;
+
+        // The city building waiting for its second press, while the red line of what the collapse takes is drawn.
+        public Building DemolishArmed
+        {
+            get { return confirmHouse != null && ctrl.house == confirmHouse && !confirmHouse.destroyed && Time.unscaledTime - confirmHouseT < 5f ? confirmHouse : null; }
+        }
+
+        // Two presses: the first draws the red line and says what goes with it, the second sets the charges.
+        void DemolishOffer(Building b)
+        {
+            int price = game.DemolishPrice(b);
+            string why = game.ChargeProblem(b, true);
+            bool sure = why == null && DemolishArmed == b;
+            string sub;
+            if (why != null) sub = why;
+            else if (sure)
+            {
+                int lost = game.ChargeLosses(b);
+                sub = lost > 0 ? "takes " + lost + " of your defences" : "10 s fuse, red line clear";
+            }
+            else sub = price == 0 ? "first one free: room to build" : "clears room to build";
+            Offer(sure ? "Press again: set charges" : "Demolish   " + (price == 0 ? "FREE" : price.ToString()), sub, why == null, () =>
+            {
+                if (DemolishArmed == b) { confirmHouse = null; game.Demolish(b); }
+                else { confirmHouse = b; confirmHouseT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
+            }, true, why != null ? game.ChargeProblem(b) : null);
+        }
+
         // ---- marks over your buildings -----------------------------------------------------------
 
         class SiteMark { public Plate el; public Glyph glyph; public VisualElement icon, bar, fill; public Label text, name; }
