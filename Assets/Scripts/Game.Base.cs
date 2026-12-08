@@ -173,6 +173,7 @@ namespace Horde
                 foreach (var s in structures)
                 {
                     if (s.type == StructType.Nest && !s.dead) n += NestForce;
+                    else if (s.type == StructType.Mortar && !s.dead) n += MortarForce;
                     var w = s.works;
                     if (w != null) for (int i = 0; i < w.queue.Count; i++) n += UnitSpec.Of(w.queue[i]).force * w.queueN[i];
                 }
@@ -726,8 +727,9 @@ namespace Horde
             var need = t == StructType.Mortar || t == StructType.Barrier ? StructType.Armory : t == StructType.Nest ? StructType.Barracks
                 : SiteSpec.Of(t) != null ? SiteSpec.Of(t).needs : StructType.HQ;
             if (need != StructType.HQ && !Done(need)) return MissingSite(need, brief);
-            // A nest's crew is two men's places in the force.
+            // A nest's or a mortar's crew is two men's places in the force.
             if (t == StructType.Nest && Population + NestForce > PopCap) return brief ? "FORCE FULL" : "Force full: a nest's crew takes " + NestForce + ". Build a Depot";
+            if (t == StructType.Mortar && Population + MortarForce > PopCap) return brief ? "FORCE FULL" : "Force full: a mortar's crew takes " + MortarForce + ". Build a Depot";
             return null;
         }
 

@@ -128,6 +128,7 @@ namespace Horde
 
         void BotSkilled()
         {
+            SkHeadStart();
             SkTraceLine();
             int c = Cleared;
             botReserve = 0;
@@ -141,12 +142,16 @@ namespace Horde
             // A floor of men before buildings: the post alone can keep up with it.
             int floor = Mathf.Min(PopCap - 2, 10 + 5 * Mathf.Max(1, wave));
             SkTrain(army < floor ? 0 : 1);
+            SkRoof();
+            SkSearch();
             if (!gates) return;
             if (army < floor && supply < 120) return;
             // Depots before the force fills; then the tree in the order a wall player wants it.
             // Guns behind the wall from the first break, and the gate walls stacked from the third: saved for ahead of
             // depots, the tree and more men.
-            botReserve = SkNests(c);
+            // A heli line is rushed ahead of the nests and the rest of the box.
+            if (skHeli > 0 && BotCount(StructType.Barracks) > 0) botReserve = SkRush(c);
+            if (botReserve == 0) botReserve = SkNests(c);
             // After the first wave the box is closed, the sides beside the marked ones first: a wall with an open end
             // only sends the horde round it.
             if (botReserve == 0 && c >= 1 && skClose > 0)
@@ -165,12 +170,157 @@ namespace Horde
             for (int s = 0; s < 4; s++) if (skWant[s] && skCount[s] == 0) SkWall(s, botReserve + 60);
             if (skClose > 0 && (wave >= 2 || c >= 1)) for (int s = 0; s < 4; s++) if (skCount[s] == 0) SkWall(s, botReserve + 150);
             if (Population >= PopCap - 2 && supply > botReserve + 250 || supply > botReserve + 500) SkStack();
+            SkBarrels();
+            if (skMortar > 0 && supply > botReserve + 200)
+            {
+                skRun.Clear();
+                foreach (var st in structures) if (st.type == StructType.Mortar && !st.dead && st.level < 2) { skRun.Add(st); break; }
+                if (skRun.Count > 0) Upgrade(skRun);
+            }
             BotSpareResearch();
+        }
+
+        // The hard review's strong lines (BALANCE_HARD 4), for the bench to measure; all off by default.
+        // skMortar: this many mortar pits round the post, the Armory straight after the Barracks.
+        // skBarrels: fuel barrels kept on the roads outside each gate wall, far enough apart not to set each other off.
+        // skGren: one grenadier for this many men from the second wave, the Annex and Armory early.
+        // skHeli: this many helicopters, the Armory, Motor Pool and Helipad straight after the Barracks.
+        // skRoof: the nearest building to the post kept full (ten), snipers first.
+        public static int skMortar, skBarrels, skGren, skHeli, skRoof;
+        // skHead=6: the run starts in the break before that wave, with skHeadBudget to spend (what a careful player has
+        // earned by then, everything bought kept), the cards of the waves skipped and a break of skHeadBreak seconds to
+        // spend it in, so the strong lines are compared at equal money against the same waves.
+        public static int skHead, skHeadBudget;
+        public static float skHeadBreak = 300f;
+        bool skHeaded;
+
+        void SkHeadStart()
+        {
+            if (skHeaded || skHead <= 1 || waveActive || wave > 0) return;
+            skHeaded = true;
+            wave = skHead - 1;
+            Earn(Mathf.Max(0, skHeadBudget - supply), Source.Debug);
+            for (int i = 1; i < skHead; i++) OweOffer(true);
+            waveTimer = skHeadBreak;
+            PlanWave();
+            BotLog("head start: wave " + skHead + " next");
+        }
+
+        // skSearch=6: a squad of that many riflemen picks over the city for its loot: the nearest unsearched building
+        // that has some, in a wave only on a side nothing is coming from this wave.
+        public static int skSearch;
+        public static float skSearchFar = 130f;
+        readonly List<Unit> skSquad = new List<Unit>();
+        Building skTarget;
+
+        void SkSearch()
+        {
+            if (skSearch <= 0) return;
+            for (int i = skSquad.Count - 1; i >= 0; i--) if (skSquad[i] == null || skSquad[i].dead) skSquad.RemoveAt(i);
+            if (skSquad.Count < skSearch && units.Count > skSearch * 3)
+                foreach (var u in units)
+                {
+                    if (skSquad.Count >= skSearch) break;
+                    if (u.dead || u.type != UnitType.Rifle || u.house != null || skSquad.Contains(u)) continue;
+                    skSquad.Add(u);
+                    skSide.Remove(u);
+                }
+            if (skSquad.Count == 0) return;
+            if (skTarget != null && !skTarget.searched && !skTarget.destroyed) return;
+            Vector3 at = skSquad[0].transform.position;
+            Building best = null;
+            float bd = float.MaxValue;
+            foreach (var b in city.buildings)
+            {
+                if (b.destroyed || b.searched || b.loot <= 0 || b.doorCell < 0 || b.Charged || b.garrison.Count > 0) continue;
+                Vector3 to = b.center - hq.pos;
+                if (to.magnitude > skSearchFar) continue;
+                if (waveActive && skCount[SideIndex(to)] > 0) continue;
+                float d = (b.center - at).sqrMagnitude;
+                if (d < bd) { bd = d; best = b; }
+            }
+            skTarget = best;
+            if (best != null) OrderGarrison(best, new List<Unit>(skSquad));
+            else foreach (var u in skSquad) if (u.house != null && u.Sheltered) u.MoveTo(hq.pos + new Vector3(0, 0, -6f));
+        }
+
+        void SkRoof()
+        {
+            if (skRoof <= 0 || waveActive) return;
+            Building best = null;
+            float bd = 45f * 45f;
+            foreach (var b in city.buildings)
+            {
+                if (b.destroyed || b.rubble || b.doorCell < 0) continue;
+                float d = (b.center - hq.pos).sqrMagnitude;
+                if (d < bd) { bd = d; best = b; }
+            }
+            if (best == null || best.garrison.Count >= Building.MaxGarrison) return;
+            skFree.Clear();
+            for (int pass = 0; pass < 2 && skFree.Count + best.garrison.Count < Building.MaxGarrison; pass++)
+                foreach (var u in units)
+                {
+                    if (u.dead || u.house != null || !u.Infantry || (pass == 0) != (u.type == UnitType.Sniper)) continue;
+                    if (skFree.Count + best.garrison.Count >= Building.MaxGarrison) break;
+                    skFree.Add(u);
+                }
+            foreach (var u in skFree) skSide.Remove(u);
+            if (skFree.Count > 0) OrderGarrison(best, new List<Unit>(skFree));
+        }
+
+        int SkRush(int c)
+        {
+            var bar = BotFirst(StructType.Barracks);
+            if (bar == null) return 0;
+            if ((skGren > 0 || skMortar > 0 || skHeli > 0) && BotCount(StructType.Armory) == 0) return SkSite(StructType.Armory);
+            if (skGren > 0 && !BotHasAddon(StructType.Barracks, AddOn.Annex)) return BotAddon(BotFirst(StructType.Barracks, true) ?? bar, AddOn.Annex);
+            if (skHeli > 0 && BotFirst(StructType.Armory) != null && BotCount(StructType.Motor) == 0) return SkSite(StructType.Motor);
+            if (skHeli > 0 && BotFirst(StructType.Motor) != null && BotCount(StructType.Helipad) == 0) return SkSite(StructType.Helipad);
+            if (skMortar > 0 && BotFirst(StructType.Armory) != null)
+            {
+                int n = 0;
+                foreach (var st in structures) if (st.type == StructType.Mortar && !st.dead) n++;
+                if (n < skMortar)
+                {
+                    if (supply < PriceOf(StructType.Mortar)) return PriceOf(StructType.Mortar);
+                    // A ring three to five cells round the post: far enough from the wall that the crowd there is in reach.
+                    for (int k = 0; k < 40; k++)
+                    {
+                        float a = k * 137.5f * Mathf.Deg2Rad, r = 3.5f + (k % 3);
+                        int x = city.hqX + Mathf.RoundToInt(Mathf.Sin(a) * r), y = city.hqY + Mathf.RoundToInt(Mathf.Cos(a) * r);
+                        if (CanPlace(StructType.Mortar, x, y) && TryPlace(StructType.Mortar, x, y)) { BotLog("placed Mortar pit"); return 0; }
+                    }
+                }
+            }
+            return 0;
+        }
+
+        // Barrels on the gate roads, 3 and 7 cells beyond the wall, four cells apart, only between waves.
+        void SkBarrels()
+        {
+            if (skBarrels <= 0 || waveActive) return;
+            for (int sd = 0; sd < 4; sd++)
+            {
+                if (skCount[sd] == 0) continue;
+                int have = 0;
+                for (int k = 0; k < skBarrels * 3 && have < skBarrels; k++)
+                {
+                    int out_ = SkD[sd] + (k % 2 == 0 ? 3 : 7), along = ((k / 2) % 2 == 0 ? 1 : -1) * ((k / 2 + 1) / 2) * 4 + (k % 2 == 0 ? 0 : 2);
+                    int x = city.hqX + SkDx[sd] * out_ + (SkDx[sd] == 0 ? along : 0), y = city.hqY + SkDy[sd] * out_ + (SkDy[sd] == 0 ? along : 0);
+                    if (!MapGrid.In(x, y)) continue;
+                    var st = grid.structAt[y * MapGrid.N + x];
+                    if (st != null && st.type == StructType.Barrel && !st.dead) { have++; continue; }
+                    if (supply < PriceOf(StructType.Barrel) + botReserve + 40 || !CanPlace(StructType.Barrel, x, y)) continue;
+                    if (TryPlace(StructType.Barrel, x, y)) have++;
+                }
+            }
         }
 
         int SkSteps(int c)
         {
             if (BotCount(StructType.Barracks) == 0) return SkSite(StructType.Barracks);
+            int rush = SkRush(c);
+            if (rush != 0) return rush;
             var bar = BotFirst(StructType.Barracks);
             if (c >= 2 && bar != null && !BotHasAddon(StructType.Barracks, AddOn.Annex)) return BotAddon(BotFirst(StructType.Barracks, true) ?? bar, AddOn.Annex);
             if (c >= 2 && BotCount(StructType.Comms) == 0) return SkSite(StructType.Comms);
@@ -231,7 +381,8 @@ namespace Horde
             {
                 case UnitType.Rifle: return 1e6f;
                 case UnitType.Sniper: return w >= 3 ? army / 12f : 0f;
-                case UnitType.Grenadier: return w >= 4 ? army / 8f : 0f;
+                case UnitType.Grenadier: return skGren > 0 ? (w >= 2 ? army / (float)skGren : 0f) : w >= 4 ? army / 8f : 0f;
+                case UnitType.Heli: return skHeli;
                 case UnitType.Medic: return w >= 3 ? army / 10f : 0f;
                 case UnitType.Gunner: return w >= 3 ? army / 6f : 0f;
             }
@@ -369,7 +520,7 @@ namespace Horde
                 }
             }
             skOrder.Clear();
-            foreach (var u in units) if (!u.dead && u.type != UnitType.Humvee && u.house == null) skOrder.Add(u);
+            foreach (var u in units) if (!u.dead && u.type != UnitType.Humvee && u.type != UnitType.Heli && u.house == null && !skSquad.Contains(u)) skOrder.Add(u);
             System.Array.Clear(skAt, 0, 4);
             skTaken.Clear();
             foreach (var u in skOrder) if (skSide.TryGetValue(u, out int had)) { skAt[had >> 8]++; skTaken.Add(had); }
@@ -418,6 +569,7 @@ namespace Horde
                 u.MoveTo(slot, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
             }
             SkTruck();
+            SkHelis();
             if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice + botReserve && horde.count > 80 && CallNeeds(OrderMode.Airstrike, true) == null
                 && BotCrowd(out Vector3 at)) CallAirstrike(at, Random.value < 0.5f);
             if (gunship == null && gunshipReady <= 0 && supply >= GunshipPrice + botReserve && horde.count > 250 && CallNeeds(OrderMode.Gunship, true) == null
@@ -458,6 +610,18 @@ namespace Horde
                 case UnitType.Grenadier: return 3;
                 case UnitType.Sniper: return 4;
                 default: return 5;
+            }
+        }
+
+        // Helicopters hover over the thickest crowd within 55 m of the post, out of reach of everything but stones.
+        void SkHelis()
+        {
+            foreach (var u in units)
+            {
+                if (u.dead || u.type != UnitType.Heli) continue;
+                Vector3 to = Thickest(hq.pos, 0f, 55f, out Vector3 at) ? at : hq.pos + new Vector3(0, 0, 8f);
+                if (u.Goal(out Vector3 g) && (g - to).sqrMagnitude < 36f) continue;
+                if ((u.transform.position - to).sqrMagnitude > 36f) u.MoveTo(to);
             }
         }
 

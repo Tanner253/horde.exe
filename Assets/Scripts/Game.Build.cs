@@ -19,7 +19,7 @@ namespace Horde
             new StructSpec { type = StructType.Wire, name = "Razor wire", plural = "Razor wire", cost = 18, upCost = 16, hp = 280, upHp = 2.2f, icon = 9, wall = true, solid = false, text = "Slows and cuts whatever walks through it, and wears out under a crowd. Lay it in front of your guns.", upName = "Double coil", upText = "Lasts twice as long, slows more" },
             new StructSpec { type = StructType.Barrel, name = "Fuel barrel", plural = "Fuel barrels", cost = 35, upCost = 0, hp = 60, icon = 21, text = "A trap. Goes off under the first crowd to reach it and leaves the street burning. Keep your own men away." },
             new StructSpec { type = StructType.Nest, name = "MG nest", plural = "MG nest", cost = 220, upCost = 180, hp = 700, upHp = 1.5f, range = 30f, icon = 10, text = "A dug-in machine gun and its crew of two: takes 2 force. Fires on its own at anything it can see. Needs a Barracks.", upName = "Twin guns", upText = "Fires twice as fast, and tougher" },
-            new StructSpec { type = StructType.Mortar, name = "Mortar pit", plural = "Mortar pit", cost = 240, upCost = 160, hp = 500, upHp = 1.5f, range = 62f, icon = 5, text = "Lobs shells over buildings into the thickest of the crowd, a long way off. Cannot hit anything close.", upName = "Second tube", upText = "Fires half as fast again, and tougher" },
+            new StructSpec { type = StructType.Mortar, name = "Mortar pit", plural = "Mortar pit", cost = 240, upCost = 160, hp = 500, upHp = 1.5f, range = 62f, icon = 5, text = "Lobs shells over buildings into the thickest of the crowd, a long way off; the further, the wider they land. Cannot hit anything close. Its crew of two takes 2 force. Needs an Armory.", upName = "Second tube", upText = "Fires half as fast again, and tougher" },
             new StructSpec { type = StructType.Fob, name = "Forward base", plural = "Forward base", cost = Game.CostFob, upCost = 300, hp = 2500, upHp = 1.8f, range = 30f, icon = 14, text = "Needs open ground or rubble. Its own gun, heals and rearms everyone near, +6 force, +2 supply a second. Takes over if the command post falls.", upName = "Fortify", upText = "Nearly twice as strong, second gun" },
             new StructSpec { type = StructType.HQ, name = "Command post", plural = "Command post", cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = "Fortify", upText = "Much stronger, second gun" },
             new StructSpec { type = StructType.Depot, name = "Depot", plural = "Depot", cost = 100, upCost = 0, hp = 1200, icon = 13, text = "" },
@@ -439,7 +439,9 @@ namespace Horde
                     s.cooldown = (s.level > 1 ? 1.5f : 2.4f) * Random.Range(0.9f, 1.1f);
                     Vector3 from = s.pos + Vector3.up * 1.6f;
                     float d = (at - from).magnitude, dur = 1.1f + d * 0.02f;
-                    Lob("w_frag", from, Lead(at, dur), dur, 14f + d * 0.16f, 5.5f, 230f * up.guns, 3f, true, 1.8f);
+                    // The further out, the wider the shells fall: a pit is a gun for the crowd at the wall, not a way to empty the street.
+                    Vector2 off = Random.insideUnitCircle * d * mortarSpread;
+                    Lob("w_frag", from, Lead(at, dur) + new Vector3(off.x, 0, off.y), dur, 14f + d * 0.16f, mortarBlast, 230f * up.guns, 3f, true, 1.8f, 2);
                     fx.Muzzle(from, 1.2f, Vector3.up);
                     fx.Dust(s.pos + Vector3.up * 0.4f, 0.7f, 3, 1.2f, 0.7f);
                     sfx.Play(sfx.heavy ?? sfx.shot, s.pos, 0.45f, Random.Range(0.6f, 0.7f), 0.08f);

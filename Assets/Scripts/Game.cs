@@ -36,8 +36,11 @@ namespace Horde
         // For the bench: 1 pays kills by the old rule (KillsPerSupply), to compare against the live game.
         public static int payOld;
         public static float nestDamage = 22f;
-        // An MG nest is crewed: it takes this many places in the force while it stands.
-        public static int NestForce = 2;
+        // An MG nest is crewed: it takes this many places in the force while it stands. So is a mortar pit (BALANCE_HARD 4).
+        public static int NestForce = 2, MortarForce = 2;
+        // A mortar shell lands up to this share of its range off the aim: close in it is exact, at 60 m it scatters.
+        // And the blast it makes: 5.5 m killed eleven a shell in the crowd at a wall, so two pits did the work of the army.
+        public static float mortarSpread = 0.08f, mortarBlast = 3.5f;
         // Prices are static so the bench can sweep them (-tune lines like Game.CostFob=350).
         public static int CostNest = 220, CostSpectre = 500;
         public const float SpectreCooldown = 150f;
@@ -367,6 +370,8 @@ namespace Horde
             if (state != GameState.Title || WebWarm.Busy) return;
             state = GameState.Playing;
             waveTimer = FirstWave;
+            System.Array.Clear(shellsBy, 0, shellsBy.Length);
+            System.Array.Clear(shellKills, 0, shellKills.Length);
             OpenLedger();
             Meta.Apply(this);
             runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=" + bodyCap + " sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode);
@@ -884,7 +889,9 @@ namespace Horde
 
         // ---- grenades ----------------------------------------------------------------------------
 
-        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show; public bool trail; }
+        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show; public bool trail; public int src; }
+        // For the bench: shells landed and infected they killed, by who threw them (hand grenade, launcher, mortar, rocket).
+        public static readonly int[] shellsBy = new int[4], shellKills = new int[4];
         readonly List<Nade> nades = new List<Nade>();
 
         // The thickest part of the crowd within reach.
@@ -906,13 +913,13 @@ namespace Horde
             return best > 2;
         }
 
-        void Lob(string model, Vector3 from, Vector3 to, float dur, float arc, float radius, float damage, float show, bool trail, float scale)
+        void Lob(string model, Vector3 from, Vector3 to, float dur, float arc, float radius, float damage, float show, bool trail, float scale, int src = 0)
         {
             var pf = EnvLibrary.Model(model);
             var go = pf != null ? Instantiate(pf, world) : new GameObject("Shell");
             go.transform.localScale = Vector3.one * scale;
             go.transform.position = from;
-            nades.Add(new Nade { t = go.transform, from = from, to = to + Vector3.up * 0.2f, dur = dur, arc = arc, radius = radius * up.blast, damage = damage, show = show * Mathf.Sqrt(up.blast), trail = trail });
+            nades.Add(new Nade { t = go.transform, from = from, to = to + Vector3.up * 0.2f, dur = dur, arc = arc, radius = radius * up.blast, damage = damage, show = show * Mathf.Sqrt(up.blast), trail = trail, src = src });
         }
 
         public void ThrowGrenade(Vector3 from, Vector3 to)
@@ -934,12 +941,12 @@ namespace Horde
         {
             to += new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-1f, 1f));
             float d = (to - from).magnitude;
-            Lob("w_frag", from, to, 0.35f + d * 0.026f, 1.5f + d * 0.12f, radius, damage, 2.2f, true, 1.2f);
+            Lob("w_frag", from, to, 0.35f + d * 0.026f, 1.5f + d * 0.12f, radius, damage, 2.2f, true, 1.2f, 1);
         }
 
         public void LaunchRocket(Vector3 from, Vector3 to)
         {
-            Lob("w_frag", from, to, 0.55f, 0f, 5f, 320f, 3.6f, true, 2.4f);
+            Lob("w_frag", from, to, 0.55f, 0f, 5f, 320f, 3.6f, true, 2.4f, 3);
         }
 
         void TickGrenades(float dt)
@@ -956,7 +963,10 @@ namespace Horde
                     continue;
                 }
                 fx.Explosion(n.to + Vector3.up * 0.4f, n.show);
+                int before = horde.kills;
                 horde.DamageRadius(n.to.x, n.to.z, n.radius, n.damage);
+                shellsBy[n.src]++;
+                shellKills[n.src] += horde.kills - before;
                 Destroy(n.t.gameObject);
                 nades.RemoveAt(i);
             }
@@ -1162,7 +1172,8 @@ namespace Horde
                     botLogged = wave;
                     runLog.Add("wave " + wave + " cleared t=" + (int)elapsed + "s kills=" + horde.kills + " units=" + units.Count + " lost=" + lost + " hq=" + (int)hq.hp + " supply=" + supply + " income=" + incomeRate
                         + (Classic ? "" : " force=" + Population + "/" + PopCap + " sites=" + BotSites())
-                        + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear);
+                        + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear
+                        + " shells g" + shellsBy[0] + "/" + shellKills[0] + " l" + shellsBy[1] + "/" + shellKills[1] + " m" + shellsBy[2] + "/" + shellKills[2] + " r" + shellsBy[3] + "/" + shellKills[3]);
                 }
                 if (waveActive) { botLostAt = lost; botWorksAt = botWorksLost; botSitesAt = botSitesLost; botNear = 999f; }
             }

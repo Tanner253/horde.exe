@@ -497,3 +497,141 @@ The screenshots also caught a stray byte before the middle dot on the break line
 
   Until these are fixed the bench cannot tell whether K is right for a human. Fix the placement first, then re-run K before moving any number.
 - **The 2.1 targets for build (6-8) and skilled (median 12) are not met** at K. The next knobs by 2.7 are `purseStep` (+10 at a time), then `pairFrom` 5 -> 6, then `StartSupply` 400 -> 450. The owner's own two runs should set the last value: wave of first loss and wave of death.
+
+## 4. Hard review
+
+The owner said the game seemed too easy, so this round played it as a top RTS player would: hunt the cheapest strategy that wins, then either prove it or concede it. Values are K (3.4) throughout. Bench runs are the skilled policy on seeds 1-8 unless marked. "Died in" lists the wave each seed fell in; 10.5 means alive at wave 10.
+
+### 4.1 How it was tested
+
+- **The bench policy can now play the strong lines.** New `-tune` knobs, all off by default:
+
+  | Knob | What it does |
+  |---|---|
+  | `skHead=6`, `skHeadBudget=5700` | starts at wave 6 with what a good run banks by then, and takes the cards it skipped |
+  | `skMortar=N` | rushes the Armory and builds N mortar pits round the post |
+  | `skGren=N` | trains 1 grenadier in N |
+  | `skBarrels=N` | places N barrels in the gate approaches |
+  | `skHeli=N` | rushes the Helipad and hovers N helicopters over the thickest crowd |
+  | `skRoof=1` | fills the nearest building with snipers |
+  | `skSearch=N` | sends a squad of N to loot |
+
+- **Wave lines now count shells by source**: `shells gX/Y lX/Y mX/Y rX/Y` is shells and kills for hand grenades, launchers, mortars and rockets.
+- **Head start.** A normal start dies in wave 4-5 on every line, so it cannot show what is strong later. The head start puts every line into wave 6 with the same money, so the lines can be told apart.
+- **In the Editor.** I ran the same lines in Play mode with `Bench.Launch` at 4x and took over by hand where noted.
+
+### 4.2 Candidates, and what they did
+
+From a normal start:
+
+| Line | Died in | Median |
+|---|---|---|
+| skilled, as shipped | 4,4,4,4,5,5,5,5 | 4.5 |
+| mortars (4) | 4,4,4,4,4,5,5,5 | 4 |
+| barrels (6) | 4,4,4,4,4,5,5,5 | 4 |
+| helicopters (4) | 4,4,4,4,5,5,5,5 | 4.5 |
+| grenadiers (1 in 4) | 4,4,4,5,5,5,6,10.5 | 5 |
+| loot squad of 6 | 4,4,4,4,5,5,5,6 | 4.5 |
+| loot squad of 8 | 4,4,4,4,4,5,7,10.5 | 4 |
+| fall back to the inner line | 4,4,4,4,4,4,4,5 | 4 |
+
+From the head start (wave 6, 5,700, to wave 10):
+
+| Line | Died in | Median |
+|---|---|---|
+| baseline (two runs) | 6,7,7,8,8,9,10.5,10.5 / 6,7,7,8,8,8,9,10.5 | 8 |
+| **6 mortar pits, old values** | 8,10.5,10.5,10.5,10.5,10.5,10.5,10.5 (and 9,9,10.5 x6) | **10.5** |
+| grenadiers, final build | 6,8,8,8,9,10,10.5,10.5 | 8.5 |
+| barrels | 6,6,6,7,8,10,10.5,10.5 | 7.5 |
+| helicopters | 6,6,6,7,8,8,8,9 | 7.5 |
+| helicopters with the rush | 6,6,6,7,7,8,8,9 | 7 |
+| sniper roof | 6,7,7,7,8,9,9,10.5 | 7.5 |
+
+Only one line broke the game: **mortar pits.**
+- Six pits turned a median of 8 into 7 of 8 seeds alive at wave 10. Most seeds lost 0-6 men a wave in waves 6-9.
+- The pits landed about 7 kills a shell, which was 60-69% of all kills.
+- In the Editor, seed 1 lost 1 man in waves 6-9, and the horde came no nearer than 20-30 m. The pits killed 10,392 of 14,976 with 1,450 shells.
+- Why it worked:
+  - a pit's shell was exact at any range;
+  - its blast was 5.5 m;
+  - it took no force.
+
+  So a ring of pits behind the post emptied the street before anything reached the wall, and cost nothing out of the army.
+
+### 4.3 The fix: a mortar is a crowd gun at the wall, not a street sweeper
+
+Each change counters one of the three reasons. There is no blanket nerf to damage, cost or range.
+
+| Change | Where | Why |
+|---|---|---|
+| A pit's crew takes 2 force (`MortarForce`), like an MG nest | `ForceUsed`, `SiteNeeds` ("FORCE FULL"), card text | six pits now cost twelve riflemen, so the ring competes with the army |
+| Shells land up to 8% of the range off the aim (`mortarSpread`) | `TickWorks` | exact close in, about 5 m out at 60 m: good into the packed crowd at a wall, poor into a spread street |
+| Blast 5.5 m -> 3.5 m (`mortarBlast`) | `TickWorks` | 5.5 m killed about 11 a shell in the crowd at a wall, so two pits did the army's work |
+
+Calibration (head start, 6 pits wanted):
+
+| Run | Values | Median | Kills a shell |
+|---|---|---|---|
+| F2 | crew only | 10.5 | |
+| F3 | scatter only | 10.5 | |
+| F1 | crew + scatter | 10.5 | about 11 (only 2-4 pits got built) |
+| G2 | crew + scatter + blast 4.5 | 8 | 7-9 |
+| **G1** | **crew + scatter + blast 3.5 (shipped)** | **8** (7,7,7,8,8,9,10.5,10.5) | **5-7**; mortars do 27-34% of kills |
+| G3 | the same with 2 pits | 7.5 | |
+
+Neither crew nor scatter alone moved it, because the wall crowd is dense enough that one pit still pays. Blast 4.5 matched the baseline on the bench, but in the Editor (seed 1, waves 6-9) the pits still killed about 10 a shell: 7,351 of 14,900. That run lost 26 men and 24 buildings, with the closest approach at 12-19 m. So 3.5 shipped.
+
+Pits are still worth building:
+- at 3.5 they do about a third of the kills;
+- the line sits on the baseline, not below it.
+
+UI check:
+- At 1920x1080 the MORTAR PIT card shows locked with "FORCE FULL".
+- At 812x375 with the phone settings, the "FORCE FULL: BUILD DEPOT" banner shows.
+
+### 4.4 Conceded: tried, and not a dominant strategy
+
+| Candidate | Result |
+|---|---|
+| **Roof stacking** | Snipers on the nearest roof: median 7.5 vs 8. Roof hits are weaker by design, and a full building is a magnet that gets eaten. |
+| **Spamming one fortification** | A ring of 19 Depots as a wall, with a stacked-sandbag gap, 4 nests, about 55 riflemen and the head start: wiped by clock 88 in the Editor. Production buildings take half damage from bites, but brutes break them, and once the horde reached the post it fell in under 20 s. Stacked sandbags are climbed at 4+ to a cell. |
+| **One unit kind** | Grenadiers are the best of the rest. From a normal start they move the median from 4.5 to 5. From the head start the final build gave 8.5 against 8. Launchers fire about 6 kills a shell and do about half the kills in that army, but they are men in the force, and they do not carry the line past the baseline. Watch it. |
+| **A call that wipes waves** | The airstrike rearms in 60 s and needs a Comms Tower. Helicopters: median 7-7.5, below the baseline. Gunship and AC-130 were not benched (3.6 A2). |
+| **Money banking** | The break bank stays under 600 in waves 1-3 on every policy (3.4). Waves pay a fixed purse, so a slow kill earns nothing extra. City loot is finite (about 27,500 over the map, 2,600-3,200 within 120 m) and infested past 60 m. Loot squads of 6 died with 100-150 loot. Squads of 8 gave a median of 4, with one seed alive at wave 10. |
+| **Path exploits / building blocking** | The flow field costs every structure cell 30 and walks through it at that price, so a sealed base gets eaten, not bypassed. Production buildings cannot be climbed, but they are broken. No cell was found that the horde cannot path to. |
+| **Stalling with stragglers** | A wave ends at awake <= max(10, total/14), or 120 s after the last spawn, whatever the player leaves alive. |
+| **Kiting** | The post pulls the horde at cost 0. A truck driven through a wave-2 crowd died in about 8 s. Men who run leave the post to be eaten. |
+| **Barrels** | 6 in the gate approaches: median 7.5 vs 8. |
+
+### 4.5 Unfair moments: none found
+
+- **A newcomer who idles, or follows the NEXT line, in wave 1** (seeds 1-3, Editor): 0 lost, closest approach 28-30 m. The build policy also loses 0 in wave 1, never nearer than 27 m.
+- **Wave 4 is a cliff, but it is telegraphed.**
+  - Brute-led pairs break the lines, and Depots outside the wall going down collapse the force cap.
+  - Before it come the brute toast at the end of wave 3, the BREAKERS pin and the bounty line (3.5).
+  - I took over a broken skilled run at wave 4 (seed 1, buildings outside the wall eaten, force 44/20) and lost 30 men. That is hard, not unseen.
+- **No spawn was undefendable.** The south opens at wave 6 with its forecast. Pushes come in pairs from wave 5.
+- **No instant loss without warning was seen.** The post takes about 20 s to fall once reached.
+- **An early call pays only +30-45.**
+
+### 4.6 Regression
+
+Final build, normal start, seeds 1-8:
+
+| Policy | Died in | Median | At K |
+|---|---|---|---|
+| post | 4,4,4,4,4,4,5,5 | 4 | 4 |
+| build | 4,4,4,4,5,5,7,7 | 4.5 | 4.5 |
+| skilled | 4,4,4,4,5,5,5,5 | 4.5 | 4-4.5 |
+
+These are the same as K within noise. The mortar change touches nothing before the Armory.
+
+### 4.7 Verdict, and what is left
+
+- **Conceded, apart from the mortar pit.** At K a top player's cheap tricks do not trivialise HORDE.EXE: every line but the pit died at or below the baseline. The pit is fixed above.
+- **If anything K is too hard for the bench.** The 2.1 targets for build (6-8) and skilled (median 12) are still not met (3.6). A careful human is not measured. The owner's own runs (wave of first loss, wave of death) are the missing number.
+- **Not checked:**
+  - gunship and AC-130 calls;
+  - the Alpha (not built);
+  - a run played by hand through wave 8. Desktop control was not available, so the Editor runs were the autopilot plus short takeovers.
+- **Bench noise** is about ±1 wave a seed. One H6c grenadier run read median 10, and the final build read 8.5. Read single runs with care.
