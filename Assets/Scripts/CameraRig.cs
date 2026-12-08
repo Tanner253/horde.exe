@@ -27,6 +27,31 @@ namespace Horde
         Vector3 dragAnchor;
 
         public float Zoom01 { get { return Mathf.InverseLerp(minDistance, maxDistance, distance); } }
+        // The way the view faces at the start of a run, which the compass calls north.
+        public const float NorthYaw = 8f;
+        float yawTo = float.NaN;
+        Vector3 glideFrom, glideTo;
+        float glide = 1f, glideTime = 0.2f;
+
+        // Turns the view back to how it faced at the start.
+        public void North() { yawTo = NorthYaw; }
+
+        // Slides the view by this much over a moment, so a card does not cover what it is about.
+        public void GlideBy(Vector3 d, float time)
+        {
+            glideFrom = transform.position;
+            glideTo = transform.position + new Vector3(d.x, 0, d.z);
+            glide = 0;
+            glideTime = Mathf.Max(0.01f, time);
+        }
+
+        // A finger held near the edge of the screen while it draws pushes the view that way.
+        public void Push(Vector2 dir, float dt)
+        {
+            if (!inputEnabled) return;
+            Vector3 d = Quaternion.Euler(0, yaw, 0) * new Vector3(dir.x, 0, dir.y);
+            transform.position += d * (distance * 0.9f + 14f) * dt;
+        }
 
         public void Init(Game g, Camera cam)
         {
@@ -91,7 +116,7 @@ namespace Horde
 
         // What fingers ask for.
         public void ZoomBy(float k) { targetDistance = distance = Mathf.Clamp(distance * k, minDistance, street ? 80f : maxDistance); }
-        public void TurnBy(float degrees) { yaw -= degrees; }
+        public void TurnBy(float degrees) { yaw -= degrees; yawTo = float.NaN; }
         public void PanBy(Vector2 from, Vector2 to)
         {
             if (!inputEnabled || !game.GroundPoint(from, out Vector3 a) || !game.GroundPoint(to, out Vector3 b)) return;
@@ -132,6 +157,7 @@ namespace Horde
                     if (k.sKey.isPressed || k.downArrowKey.isPressed) move.y -= 1;
                     if (k.dKey.isPressed || k.rightArrowKey.isPressed) move.x += 1;
                     if (k.aKey.isPressed || k.leftArrowKey.isPressed) move.x -= 1;
+                    if (k.qKey.isPressed || k.eKey.isPressed) yawTo = float.NaN;
                     if (k.qKey.isPressed) yaw -= 80f * dt;
                     if (k.eKey.isPressed) yaw += 80f * dt;
                 }
@@ -165,6 +191,17 @@ namespace Horde
                 Vector3 p = transform.position;
                 float lim = MapGrid.Half - 6f;
                 transform.position = new Vector3(Mathf.Clamp(p.x, -lim, lim), 0, Mathf.Clamp(p.z, -lim, lim));
+            }
+            if (glide < 1f)
+            {
+                glide = Mathf.Min(1f, glide + dt / glideTime);
+                float k = 1f - (1f - glide) * (1f - glide);
+                transform.position = Vector3.Lerp(glideFrom, glideTo, k);
+            }
+            if (!float.IsNaN(yawTo))
+            {
+                yaw = Mathf.MoveTowardsAngle(yaw, yawTo, Mathf.Max(60f, Mathf.Abs(Mathf.DeltaAngle(yaw, yawTo)) * 6f) * dt);
+                if (Mathf.Abs(Mathf.DeltaAngle(yaw, yawTo)) < 0.05f) { yaw = yawTo; yawTo = float.NaN; }
             }
             distance = Mathf.Lerp(distance, targetDistance, 1f - Mathf.Exp(-9f * dt));
             pitch = Mathf.Lerp(pitch, pitchTarget, 1f - Mathf.Exp(-6f * dt));

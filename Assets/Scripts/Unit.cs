@@ -45,6 +45,16 @@ namespace Horde
 
         public Vector3 DoorStep { get { return doorPos; } }
         public bool OnRoof { get { return post == Post.Roof; } }
+        float ringK = 1f;
+        // The ring under a picked man drawn larger when the view is far out, so it shows on a small screen.
+        public void RingScale(float k)
+        {
+            if (Mathf.Abs(k - ringK) < 0.02f || ring == null) return;
+            ringK = k;
+            ring.transform.localScale = new Vector3(k, 1f, k);
+        }
+        // Standing about with nothing to do: alive, not walking, not indoors or on a roof, and silent for five seconds.
+        public bool Idle { get { return !dead && !Moving && house == null && post != Post.Inside && post != Post.Roof && post != Post.Leaving && combat < -3.7f; } }
         public bool Infantry { get { return type < UnitType.Humvee; } }
         public bool Air { get { return type == UnitType.Heli; } }
         HeliBody heli;

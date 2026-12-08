@@ -21,11 +21,16 @@ namespace Horde
         public static bool Compact;          // a phone, or a window as small as one
         public static bool Touch;            // the last thing used was a finger
         public static Vector2 Size;          // of the screen, in units
+        public static float Dpr = 1f;        // screen pixels to one CSS pixel
         public static event Action Changed;
 
-        // For trying other screens in the Editor: how many pixels this one packs into a point.
+        // For trying other screens in the Editor: how many pixels this one packs into a point, a finger for a
+        // pointer, and a notch (left, right, top, bottom in CSS px), which the Editor otherwise never has.
         public static float TestDpr = 0;
         public static bool TestTouch;
+        public static Vector4 TestInset;
+        // The device's main pointer is a finger: a phone or a tablet, whatever was used last.
+        public static bool Coarse { get { return HordeCoarse() != 0 || TestTouch; } }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern float HordeDpr();
@@ -48,6 +53,8 @@ namespace Horde
         UIDocument doc;
         Vector2Int was;
         float checkT, dprWas;
+        Vector4 insetWas;
+        bool coarseWas;
         // How the 3D scene keeps up: on Auto it gives up some pixels, then some detail, when frames run long.
         float sum, steady;
         int step;            // 0 everything; each one up gives something away, resolution last of all
@@ -92,16 +99,24 @@ namespace Horde
             float dpr = TestDpr > 0 ? TestDpr : Mathf.Max(0.5f, HordeDpr());
             was = new Vector2Int(Screen.width, Screen.height);
             dprWas = dpr;
+            Dpr = dpr;
             float w = Screen.width / dpr, h = Screen.height / dpr;
             float wide = Mathf.Clamp(Mathf.Min(h / 780f, w / 1270f) * SizeBy[SizeChoice], 0.8f, 4f);
             if (h / wide < 640f || w / wide < 1080f) wide = Mathf.Clamp(Mathf.Min(h / 660f, w / 1100f), 0.8f, wide);
-            Compact = h / wide < 600f || w / wide < 1080f;
-            float s = Compact ? Mathf.Clamp(Mathf.Min(h / 390f, w / 740f), 0.6f, 2f) : wide;
+            // A window driven by a mouse keeps the old rule; a touch screen smaller than a laptop's is a phone, so a
+            // 1024 x 600 tablet gets the phone layout too.
+            bool coarse = Coarse;
+            coarseWas = coarse;
+            Compact = h / wide < 600f || w / wide < 1080f || coarse && (h < 640f || w < 1080f);
+            // A phone is laid out at 375 units high (or 800 wide), never less than 1 CSS px a unit on the phones
+            // supported, so text at 11 units is 11 px at least.
+            float s = Compact ? Mathf.Clamp(Mathf.Min(h / 375f, w / 800f), 0.8f, 1.3f) : wide;
             Scale = s * dpr;
             settings.scale = Scale;
             Size = new Vector2(Screen.width, Screen.height) / Scale;
             // Clear of a notch or a rounded corner.
-            float l = HordeInset(0) / s, r = HordeInset(1) / s, t = HordeInset(2) / s, b = HordeInset(3) / s;
+            insetWas = TestInset;
+            float l = (HordeInset(0) + TestInset.x) / s, r = (HordeInset(1) + TestInset.y) / s, t = (HordeInset(2) + TestInset.z) / s, b = (HordeInset(3) + TestInset.w) / s;
             Safe = new Vector4(l, r, t, b);
             Classes();
             Resolution();
@@ -177,7 +192,7 @@ namespace Horde
             {
                 checkT = 1f;
                 float dpr = TestDpr > 0 ? TestDpr : Mathf.Max(0.5f, HordeDpr());
-                if (was.x != Screen.width || was.y != Screen.height || Mathf.Abs(dpr - dprWas) > 0.01f) Fit();
+                if (was.x != Screen.width || was.y != Screen.height || Mathf.Abs(dpr - dprWas) > 0.01f || TestInset != insetWas || Coarse != coarseWas) Fit();
             }
             // Whichever was used last is what the interface speaks to.
             bool touch = Touch;
@@ -286,9 +301,10 @@ namespace Horde
     public class Plate : VisualElement
     {
         static readonly CustomStyleProperty<Color> Fill = new CustomStyleProperty<Color>("--fill"), Edge = new CustomStyleProperty<Color>("--edge");
-        static readonly CustomStyleProperty<float> Cut = new CustomStyleProperty<float>("--cut"), Line = new CustomStyleProperty<float>("--line");
+        static readonly CustomStyleProperty<float> Cut = new CustomStyleProperty<float>("--cut"), Line = new CustomStyleProperty<float>("--line"), Inset = new CustomStyleProperty<float>("--inset");
         Color fill = new Color(0, 0, 0, 0.8f), edge = new Color(1, 1, 1, 0.2f);
-        float cut = 10f, line = 1.2f;
+        // Drawn this much smaller than it is, top and bottom: a button whose finger area is taller than its plate.
+        float cut = 10f, line = 1.2f, inset;
 
         public Plate()
         {
@@ -299,6 +315,7 @@ namespace Horde
                 if (e.customStyle.TryGetValue(Edge, out Color d)) edge = d;
                 if (e.customStyle.TryGetValue(Cut, out float c)) cut = c;
                 if (e.customStyle.TryGetValue(Line, out float l)) line = l;
+                inset = e.customStyle.TryGetValue(Inset, out float i) ? i : 0f;
                 MarkDirtyRepaint();
             });
         }
@@ -307,18 +324,20 @@ namespace Horde
         {
             float w = layout.width, h = layout.height;
             if (w < 2 || h < 2 || float.IsNaN(w)) return;
+            float y0 = Mathf.Clamp(inset, 0, h * 0.4f), y1 = h - y0;
+            h = y1 - y0;
             float c = Mathf.Min(cut, Mathf.Min(w, h) * 0.4f), o = line * 0.5f;
             var p = ctx.painter2D;
             p.fillColor = fill;
             p.strokeColor = edge;
             p.lineWidth = line;
             p.BeginPath();
-            p.MoveTo(new Vector2(o, o));
-            p.LineTo(new Vector2(w - c, o));
-            p.LineTo(new Vector2(w - o, c));
-            p.LineTo(new Vector2(w - o, h - o));
-            p.LineTo(new Vector2(c, h - o));
-            p.LineTo(new Vector2(o, h - c));
+            p.MoveTo(new Vector2(o, y0 + o));
+            p.LineTo(new Vector2(w - c, y0 + o));
+            p.LineTo(new Vector2(w - o, y0 + c));
+            p.LineTo(new Vector2(w - o, y1 - o));
+            p.LineTo(new Vector2(c, y1 - o));
+            p.LineTo(new Vector2(o, y1 - c));
             p.ClosePath();
             p.Fill();
             if (line > 0) p.Stroke();
@@ -326,13 +345,19 @@ namespace Horde
     }
 
     // A button. It acts when the press ends on it, for a mouse or any finger, and never takes the keyboard.
+    // A finger held on it for a moment (hold) does not press it: it shows what it is, or adds to a selection.
     public class Btn : Plate
     {
         public readonly Label label;
         public Action click, dbl;
         public Action<bool> hover;
+        // A long press by a finger: true when it starts, false when the finger lifts or slides off.
+        public Action<bool> hold;
+        public const float HoldTime = 0.45f;
         int held = -1;
         float lastT;
+        bool holding;
+        IVisualElementScheduledItem holdCheck;
 
         public Btn(string text, Action onClick)
         {
@@ -345,19 +370,26 @@ namespace Horde
             {
                 if (e.pointerType == UnityEngine.UIElements.PointerType.mouse && e.button != 0) return;
                 held = e.pointerId;
+                holding = false;
                 this.CapturePointer(e.pointerId);
                 AddToClassList("down");
                 e.StopPropagation();
+                if (hold != null && e.pointerType != UnityEngine.UIElements.PointerType.mouse)
+                {
+                    heldId = e.pointerId;
+                    if (holdCheck != null) holdCheck.Pause();
+                    holdCheck = schedule.Execute(HoldNow).StartingIn((long)(HoldTime * 1000f));
+                }
             });
             RegisterCallback<PointerUpEvent>(e =>
             {
                 if (held != e.pointerId) return;
-                bool on = ContainsPoint(this.WorldToLocal(e.position));
+                bool on = ContainsPoint(this.WorldToLocal(e.position)), was = holding;
                 Drop();
                 this.ReleasePointer(e.pointerId);
                 e.StopPropagation();
-                if (!on || !enabledSelf) return;
-                if (dbl != null && Time.unscaledTime - lastT < 0.32f) { lastT = 0; dbl(); return; }
+                if (!on || !enabledSelf || was) return;
+                if (dbl != null && Time.unscaledTime - lastT < (Ui.Touch ? 0.35f : 0.32f)) { lastT = 0; dbl(); return; }
                 lastT = Time.unscaledTime;
                 if (click != null) click();
             });
@@ -367,9 +399,24 @@ namespace Horde
             RegisterCallback<PointerLeaveEvent>(e => { if (hover != null) hover(false); });
         }
 
+        int heldId = -1;
+
+        void HoldNow()
+        {
+            if (held < 0 || held != heldId || holding || hold == null) return;
+            holding = true;
+            hold(true);
+        }
+
+        // For tests and for other code: what a long press does.
+        public void Hold(bool on) { if (hold != null) hold(on); }
+
         void Drop()
         {
             held = -1;
+            heldId = -1;
+            if (holding && hold != null) hold(false);
+            holding = false;
             RemoveFromClassList("down");
         }
     }
@@ -379,6 +426,8 @@ namespace Horde
     public class Slide : VisualElement
     {
         public readonly VisualElement inner;
+        readonly VisualElement fadeA, fadeB;
+        static Texture2D fadeAcross, fadeDown;
         readonly bool across;
         float at, from, start;
         int id = -1;
@@ -392,6 +441,9 @@ namespace Horde
             inner.AddToClassList("slide-inner");
             inner.style.flexDirection = across ? FlexDirection.Row : FlexDirection.Column;
             Add(inner);
+            // A shade at a cut edge says there is more that way.
+            fadeA = Fade(false);
+            fadeB = Fade(true);
             pickingMode = PickingMode.Ignore;
             RegisterCallback<PointerDownEvent>(e => { id = e.pointerId; moved = false; start = across ? e.position.x : e.position.y; from = at; }, TrickleDown.TrickleDown);
             RegisterCallback<PointerMoveEvent>(e =>
@@ -412,6 +464,40 @@ namespace Horde
             inner.RegisterCallback<GeometryChangedEvent>(e => Move(at));
         }
 
+        VisualElement Fade(bool end)
+        {
+            if (fadeAcross == null)
+            {
+                fadeAcross = new Texture2D(16, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                fadeDown = new Texture2D(1, 16, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int i = 0; i < 16; i++)
+                {
+                    var c = new Color(0.03f, 0.035f, 0.03f, Mathf.Pow(1f - i / 15f, 1.4f) * 0.9f);
+                    fadeAcross.SetPixel(i, 0, c);
+                    fadeDown.SetPixel(0, 15 - i, c);
+                }
+                fadeAcross.Apply();
+                fadeDown.Apply();
+            }
+            var f = new VisualElement { pickingMode = PickingMode.Ignore };
+            f.AddToClassList("slide-fade");
+            f.style.position = Position.Absolute;
+            f.style.backgroundImage = across ? fadeAcross : fadeDown;
+            if (across)
+            {
+                f.style.top = 0; f.style.bottom = 0; f.style.width = 22;
+                if (end) { f.style.right = 0; f.style.rotate = new Rotate(180); } else f.style.left = 0;
+            }
+            else
+            {
+                f.style.left = 0; f.style.right = 0; f.style.height = 22;
+                if (end) { f.style.bottom = 0; f.style.rotate = new Rotate(180); } else f.style.top = 0;
+            }
+            f.style.display = DisplayStyle.None;
+            Add(f);
+            return f;
+        }
+
         float Room { get { return across ? inner.layout.width - layout.width : inner.layout.height - layout.height; } }
 
         // Whether there is more to see further along, or back towards the start.
@@ -425,6 +511,8 @@ namespace Horde
             if (float.IsNaN(room)) return;
             at = Mathf.Clamp(to, -Mathf.Max(0, room), 0);
             inner.style.translate = across ? new Translate(at, 0) : new Translate(0, at);
+            Ui.Show(fadeA, MoreBefore);
+            Ui.Show(fadeB, MoreAfter);
         }
     }
 }

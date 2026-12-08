@@ -89,6 +89,9 @@ namespace Horde
         public bool Has(AddOn a) { return addon == a && addonBuilt >= 1f; }
         public bool AddonRising { get { return addon != AddOn.None && addonBuilt < 1f; } }
         public bool rallied;
+        // REPEAT: the last kind ordered here is ordered again whenever the queue runs dry and it can be paid for.
+        public bool repeat, ordered;
+        public UnitType last;
         public Vector3 rally;
         public Building rallyHouse;
         public Unit rallyUnit;
@@ -472,7 +475,7 @@ namespace Horde
                     if (dust && Random.value < 0.5f) fx.Dust(PadCentre(w) + Vector3.up * 0.3f, 1.4f, 2, 2f, 1.2f);
                     if (w.addonBuilt >= 1f) AddonDone(s);
                 }
-                if (w.queue.Count == 0) { w.train = 0; continue; }
+                if (w.queue.Count == 0) { w.train = 0; if (w.repeat && w.ordered) KeepTraining(s); continue; }
                 w.train += dt;
                 if (w.train < UnitSpec.Of(w.queue[0]).train) continue;
                 var t = w.queue[0];
@@ -788,9 +791,20 @@ namespace Horde
             w.queue.Add(t);
             w.queuePaid.Add(price);
             w.queueN.Add(n);
+            w.last = t;
+            w.ordered = true;
             didTrain++;
             sfx.Ui(sfx.buy, 0.5f, 1.1f);
             return true;
+        }
+
+        // REPEAT on: the same again, quietly, only when it can be paid for and fits the force.
+        void KeepTraining(Structure s)
+        {
+            var w = s.works;
+            var t = w.last;
+            if (WhyNot(s, t, true) != null || Population + UnitSpec.Of(t).force > PopCap || supply < ManPrice(t)) return;
+            TrainAt(s, t);
         }
 
         // A man still in the queue, back out for everything paid.

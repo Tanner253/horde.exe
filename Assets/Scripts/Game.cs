@@ -362,7 +362,8 @@ namespace Horde
             runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=none sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode);
             rig.drift = false;
             rig.inputEnabled = true;
-            rig.Focus(hq.pos + new Vector3(0, 0, Ui.Compact ? 12f : 4f), Ui.Compact ? 96f : 118f);
+            // A phone starts closer in, so a soldier is more than a speck, with the post in the clear middle of the screen.
+            rig.Focus(hq.pos + new Vector3(0, 0, 4f), Ui.Compact ? 72f : 118f);
             PlanWave();
             if (!Bench.On) SeedCity();
             hud.OnStateChanged();
