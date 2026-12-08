@@ -15,7 +15,7 @@ namespace Horde
             public string key;
             public Btn el;
             public Glyph glyph;
-            public Label name, state, text;
+            public Label name, state, text, res;
             public bool later, path;
         }
 
@@ -58,6 +58,9 @@ namespace Horde
                 case StructType.Depot: return "depot";
                 case StructType.Barracks: return "barracks";
                 case StructType.Armory: case StructType.Mortar: return "armory";
+                case StructType.Comms: return "comms";
+                case StructType.Motor: return "motor";
+                case StructType.Helipad: return "helipad";
             }
             return "post";
         }
@@ -102,13 +105,14 @@ namespace Horde
             Node(c1, "bay", "bay", "DOUBLE BAY", "Every order trains two men in the time of one.", true);
             var c2 = Column();
             Node(c2, "armory", "armory", "ARMORY", "Unlocks Grenadier and Flamer at a Barracks with a Tech Annex, and the Mortar pit.");
-            Node(c2, "comms", "comms", "COMMS TOWER", "Airstrike call. Research: Gunship, then AC-130 support.").later = true;
+            Node(c2, "comms", "comms", "COMMS TOWER", "Unlocks the Airstrike call. Its research unlocks the Gunship and the AC-130 calls.");
             var c3 = Column();
-            Node(c3, "motor", "motor", "MOTOR POOL", "Trains Gun Trucks. Takes one add-on.").later = true;
-            Node(c3, "motoradd", "annex", "MOTOR POOL ADD-ON", "Tech Annex: truck armour and twin guns. Double Bay: two trucks an order.", true).later = true;
+            Node(c3, "motor", "motor", "MOTOR POOL", "Trains Gun Trucks (force 2 each). Takes one add-on, below.");
+            // Named for what it is, short enough not to wrap on a phone; the line from the Motor Pool says whose it is.
+            Node(c3, "motoradd", "annex", "ANNEX OR BAY", "The Motor Pool's add-on. Tech Annex: truck research. Double Bay: two trucks an order.", true);
             var c4 = Column();
             c4.AddToClassList("last");
-            Node(c4, "helipad", "helipad", "HELIPAD", "Trains Light Helicopters. With a Comms Tower: the AC-130.").later = true;
+            Node(c4, "helipad", "helipad", "HELIPAD", "Trains Light Helicopters (force 3 each). Lets the Comms Tower research the AC-130.");
             foreach (var n in techNodes) n.el.RegisterCallback<GeometryChangedEvent>(e => techWires.MarkDirtyRepaint());
             techFoot = Ui.Plate(techRoot, "tech-foot touch-only");
             techFootText = Ui.Text(techFoot, "", "tech-foot-text");
@@ -129,6 +133,9 @@ namespace Horde
             n.name = Ui.Text(head, name, "tech-name name");
             n.state = Ui.Text(n.el, "", "tech-state name");
             n.text = Ui.Text(n.el, text, "tech-text dim");
+            // The research done there, listed inside the node so the tree still fits a phone.
+            n.res = Ui.Text(n.el, "", "tech-res");
+            Ui.Show(n.res, key == "armory" || key == "comms" || key == "motoradd");
             techNodes.Add(n);
             techAt[key] = n;
             return n;
@@ -202,16 +209,57 @@ namespace Horde
         int Count(AddOn a)
         {
             int n = 0;
-            foreach (var s in game.structures) if (s.works != null && !s.dead && s.works.Has(a)) n++;
+            foreach (var s in game.structures) if (s.type == StructType.Barracks && s.works != null && !s.dead && s.works.Has(a)) n++;
             return n;
         }
 
-        // A finished building that could take an add-on now, nearest the post.
-        Structure FreePad()
+        // A finished building of a kind that could take an add-on now.
+        Structure FreePad(StructType on = StructType.Barracks)
         {
             foreach (var s in game.structures)
-                if (s.works != null && !s.dead && s.works.Done && s.works.spec.Pad && s.works.addon == AddOn.None) return s;
+                if (s.type == on && s.works != null && !s.dead && s.works.Done && s.works.spec.Pad && s.works.addon == AddOn.None) return s;
             return null;
+        }
+
+        static StructType SiteKey(string key)
+        {
+            switch (key)
+            {
+                case "depot": return StructType.Depot;
+                case "barracks": return StructType.Barracks;
+                case "armory": return StructType.Armory;
+                case "comms": return StructType.Comms;
+                case "motor": return StructType.Motor;
+                case "helipad": return StructType.Helipad;
+            }
+            return StructType.HQ;
+        }
+
+        // A built building whose card holds research: the tree sends a press there rather than placing another.
+        bool ResearchHere(string key) { return (key == "armory" || key == "comms") && Count(SiteKey(key)) > 0; }
+
+        static string Cap(string tag) { return tag == "AC-130" ? tag : tag == "AP ROUNDS" ? "AP rounds" : tag.Substring(0, 1) + tag.Substring(1).ToLowerInvariant(); }
+
+        // "Research: Weapons II 175, Armour I 100, Incendiary (done), AP rounds 200".
+        string ResearchLine(StructType at, string head)
+        {
+            var parts = new List<string>();
+            foreach (var t in TechSpec.At(at))
+            {
+                var sp = TechSpec.Of(t);
+                var where = game.ResearchingAt(t);
+                int level = where != null ? where.works.researchLevel : game.NextLevel(t);
+                string name = Cap(sp.tag) + (sp.levels ? " " + TechSpec.Numeral(level) : "");
+                if (where != null) name += " (" + Mathf.CeilToInt(game.ResearchLeft(where.works)) + " s)";
+                else if (!sp.levels && game.Researched(t)) name += " (done)";
+                else
+                {
+                    name += " " + game.TechCost(t, level);
+                    if (sp.needs != StructType.HQ && !game.Done(sp.needs)) name += " (needs a " + SiteSpec.Of(sp.needs).name + ")";
+                }
+                parts.Add(name);
+            }
+            return head + string.Join(",  ", parts);
         }
 
         void RefreshTech()
@@ -224,9 +272,9 @@ namespace Horde
                 switch (n.key)
                 {
                     case "post": state = "BUILT"; built = true; break;
-                    case "depot": case "barracks": case "armory":
+                    case "depot": case "barracks": case "armory": case "comms": case "motor": case "helipad":
                     {
-                        var t = n.key == "depot" ? StructType.Depot : n.key == "barracks" ? StructType.Barracks : StructType.Armory;
+                        var t = SiteKey(n.key);
                         var sp = SiteSpec.Of(t);
                         int have = Count(t);
                         string need = game.SiteNeeds(t, false);
@@ -234,7 +282,23 @@ namespace Horde
                         built = have > 0;
                         locked = need != null;
                         can = !locked;
-                        state = locked ? need.ToUpperInvariant() : (have > 0 ? "BUILT" + (have > 1 ? " x" + have : "") + "   ·   " : rising >= 0 ? "GOING UP " + Mathf.CeilToInt(rising) + " s   ·   " : game.Lost(t) ? "DESTROYED   ·   " : "") + "BUILD " + sp.cost;
+                        state = locked ? need.ToUpperInvariant() : ResearchHere(n.key) ? "BUILT" + (have > 1 ? " x" + have : "") + "   ·   RESEARCH ON ITS CARD"
+                            : (have > 0 ? "BUILT" + (have > 1 ? " x" + have : "") + "   ·   " : rising >= 0 ? "GOING UP " + Mathf.CeilToInt(rising) + " s   ·   " : game.Lost(t) ? "DESTROYED   ·   " : "") + "BUILD " + sp.cost;
+                        if (n.key == "armory" || n.key == "comms") Ui.Set(n.res, ResearchLine(t, "RESEARCH:  "));
+                        break;
+                    }
+                    case "motoradd":
+                    {
+                        int have = 0;
+                        foreach (var o in game.structures) if (o.type == StructType.Motor && !o.dead && o.works != null && o.works.addon != AddOn.None && !o.works.AddonRising) have++;
+                        bool motor = game.Done(StructType.Motor);
+                        var free = FreePad(StructType.Motor);
+                        built = have > 0;
+                        can = free != null;
+                        locked = !motor;
+                        state = !motor ? "NEEDS A MOTOR POOL" : (have > 0 ? "ON " + have + " MOTOR POOL" + (can ? "   ·   " : "") : "")
+                            + (can ? "ANNEX " + AddOnSpec.Annex.cost + " OR BAY " + AddOnSpec.Bay.cost + " ON ITS CARD" : "");
+                        Ui.Set(n.res, ResearchLine(StructType.Motor, "WITH A TECH ANNEX:  "));
                         break;
                     }
                     case "annex": case "bay":
@@ -262,6 +326,7 @@ namespace Horde
                 n.el.EnableInClassList("locked", locked || n.later);
                 n.el.EnableInClassList("path", n.path);
                 n.state.style.color = n.later || locked ? Dim : built ? Green : game.supply < Cost(n.key) ? Red : Amber;
+                n.res.style.color = locked ? Dim : Bone;
             }
             Ui.Set(techSupply, "SUPPLY  " + game.supply);
             if (Ui.Touch) RefreshTechFoot();
@@ -274,10 +339,8 @@ namespace Horde
         {
             switch (key)
             {
-                case "depot": return SiteSpec.Of(StructType.Depot).cost;
-                case "barracks": return SiteSpec.Of(StructType.Barracks).cost;
-                case "armory": return SiteSpec.Of(StructType.Armory).cost;
-                case "annex": return AddOnSpec.Annex.cost;
+                case "depot": case "barracks": case "armory": case "comms": case "motor": case "helipad": return SiteSpec.Of(SiteKey(key)).cost;
+                case "annex": case "motoradd": return AddOnSpec.Annex.cost;
                 case "bay": return AddOnSpec.Bay.cost;
             }
             return 0;
@@ -322,21 +385,25 @@ namespace Horde
             switch (n.key)
             {
                 case "post": go = "SHOW ME THE COMMAND POST"; break;
-                case "depot": case "barracks": case "armory":
+                case "depot": case "barracks": case "armory": case "comms": case "motor": case "helipad":
                 {
-                    var t = n.key == "depot" ? StructType.Depot : n.key == "barracks" ? StructType.Barracks : StructType.Armory;
+                    var t = SiteKey(n.key);
                     string need = game.SiteNeeds(t, false);
                     can = need == null;
-                    go = need != null ? need.ToUpperInvariant() : "BUILD " + n.name.text + "   " + SiteSpec.Of(t).cost;
+                    go = need != null ? need.ToUpperInvariant() : ResearchHere(n.key) ? "OPEN THE " + n.name.text + " FOR RESEARCH" : "BUILD " + n.name.text + "   " + SiteSpec.Of(t).cost;
                     break;
                 }
+                case "motoradd":
+                    can = game.Done(StructType.Motor);
+                    go = !can ? "NEEDS A MOTOR POOL" : FreePad(StructType.Motor) != null ? "PICK A MOTOR POOL FOR THE ADD-ON" : "SHOW ME THE MOTOR POOL";
+                    break;
                 case "annex": case "bay":
                     can = game.Done(StructType.Barracks);
                     go = !can ? "NEEDS A BARRACKS" : FreePad() != null ? "PICK A BARRACKS FOR THE " + n.name.text : "SHOW ME THE BARRACKS";
                     break;
                 default: go = "NOT IN THE GAME YET"; break;
             }
-            Ui.Set(techFootText, n.text.text);
+            Ui.Set(techFootText, n.text.text + (Ui.Shown(n.res) ? "  " + n.res.text : ""));
             Ui.Set(techGo.label, go);
             techGo.EnableInClassList("off", !can);
         }
@@ -352,13 +419,35 @@ namespace Horde
                     ctrl.Pick(game.hq);
                     game.rig.MoveTo(game.hq.pos);
                     return;
-                case "depot": case "barracks": case "armory":
+                case "depot": case "barracks": case "armory": case "comms": case "motor": case "helipad":
                 {
-                    var t = n.key == "depot" ? StructType.Depot : n.key == "barracks" ? StructType.Barracks : StructType.Armory;
+                    var t = SiteKey(n.key);
                     string need = game.SiteNeeds(t, false);
                     if (need != null) { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(need); techFor = n.key; RefreshTech(); return; }
                     OpenTech(false);
+                    // Built, with research on its card: open that card (an idle one first). Another goes down from BUILD.
+                    if (ResearchHere(n.key))
+                    {
+                        var at = game.ResearchSite(t);
+                        ctrl.Pick(at);
+                        game.rig.MoveTo(at.pos);
+                        return;
+                    }
                     ctrl.Place(t);
+                    return;
+                }
+                case "motoradd":
+                {
+                    if (!game.Done(StructType.Motor)) { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(game.Way(StructType.Motor) + ": the add-on goes on the strip beside it"); techFor = n.key; RefreshTech(); return; }
+                    var s = FreePad(StructType.Motor);
+                    if (s == null)
+                    {
+                        foreach (var o in game.structures) if (o.type == StructType.Motor && !o.dead && o.works.Done) { s = o; break; }
+                        Toast("Every Motor Pool has an add-on: swap one on its card, or build another");
+                    }
+                    else Toast("Pick Tech Annex or Double Bay on the Motor Pool card");
+                    OpenTech(false);
+                    if (s != null) { ctrl.Pick(s); game.rig.MoveTo(s.pos); }
                     return;
                 }
                 default:

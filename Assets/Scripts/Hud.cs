@@ -306,11 +306,11 @@ namespace Horde
                 c.countText = () => game.Classic ? (squad > 1 ? "x" + squad : "") : game.Queued(t) > 0 ? "+" + game.Queued(t) : game.DeckOrder(t) > 1 ? "x2" : "";
             }
             // Buildings first, then the defences.
-            foreach (var t in new[] { StructType.Depot, StructType.Barracks, StructType.Armory })
+            foreach (var t in new[] { StructType.Depot, StructType.Barracks, StructType.Armory, StructType.Comms, StructType.Motor, StructType.Helipad })
             {
                 var sp = SiteSpec.Of(t);
                 var type = t;
-                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role, null, t == StructType.Depot ? "depot" : t == StructType.Armory ? "armory" : "barracks", sp.name,
+                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role, null, SiteGlyph(t), sp.name,
                     sp.line + " Takes " + sp.time + " s to build.", () => sp.cost, () => ctrl.Place(type));
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
                 c.facts = () => sp.cost + " supply   ·   " + sp.time + " s to build" + (sp.force > 0 ? "   ·   force +" + sp.force : "");
@@ -328,12 +328,16 @@ namespace Horde
             var a = AddCard(2, "AIRSTRIKE", "Bombs a line", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
             a.facts = () => game.AirstrikePrice + " supply   ·   ready again " + Mathf.RoundToInt(Game.AirstrikeCooldown * game.up.strikeCd) + " s after";
             a.wait = () => game.airstrikeReady; a.full = () => Game.AirstrikeCooldown * game.up.strikeCd; a.busy = () => game.airstrikeBusy; a.active = () => ctrl.mode == OrderMode.Airstrike;
+            // Calls come with the Comms Tower and its research: locked until then, saying what is missing.
+            Lock(a, () => game.CallNeeds(OrderMode.Airstrike, true), () => game.CallNeeds(OrderMode.Airstrike, false), "comms");
             a = AddCard(2, "GUNSHIP", "Hunts an area", icons[19], null, "Gunship", "A helicopter hunts the whole area for half a minute with cannon and rockets.", () => game.GunshipPrice, () => ctrl.SetMode(OrderMode.Gunship));
             a.facts = () => game.GunshipPrice + " supply   ·   ready again " + Mathf.RoundToInt(Game.GunshipCooldown * game.up.strikeCd) + " s after";
             a.wait = () => game.gunshipReady; a.full = () => Game.GunshipCooldown * game.up.strikeCd; a.busy = () => game.gunship != null; a.active = () => ctrl.mode == OrderMode.Gunship;
+            Lock(a, () => game.CallNeeds(OrderMode.Gunship, true), () => game.CallNeeds(OrderMode.Gunship, false), "comms");
             a = AddCard(2, "AC-130", "You take the guns", icons[20], null, "AC-130", "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm. Sight moves anywhere.", () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
             a.facts = () => game.SpectrePrice + " supply   ·   ready again " + Mathf.RoundToInt(Game.SpectreCooldown * game.up.strikeCd) + " s after";
             a.wait = () => game.spectreReady; a.full = () => Game.SpectreCooldown * game.up.strikeCd; a.busy = () => game.spectre != null; a.active = () => ctrl.mode == OrderMode.Spectre;
+            Lock(a, () => game.CallNeeds(OrderMode.Spectre, true), () => game.CallNeeds(OrderMode.Spectre, false), "comms helipad");
             foreach (var c in decks[2]) c.el.AddToClassList("wide3");
             ShowDeck();
         }
@@ -365,7 +369,8 @@ namespace Horde
             Ui.Text(c.el, role, "card-role dim");
             c.cost = Ui.Text(c.el, "", "card-cost name amber");
             c.cool = Ui.Box(c.el, "card-cool");
-            c.key = Ui.Text(c.el, ((decks[where].Count + 1) % 10).ToString(), "card-key name dim");
+            // Keys 1 to 9 and 0 press the first ten; a card past them has no key to show.
+            c.key = Ui.Text(c.el, decks[where].Count < 10 ? ((decks[where].Count + 1) % 10).ToString() : "", "card-key name dim");
             c.el.hover = on => { if (on) hoverCard = c; else if (hoverCard == c) hoverCard = null; };
             // A finger held on a card says what it is, in full, without buying it.
             c.el.hold = on => { if (on) CardInfo(c); else HideInfo(); };

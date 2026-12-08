@@ -172,6 +172,16 @@ namespace Horde
         void TrainInfo(int i)
         {
             if (worksShown == null || i >= trainShown) return;
+            if (trainBtn[i].tech != Tech.None)
+            {
+                var r = trainBtn[i].tech;
+                var w = worksShown.works;
+                int level = w.research == r ? w.researchLevel : game.NextLevel(r);
+                string why = game.ResearchProblem(worksShown, r, false);
+                ShowInfo(game.TechName(r, level).ToUpperInvariant(), "RESEARCH   ·   " + game.TechCost(r, level) + " supply   ·   " + Mathf.RoundToInt(game.TechTime(r, level)) + " s",
+                    ResearchWords(worksShown, r), why != null && !why.EndsWith(" is done") ? why : null);
+                return;
+            }
             var t = trainBtn[i].t;
             var us = UnitSpec.Of(t);
             int n = game.OrderSize(worksShown, t);

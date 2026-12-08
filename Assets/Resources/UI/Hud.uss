@@ -132,7 +132,8 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .map { width: 214px; height: 214px; padding: 8px; flex-shrink: 0; }
 .map-in { flex-grow: 1; }
 .mid { flex-grow: 1; flex-shrink: 1; flex-basis: 0; margin: 0 10px; align-items: stretch; min-height: 140px; padding: 10px 14px 10px 14px; justify-content: space-between; }
-.deck { width: 534px; flex-shrink: 0; }
+/* six cards a row: the BUILD drawer has twelve, and two rows must show them all */
+.deck { width: 606px; flex-shrink: 0; }
 .tabs { flex-direction: row; margin-bottom: 6px; }
 .tab { flex-grow: 1; flex-basis: 0; margin-right: 6px; min-height: 46px; }
 .tab .btn-text { font-size: 19px; }
@@ -144,7 +145,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .tab .key { font-size: 14px; margin-left: 9px; }
 .cards { flex-direction: row; flex-wrap: wrap; }
 .deck-body { height: 198px; padding: 6px 0 0 6px; }
-.card { width: 100px; height: 89px; margin: 0 5px 5px 0; padding: 0; flex-direction: column; justify-content: flex-start; --cut: 8; overflow: hidden; }
+.card { width: 94px; height: 89px; margin: 0 5px 5px 0; padding: 0; flex-direction: column; justify-content: flex-start; --cut: 8; overflow: hidden; }
 .card-icon { width: 56px; height: 27px; margin-top: 4px; }
 .card-name { font-size: 14px; white-space: nowrap; -unity-text-align: middle-center; position: absolute; left: 0; right: 0; top: 31px; height: 19px; color: rgb(222, 214, 194); }
 .card-role { font-size: 12px; white-space: nowrap; -unity-text-align: middle-center; position: absolute; left: 0; right: 0; top: 49px; height: 15px; }
@@ -152,7 +153,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .card-key { position: absolute; left: 7px; top: 2px; font-size: 14px; }
 .card-cool { position: absolute; left: 1px; right: 1px; bottom: 1px; background-color: rgba(0, 0, 0, 0.66); }
 .card.poor .card-icon, .card.poor .card-name, .card.poor .card-role { opacity: 0.45; }
-.card.wide3 { width: 169px; height: 184px; }
+.card.wide3 { width: 194px; height: 184px; }
 .card.wide3 .card-icon { width: 110px; height: 70px; margin-top: 16px; }
 .card.wide3 .card-name { font-size: 21px; top: 92px; height: 28px; }
 .card.wide3 .card-role { font-size: 14px; top: 118px; height: 19px; }
@@ -326,6 +327,8 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .train.locked .train-cost { font-size: 13px; }
 .train.locked .train-icon, .train.locked .train-name { opacity: 0.4; }
 .train.fresh, .touch .train.fresh { --edge: rgb(146, 190, 106); --fill: rgba(44, 66, 30, 0.96); }
+.train-fill { position: absolute; left: 0; top: 0; height: 4px; width: 0; background-color: rgb(146, 190, 106); }
+.train.going, .touch .train.going { --edge: rgba(146, 190, 106, 0.85); }
 .qslot-n { position: absolute; right: 4px; top: 1px; font-size: 12px; }
 .works-note { font-size: 15px; white-space: normal; flex-shrink: 1; margin-bottom: 4px; }
 .compact .train-lock { right: 5px; top: 4px; width: 9px; height: 11px; }
@@ -361,6 +364,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .tech-name { font-size: 19px; color: rgb(222, 214, 194); }
 .tech-state { font-size: 14px; margin: 4px 0 3px 0; white-space: normal; }
 .tech-text { font-size: 14px; white-space: normal; }
+.tech-res { font-size: 13px; white-space: normal; margin-top: 4px; }
 .tech-addons { font-size: 12px; letter-spacing: 2px; margin: -6px 0 6px 20px; }
 .compact .tech { padding: 6px 10px 6px 10px; }
 .compact .tech-title { font-size: 20px; letter-spacing: 3px; height: 26px; }
@@ -376,6 +380,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .tech-name { font-size: 12px; }
 .compact .tech-state { font-size: 10px; margin: 1px 0 1px 0; }
 .compact .tech-text { font-size: 10px; }
+.compact .tech-res { font-size: 10px; margin-top: 2px; }
 .compact .tech-addons { font-size: 9px; margin: -3px 0 3px 8px; letter-spacing: 1px; }
 
 /* ---- title, pause and end ---- */

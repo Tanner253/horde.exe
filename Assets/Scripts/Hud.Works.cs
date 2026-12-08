@@ -9,7 +9,8 @@ namespace Horde
     // buildings while they go up or train, and the words under a building being placed.
     public partial class Hud
     {
-        class TrainBtn { public Btn el; public VisualElement icon; public Label name, cost, meta, key; public Glyph padlock; public UnitType t; public bool locked; public float fresh; }
+        // A button on a building's card: a troop to train, or (tech set) a research to start.
+        class TrainBtn { public Btn el; public VisualElement icon, fill; public Label name, cost, meta, key; public Glyph padlock; public UnitType t; public Tech tech = Tech.None; public bool locked; public float fresh; }
         class QueueSlot { public Btn el; public VisualElement icon, fill; public Label n; }
 
         readonly TrainBtn[] trainBtn = new TrainBtn[8];
@@ -60,6 +61,8 @@ namespace Horde
                 b.padlock = new Glyph("lock", 0);
                 b.padlock.AddToClassList("train-lock");
                 b.el.Add(b.padlock);
+                // How far a research has got, along the foot of its button.
+                b.fill = Ui.Box(b.el, "train-fill");
                 b.el.hover = on => { hoverTrain = on ? k : hoverTrain == k ? -1 : hoverTrain; };
                 b.el.hold = on => { if (on) TrainInfo(k); else HideInfo(); };
                 Ui.Show(b.el, false);
@@ -86,6 +89,7 @@ namespace Horde
         void PressTrain(int i)
         {
             if (worksShown == null || i >= trainShown || game.state != GameState.Playing || game.Held) return;
+            if (trainBtn[i].tech != Tech.None) { PressResearch(trainBtn[i].tech); return; }
             // A locked one says what it needs; the add-on that unlocks it is a button on this same card.
             if (trainBtn[i].locked)
             {
@@ -95,6 +99,33 @@ namespace Horde
             }
             game.TrainAt(worksShown, trainBtn[i].t);
             refresh = 0;
+        }
+
+        // A research button: starts it, or says why not (and how to stop the one going on).
+        void PressResearch(Tech t)
+        {
+            var s = worksShown;
+            string why = game.ResearchProblem(s, t, false);
+            if (why != null)
+            {
+                game.sfx.Ui(game.sfx.deny, 0.5f);
+                Toast(s.works.research == t ? why + ". " + (Ui.Touch ? "CANCEL" : "Cancel") + " below gives all " + s.works.researchPaid + " back" : why);
+                return;
+            }
+            game.StartResearch(s, t);
+            refresh = 0;
+        }
+
+        // What a research button says it does, for the line under the card and a held finger.
+        string ResearchWords(Structure s, Tech t)
+        {
+            var w = s.works;
+            int level = w.research == t ? w.researchLevel : game.NextLevel(t);
+            var sp = TechSpec.Of(t);
+            string head = game.TechName(t, level);
+            if (!sp.levels && game.Researched(t)) return head + " (done): " + sp.line;
+            return head + ": " + sp.line + (sp.levels ? " Now +" + Mathf.RoundToInt(((t == Tech.Weapons ? game.WeaponMult : game.ArmourMult) - 1f) * 100f) + "%." : "")
+                + "  " + game.TechCost(t, level) + " supply, " + Mathf.RoundToInt(game.TechTime(t, level)) + " s.";
         }
 
         // Number keys press the train buttons of the picked building, in order.
@@ -133,14 +164,17 @@ namespace Horde
             }
             string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + (w.queueN[0] > 1 ? " x" + w.queueN[0] : "") + "   " + Mathf.CeilToInt(UnitSpec.Of(w.queue[0]).train - w.train) + " s"
                 : spec.trains.Length > 0 ? "IDLE" : s.type == StructType.Depot ? "FORCE +" + spec.force : "";
+            var techs = TechSpec.At(s.type);
+            if (techs.Length > 0 && spec.trains.Length == 0) state = w.Researching ? "" : "IDLE";
+            if (w.Researching) state += (state.Length > 0 ? "     " : "") + "RESEARCHING " + game.TechLabel(w.research, w.researchLevel) + "  " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s";
             if (w.AddonRising) state += (state.Length > 0 ? "     " : "") + add.tag + " " + Mathf.FloorToInt(w.addonBuilt * 100f) + "%";
             Ui.Set(infoSub, state + (state.Length > 0 ? "     " : "") + Mathf.CeilToInt(health * 100f) + "%");
-            bool trains = spec.trains.Length > 0;
-            Ui.Show(trainWrap, trains);
+            bool trains = spec.trains.Length > 0, research = techs.Length > 0, items = trains || research;
+            Ui.Show(trainWrap, items);
             // When the row does not fit, both arrows keep their own room at the ends, so no troop sits under one;
             // an arrow with nothing further its way is dimmed.
             // A phone fits all eight: it has no arrows, and the row slides with a fade if it ever does not.
-            bool over = trains && !Ui.Compact && trainRow.layout.width > trainWrap.layout.width + 1f;
+            bool over = items && !Ui.Compact && trainRow.layout.width > trainWrap.layout.width + 1f;
             float gap = over ? 38f : 0f;
             if (trainWrap.style.paddingRight.value.value != gap) { trainWrap.style.paddingRight = gap; trainWrap.style.paddingLeft = gap; }
             Ui.Show(trainNext, over);
@@ -148,18 +182,27 @@ namespace Horde
             trainNext.EnableInClassList("off", !trainSlide.MoreAfter);
             trainPrev.EnableInClassList("off", !trainSlide.MoreBefore);
             Ui.Show(queueBox, trains);
-            Ui.Show(worksNote, !trains && !Ui.Compact);
-            if (!trains) Ui.Set(worksNote, spec.gives ?? spec.line);
+            // On a desktop a line under the buttons says what the one under the pointer does, or what the building is for.
+            Ui.Show(worksNote, (!trains || research) && !Ui.Compact);
+            if (!trains || research)
+            {
+                bool tip = hoverTrain >= 0 && hoverTrain < trainBtn.Length && trainBtn[hoverTrain].tech != Tech.None && Ui.Shown(trainBtn[hoverTrain].el);
+                Ui.Set(worksNote, tip ? ResearchWords(s, trainBtn[hoverTrain].tech) : spec.gives ?? spec.line);
+            }
             trainShown = 0;
-            if (trains)
+            if (items)
             {
                 bool bay = w.Has(AddOn.Bay);
                 for (int i = 0; i < trainBtn.Length; i++)
                 {
                     var b = trainBtn[i];
-                    bool on = i < spec.trains.Length;
+                    bool on = i < spec.trains.Length + techs.Length;
                     Ui.Show(b.el, on);
                     if (!on) continue;
+                    if (i >= spec.trains.Length) { ResearchButton(s, b, techs[i - spec.trains.Length]); trainShown++; continue; }
+                    b.tech = Tech.None;
+                    b.fill.style.width = 0;
+                    b.el.EnableInClassList("going", false);
                     var t = spec.trains[i];
                     var us = UnitSpec.Of(t);
                     string why = game.WhyNot(s, t, true);
@@ -183,7 +226,7 @@ namespace Horde
                     b.el.EnableInClassList("fresh", b.fresh > Time.unscaledTime && Time.unscaledTime % 0.5f < 0.3f);
                     trainShown++;
                 }
-                for (int i = 0; i < queueSlot.Length; i++)
+                for (int i = 0; i < queueSlot.Length && trains; i++)
                 {
                     var q = queueSlot[i];
                     bool has = i < w.queue.Count;
@@ -197,6 +240,9 @@ namespace Horde
                     : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel, Esc the last") : "QUEUE  ·  empty");
             }
             if (spec.Pad) AddonOffers(s);
+            // One research at a time here, and the state line names it, so the button only says what it does.
+            if (w.Researching)
+                Offer("Cancel research", "all " + w.researchPaid + " back   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left", true, () => game.CancelResearch(s), true);
             if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
             int fix = game.RepairPrice(s);
             if (fix > 0) Offer("Repair   " + fix, "1 supply for 8 health", game.supply > 0, () => game.Repair(new List<Structure> { s }));
@@ -220,6 +266,33 @@ namespace Horde
             return health;
         }
 
+        // One research on the card: its level and price, DONE, its time going down while it runs, or what it waits for.
+        void ResearchButton(Structure s, TrainBtn b, Tech t)
+        {
+            var w = s.works;
+            var sp = TechSpec.Of(t);
+            bool here = w.research == t;
+            int level = here ? w.researchLevel : game.NextLevel(t), price = game.TechCost(t, level);
+            string why = here ? null : game.ResearchProblem(s, t, true);
+            bool done = why == "DONE", busy = why == "BUSY" || why == "ELSEWHERE", locked = why != null && !done && !busy;
+            if (b.locked && !locked && b.tech == t) b.fresh = Time.unscaledTime + 2.2f;
+            b.locked = locked;
+            b.tech = t;
+            b.icon.style.backgroundImage = icons[sp.icon];
+            Ui.Set(b.name, game.TechLabel(t, done ? game.Level(t) : level));
+            Ui.Set(b.cost, here ? Mathf.CeilToInt(game.ResearchLeft(w)) + " s" : done ? "DONE" : locked ? "NEEDS" : why == "BUSY" ? "BUSY" : why == "ELSEWHERE" ? "RUNNING" : price.ToString());
+            b.cost.style.color = here || done ? Green : locked || busy ? Dim : game.supply < price ? Red : Amber;
+            // A phone's button is too narrow for "one at a time": the big word says it, and a held finger the rest.
+            Ui.Set(b.meta, done || Ui.Compact && (here || busy) ? "" : here ? "researching" : locked ? why : why == "BUSY" ? "one at a time" : why == "ELSEWHERE" ? "elsewhere"
+                : Ui.Compact ? Mathf.RoundToInt(game.TechTime(t, level)) + " s" : Mathf.RoundToInt(game.TechTime(t, level)) + " s  ·  " + game.TechGain(t));
+            Ui.Show(b.padlock, locked);
+            b.fill.style.width = Length.Percent(here ? 100f * Mathf.Clamp01(w.researchT / game.TechTime(t, level)) : 0f);
+            b.el.EnableInClassList("locked", locked);
+            b.el.EnableInClassList("going", here);
+            b.el.EnableInClassList("poor", !here && (locked || busy || done || game.supply < price));
+            b.el.EnableInClassList("fresh", b.fresh > Time.unscaledTime && Time.unscaledTime % 0.5f < 0.3f);
+        }
+
         // The add-on on the pad: pick one of the two, watch it go up (and cancel it), or swap it for the other.
         void AddonOffers(Structure s)
         {
@@ -237,7 +310,7 @@ namespace Horde
                 if (w.addon == a.kind) continue;
                 bool swap = w.addon != AddOn.None;
                 string why = game.AddonProblem(s, a.kind);
-                string sub = why ?? (swap ? "the " + AddOnSpec.Of(w.addon).name + " goes" : a.brief);
+                string sub = why ?? (swap ? "the " + AddOnSpec.Of(w.addon).name + " goes" : a.Brief(s.type));
                 Offer((swap ? "Swap to " : "") + a.name + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.BuildAddon(s, a.kind), false, why);
             }
         }
@@ -313,13 +386,19 @@ namespace Horde
             Ui.Show(siteLabel, false);
         }
 
-        static string GlyphOf(Structure s)
+        static string GlyphOf(Structure s) { return SiteGlyph(s.type); }
+
+        // The drawn mark for each kind of building, on its card, over it and in the tech tree.
+        public static string SiteGlyph(StructType t)
         {
-            switch (s.type)
+            switch (t)
             {
                 case StructType.Depot: return "depot";
                 case StructType.Armory: return "armory";
                 case StructType.HQ: return "post";
+                case StructType.Comms: return "comms";
+                case StructType.Motor: return "motor";
+                case StructType.Helipad: return "helipad";
             }
             return "barracks";
         }
@@ -337,7 +416,7 @@ namespace Horde
                 var w = s.works;
                 if (w == null || s.dead || n >= siteMarks.Count) continue;
                 bool sel = picked == s, hover = ctrl.hoverSite == s, hit = w.hitT > 0;
-                if (w.Done && w.queue.Count == 0 && !w.AddonRising && !sel && !hover && !hit) continue;
+                if (w.Done && w.queue.Count == 0 && !w.AddonRising && !w.Researching && !sel && !hover && !hit) continue;
                 // The post shows a mark only while it trains or is picked; it has its own bar at the top.
                 Vector3 sp = game.cam.WorldToScreenPoint(s.pos + Vector3.up * (w.spec.height * Mathf.Max(0.35f, w.built) + 1.6f));
                 if (sp.z < 0) continue;
@@ -352,9 +431,9 @@ namespace Horde
                 m.el.style.translate = new Translate(p.x, p.y);
                 if (Ui.Compact) Dodge(p, sel || hover);
                 Ui.Set(m.name, sel || hover ? w.spec.name.ToUpperInvariant() : "");
-                bool training = w.Done && w.queue.Count > 0, rising = w.Done && !training && w.AddonRising;
-                Ui.Show(m.glyph, !training);
-                Ui.Show(m.icon, training);
+                bool training = w.Done && w.queue.Count > 0, rising = w.Done && !training && w.AddonRising, research = w.Done && !training && !rising && w.Researching;
+                Ui.Show(m.glyph, !training && !research);
+                Ui.Show(m.icon, training || research);
                 float k;
                 if (!w.Done || rising)
                 {
@@ -370,6 +449,14 @@ namespace Horde
                     Ui.Set(m.text, Mathf.CeilToInt(UnitSpec.Of(t).train - w.train) + " s" + (w.queue.Count > 1 ? "  +" + (w.queue.Count - 1) : ""));
                     k = Mathf.Clamp01(w.train / UnitSpec.Of(t).train);
                     m.fill.style.backgroundColor = Green;
+                }
+                else if (research)
+                {
+                    // Research going on: its picture and the time left.
+                    m.icon.style.backgroundImage = icons[TechSpec.Of(w.research).icon];
+                    Ui.Set(m.text, Mathf.CeilToInt(game.ResearchLeft(w)) + " s");
+                    k = Mathf.Clamp01(w.researchT / game.TechTime(w.research, w.researchLevel));
+                    m.fill.style.backgroundColor = Amber;
                 }
                 else
                 {

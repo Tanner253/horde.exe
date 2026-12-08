@@ -14,13 +14,13 @@ namespace Horde
         static readonly string[][] MouseKeys =
         {
             new[] { "TROOPS", "Click", "pick a squad", "Drag", "pick everyone in the box", "Right-click", "send them there", "Right-click building", "put them on its roof", "Right-drag", "form a line", "F", "pick everyone", "X   G", "stop   fall back" },
-            new[] { "BUY AND BUILD", "R   B   V", "recruit, build, support", "1 - 9", "take a card", "Right-click   Esc", "put it away", "Z", "undo what you built", "Click a wall or gun", "repair, improve, remove", "Click a building", "occupy, depot, demolish" },
+            new[] { "BUY AND BUILD", "R   B   V", "recruit, build, support", "1 - 9", "take a card", "Right-click   Esc", "put it away", "Z", "undo what you built", "Click a wall or gun", "repair, improve, remove", "Click your building", "its card: train, research, add-on", "Y", "tech tree: what each building unlocks" },
             new[] { "VIEW AND TIME", "W A S D", "move the view", "Wheel", "zoom", "Q   E", "turn", "H", "back to the post", "Space", "call the next wave", "L", "game speed", "Tab   T", "street view   see through" }
         };
         static readonly string[][] TouchKeys =
         {
             new[] { "TROOPS", "Tap a soldier", "pick his squad (again: only him)", "Tap twice", "every one of his kind", "ALL   IDLE", "everyone, or those doing nothing", "Tap the ground", "send them there", "Drag from a soldier", "send them with an arrow", "Tap a building", "put them on its roof", "Hold a soldier", "add or take away his squad", "Hold the ground, drag", "pick everyone in the box", "LINE UP, then drag", "form a line", "+ GROUP", "keep those picked as a group" },
-            new[] { "BUY AND BUILD", "RECRUIT   BUILD   SUPPORT", "the cards", "Drag", "draw a wall", "Tap a wall or gun", "repair, improve, remove", "Tap your building", "its card: train, add-on, demolish", "REPEAT", "keeps training the last troop", "Hold any button", "what it is and does", "TECH", "what each building unlocks" },
+            new[] { "BUY AND BUILD", "RECRUIT   BUILD   SUPPORT", "the cards", "Drag", "draw a wall", "Tap a wall or gun", "repair, improve, remove", "Tap your building", "its card: train, research, add-on", "REPEAT", "keeps training the last troop", "Hold any button", "what it is and does", "TECH", "what each building unlocks" },
             new[] { "VIEW", "Drag", "move", "Two fingers", "zoom and turn", "The arrow on the map", "face north again", "Tap the map", "jump there", "CALL NOW", "the next wave, for supply" }
         };
 
