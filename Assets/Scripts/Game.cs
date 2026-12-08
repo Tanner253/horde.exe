@@ -51,7 +51,9 @@ namespace Horde
         public static int nextSeed;
         public int seed;
         public const float AirstrikeCooldown = 40f;
-        static readonly int[] WaveSize = { 400, 750, 1250, 2000, 2900, 4000, 5300, 6800 };
+        // The wave curve, prices and clock are static so the bench can sweep them (-tune lines like Game.waveFirst=300).
+        // Seconds to the first wave and between waves.
+        public static float FirstWave = 45f, BreakTime = 30f;
 
         public MapGrid grid;
         public CityInfo city;
@@ -357,6 +359,7 @@ namespace Horde
         {
             if (state != GameState.Title || WebWarm.Busy) return;
             state = GameState.Playing;
+            waveTimer = FirstWave;
             OpenLedger();
             Meta.Apply(this);
             runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=none sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode);
@@ -1007,7 +1010,7 @@ namespace Horde
         public void OnZombieKilled(float x, float z, bool fromWave)
         {
             // A supply for every kill at first, thinning out as the waves grow.
-            float per = Mathf.Lerp(payEarly, payLate, Mathf.Clamp01((wave - 1) / 7f));
+            float per = KillsPerSupply(wave);
             killPay += up.killPay;
             if (up.chain && bursts.Count < 12 && Random.value < 0.033f) bursts.Enqueue(new Vector3(x, 0, z));
             while (killPay >= per) { killPay -= per; Earn(1, fromWave ? Source.Kills : Source.Strays); }
@@ -1096,13 +1099,22 @@ namespace Horde
                 if (!waveActive && wave > botLogged)
                 {
                     botLogged = wave;
-                    runLog.Add("wave " + wave + " cleared t=" + (int)elapsed + "s kills=" + horde.kills + " units=" + units.Count + " lost=" + lost + " hq=" + (int)hq.hp + " supply=" + supply + " income=" + incomeRate);
+                    runLog.Add("wave " + wave + " cleared t=" + (int)elapsed + "s kills=" + horde.kills + " units=" + units.Count + " lost=" + lost + " hq=" + (int)hq.hp + " supply=" + supply + " income=" + incomeRate
+                        + (Classic ? "" : " force=" + Population + "/" + PopCap + " sites=" + BotSites()));
                 }
             }
             botTimer -= dt;
             if (botTimer > 0) return;
             botTimer = 1f;
             int lineY = city.hqY + 13, x0 = city.hqX - 13, x1 = city.hqX + 13;
+            if (Classic) BotClassic(lineY, x0, x1);
+            else BotBase(lineY, x0, x1);
+            BotTactics(lineY, x0, x1);
+        }
+
+        // The old rules: whole squads bought at once, no buildings.
+        void BotClassic(int lineY, int x0, int x1)
+        {
             // Sandbag line across the north of the park, patched whenever it is chewed through.
             // Men first: walls only once there is an army to stand behind them.
             bool manned = units.Count >= Mathf.Min(PopCap - 4, 14 + wave * 7);
@@ -1129,7 +1141,12 @@ namespace Horde
                 }
                 if (supply >= UnitSpec.All[pick].cost) Buy((UnitType)pick);
             }
-            // Keep everyone a little behind the line.
+        }
+
+        // Where everyone stands, snipers into houses, and the air calls: the same under both rules.
+        // The old movement: a line north of the post, and whoever has nothing to shoot goes to the side they come from.
+        void BotChase(int lineY, int x0, int x1)
+        {
             if (!botDeployed || ((int)elapsed % 20 == 0))
             {
                 botDeployed = true;
@@ -1142,21 +1159,82 @@ namespace Horde
                     k++;
                 }
             }
-            // Whoever has nothing to shoot goes to the side they are coming from.
             int closest = horde.FindNearest(hq.pos.x, hq.pos.z, 55f, false);
-            if (closest >= 0)
+            if (closest < 0) return;
+            Vector3 from = new Vector3(horde.px[closest] - hq.pos.x, 0, horde.pz[closest] - hq.pos.z).normalized, across = new Vector3(from.z, 0, -from.x);
+            int n = 0;
+            foreach (var u in units)
             {
-                Vector3 from = new Vector3(horde.px[closest] - hq.pos.x, 0, horde.pz[closest] - hq.pos.z).normalized, across = new Vector3(from.z, 0, -from.x);
-                int k = 0;
-                foreach (var u in units)
-                {
-                    k++;
-                    if (u.house != null || u.Moving) continue;
-                    Vector3 p = u.transform.position;
-                    if (horde.FindNearest(p.x, p.z, 24f, true) >= 0) continue;
-                    u.MoveTo(hq.pos + from * (9f + k % 3 * 2f) + across * ((k * 7 % 23) - 11f));
-                }
+                n++;
+                if (u.house != null || u.Moving) continue;
+                Vector3 p = u.transform.position;
+                if (horde.FindNearest(p.x, p.z, 24f, true) >= 0) continue;
+                u.MoveTo(hq.pos + from * (9f + n % 3 * 2f) + across * ((n * 7 % 23) - 11f));
             }
+        }
+
+        // Under the building rules: a ring round the base, out in front of the buildings because the horde goes for
+        // buildings, with the men shared over eight sides by how many the wave sends from each side (the pushes are
+        // known from the end of the wave before, as the red gate marks show a player). The shares only change when
+        // the plan does, each man keeps his own place on his side, and nobody walks while something is near him, so
+        // the ring is set up in the break and stands and shoots in the wave instead of crossing the base mid-fight.
+        readonly float[] botShare = new float[8];
+
+        void BotHold()
+        {
+            Vector3 mid = hq.pos;
+            int n = 1;
+            foreach (var s in structures) if (s.works != null && s != hq && !s.dead) { mid += s.pos; n++; }
+            mid /= n;
+            float reach = 9f;
+            foreach (var s in structures)
+                if (s.works != null && !s.dead) reach = Mathf.Max(reach, (s.pos - mid).magnitude + Mathf.Max(s.works.w, s.works.h) * MapGrid.Cell * 0.5f + 3f);
+            reach = Mathf.Min(reach, 34f);
+            System.Array.Clear(botShare, 0, 8);
+            float total = 0;
+            foreach (var push in pushes)
+            {
+                int side = Sector(push.at.x - mid.x, push.at.z - mid.z);
+                float c = Mathf.Max(1, push.count);
+                // Most on the side it comes from, some either side of it, since a crowd spreads as it closes.
+                botShare[side] += c * 0.6f;
+                botShare[(side + 1) % 8] += c * 0.2f;
+                botShare[(side + 7) % 8] += c * 0.2f;
+                total += c;
+            }
+            if (total <= 0) { botShare[2] = 1f; total = 1f; }
+            for (int i = 0; i < 8; i++) botShare[i] /= total;
+            foreach (var u in units)
+            {
+                if (u.dead || u.house != null || u.Moving) continue;
+                int k = (u.GetInstanceID() & 0x7fffffff) % 97;
+                // Where this man falls in the shares, and where on his side's arc.
+                float f = (k + 0.5f) / 97f, acc = 0;
+                int side = 0;
+                for (; side < 7; side++) { if (f < acc + botShare[side]) break; acc += botShare[side]; }
+                float within = botShare[side] > 0 ? Mathf.Clamp01((f - acc) / botShare[side]) : 0.5f;
+                float ang = (side + within) * 45f * Mathf.Deg2Rad;
+                Vector3 dir = new Vector3(Mathf.Cos(ang), 0, Mathf.Sin(ang));
+                Vector3 slot = mid + dir * (reach + k % 3 * 2.5f);
+                Vector3 p = u.transform.position;
+                // Anything within reach of his gun, or nearly: he stays and shoots, since most cannot fire on the move.
+                if ((p - slot).sqrMagnitude < 36f || horde.FindNearest(p.x, p.z, u.spec.range + 8f, false) >= 0) continue;
+                u.MoveTo(slot);
+            }
+        }
+
+        // Which of eight sides a direction falls on, counted from east anticlockwise.
+        static int Sector(float dx, float dz)
+        {
+            float a = Mathf.Atan2(dz, dx) * Mathf.Rad2Deg;
+            if (a < 0) a += 360f;
+            return Mathf.Min(7, (int)(a / 45f));
+        }
+
+        void BotTactics(int lineY, int x0, int x1)
+        {
+            if (Classic) BotChase(lineY, x0, x1);
+            else BotHold();
             // Snipers go into the nearest standing building.
             foreach (var u in units)
             {
@@ -1171,22 +1249,28 @@ namespace Horde
                 }
                 if (near != null) u.Garrison(near);
             }
-            if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice && horde.count > 60)
+            // Calls need their Comms Tower (and research) under the building rules; money saved for the next building is left alone.
+            if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice + botReserve && horde.count > 60 && CallNeeds(OrderMode.Airstrike, true) == null
+                && BotCrowd(out Vector3 at)) CallAirstrike(at, Random.value < 0.5f);
+            if (!Classic && gunship == null && gunshipReady <= 0 && supply >= GunshipPrice + botReserve && horde.count > 200 && CallNeeds(OrderMode.Gunship, true) == null
+                && BotCrowd(out Vector3 gat)) CallGunship(gat);
+        }
+
+        // The thickest crowd that is not on top of our own line.
+        bool BotCrowd(out Vector3 at)
+        {
+            float bestScore = 0;
+            at = Vector3.zero;
+            for (int n = 0; n < 24 && horde.count > 0; n++)
             {
-                // Strike the thickest crowd that is not on top of our own line.
-                float bestScore = 0;
-                Vector3 at = Vector3.zero;
-                for (int n = 0; n < 24; n++)
-                {
-                    int i = Random.Range(0, horde.count);
-                    Vector3 p = new Vector3(horde.px[i], 0, horde.pz[i]);
-                    float d = (p - hq.pos).magnitude;
-                    if (d < 34f || d > 120f) continue;
-                    float score = grid.crowd[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)] + 40f / d;
-                    if (score > bestScore) { bestScore = score; at = p; }
-                }
-                if (bestScore > 0) CallAirstrike(at, Random.value < 0.5f);
+                int i = Random.Range(0, horde.count);
+                Vector3 p = new Vector3(horde.px[i], 0, horde.pz[i]);
+                float d = (p - hq.pos).magnitude;
+                if (d < 34f || d > 120f) continue;
+                float score = grid.crowd[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)] + 40f / d;
+                if (score > bestScore) { bestScore = score; at = p; }
             }
+            return bestScore > 0;
         }
 
         void TryPlaceQuiet(StructType t, int cx, int cy)
@@ -1678,7 +1762,8 @@ namespace Horde
             didCall = true;
             if (state == GameState.Playing && !waveActive && waveTimer > 1.5f)
             {
-                Earn(Mathf.RoundToInt(waveTimer), Source.EarlyCall);
+                // What the button says: a supply for every second saved, at most 60 (the film's seconds do not count).
+                Earn(Mathf.RoundToInt(Mathf.Min(waveTimer, 60f)), Source.EarlyCall);
                 waveTimer = 0.01f;
             }
         }

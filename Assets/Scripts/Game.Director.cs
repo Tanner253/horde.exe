@@ -49,17 +49,31 @@ namespace Horde
 
         int WaveSizeOf(int w) { return WaveSizeAt(w, up.horde); }
 
+        // Bodies in a wave: the live table, then 900 more a wave. For the bench, a first wave above 0 swaps the table
+        // for a first wave, a step a wave, and a bend that steepens it up to wave 10, after which it goes on rising by
+        // the step it had reached there (Game.waveFirst=400, Game.waveStep=300, Game.waveBend=50).
+        static readonly int[] WaveSize = { 400, 750, 1250, 2000, 2900, 4000, 5300, 6800 };
+        public static float waveFirst, waveStep = 300f, waveBend = 50f;
+        // The health of an ordinary infected: a base, so much a wave, and so much a wave squared.
+        public static float hpBase = 30f, hpStep = 5f, hpBend = 0.4f;
+        public static int bonusBase = 60, bonusStep = 15;
+
         public static int WaveSizeAt(int w, float hordeMul)
         {
-            int n = w <= WaveSize.Length ? WaveSize[w - 1] : 6800 + (w - WaveSize.Length) * 900;
+            float n = w <= WaveSize.Length ? WaveSize[w - 1] : 6800 + (w - WaveSize.Length) * 900;
+            if (waveFirst > 0)
+            {
+                float k = Mathf.Min(w - 1, 9);
+                n = waveFirst + waveStep * (w - 1) + waveBend * k * k + (w > 10 ? 18f * waveBend * (w - 10) : 0f);
+            }
             return Mathf.RoundToInt(n * hordeMul * waveScale);
         }
 
         // The health of an ordinary infected at a wave, before its class multiplier.
-        public static float PlainHealth(int w) { return 30f + w * 5f + w * w * 0.4f; }
+        public static float PlainHealth(int w) { return hpBase + w * hpStep + w * w * hpBend; }
         // Supply paid per kill at a wave: one supply for this many kills.
         public static float KillsPerSupply(int w) { return Mathf.Lerp(payEarly, payLate, Mathf.Clamp01((w - 1) / 7f)); }
-        public static int WaveBonusAt(int w) { return 60 + w * 15; }
+        public static int WaveBonusAt(int w) { return bonusBase + w * bonusStep; }
         public static float RunnerShare(int w) { return w >= 3 ? Mathf.Min(0.42f, 0.06f + w * 0.018f) : 0f; }
         public static float BruteShare(int w) { return w >= 4 ? Mathf.Min(0.07f, 0.008f + w * 0.0045f) : 0f; }
         public int SleeperGoal { get { return web ? SleepersWeb : SleepersDesktop; } }
@@ -174,7 +188,7 @@ namespace Horde
             CloseLedger();
             ledger.Open(wave + 1, supply, elapsed);
             OweOffer(true);
-            waveTimer = 30f;
+            waveTimer = BreakTime;
             rush = 1f;
             twist = Twist.None;
             PlanWave();

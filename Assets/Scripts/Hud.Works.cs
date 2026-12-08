@@ -187,7 +187,7 @@ namespace Horde
                 Offer("Cancel building", free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => { game.CancelSite(s); ctrl.Unpick(); }, true);
                 return w.built;
             }
-            string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + (w.queueN[0] > 1 ? " x" + w.queueN[0] : "") + "   " + Mathf.CeilToInt(UnitSpec.Of(w.queue[0]).train - w.train) + " s"
+            string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + (w.queueN[0] > 1 ? " x" + w.queueN[0] : "") + "   " + Mathf.CeilToInt(Game.TrainTime(w, w.queue[0]) - w.train) + " s"
                 : spec.trains.Length > 0 ? "IDLE" : s.type == StructType.Depot ? "FORCE +" + spec.force : "";
             var techs = TechSpec.At(s.type);
             if (techs.Length > 0 && spec.trains.Length == 0) state = "IDLE";
@@ -246,7 +246,7 @@ namespace Horde
                     Ui.Set(b.cost, locked ? (two ? "NEEDS" : why == "ANNEX" || why == "ARMORY" ? "NEEDS " + why : why) : price.ToString());
                     // A price you cannot pay is red; there is no error until it is pressed.
                     b.cost.style.color = locked ? Dim : game.supply < price ? Red : Amber;
-                    Ui.Set(b.meta, two ? why : locked ? "" : Ui.Compact ? Mathf.RoundToInt(us.train) + " s" : Mathf.RoundToInt(us.train) + " s  ·  force " + us.force * n);
+                    Ui.Set(b.meta, two ? why : locked ? "" : Ui.Compact ? Mathf.RoundToInt(Game.TrainTime(w, t)) + " s" : Mathf.RoundToInt(Game.TrainTime(w, t)) + " s  ·  force " + us.force * n);
                     Ui.Show(b.padlock, locked);
                     b.el.EnableInClassList("locked", locked);
                     b.el.EnableInClassList("poor", locked || game.supply < price || w.queue.Count >= Game.QueueMax);
@@ -261,7 +261,7 @@ namespace Horde
                     q.el.EnableInClassList("empty", !has);
                     q.icon.style.backgroundImage = has ? icons[UnitIcon[(int)w.queue[i]]] : null;
                     Ui.Set(q.n, has && w.queueN[i] > 1 ? "x" + w.queueN[i] : "");
-                    float k = has && i == 0 ? Mathf.Clamp01(w.train / UnitSpec.Of(w.queue[0]).train) : 0f;
+                    float k = has && i == 0 ? Mathf.Clamp01(w.train / Game.TrainTime(w, w.queue[0])) : 0f;
                     q.fill.style.width = Length.Percent(100f * k);
                 }
                 Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? "QUEUE\ntap to cancel" : "QUEUE\nempty")
@@ -482,8 +482,8 @@ namespace Horde
                 {
                     var t = w.queue[0];
                     m.icon.style.backgroundImage = icons[UnitIcon[(int)t]];
-                    Ui.Set(m.text, Mathf.CeilToInt(UnitSpec.Of(t).train - w.train) + " s" + (w.queue.Count > 1 ? "  +" + (w.queue.Count - 1) : ""));
-                    k = Mathf.Clamp01(w.train / UnitSpec.Of(t).train);
+                    Ui.Set(m.text, Mathf.CeilToInt(Game.TrainTime(w, t) - w.train) + " s" + (w.queue.Count > 1 ? "  +" + (w.queue.Count - 1) : ""));
+                    k = Mathf.Clamp01(w.train / Game.TrainTime(w, t));
                     m.fill.style.backgroundColor = Green;
                 }
                 else if (research)

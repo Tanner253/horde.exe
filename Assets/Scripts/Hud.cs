@@ -289,7 +289,7 @@ namespace Horde
                 // Trained one man at a time at whichever building that makes them is least busy.
                 var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t) * game.DeckOrder(t), () => game.Train(t));
                 c.needs = () => game.Classic ? null : game.Needs(t, true);
-                c.facts = () => game.ManPrice(t) * game.DeckOrder(t) + " supply   ·   " + Mathf.RoundToInt(s.train) + " s to train   ·   force " + s.force * game.DeckOrder(t);
+                c.facts = () => game.ManPrice(t) * game.DeckOrder(t) + " supply   ·   " + Mathf.RoundToInt(Game.TrainTime(game.BestTrainer(t)?.works, t)) + " s to train   ·   force " + s.force * game.DeckOrder(t);
                 c.needsLong = () => game.Classic ? null : game.Needs(t, false);
                 c.tech = TechFor(t);
                 c.count = Ui.Text(c.el, "", "card-count name amber");

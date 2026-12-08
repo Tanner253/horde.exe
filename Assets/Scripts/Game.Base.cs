@@ -11,6 +11,8 @@ namespace Horde
         public string name, role, line;
         public int w, d, body, cost, force;
         public float hp, time, height;
+        // How long a man takes here against his own training time (1 everywhere for now; the bench can sweep it).
+        public float pace = 1f;
         public bool door;
         public UnitType[] trains = new UnitType[0];
         // The building that has to be standing, finished, before this one can be put down (HQ: nothing).
@@ -140,7 +142,7 @@ namespace Horde
             get
             {
                 float n = -train;
-                for (int i = 0; i < queue.Count; i++) n += UnitSpec.Of(queue[i]).train;
+                for (int i = 0; i < queue.Count; i++) n += UnitSpec.Of(queue[i]).train * spec.pace;
                 return Mathf.Max(0, n);
             }
         }
@@ -152,8 +154,9 @@ namespace Horde
         public const int MaxSites = 30, QueueMax = 5;
         public const float ReachPost = 40f, ReachMen = 25f, ReachFar = 110f, FreeCancel = 5f;
 
-        // The headless bench and the autopilot still buy whole squads at once and use the old force limit, until they learn to build.
-        public bool Classic { get { return Bench.Running || autopilot; } }
+        // The old rules (whole squads bought at once, the old force limit, no buildings): the unit trials of the bench,
+        // and the autopilot when it is told to play the classic way (-policy classic). Otherwise it builds like a player.
+        public bool Classic { get { return Bench.On || (Bench.Running || autopilot) && botPlan == BotPlan.Classic; } }
 
         public int didTrain, didSite;
         // What has been done this run, for the NEXT line: rifleman orders, men out of a door by kind, Tech Annexes and
@@ -200,6 +203,9 @@ namespace Horde
         public int ForceCap { get { return Mathf.Min(120, 20 + 8 * DepotsDone) + up.pop; } }
 
         public int ManPrice(UnitType t) { return Mathf.RoundToInt(UnitSpec.Of(t).price * up.cost); }
+
+        // Seconds to train one of these here: his own time times the building's pace.
+        public static float TrainTime(Works w, UnitType t) { return UnitSpec.Of(t).train * (w != null ? w.spec.pace : 1f); }
 
         // ---- the footprint ----------------------------------------------------------------------
 
@@ -525,7 +531,7 @@ namespace Horde
                 if (w.lamp != null && w.lamp.gameObject.activeSelf != elapsed % 1.6f < 0.25f) w.lamp.gameObject.SetActive(!w.lamp.gameObject.activeSelf);
                 if (w.queue.Count == 0) { w.train = 0; if (w.repeat && w.ordered) KeepTraining(s); continue; }
                 w.train += dt;
-                if (w.train < UnitSpec.Of(w.queue[0]).train) continue;
+                if (w.train < TrainTime(w, w.queue[0])) continue;
                 var t = w.queue[0];
                 int n = w.queueN[0];
                 w.queue.RemoveAt(0);

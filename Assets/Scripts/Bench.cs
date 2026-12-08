@@ -16,6 +16,8 @@ namespace Horde
     //   -twists off|fixed|seeded   no twists, one fixed order for every seed, or from the seed (default)
     //   -plandump [file]     write what decided each run (city loot, twists, push sides, drafts); default out.txt.plan
     //   -curve [file]        print the wave table (sizes, health, pay) with no simulation, then quit if nothing else runs
+    //   -policy P            how the autopilot plays: build (default: the NEXT order, every building), post (riflemen
+    //                        from the Command Post and depots only, no other production) or classic (the old squad rules)
     // Every -auto run also writes one ledger row per wave to out.txt.csv.
     // In the Editor, in Play mode: Bench.Launch("-auto C:/path/out.txt 1 -seed 7 -towave 2").
     // Time steps are fixed, so the result does not depend on how fast the machine renders.
@@ -89,6 +91,8 @@ namespace Horde
             if (TwistMode != "off" && TwistMode != "fixed") TwistMode = "seeded";
             plandump = Has(a, "-plandump");
             desktop = Has(a, "-desktop");
+            string pol = After(a, "-policy");
+            Game.botPlan = pol == "classic" ? BotPlan.Classic : pol == "post" ? BotPlan.Post : BotPlan.Build;
             if (seedArg != 0) Game.nextSeed = seedArg;
             if (!bench) return;
             Running = true;
@@ -159,6 +163,15 @@ namespace Horde
                     continue;
                 }
                 if (p[0] == "Nest") { if (p[1] == "cost") Game.CostNest = (int)v; else Game.nestDamage = v; continue; }
+                // Mix.Flamer=4: how much of a kind the autopilot's full build wants (0: none).
+                if (p[0] == "Mix") { Game.BotMix[(int)System.Enum.Parse(typeof(UnitType), p[1])] = v; continue; }
+                // Site.Barracks.cost=175, Site.Depot.time=25, Site.HQ.pace=1.5: a building's price, build time or training pace.
+                if (p[0] == "Site")
+                {
+                    var site = SiteSpec.Of((StructType)System.Enum.Parse(typeof(StructType), p[1]));
+                    if (p[2] == "cost") site.cost = (int)v; else if (p[2] == "time") site.time = v; else if (p[2] == "pace") site.pace = v;
+                    continue;
+                }
                 var spec = UnitSpec.Of((UnitType)System.Enum.Parse(typeof(UnitType), p[0]));
                 var f = typeof(UnitSpec).GetField(p[1]);
                 f.SetValue(spec, f.FieldType == typeof(int) ? (object)(int)v : v);
@@ -231,7 +244,7 @@ namespace Horde
             if (plandump) File.AppendAllText(planFile, "--- run " + runNo + " seed=" + game.seed + "\n" + string.Join("\n", game.planLog) + "\n");
             File.AppendAllText(file, string.Join("\n", game.runLog) + "\n--- end of run " + runNo + ": seed " + game.seed + ", wave " + game.wave + " at " + (int)game.elapsed + " s, " + why
                 + ", real " + real.ToString("F0") + " s, sim/real " + (game.elapsed / real).ToString("F2")
-                + ", ledger rows " + game.ledger.rows.FindAll(r => r.closed).Count + " mismatches " + game.ledger.mismatches + ", supply " + game.supply + " = in " + game.ledger.TotalIn + " - out " + game.ledger.TotalOut + "\n");
+                + ", policy " + Game.botPlan.ToString().ToLowerInvariant() + ", ledger rows " + game.ledger.rows.FindAll(r => r.closed).Count + " mismatches " + game.ledger.mismatches + ", supply " + game.supply + " = in " + game.ledger.TotalIn + " - out " + game.ledger.TotalOut + "\n");
             if (--runs <= 0) { Quit(); return; }
             game = null;
             if (seedArg != 0) Game.nextSeed = seedArg;

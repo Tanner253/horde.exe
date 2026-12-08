@@ -189,7 +189,7 @@ namespace Horde
             var t = trainBtn[i].t;
             var us = UnitSpec.Of(t);
             int n = game.OrderSize(worksShown, t);
-            ShowInfo(us.name.ToUpperInvariant(), game.ManPrice(t) * n + " supply   ·   " + Mathf.RoundToInt(us.train) + " s   ·   force " + us.force * n + (n > 1 ? "   ·   two men" : ""),
+            ShowInfo(us.name.ToUpperInvariant(), game.ManPrice(t) * n + " supply   ·   " + Mathf.RoundToInt(Game.TrainTime(worksShown.works, t)) + " s   ·   force " + us.force * n + (n > 1 ? "   ·   two men" : ""),
                 us.text, trainBtn[i].locked ? game.WhyNot(worksShown, t, false) : null);
         }
 
