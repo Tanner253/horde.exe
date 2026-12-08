@@ -134,11 +134,12 @@ namespace Horde
                 string label = wait > 0.5f ? push.side + "  " + Mathf.CeilToInt(wait) + " s" : push.side + "  " + push.left;
                 k = PinAt(k, push.at, label, Red, 0, push.at);
             }
+            if (game.waveActive && game.breakerUp) k = PinAt(k, game.breakerAt, "BREAKERS", Red, 0, game.breakerAt);
             if (game.rescue != null) k = PinAt(k, game.rescue.house.center, "SURVIVORS  " + Mathf.CeilToInt(game.rescue.life) + " s", Green, 4, game.rescue.house.center);
             for (int i = 0; i < game.dropPoints.Count; i++)
             {
                 Vector3 d = game.dropPoints[i];
-                k = PinAt(k, d, "SUPPLY +250   " + Mathf.CeilToInt(game.DropLife(i)) + " s", Amber, 1, d);
+                k = PinAt(k, d, "SUPPLY +" + Game.CratePay + "   " + Mathf.CeilToInt(game.DropLife(i)) + " s", Amber, 1, d);
             }
             foreach (var a in game.alarms) k = PinAt(k, a.pos, a.text, Red, 2, a.pos, a.site);
             if (game.hasRally) k = PinAt(k, game.rally, "RALLY", Green, 3, game.rally);

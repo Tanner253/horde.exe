@@ -276,7 +276,8 @@ namespace Horde
             for (int k = 0; k < bloodCount.Length; k++) bloodCount[k] = 0;
         }
 
-        public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f, int what = Plain)
+        // exact: walk at the speed asked for, not the one the walk cycle suggests (a brute pack keeps its push's pace).
+        public bool Spawn(float x, float z, float health, float speed, float bodySize = 1f, int what = Plain, bool exact = false)
         {
             if (count >= Max) return false;
             int i = count++;
@@ -314,7 +315,7 @@ namespace Horde
                 body[i] = (byte)bruteBody;
                 walkClip[i] = runClip[i] = (short)bruteWalk;
                 runner[i] = false;
-                spd[i] = clips[bruteWalk].pace * size[i] * Random.Range(1.25f, 1.45f);
+                spd[i] = exact ? speed : clips[bruteWalk].pace * size[i] * Random.Range(1.25f, 1.45f);
             }
             else
             {
@@ -466,6 +467,47 @@ namespace Horde
                 for (int j = head[y * N + xx]; j >= 0; j = next[j])
                 {
                     if (j >= count) break;
+                    float dx = px[j] - x, dz = pz[j] - z;
+                    float d = dx * dx + dz * dz;
+                    if (d >= best) continue;
+                    if (needSight && !grid.LineOfSight(x, z, px[j], pz[j])) continue;
+                    best = d;
+                    bestI = j;
+                }
+            }
+            return bestI;
+        }
+
+        // The wave's brute nearest a point, for the BREAKERS pin: a plain scan of the horde, twice a second.
+        public bool NearestBrute(Vector3 to, out Vector3 at)
+        {
+            float bd = float.MaxValue;
+            int bi = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (sort[i] != Brute || sleep[i] || !fromWave[i]) continue;
+                float d = (px[i] - to.x) * (px[i] - to.x) + (pz[i] - to.z) * (pz[i] - to.z);
+                if (d < bd) { bd = d; bi = i; }
+            }
+            at = bi >= 0 ? new Vector3(px[bi], 0, pz[bi]) : Vector3.zero;
+            return bi >= 0;
+        }
+
+        // The nearest awake body of the kinds in mask (bit per sort), walking the same grid buckets as FindNearest.
+        public const int SniperPrey = 1 << Brute | 1 << Screamer | 1 << Thrower, GunnerPrey = 1 << Thrower;
+        public int FindSpecial(float x, float z, float range, bool needSight, int mask)
+        {
+            int r = Mathf.CeilToInt(range / MapGrid.Cell);
+            int cx = MapGrid.CX(x), cy = MapGrid.CY(z);
+            float best = range * range;
+            int bestI = -1;
+            for (int y = Mathf.Max(0, cy - r); y <= Mathf.Min(N - 1, cy + r); y++)
+            for (int xx = Mathf.Max(0, cx - r); xx <= Mathf.Min(N - 1, cx + r); xx++)
+            {
+                for (int j = head[y * N + xx]; j >= 0; j = next[j])
+                {
+                    if (j >= count) break;
+                    if ((mask >> sort[j] & 1) == 0 || sleep[j]) continue;
                     float dx = px[j] - x, dz = pz[j] - z;
                     float d = dx * dx + dz * dz;
                     if (d >= best) continue;
@@ -719,7 +761,8 @@ namespace Horde
                 }
                 if (sort[i] == Thrower && anim)
                 {
-                    // Anything it cannot reach, it throws at: helicopters, and men on roofs. Above 50 it is winding up.
+                    // It throws at what it cannot reach (helicopters, men on roofs), and from SpitReach at men in the
+                    // open and MG nests, over any wall: it stands and throws until they are gone. Above 50 it is winding up.
                     scream[i] -= dt;
                     if (scream[i] > 50f)
                     {
@@ -727,15 +770,19 @@ namespace Horde
                         {
                             game.ThrowRock(new Vector3(x, 1.7f * size[i], z));
                             scream[i] = Random.Range(4f, 6.5f);
+                            // Stands its ground till the next throw.
+                            if (game.SpitTarget(x, z, Game.SpitReach + 3f, out _) || game.HighTarget(x, z, 34f) != null) flinch[i] = scream[i];
                         }
                     }
                     else if (scream[i] <= 0)
                     {
                         Unit high = game.HighTarget(x, z, 34f);
                         scream[i] = 0.8f;
-                        if (high != null)
+                        Vector3 hp2 = Vector3.zero;
+                        bool aim = high != null || game.SpitTarget(x, z, Game.SpitReach, out hp2);
+                        if (aim)
                         {
-                            Vector3 hp2 = high.transform.position;
+                            if (high != null) hp2 = high.transform.position;
                             face[i] = Mathf.Atan2(hp2.x - x, hp2.z - z) * Mathf.Rad2Deg;
                             flinch[i] = 0.9f;
                             scream[i] = 100.4f;
@@ -792,7 +839,7 @@ namespace Horde
                     if (atk[i] <= 0)
                     {
                         atk[i] = 0.75f + Random.value * 0.35f;
-                        prey.Damage((size[i] > 1.3f ? 34f : 12f) * (1f + game.wave * 0.04f));
+                        prey.Damage((size[i] > 1.3f ? 34f : 12f) * (1f + game.wave * 0.04f) * Game.Endless(game.wave));
                         game.sfx.ZombieAttack(new Vector3(x, 0, z));
                     }
                 }
@@ -840,7 +887,7 @@ namespace Horde
                                 {
                                     atk[i] = 0.75f + Random.value * 0.35f;
                                     var s = grid.structAt[ni];
-                                    if (s != null) game.DamageStructure(s, size[i] > 1.3f ? 60f : 9f);
+                                    if (s != null) game.DamageStructure(s, size[i] > 1.3f ? Game.bruteBlow : game.WorksBite);
                                 }
                             }
                         }

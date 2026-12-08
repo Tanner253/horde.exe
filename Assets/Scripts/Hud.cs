@@ -320,7 +320,8 @@ namespace Horde
                 string glyph = t == StructType.Barrier ? "barrier" : t == StructType.Mortar ? "mortar" : t == StructType.Barrel ? "barrel" : null;
                 var c = AddCard(1, s.name.ToUpperInvariant(), RoleOf(t), glyph == null ? icons[s.icon] : null, glyph, s.name, s.text, () => Game.PriceOf(type), () => ctrl.Place(type));
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
-                if (t == StructType.Mortar) Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), "armory");
+                if (t == StructType.Mortar || t == StructType.Barrier || t == StructType.Nest)
+                    Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), t == StructType.Nest ? "barracks" : "armory");
             }
             var a = AddCard(2, "AIRSTRIKE", "Bombs a line", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
             a.facts = () => game.AirstrikePrice + " supply   ·   ready again " + Mathf.RoundToInt(Game.AirstrikeCooldown * game.up.strikeCd) + " s after";
@@ -901,7 +902,7 @@ namespace Horde
                 float tl = Mathf.Max(0, game.waveTimer);
                 Ui.Set(waveText, game.wave == 0 ? "PREPARE" : "WAVE " + game.wave + " CLEARED");
                 string nt = game.nextTwist != Game.Twist.None ? "  ·  " + game.NextTwistLabel : "";
-                Ui.Set(waveSub, tl > 600 ? "" : "Wave " + (game.wave + 1) + " in " + Mathf.CeilToInt(tl) + " s" + nt);
+                Ui.Set(waveSub, tl > 600 ? "" : "Wave " + (game.wave + 1) + " in " + Mathf.CeilToInt(tl) + " s" + nt + "  ·  bounty " + game.NextBounty);
                 waveSub.style.color = Dim;
                 waveFill.style.backgroundColor = Amber;
                 waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(tl / (game.wave == 0 ? 45f : 30f)));

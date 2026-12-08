@@ -30,9 +30,16 @@ namespace Horde
         public bool airstrikeBusy;
         float speedWas = 1f;
         public static float payEarly = 1f, payLate = 3.5f, waveScale = 1f;
-        public static float nestDamage = 30f;
+        // What a wave pays in kills, whatever its size: purseBase + purseStep a wave, shared over its bodies
+        // (BALANCE_HARD E2). Strays and sleepers pay one supply for this many kills.
+        public static float purseBase = 450f, purseStep = 130f, strayPer = 5f;
+        // For the bench: 1 pays kills by the old rule (KillsPerSupply), to compare against the live game.
+        public static int payOld;
+        public static float nestDamage = 22f;
+        // An MG nest is crewed: it takes this many places in the force while it stands.
+        public static int NestForce = 2;
         // Prices are static so the bench can sweep them (-tune lines like Game.CostFob=350).
-        public static int CostNest = 190, CostSpectre = 500;
+        public static int CostNest = 220, CostSpectre = 500;
         public const float SpectreCooldown = 150f;
         public bool didSelect, didLine, didOccupy, didFortify, didCall;
         public readonly Upgrades up = new Upgrades();
@@ -42,7 +49,7 @@ namespace Horde
         public static int CostGunship = 350;
         public const float GunshipCooldown = 75f;
         public static int HordeCap = 2600;
-        public static int CostSandbag = 12, CostWire = 18, CostAirstrike = 150, CostSecure = 200, CostFob = 400, StartSupply = 500;
+        public static int CostSandbag = 16, CostWire = 18, CostAirstrike = 150, CostSecure = 200, CostFob = 400, StartSupply = 400;
         // The sleeper goal the city fills back up to, by platform.
         public const int SleepersWeb = 260, SleepersDesktop = 420, LiveCapWeb = 2600, LiveCapDesktop = 15000;
         // Web limits (live cap, sleeper goal) everywhere when set: always in the browser, and in the bench unless -desktop.
@@ -362,7 +369,7 @@ namespace Horde
             waveTimer = FirstWave;
             OpenLedger();
             Meta.Apply(this);
-            runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=none sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode);
+            runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=" + bodyCap + " sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode);
             rig.drift = false;
             rig.inputEnabled = true;
             // A phone starts closer in, so a soldier is more than a speck, with the post in the clear middle of the screen.
@@ -655,19 +662,54 @@ namespace Horde
         }
 
         public const float RoofStone = 16f * 0.4f;
-        class Rock { public Transform t; public Vector3 from, to; public Unit at; public float k, dur; }
+        // A spitter's stone: 16 to a man in the open, 40 to an MG nest; it throws from this far.
+        public const float GroundStone = 16f, NestStone = 40f, SpitReach = 22f;
+        class Rock { public Transform t; public Vector3 from, to; public Unit at; public Structure st; public float k, dur; }
+
+        // The nearest man in the open or MG nest within reach of a spitter. Loops the army (a hundred or so), not the
+        // horde, and only when a spitter looks for a target (every 0.8 s each).
+        public bool SpitTarget(float x, float z, float reach, out Vector3 at)
+        {
+            Unit u; Structure s;
+            bool any = SpitTarget(x, z, reach, out u, out s);
+            at = u != null ? u.transform.position : s != null ? s.pos : Vector3.zero;
+            return any;
+        }
+
+        bool SpitTarget(float x, float z, float reach, out Unit best, out Structure nest)
+        {
+            best = null; nest = null;
+            float bd = reach * reach;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u.dead || u.Sheltered) continue;
+                Vector3 p = u.transform.position;
+                float d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+                if (d < bd) { bd = d; best = u; }
+            }
+            for (int i = 0; i < structures.Count; i++)
+            {
+                var s = structures[i];
+                if (s.type != StructType.Nest || s.dead) continue;
+                float d = (s.pos.x - x) * (s.pos.x - x) + (s.pos.z - z) * (s.pos.z - z);
+                if (d < bd) { bd = d; best = null; nest = s; }
+            }
+            return best != null || nest != null;
+        }
         readonly List<Rock> rocks = new List<Rock>();
 
         public void ThrowRock(Vector3 from)
         {
             Unit u = HighTarget(from.x, from.z, 38f);
-            if (u == null) return;
+            Structure st = null;
+            if (u == null && !SpitTarget(from.x, from.z, SpitReach + 4f, out u, out st)) return;
             var pf = EnvLibrary.Model("boulder_01");
             var go = pf != null ? Instantiate(pf, world) : new GameObject("Rock");
             go.transform.localScale = Vector3.one * 0.32f;
             go.transform.position = from;
-            Vector3 to = u.transform.position;
-            rocks.Add(new Rock { t = go.transform, from = from, to = to, at = u, dur = 0.7f + (to - from).magnitude * 0.018f });
+            Vector3 to = u != null ? u.transform.position : st.pos;
+            rocks.Add(new Rock { t = go.transform, from = from, to = to, at = u, st = st, dur = 0.7f + (to - from).magnitude * 0.018f });
         }
 
         void TickRocks(float dt)
@@ -682,9 +724,11 @@ namespace Horde
                     r.t.Rotate(400f * dt, 250f * dt, 0);
                     continue;
                 }
-                // A moving helicopter is hard to hit: the stone goes where it was.
+                // A moving helicopter is hard to hit, and a man who moves dodges it: the stone goes where he was.
                 // Men on a roof are behind its parapet: a stone that finds one does 0.4 of what it would in the open.
-                if (r.at != null && !r.at.dead && (r.at.transform.position - r.to).magnitude < (r.at.Air ? 4.5f : 2.2f)) r.at.Damage(r.at.Air ? 24f : RoofStone);
+                if (r.at != null && !r.at.dead && (r.at.transform.position - r.to).magnitude < (r.at.Air ? 4.5f : 2.2f))
+                    r.at.Damage((r.at.Air ? 24f : r.at.OnRoof ? RoofStone : GroundStone) * Endless(wave));
+                if (r.st != null && !r.st.dead) DamageStructure(r.st, NestStone * Endless(wave));
                 fx.Dust(r.to, 0.4f, 2, 1.2f, 0.7f);
                 sfx.Play(sfx.stone ?? sfx.shot, r.to, 0.4f, Random.Range(1.3f, 1.6f), 0.05f);
                 Destroy(r.t.gameObject);
@@ -1006,16 +1050,28 @@ namespace Horde
             return null;
         }
 
-        float killPay;
+        float killPay, strayPay;
         int waveTotal;
         public int WaveTotal { get { return waveTotal; } }
         public void OnZombieKilled(float x, float z, bool fromWave)
         {
-            // A supply for every kill at first, thinning out as the waves grow.
-            float per = KillsPerSupply(wave);
-            killPay += up.killPay;
+            // The wave's bounty, shared evenly over its bodies, so a bigger wave does not pay more; strays pay little.
             if (up.chain && bursts.Count < 12 && Random.value < 0.033f) bursts.Enqueue(new Vector3(x, 0, z));
-            while (killPay >= per) { killPay -= per; Earn(1, fromWave ? Source.Kills : Source.Strays); }
+            if (payOld > 0)
+            {
+                killPay += up.killPay;
+                while (killPay >= KillsPerSupply(wave)) { killPay -= KillsPerSupply(wave); Earn(1, fromWave ? Source.Kills : Source.Strays); }
+                return;
+            }
+            if (fromWave)
+            {
+                float per = Mathf.Max(1, waveTotal) / Mathf.Max(1f, Bounty(wave, twist));
+                killPay += up.killPay;
+                while (killPay >= per) { killPay -= per; Earn(1, Source.Kills); }
+                return;
+            }
+            strayPay += up.killPay;
+            while (strayPay >= strayPer) { strayPay -= strayPer; Earn(1, Source.Strays); }
         }
 
         public void OnUnitDied(Unit u)
@@ -1684,6 +1740,9 @@ namespace Horde
         readonly List<GameObject> dropObjects = new List<GameObject>();
         readonly List<float> dropLife = new List<float>();
         float dropTimer = 55f;
+        // A supply drop's worth and how long between drops.
+        public static int CratePay = 200;
+        public static float crateMin = 70f, crateMax = 100f;
         public float DropLife(int i) { return dropLife[i]; }
 
         void TickDrops(float dt)
@@ -1691,7 +1750,7 @@ namespace Horde
             dropTimer -= dt;
             if (dropTimer <= 0 && wave >= 1)
             {
-                dropTimer = Rng.Field.Range(60f, 90f);
+                dropTimer = Rng.Field.Range(crateMin, crateMax);
                 for (int tries = 0; tries < 60; tries++)
                 {
                     int x = Rng.Field.Range(4, MapGrid.N - 4), y = Rng.Field.Range(4, MapGrid.N - 4);
@@ -1715,7 +1774,7 @@ namespace Horde
                     dropLife.Add(80f);
                     fx.Dust(p, 2f, 8, 2.5f, 1.5f);
                     sfx.Ui(sfx.buy, 0.7f, 1.3f);
-                    hud.Toast("Supply drop on the streets. Reach it for +250");
+                    hud.Toast("Supply drop on the streets. Reach it for +" + CratePay);
                     break;
                 }
             }
@@ -1730,9 +1789,9 @@ namespace Horde
                 }
                 if (taken)
                 {
-                    Earn(250, Source.Crates);
+                    Earn(CratePay, Source.Crates);
                     sfx.Ui(sfx.buy, 0.8f);
-                    hud.Toast("Supply drop recovered: +250");
+                    hud.Toast("Supply drop recovered: +" + CratePay);
                 }
                 else hud.Toast("Supply drop lost");
                 Destroy(dropObjects[i]);

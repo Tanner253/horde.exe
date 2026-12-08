@@ -33,7 +33,9 @@ namespace Horde
             public Vector3 at;
             public readonly List<int> cells = new List<int>();
             public int count, left;
-            public float start, rate, carry;
+            public float start, rate, carry, pace;
+            // Brutes still to come in this push: they lead it, in the first fifth of its pour (P4).
+            public int brutes;
             public string side;
             public bool told;
         }
@@ -57,6 +59,16 @@ namespace Horde
         // The health of an ordinary infected: a base, so much a wave, and so much a wave squared.
         public static float hpBase = 30f, hpStep = 5f, hpBend = 0.4f;
         public static int bonusBase = 60, bonusStep = 15;
+        // Past bodyCap a wave gets meaner, not longer: what the table asks for beyond it is paid in health and in more
+        // brutes, armoured and spitters, each by the square root of the weight (table over bodies). From the wave after
+        // endlessFrom, health, bites and stones grow by `endless` a wave, compounding: the clock that ends every run.
+        public static float bodyCap = 3600f, endless = 1.07f;
+        public static int endlessFrom = 8;
+        public static float Endless(int w) { return w > endlessFrom ? Mathf.Pow(endless, w - endlessFrom) : 1f; }
+        // This wave's weight and the next one's (1 while the table is under the cap).
+        public float waveWeight = 1f, nextWeight = 1f;
+        // The health of an ordinary infected in this wave, as the banner gives it.
+        public float WaveHealth { get { return PlainHealth(wave) * Mathf.Sqrt(waveWeight) * Endless(wave); } }
 
         public static int WaveSizeAt(int w, float hordeMul)
         {
@@ -71,9 +83,23 @@ namespace Horde
 
         // The health of an ordinary infected at a wave, before its class multiplier.
         public static float PlainHealth(int w) { return hpBase + w * hpStep + w * w * hpBend; }
-        // Supply paid per kill at a wave: one supply for this many kills.
+        // Supply paid per kill at a wave: one supply for this many kills (the old rule, kept for the bench's -curve).
         public static float KillsPerSupply(int w) { return Mathf.Lerp(payEarly, payLate, Mathf.Clamp01((w - 1) / 7f)); }
+        // What a whole wave pays in kills, before cards: a straight line, a quarter more for the Tide and Encircled.
+        public static int Bounty(int w, Twist t) { return Mathf.RoundToInt((purseBase + purseStep * w) * (t == Twist.Tide || t == Twist.Encircle ? 1.25f : 1f)); }
+        public int NextBounty { get { return Mathf.RoundToInt(Bounty(wave + 1, nextTwist) * up.killPay); } }
         public static int WaveBonusAt(int w) { return bonusBase + w * bonusStep; }
+        // A bite on a wall or building grows with the wave (P6); a brute's blow is bruteBlow. Doors stay 9.
+        public static float biteStep = 0.08f, bruteBlow = 75f;
+        public float WorksBite { get { return 9f * (1f + biteStep * wave) * Endless(wave); } }
+        // Pushes in a wave, the wave pushes start leaving in pairs, and the wave the south opens.
+        public static int pairFrom = 5, southFrom = 6, pushes23 = 2, pushes45 = 2, pushesLate = 4;
+        // When the brutes of a push come: 1 leads it (the first fifth of its pour), 0 anywhere in it.
+        public static int bruteLead = 1;
+        public static int PushesAt(int w) { return w <= 1 ? 1 : w <= 3 ? pushes23 : w <= 5 ? pushes45 : pushesLate; }
+        // Spitters in a wave from the third: spitBase + spitStep a wave, at most 5% once the weight is on.
+        public static float spitBase = 0.005f, spitStep = 0.002f;
+        public static float SpitShare(int w) { return w >= 3 ? Mathf.Min(0.05f, spitBase + spitStep * w) : 0f; }
         public static float RunnerShare(int w) { return w >= 3 ? Mathf.Min(0.42f, 0.06f + w * 0.018f) : 0f; }
         public static float BruteShare(int w) { return w >= 4 ? Mathf.Min(0.07f, 0.008f + w * 0.0045f) : 0f; }
         public int SleeperGoal { get { return web ? SleepersWeb : SleepersDesktop; } }
@@ -119,18 +145,21 @@ namespace Horde
                 float d = to.magnitude;
                 if (d < 125f || d > 165f) continue;
                 string s = SideOf(to);
-                bool open = s == "NORTH" || (s == "EAST" && next >= 2) || (s == "WEST" && next >= 3) || (s == "SOUTH" && next >= 6) || nextTwist == Twist.Encircle;
+                bool open = s == "NORTH" || (s == "EAST" && next >= 2) || (s == "WEST" && next >= 3) || (s == "SOUTH" && next >= southFrom) || nextTwist == Twist.Encircle;
                 if (!open) continue;
                 if (!bySide.TryGetValue(s, out var list)) bySide[s] = list = new List<int>();
                 list.Add(c);
             }
             if (bySide.Count == 0) bySide["NORTH"] = new List<int>(city.spawnNorth);
             var sides = new List<string>(bySide.Keys);
-            int n = nextTwist == Twist.Encircle ? sides.Count : nextTwist == Twist.Tide ? Mathf.Min(2, sides.Count) : Mathf.Clamp(1 + next / 3 + (next >= 7 ? 1 : 0), 1, 4);
+            int n = nextTwist == Twist.Encircle ? sides.Count : nextTwist == Twist.Tide ? Mathf.Min(2, sides.Count) : PushesAt(next);
             int total = WaveSizeOf(next);
             if (nextTwist == Twist.Runners) total = Mathf.RoundToInt(total * 0.8f);
             if (nextTwist == Twist.Tide) total = Mathf.RoundToInt(total * 1.5f);
             if (nextTwist == Twist.Encircle) total = Mathf.RoundToInt(total * 1.1f);
+            int asked = total;
+            total = Mathf.Min(total, Mathf.RoundToInt(bodyCap * waveScale));
+            nextWeight = Mathf.Max(1f, asked / (float)Mathf.Max(1, total));
             float[] weight = new float[n];
             float sum = 0;
             for (int i = 0; i < n; i++) { weight[i] = (i == 0 && n > 1 ? 0.6f : 1f) * r.Range(0.75f, 1.25f) + (i == n - 1 ? 0.3f : 0f); sum += weight[i]; }
@@ -146,16 +175,37 @@ namespace Horde
                     if (Mathf.Abs(c % MapGrid.N - pick % MapGrid.N) + Mathf.Abs(c / MapGrid.N - pick / MapGrid.N) < 6) p.cells.Add(c);
                 p.count = p.left = Mathf.Max(10, Mathf.RoundToInt(total * weight[i] / sum));
                 p.start = t;
+                p.pace = r.Range(2.1f, 2.4f);
                 // A push pours in over a short window so it arrives as a block.
                 p.rate = p.count / Mathf.Clamp(6f + p.count / 110f, 6f, 26f);
                 if (nextTwist == Twist.Tide) p.rate *= 0.6f;
-                t += nextTwist == Twist.Encircle || nextTwist == Twist.Tide ? r.Range(0f, 3f) : r.Range(14f, 22f);
+                // From pairFrom on, pushes leave two at a time: the second of a pair a few seconds after the first.
+                t += nextTwist == Twist.Encircle || nextTwist == Twist.Tide ? r.Range(0f, 3f)
+                    : next >= pairFrom ? (i % 2 == 0 ? r.Range(0f, 4f) : r.Range(20f, 28f)) : r.Range(14f, 22f);
                 pushes.Add(p);
                 gates.Add(p.at);
             }
             var plan = new System.Text.StringBuilder("plan w" + next + " twist=" + nextTwist + " pushes=");
             foreach (var p in pushes) plan.Append(p.side).Append(':').Append(p.count).Append('@').Append(Mathf.RoundToInt(p.start)).Append('(').Append(MapGrid.CX(p.at.x)).Append(',').Append(MapGrid.CY(p.at.z)).Append(") ");
             planLog.Add(plan.ToString().TrimEnd());
+            nextNote = next == 3 ? "Spitters next wave: they throw over walls. Snipers pick them off."
+                : next == 4 ? "Brutes next wave: they lead the pushes and break walls."
+                : next == pairFrom && next == southFrom ? "Next wave: pushes two at a time, and the south opens."
+                : next == pairFrom ? "Next wave: pushes come two at a time."
+                : next == southFrom ? "Next wave: the south opens."
+                : "";
+        }
+
+        // What is new in the next wave, told when the last one ends; and the tip that names the answer to it.
+        public string nextNote = "";
+        void TellNext()
+        {
+            if (nextNote.Length == 0) return;
+            hud.Toast(nextNote);
+            int next = wave + 1;
+            if (next == 3) hud.Tip("spitters", "Spitters stand off and throw stones over your walls at men in the open and at MG nests. Snipers pick them out first; men on a roof take far less.");
+            else if (next == 4) hud.Tip("breakers", "Brutes now lead each push and break sandbags in a few blows. Grenadiers and snipers kill them on the way in; barriers (Armory) hold them; a second wall buys time.");
+            else if (next == pairFrom) hud.Tip("pairs", "From now on pushes leave two at a time, from different sides. Split the army, or wall one side heavily and hold the other.");
         }
 
         void BeginWave()
@@ -163,12 +213,14 @@ namespace Horde
             wave++;
             if (pushes.Count == 0) { wave--; PlanWave(); wave++; }
             twist = nextTwist;
+            waveWeight = nextWeight;
             lastTwist = twist;
             waveActive = true;
             waveClock = 0;
             if (ledger.current != null) ledger.current.waveStart = elapsed;
             toSpawn = 0;
-            foreach (var p in pushes) { toSpawn += p.count; p.told = p.start < 1f; }
+            float bruteShare = twist == Twist.Brutes ? 0.09f : Mathf.Min(0.12f, BruteShare(wave) * Mathf.Sqrt(waveWeight));
+            foreach (var p in pushes) { toSpawn += p.count; p.told = p.start < 1f; p.brutes = Mathf.RoundToInt(p.count * bruteShare); }
             sinceSpawn = 0;
             waveTotal = toSpawn;
             sfx.Ui(sfx.horn, 0.7f);
@@ -177,12 +229,13 @@ namespace Horde
             foreach (var p in pushes) if (p.start < 1f && !first.Contains(p.side)) first.Add(p.side);
             string from = (first.Count > 0 ? "First from the " + string.Join(" and ", first) : "Coming") + (pushes.Count > first.Count ? ", more to follow." : ".");
             string title = "WAVE " + wave + (twist != Twist.None ? "  ·  " + TwistName[(int)twist] : "");
-            hud.Banner(title, toSpawn.ToString("N0") + " hostiles. " + from + (twist != Twist.None ? "  " + TwistNote[(int)twist] : ""), Palette.Danger, 4.5f);
+            hud.Banner(title, toSpawn.ToString("N0") + " hostiles, " + Mathf.RoundToInt(WaveHealth) + " health each. " + from + (twist != Twist.None ? "  " + TwistNote[(int)twist] : ""), Palette.Danger, 4.5f);
         }
 
         void EndWave()
         {
             waveActive = false;
+            breakerUp = false;
             int bonus = WaveBonusAt(wave);
             Earn(bonus, Source.WaveBonus);
             CloseLedger();
@@ -195,11 +248,16 @@ namespace Horde
             sfx.Say("cleared", 0f);
             string next = nextTwist != Twist.None ? "  Next: " + TwistName[(int)nextTwist] + "." : "";
             hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. Choose an upgrade." + next, Palette.Good, 3.2f);
+            TellNext();
             if (wave >= 1 && rescue == null && Rng.Field.Value() < 0.8f) StartRescue();
         }
 
         // The wave's main body is gone (or no wave is on): whoever is still awake is a straggler or a stray. They charge
         // the nearest troops instead of the buildings, and doze off again after a while (ZombieHorde.HuntFor).
+        public bool breakerUp;
+        public Vector3 breakerAt;
+        float breakerT;
+
         public bool Straggling { get { return !waveActive || toSpawn == 0 && horde.awake < waveTotal * 0.2f; } }
 
         void TickWaves(float dt)
@@ -215,13 +273,14 @@ namespace Horde
             }
             waveClock += dt;
             sinceSpawn += dt;
+            if ((breakerT -= dt) <= 0) { breakerT = 0.5f; breakerUp = horde.NearestBrute(hq.pos, out breakerAt); }
             rush = Straggling ? 2.2f : 1f;
             foreach (var p in pushes)
             {
                 if (!p.told && waveClock >= p.start - 10f)
                 {
                     p.told = true;
-                    hud.Toast("Horde from the " + p.side + " in 10 seconds");
+                    hud.Toast("Horde from the " + p.side + " in 10 seconds" + (p.brutes > 0 ? ", brutes leading" : ""));
                     sfx.Ui(sfx.alert, 0.5f);
                     sfx.Say(p.side.ToLowerInvariant(), 4f);
                 }
@@ -242,18 +301,22 @@ namespace Horde
         bool SpawnZombie(Push push)
         {
             Vector3 p = MapGrid.Center(push.cells[Random.Range(0, push.cells.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
-            float speed = Random.Range(2.0f, 2.5f);
+            float speed = push.pace > 0 ? push.pace + Random.Range(-0.12f, 0.12f) : Random.Range(2.0f, 2.5f);
             float runners = twist == Twist.Runners ? 0.65f : RunnerShare(wave);
             if (twist == Twist.Tide) runners = 0f;
             if (Random.value < runners) speed = Random.Range(3.6f, 4.6f);
             if (twist == Twist.Tide) speed = Random.Range(1.6f, 2.0f);
-            float health = PlainHealth(wave), body = 1f;
-            float brutes = twist == Twist.Brutes ? 0.09f : BruteShare(wave);
-            if (Random.value < brutes)
+            float sw = Mathf.Sqrt(waveWeight);
+            float health = PlainHealth(wave) * sw * Endless(wave), body = 1f;
+            // Brute: huge, soaks fire and tears through barricades. They lead the push at its pace, so the wall meets
+            // them first: the pack is spread over the first fifth of the pour.
+            float lead = bruteLead > 0 ? push.left - 0.8f * push.count : push.left;
+            bool pack = push.brutes > 0 && Random.value < push.brutes / Mathf.Max(1f, lead);
+            if (pack)
             {
-                // Brute: slow, huge, soaks fire and tears through barricades.
+                push.brutes--;
                 health *= 16f;
-                speed = 1.7f;
+                speed = push.pace > 0 ? push.pace : 1.7f;
                 body = 1.65f;
             }
             int what = ZombieHorde.Plain;
@@ -264,11 +327,11 @@ namespace Horde
                 float scream = twist == Twist.Screamers ? 0.035f : wave >= 3 ? 0.006f + wave * 0.0006f : 0f;
                 if (roll < bloat) { what = ZombieHorde.Bloater; health *= 3f; }
                 else if (roll > 1f - scream) { what = ZombieHorde.Screamer; health *= 2.5f; }
-                else if (wave >= 3 && roll > 0.7f && roll < 0.72f + wave * 0.001f) { what = ZombieHorde.Thrower; health *= 2f; }
-                else if (wave >= 4 && roll > 0.4f && roll < 0.4f + Mathf.Min(0.16f, 0.03f + wave * 0.01f)) { what = ZombieHorde.Armoured; health *= 1.6f; }
+                else if (wave >= 3 && roll > 0.7f && roll < 0.7f + SpitShare(wave) * sw) { what = ZombieHorde.Thrower; health *= 2f; }
+                else if (wave >= 4 && roll > 0.3f && roll < 0.3f + Mathf.Min(0.35f, Mathf.Min(0.16f, 0.03f + wave * 0.01f) * sw)) { what = ZombieHorde.Armoured; health *= 1.6f; }
             }
             if (twist == Twist.Night) speed *= 1.1f;
-            return horde.Spawn(p.x, p.z, health, speed, body, what);
+            return horde.Spawn(p.x, p.z, health, speed, body, what, pack);
         }
 
         // ---- noise ------------------------------------------------------------------------------

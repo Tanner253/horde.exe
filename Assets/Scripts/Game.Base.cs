@@ -172,6 +172,7 @@ namespace Horde
                 for (int i = 0; i < units.Count; i++) if (!units[i].dead) n += units[i].spec.force;
                 foreach (var s in structures)
                 {
+                    if (s.type == StructType.Nest && !s.dead) n += NestForce;
                     var w = s.works;
                     if (w != null) for (int i = 0; i < w.queue.Count; i++) n += UnitSpec.Of(w.queue[i]).force * w.queueN[i];
                 }
@@ -722,9 +723,12 @@ namespace Horde
         public string SiteNeeds(StructType t, bool brief)
         {
             if (Classic) return null;
-            var need = t == StructType.Mortar ? StructType.Armory : SiteSpec.Of(t) != null ? SiteSpec.Of(t).needs : StructType.HQ;
-            if (need == StructType.HQ || Done(need)) return null;
-            return MissingSite(need, brief);
+            var need = t == StructType.Mortar || t == StructType.Barrier ? StructType.Armory : t == StructType.Nest ? StructType.Barracks
+                : SiteSpec.Of(t) != null ? SiteSpec.Of(t).needs : StructType.HQ;
+            if (need != StructType.HQ && !Done(need)) return MissingSite(need, brief);
+            // A nest's crew is two men's places in the force.
+            if (t == StructType.Nest && Population + NestForce > PopCap) return brief ? "FORCE FULL" : "Force full: a nest's crew takes " + NestForce + ". Build a Depot";
+            return null;
         }
 
         // Whether this building may train this kind of man now: the Annex men need its Tech Annex, and the

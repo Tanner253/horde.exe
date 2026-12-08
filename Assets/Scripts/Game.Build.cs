@@ -14,11 +14,11 @@ namespace Horde
 
         public static readonly StructSpec[] All =
         {
-            new StructSpec { type = StructType.Sandbag, name = "Sandbags", plural = "Sandbag wall", cost = 12, upCost = 12, hp = 340, upHp = 2.4f, icon = 8, wall = true, text = "A wall the horde must chew through. Your troops fire over it. Drag to draw a line.", upName = "Stack higher", upText = "More than twice as strong" },
-            new StructSpec { type = StructType.Barrier, name = "Barrier", plural = "Concrete barrier", cost = 32, upCost = 0, hp = 1100, icon = 22, wall = true, text = "Concrete blocks. Three times as strong as sandbags. Drag to draw a line." },
+            new StructSpec { type = StructType.Sandbag, name = "Sandbags", plural = "Sandbag wall", cost = 16, upCost = 20, hp = 300, upHp = 2f, icon = 8, wall = true, text = "A wall the horde must chew through. Your troops fire over it. Drag to draw a line.", upName = "Stack higher", upText = "Twice as strong" },
+            new StructSpec { type = StructType.Barrier, name = "Barrier", plural = "Concrete barrier", cost = 45, upCost = 0, hp = 1100, icon = 22, wall = true, text = "Concrete blocks. Nearly four times as strong as sandbags, and what holds a brute. Needs an Armory. Drag to draw a line." },
             new StructSpec { type = StructType.Wire, name = "Razor wire", plural = "Razor wire", cost = 18, upCost = 16, hp = 280, upHp = 2.2f, icon = 9, wall = true, solid = false, text = "Slows and cuts whatever walks through it, and wears out under a crowd. Lay it in front of your guns.", upName = "Double coil", upText = "Lasts twice as long, slows more" },
             new StructSpec { type = StructType.Barrel, name = "Fuel barrel", plural = "Fuel barrels", cost = 35, upCost = 0, hp = 60, icon = 21, text = "A trap. Goes off under the first crowd to reach it and leaves the street burning. Keep your own men away." },
-            new StructSpec { type = StructType.Nest, name = "MG nest", plural = "MG nest", cost = 190, upCost = 150, hp = 700, upHp = 1.5f, range = 30f, icon = 10, text = "A dug-in machine gun. Fires on its own at anything it can see.", upName = "Twin guns", upText = "Fires twice as fast, and tougher" },
+            new StructSpec { type = StructType.Nest, name = "MG nest", plural = "MG nest", cost = 220, upCost = 180, hp = 700, upHp = 1.5f, range = 30f, icon = 10, text = "A dug-in machine gun and its crew of two: takes 2 force. Fires on its own at anything it can see. Needs a Barracks.", upName = "Twin guns", upText = "Fires twice as fast, and tougher" },
             new StructSpec { type = StructType.Mortar, name = "Mortar pit", plural = "Mortar pit", cost = 240, upCost = 160, hp = 500, upHp = 1.5f, range = 62f, icon = 5, text = "Lobs shells over buildings into the thickest of the crowd, a long way off. Cannot hit anything close.", upName = "Second tube", upText = "Fires half as fast again, and tougher" },
             new StructSpec { type = StructType.Fob, name = "Forward base", plural = "Forward base", cost = Game.CostFob, upCost = 300, hp = 2500, upHp = 1.8f, range = 30f, icon = 14, text = "Needs open ground or rubble. Its own gun, heals and rearms everyone near, +6 force, +2 supply a second. Takes over if the command post falls.", upName = "Fortify", upText = "Nearly twice as strong, second gun" },
             new StructSpec { type = StructType.HQ, name = "Command post", plural = "Command post", cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = "Fortify", upText = "Much stronger, second gun" },
@@ -89,6 +89,8 @@ namespace Horde
             {
                 if (!CanPlace(t, cells[i].x, cells[i].y)) continue;
                 if (supply < price) { hud.Toast("Not enough supply"); break; }
+                string need = SiteNeeds(t, false);
+                if (need != null) { hud.Toast(need); break; }
                 Debit(price, Sink.Fortifications);
                 lastBuilt.Add(Put(t, cells[i].x, cells[i].y, yaws[i], 1, n * 0.025f));
                 n++;

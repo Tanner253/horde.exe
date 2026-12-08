@@ -698,7 +698,22 @@ namespace Horde
                 return;
             }
             if (cd > 0) { if (combat > 0.4f && !moving) wantYaw = aimYaw; return; }
-            int t = horde.FindNearest(p.x, p.z, reach, sight);
+            int t = -1;
+            // Snipers take a brute, spitter or screamer in reach before anything else; a machine gunner looks for a
+            // spitter twice a second and then keeps on whatever is beside where it stood.
+            if (type == UnitType.Sniper) t = horde.FindSpecial(p.x, p.z, reach, sight, ZombieHorde.SniperPrey);
+            else if (type == UnitType.Gunner)
+            {
+                if (game.elapsed >= specialAt)
+                {
+                    specialAt = game.elapsed + 0.5f;
+                    int s = horde.FindSpecial(p.x, p.z, Mathf.Min(reach, 29f), sight, ZombieHorde.GunnerPrey);
+                    hasSpecial = s >= 0;
+                    if (hasSpecial) specialPos = new Vector3(horde.px[s], 0, horde.pz[s]);
+                }
+                if (hasSpecial) t = horde.FindSpecial(specialPos.x, specialPos.z, 4f, false, ZombieHorde.GunnerPrey);
+            }
+            if (t < 0) t = horde.FindNearest(p.x, p.z, reach, sight);
             if (t < 0) { cd = 0.12f + Random.value * 0.08f; if (ammo < spec.magazine / 2 && combat <= 0) StartReload(); return; }
             firing = true;
             Vector3 tp = new Vector3(horde.px[t], 1.15f, horde.pz[t]);
@@ -759,7 +774,9 @@ namespace Horde
             return OnRoof ? "kneel" : wanted;
         }
 
-        float noiseT, rocketCd = 4f, rocketGap;
+        float noiseT, rocketCd = 4f, rocketGap, specialAt;
+        bool hasSpecial;
+        Vector3 specialPos;
         int rockets;
 
         // How far the sound of this unit's weapon carries.
