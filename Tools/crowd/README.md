@@ -8,6 +8,11 @@ Turns Meshy-rigged characters and Meshy animation-library clips into GPU-skinnin
 3. `bake.py ArtSource/crowd/bake.json [--preview]` retargets every clip onto every body (all Meshy bipeds share
    one 24-bone skeleton, so a clip bought once drives them all), makes looping gaits seamless with planted feet,
    and writes meshes, a half-float matrix texture per body and `crowd.json` into `ArtSource/crowd`.
+   `--out DIR` writes somewhere else (another checkout); `--only office,woman` bakes just those bodies.
+   A clip with a `"gait"` block is a human run made unnatural at bake time (`gait.py`): procedural layers (bent
+   spine, dangling or reaching arms, lowered hips with the legs re-solved, a hitch or stutter in the timing, tremor
+   and twitches), then the feet are re-planted and the pace measured. See the top of `gait.py` for the layers.
+   `strip.py <config> <body> <clip,clip> <out.png>` draws filmstrips of clips (side and front) for tuning.
 4. In Unity, **Horde > Import Crowd** builds `Assets/Crowd/Gen` and `Assets/Resources/Crowd/Library.asset`.
 
 Run the Python scripts with `python -I` (they add the numpy/OpenCV site-packages path themselves).

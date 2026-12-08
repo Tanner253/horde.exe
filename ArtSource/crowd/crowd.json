@@ -1,7 +1,7 @@
 {
  "joints": 24,
  "texWidth": 72,
- "texHeight": 1809,
+ "texHeight": 1912,
  "fps": 30.0,
  "clips": [
   {
@@ -96,35 +96,9 @@
    ]
   },
   {
-   "name": "run_3",
-   "kind": "run",
-   "start": 758,
-   "frames": 24,
-   "loop": true,
-   "pace": 4.568045787106246,
-   "end": [
-    -0.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
-   "name": "run_fast",
-   "kind": "run",
-   "start": 783,
-   "frames": 14,
-   "loop": true,
-   "pace": 7.0,
-   "end": [
-    -0.0,
-    0.0,
-    0.0
-   ]
-  },
-  {
    "name": "run_sprint",
    "kind": "run",
-   "start": 798,
+   "start": 758,
    "frames": 17,
    "loop": true,
    "pace": 4.5528459730415,
@@ -137,7 +111,7 @@
   {
    "name": "run_charge_m",
    "kind": "run",
-   "start": 816,
+   "start": 776,
    "frames": 15,
    "loop": true,
    "pace": 5.327778740053351,
@@ -150,7 +124,7 @@
   {
    "name": "run_charge_f",
    "kind": "run",
-   "start": 832,
+   "start": 792,
    "frames": 15,
    "loop": true,
    "pace": 5.316317654036334,
@@ -161,12 +135,64 @@
    ]
   },
   {
-   "name": "run_fast2",
+   "name": "run_feral",
    "kind": "run",
-   "start": 848,
-   "frames": 17,
+   "start": 808,
+   "frames": 23,
    "loop": true,
-   "pace": 5.940393445506157,
+   "pace": 5.880493227130059,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "run_broken",
+   "kind": "run",
+   "start": 832,
+   "frames": 44,
+   "loop": true,
+   "pace": 4.603531668559428,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "run_lurch",
+   "kind": "run",
+   "start": 877,
+   "frames": 35,
+   "loop": true,
+   "pace": 4.239989011693652,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "run_reach",
+   "kind": "run",
+   "start": 913,
+   "frames": 23,
+   "loop": true,
+   "pace": 5.333583342809669,
+   "end": [
+    -0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "name": "run_frenzy",
+   "kind": "run",
+   "start": 937,
+   "frames": 31,
+   "loop": true,
+   "pace": 5.8977122315922905,
    "end": [
     -0.0,
     0.0,
@@ -176,7 +202,7 @@
   {
    "name": "attack_slam",
    "kind": "attack",
-   "start": 866,
+   "start": 969,
    "frames": 104,
    "loop": true,
    "pace": 0.0,
@@ -189,7 +215,7 @@
   {
    "name": "attack_combo",
    "kind": "attack",
-   "start": 971,
+   "start": 1074,
    "frames": 74,
    "loop": true,
    "pace": 0.0,
@@ -202,7 +228,7 @@
   {
    "name": "scream",
    "kind": "idle",
-   "start": 1046,
+   "start": 1149,
    "frames": 84,
    "loop": true,
    "pace": 0.0,
@@ -215,7 +241,7 @@
   {
    "name": "hit",
    "kind": "hit",
-   "start": 1131,
+   "start": 1234,
    "frames": 90,
    "loop": false,
    "pace": 0.0,
@@ -228,7 +254,7 @@
   {
    "name": "death_fallback",
    "kind": "death",
-   "start": 1222,
+   "start": 1325,
    "frames": 105,
    "loop": false,
    "pace": 0.0,
@@ -241,7 +267,7 @@
   {
    "name": "death_blown",
    "kind": "death",
-   "start": 1328,
+   "start": 1431,
    "frames": 80,
    "loop": false,
    "pace": 0.0,
@@ -254,7 +280,7 @@
   {
    "name": "death_forward",
    "kind": "death",
-   "start": 1409,
+   "start": 1512,
    "frames": 65,
    "loop": false,
    "pace": 0.0,
@@ -267,7 +293,7 @@
   {
    "name": "death_knock",
    "kind": "death",
-   "start": 1475,
+   "start": 1578,
    "frames": 75,
    "loop": false,
    "pace": 0.0,
@@ -280,7 +306,7 @@
   {
    "name": "death_back",
    "kind": "death",
-   "start": 1551,
+   "start": 1654,
    "frames": 66,
    "loop": false,
    "pace": 0.0,
@@ -293,7 +319,7 @@
   {
    "name": "death_burn",
    "kind": "death",
-   "start": 1618,
+   "start": 1721,
    "frames": 190,
    "loop": false,
    "pace": 0.0,

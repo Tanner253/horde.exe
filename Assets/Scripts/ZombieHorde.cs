@@ -43,7 +43,11 @@ namespace Horde
         MapGrid grid;
         CrowdLibrary lib;
         CrowdClip[] clips;
-        int[] zombieBodies, runSet, sprintSet, shambleSet, lameSet, attackSet, shotDeaths;
+        int[] zombieBodies, runSet, sprintSet, humanRunSet, humanSprintSet, shambleSet, lameSet, attackSet, shotDeaths;
+        public string[] humanRuns = { "run_sprint", "run_charge_m", "run_charge_f" };
+        public float humanRunShare = 0.12f;
+        // Each body's own stride: the same gait at a slightly different cadence, so neighbours never step together.
+        readonly float[] cadence = new float[Max];
         int bruteBody, bruteWalk, clipHit, deathBlown, deathBurn, deathForward;
         float fps = 30f;
         float[] stride;
@@ -124,8 +128,14 @@ namespace Horde
             bruteBody = lib.FindBody("big");
             if (bruteBody < 0) bruteBody = zombieBodies[0];
             int[] walks = lib.OfKind("walk"), runs = lib.OfKind("run");
-            runSet = Pick(runs, c => c.pace < 6.5f, runs);
-            sprintSet = runs;
+            // Most runners use the infected gaits made at bake time (feral, broken, lurching, reaching, frenzied);
+            // the human runs they were made from are kept for a few.
+            int[] infected = Pick(runs, c => System.Array.IndexOf(humanRuns, c.name) < 0, runs);
+            int[] human = Pick(runs, c => System.Array.IndexOf(humanRuns, c.name) >= 0, infected);
+            runSet = Pick(infected, c => c.pace < 6.5f, infected);
+            sprintSet = infected;
+            humanRunSet = Pick(human, c => c.pace < 6.5f, human);
+            humanSprintSet = human;
             shambleSet = Pick(walks, c => c.pace > 0.6f, walks);
             lameSet = Pick(walks, c => c.name.Contains("limp") || c.name.Contains("stumble") || c.name.Contains("unsteady"), shambleSet);
             attackSet = lib.OfKind("attack");
@@ -297,6 +307,7 @@ namespace Horde
             burn[i] = 0;
             face[i] = Random.value * 360f;
             seed[i] = (byte)Random.Range(0, 256);
+            cadence[i] = Random.Range(0.96f, 1.04f);
             attacking[i] = false;
             lame[i] = false;
             flinch[i] = 0;
@@ -323,7 +334,8 @@ namespace Horde
                 // speed asked for, mapped onto its own run cycle so its feet match the ground.
                 runner[i] = speed >= 1.9f && Random.value > 0.1f;
                 bool sprint = speed > 3.5f;
-                int[] set = sprint ? sprintSet : runSet;
+                bool human = Random.value < humanRunShare;
+                int[] set = sprint ? (human ? humanSprintSet : sprintSet) : (human ? humanRunSet : runSet);
                 runClip[i] = (short)set[Random.Range(0, set.Length)];
                 if (runner[i])
                 {
@@ -360,7 +372,7 @@ namespace Horde
             if (i == last) return;
             px[i] = px[last]; pz[i] = pz[last]; hp[i] = hp[last]; spd[i] = spd[last]; maxHp[i] = maxHp[last];
             sleep[i] = sleep[last]; wander[i] = wander[last]; heading[i] = heading[last]; climb[i] = climb[last]; lift[i] = lift[last];
-            lone[i] = lone[last]; stuck[i] = stuck[last];
+            lone[i] = lone[last]; stuck[i] = stuck[last]; cadence[i] = cadence[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
             attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last]; fromWave[i] = fromWave[last];
             body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
@@ -855,7 +867,7 @@ namespace Horde
                 if (anim)
                 {
                     gait = running ? runClip[i] : walkClip[i];
-                    natural = Mathf.Max(0.05f, clips[gait].pace * size[i] * stride[body[i]]);
+                    natural = Mathf.Max(0.05f, clips[gait].pace * size[i] * stride[body[i]] * cadence[i]);
                     maxRate = running ? 1.3f : 1.9f;
                 }
                 float len = Mathf.Sqrt(mx * mx + mz * mz);

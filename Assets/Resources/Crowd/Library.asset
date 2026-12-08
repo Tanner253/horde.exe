@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Horde.CrowdLibrary
   fps: 30
   texWidth: 72
-  texHeight: 1809
+  texHeight: 1912
   clips:
   - name: walk_monster
     kind: walk
@@ -65,114 +65,128 @@ MonoBehaviour:
     loop: 1
     pace: 0.3347726
     end: {x: -0, y: 0, z: 0}
-  - name: run_3
-    kind: run
-    start: 758
-    frames: 24
-    loop: 1
-    pace: 4.5680456
-    end: {x: -0, y: 0, z: 0}
-  - name: run_fast
-    kind: run
-    start: 783
-    frames: 14
-    loop: 1
-    pace: 7
-    end: {x: -0, y: 0, z: 0}
   - name: run_sprint
     kind: run
-    start: 798
+    start: 758
     frames: 17
     loop: 1
     pace: 4.552846
     end: {x: -0, y: 0, z: 0}
   - name: run_charge_m
     kind: run
-    start: 816
+    start: 776
     frames: 15
     loop: 1
     pace: 5.327779
     end: {x: -0, y: 0, z: 0}
   - name: run_charge_f
     kind: run
-    start: 832
+    start: 792
     frames: 15
     loop: 1
     pace: 5.3163176
     end: {x: -0, y: 0, z: 0}
-  - name: run_fast2
+  - name: run_feral
     kind: run
-    start: 848
-    frames: 17
+    start: 808
+    frames: 23
     loop: 1
-    pace: 5.9403934
+    pace: 5.880493
+    end: {x: -0, y: 0, z: 0}
+  - name: run_broken
+    kind: run
+    start: 832
+    frames: 44
+    loop: 1
+    pace: 4.603532
+    end: {x: -0, y: 0, z: 0}
+  - name: run_lurch
+    kind: run
+    start: 877
+    frames: 35
+    loop: 1
+    pace: 4.239989
+    end: {x: -0, y: 0, z: 0}
+  - name: run_reach
+    kind: run
+    start: 913
+    frames: 23
+    loop: 1
+    pace: 5.3335834
+    end: {x: -0, y: 0, z: 0}
+  - name: run_frenzy
+    kind: run
+    start: 937
+    frames: 31
+    loop: 1
+    pace: 5.897712
     end: {x: -0, y: 0, z: 0}
   - name: attack_slam
     kind: attack
-    start: 866
+    start: 969
     frames: 104
     loop: 1
     pace: 0
     end: {x: 0, y: -0, z: 0}
   - name: attack_combo
     kind: attack
-    start: 971
+    start: 1074
     frames: 74
     loop: 1
     pace: 0
     end: {x: 0, y: -0, z: -0}
   - name: scream
     kind: idle
-    start: 1046
+    start: 1149
     frames: 84
     loop: 1
     pace: 0
     end: {x: 0.001, y: -0, z: 0.001}
   - name: hit
     kind: hit
-    start: 1131
+    start: 1234
     frames: 90
     loop: 0
     pace: 0
     end: {x: -0.019, y: -0.012, z: -0.095}
   - name: death_fallback
     kind: death
-    start: 1222
+    start: 1325
     frames: 105
     loop: 0
     pace: 0
     end: {x: 0.314, y: -0.734, z: -1.034}
   - name: death_blown
     kind: death
-    start: 1328
+    start: 1431
     frames: 80
     loop: 0
     pace: 0
     end: {x: -0.008, y: -0.722, z: -4.324}
   - name: death_forward
     kind: death
-    start: 1409
+    start: 1512
     frames: 65
     loop: 0
     pace: 0
     end: {x: 0.049, y: -0.661, z: 0.905}
   - name: death_knock
     kind: death
-    start: 1475
+    start: 1578
     frames: 75
     loop: 0
     pace: 0
     end: {x: -0.042, y: -0.722, z: -0.707}
   - name: death_back
     kind: death
-    start: 1551
+    start: 1654
     frames: 66
     loop: 0
     pace: 0
     end: {x: 0.055, y: -0.742, z: -0.773}
   - name: death_burn
     kind: death
-    start: 1618
+    start: 1721
     frames: 190
     loop: 0
     pace: 0

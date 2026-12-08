@@ -13,6 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import gait
 import glb
 import rig
 import numpy as np
@@ -45,10 +46,9 @@ def smooth_loop(curve, k):
     return np.convolve(pad, np.ones(k) / k, mode="same")[k:-k]
 
 
-def prepare_loop(skel, s, kind):
-    """Turns a sampled clip into a seamless in-place cycle.
-    Returns (q rows, hips rows, cycle length in frames, pace m/s, note). Rows = cycle + 1 (last row repeats the first).
-    The body keeps its natural surge inside the cycle, so an instance moving at the constant pace has planted feet."""
+def close_cycle(skel, s):
+    """A sampled clip as one seamless in-place cycle: (q, hips, cycle frames, travel m/s, note).
+    q and hips keep all sampled rows; the cycle is the first `cycle` of them."""
     q, hips = s["q"].copy(), s["hips"].copy()
     n = len(q)
     fps = s["fps"]
@@ -76,6 +76,16 @@ def prepare_loop(skel, s, kind):
                 m = a + (b - a) * (w * w)
                 q[f, j] = m / np.linalg.norm(m)
             hips[f] = hips[f] + (hips[0] - hips[f]) * (w * w)
+    return q, hips, cycle, travel, note
+
+
+def prepare_loop(skel, s, kind):
+    """Turns a sampled clip into a seamless in-place cycle.
+    Returns (q rows, hips rows, cycle length in frames, pace m/s, note). Rows = cycle + 1 (last row repeats the first).
+    The body keeps its natural surge inside the cycle, so an instance moving at the constant pace has planted feet."""
+    q, hips, cycle, travel, note = close_cycle(skel, s)
+    fps = s["fps"]
+    unit = float(np.linalg.norm(skel.arm_world[:3, 0]))
     pos, hgt, hip = feet_track(skel, q[:cycle], hips[:cycle])
     rel = pos[:, :, 2] - hip[:, None, 2]
     nxt = np.roll(rel, -1, axis=0)
@@ -145,14 +155,8 @@ def to_unity(sm):
     return m[..., :3, :]
 
 
-def main():
-    cfg = json.load(open(sys.argv[1], encoding="utf-8"))
-    preview = "--preview" in sys.argv
-    out = cfg["out"]
-    os.makedirs(out, exist_ok=True)
-    fps = float(cfg.get("fps", 30))
-
-    # 1. clips, sampled on the skeleton they were authored for
+def load_clips(cfg, fps):
+    """Every clip in the config, sampled on the skeleton it was authored for and made into a cycle if it loops."""
     cache = {}
     clips = []
     for c in cfg["clips"]:
@@ -186,7 +190,11 @@ def main():
                     s["q"][f, j] = s2["q"][k, j]
         loop = bool(c.get("loop", False))
         entry = {"name": c["name"], "kind": c.get("kind", ""), "loop": loop, "skel": sk, "s": s, "note": ""}
-        if loop and c.get("kind") in ("walk", "run"):
+        if loop and c.get("gait"):
+            # a human gait made unnatural: procedural layers on one seamless cycle, feet re-planted (gait.py)
+            q, h, cyc, _, note = close_cycle(sk, s)
+            s["q"], s["hips"], entry["frames"], entry["pace"], entry["note"] = gait.build(sk, q[:cyc], h[:cyc], fps, c["gait"], feet_track)
+        elif loop and c.get("kind") in ("walk", "run"):
             s["q"], s["hips"], entry["frames"], entry["pace"], entry["note"] = prepare_loop(sk, s, c.get("kind"))
         elif loop:
             # in-place cycle (attack, idle): the sampled clip ends on its first frame
@@ -202,6 +210,22 @@ def main():
         d = wp_end[0] - wp_start[0]
         entry["end"] = [round(-float(d[0]), 3), round(float(d[1]), 3), round(float(d[2]), 3)]
         clips.append(entry)
+    return clips
+
+
+def main():
+    cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+    preview = "--preview" in sys.argv
+    # --out DIR writes somewhere else than the config says (another checkout); --only a,b bakes just those bodies
+    out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else cfg["out"]
+    if "--only" in sys.argv:
+        keep = sys.argv[sys.argv.index("--only") + 1].split(",")
+        cfg["bodies"] = [b for b in cfg["bodies"] if b["name"] in keep]
+    os.makedirs(out, exist_ok=True)
+    fps = float(cfg.get("fps", 30))
+
+    # 1. clips, sampled on the skeleton they were authored for
+    clips = load_clips(cfg, fps)
     start = 0
     for e in clips:
         e["start"] = start

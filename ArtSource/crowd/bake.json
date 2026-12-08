@@ -53,20 +53,6 @@
   },
   {
    "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
-   "anim": "Run_03",
-   "name": "run_3",
-   "kind": "run",
-   "loop": true
-  },
-  {
-   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
-   "anim": "RunFast",
-   "name": "run_fast",
-   "kind": "run",
-   "loop": true
-  },
-  {
-   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
    "anim": "Lean_Forward_Sprint",
    "name": "run_sprint",
    "kind": "run",
@@ -87,11 +73,623 @@
    "loop": true
   },
   {
-   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
-   "anim": "run_fast_2",
-   "name": "run_fast2",
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Male_Head_Down_Charge",
+   "name": "run_feral",
    "kind": "run",
-   "loop": true
+   "loop": true,
+   "gait": {
+    "repeat": 2,
+    "pace": 5.6,
+    "layers": [
+     {
+      "hips": 1,
+      "drop": 0.12,
+      "wave": [
+       {
+        "c": 4,
+        "bob": -0.02,
+        "p": 0.1
+       }
+      ]
+     },
+     {
+      "rot": "Spine02",
+      "pitch": 18
+     },
+     {
+      "rot": "Spine01",
+      "pitch": 16,
+      "wave": [
+       {
+        "c": 4,
+        "pitch": 5,
+        "p": 0.2
+       }
+      ]
+     },
+     {
+      "rot": "Spine",
+      "pitch": 10
+     },
+     {
+      "rot": "LeftShoulder",
+      "roll": -12,
+      "yaw": -14
+     },
+     {
+      "rot": "RightShoulder",
+      "roll": 12,
+      "yaw": 14
+     },
+     {
+      "rot": "neck",
+      "pitch": -30,
+      "wave": [
+       {
+        "c": 4,
+        "pitch": 7,
+        "p": 0.6
+       }
+      ]
+     },
+     {
+      "rot": "Head",
+      "pitch": -20
+     },
+     {
+      "dangle": "Left",
+      "drag": 6,
+      "out": 2.0,
+      "damp": 3
+     },
+     {
+      "dangle": "Right",
+      "drag": 6,
+      "out": 2.0,
+      "damp": 3
+     },
+     {
+      "tremor": [
+       "Head"
+      ],
+      "deg": 4,
+      "hz": [
+       5,
+       7
+      ],
+      "seed": 2
+     }
+    ]
+   }
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Run_03",
+   "name": "run_broken",
+   "kind": "run",
+   "loop": true,
+   "gait": {
+    "repeat": 2,
+    "pace": 4.6,
+    "warp": {
+     "waves": [
+      [
+       2,
+       0.8,
+       0.0
+      ]
+     ]
+    },
+    "layers": [
+     {
+      "hips": 1,
+      "drop": 0.05,
+      "wave": [
+       {
+        "c": 2,
+        "side": -0.04,
+        "p": 0.25
+       }
+      ]
+     },
+     {
+      "rot": "Spine01",
+      "roll": -16,
+      "pitch": 12
+     },
+     {
+      "rot": "Spine02",
+      "yaw": -16,
+      "wave": [
+       {
+        "c": 2,
+        "yaw": 6,
+        "p": 0.1
+       }
+      ]
+     },
+     {
+      "rot": "RightShoulder",
+      "roll": 16
+     },
+     {
+      "dangle": "Right",
+      "drag": 3,
+      "out": -0.8,
+      "damp": 2,
+      "spring": 3
+     },
+     {
+      "aim": "LeftArm",
+      "rest": true,
+      "dir": [
+       0.85,
+       -0.25,
+       0.2
+      ],
+      "w": 1.0,
+      "wave": [
+       {
+        "c": 2,
+        "dir": [
+         0,
+         0.3,
+         0.25
+        ],
+        "p": 0.15
+       }
+      ]
+     },
+     {
+      "aim": "LeftForeArm",
+      "dir": [
+       0.5,
+       0.1,
+       0.8
+      ],
+      "w": 0.7,
+      "wave": [
+       {
+        "c": 4,
+        "dir": [
+         0,
+         0.3,
+         0
+        ],
+        "p": 0.4
+       }
+      ]
+     },
+     {
+      "rot": "neck",
+      "roll": 36,
+      "pitch": 16
+     },
+     {
+      "rot": "Head",
+      "roll": 16,
+      "wave": [
+       {
+        "c": 2,
+        "roll": 8,
+        "p": 0.3
+       }
+      ]
+     },
+     {
+      "twitch": "Head",
+      "at": [
+       0.31,
+       0.83
+      ],
+      "roll": -26,
+      "pitch": -12,
+      "fall": 7
+     },
+     {
+      "tremor": [
+       "LeftHand",
+       "Head"
+      ],
+      "deg": 4,
+      "seed": 5
+     }
+    ]
+   }
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_actions.glb",
+   "anim": "Female_Head_Down_Charge",
+   "name": "run_lurch",
+   "kind": "run",
+   "loop": true,
+   "gait": {
+    "repeat": 2,
+    "pace": 3.9,
+    "warp": {
+     "stutter": {
+      "per": 3,
+      "sharp": 2.0,
+      "phase": 0.1
+     }
+    },
+    "layers": [
+     {
+      "hips": 1,
+      "drop": 0.05,
+      "wave": [
+       {
+        "c": 2,
+        "side": 0.05,
+        "p": 0.0
+       }
+      ]
+     },
+     {
+      "rot": "Spine02",
+      "yaw": 12,
+      "pitch": 8
+     },
+     {
+      "rot": "Spine01",
+      "yaw": 10,
+      "roll": 8,
+      "pitch": 8
+     },
+     {
+      "rot": "LeftShoulder",
+      "roll": -20,
+      "yaw": -14
+     },
+     {
+      "rot": "RightShoulder",
+      "roll": 20,
+      "yaw": 14
+     },
+     {
+      "rot": "neck",
+      "pitch": -10,
+      "yaw": -14
+     },
+     {
+      "twitch": "Head",
+      "at": [
+       0.12,
+       0.58
+      ],
+      "roll": 30,
+      "yaw": 15,
+      "fall": 5
+     },
+     {
+      "twitch": "Spine01",
+      "at": [
+       0.4
+      ],
+      "yaw": -16,
+      "fall": 6
+     },
+     {
+      "tremor": [
+       "LeftHand",
+       "RightHand",
+       "Head"
+      ],
+      "deg": 6,
+      "seed": 7
+     }
+    ]
+   }
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Lean_Forward_Sprint",
+   "name": "run_reach",
+   "kind": "run",
+   "loop": true,
+   "gait": {
+    "repeat": 2,
+    "pace": 5.0,
+    "layers": [
+     {
+      "rot": "Spine01",
+      "pitch": 10
+     },
+     {
+      "aim": "LeftArm",
+      "dir": [
+       0.25,
+       0.0,
+       1
+      ],
+      "w": 0.85,
+      "wave": [
+       {
+        "c": 2,
+        "dir": [
+         0,
+         0.22,
+         0.0
+        ],
+        "p": 0.0
+       }
+      ]
+     },
+     {
+      "aim": "RightArm",
+      "dir": [
+       -0.25,
+       0.0,
+       1
+      ],
+      "w": 0.85,
+      "wave": [
+       {
+        "c": 2,
+        "dir": [
+         0,
+         0.22,
+         0.0
+        ],
+        "p": 0.5
+       }
+      ]
+     },
+     {
+      "aim": "LeftForeArm",
+      "dir": [
+       0.1,
+       0.1,
+       1
+      ],
+      "w": 0.8,
+      "wave": [
+       {
+        "c": 4,
+        "dir": [
+         0,
+         0.22,
+         0
+        ],
+        "p": 0.2
+       }
+      ]
+     },
+     {
+      "aim": "RightForeArm",
+      "dir": [
+       -0.1,
+       0.1,
+       1
+      ],
+      "w": 0.8,
+      "wave": [
+       {
+        "c": 4,
+        "dir": [
+         0,
+         0.22,
+         0
+        ],
+        "p": 0.7
+       }
+      ]
+     },
+     {
+      "rot": "LeftHand",
+      "pitch": 35,
+      "wave": [
+       {
+        "c": 4,
+        "pitch": 25
+       }
+      ]
+     },
+     {
+      "rot": "RightHand",
+      "pitch": 35,
+      "wave": [
+       {
+        "c": 4,
+        "pitch": 25,
+        "p": 0.5
+       }
+      ]
+     },
+     {
+      "rot": "neck",
+      "roll": -18,
+      "pitch": -6
+     },
+     {
+      "rot": "Head",
+      "roll": -10
+     },
+     {
+      "tremor": [
+       "Head",
+       "LeftHand",
+       "RightHand"
+      ],
+      "deg": 5,
+      "seed": 3
+     }
+    ]
+   }
+  },
+  {
+   "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_gaits.glb",
+   "anim": "Run_03",
+   "name": "run_frenzy",
+   "kind": "run",
+   "loop": true,
+   "gait": {
+    "repeat": 2,
+    "pace": 6.2,
+    "layers": [
+     {
+      "rot": "Spine02",
+      "pitch": 10,
+      "wave": [
+       {
+        "c": 3,
+        "yaw": 14,
+        "p": 0.0
+       },
+       {
+        "c": 2,
+        "roll": 6,
+        "p": 0.3
+       }
+      ]
+     },
+     {
+      "rot": "Spine01",
+      "pitch": 8,
+      "wave": [
+       {
+        "c": 3,
+        "yaw": 10,
+        "p": 0.1
+       }
+      ]
+     },
+     {
+      "aim": "LeftArm",
+      "rest": true,
+      "dir": [
+       0.7,
+       0.05,
+       0.45
+      ],
+      "wave": [
+       {
+        "c": 5,
+        "dir": [
+         0.1,
+         0.55,
+         0.35
+        ],
+        "p": 0.0
+       },
+       {
+        "c": 3,
+        "dir": [
+         0.2,
+         0.2,
+         -0.3
+        ],
+        "p": 0.4
+       }
+      ]
+     },
+     {
+      "aim": "RightArm",
+      "rest": true,
+      "dir": [
+       -0.7,
+       0.05,
+       0.45
+      ],
+      "wave": [
+       {
+        "c": 4,
+        "dir": [
+         -0.1,
+         0.55,
+         0.35
+        ],
+        "p": 0.3
+       },
+       {
+        "c": 3,
+        "dir": [
+         -0.2,
+         0.2,
+         -0.3
+        ],
+        "p": 0.9
+       }
+      ]
+     },
+     {
+      "aim": "LeftForeArm",
+      "dir": [
+       0.3,
+       0.3,
+       0.8
+      ],
+      "w": 0.7,
+      "wave": [
+       {
+        "c": 5,
+        "dir": [
+         0,
+         0.5,
+         0
+        ],
+        "p": 0.2
+       }
+      ]
+     },
+     {
+      "aim": "RightForeArm",
+      "dir": [
+       -0.3,
+       0.3,
+       0.8
+      ],
+      "w": 0.7,
+      "wave": [
+       {
+        "c": 4,
+        "dir": [
+         0,
+         0.5,
+         0
+        ],
+        "p": 0.6
+       }
+      ]
+     },
+     {
+      "rot": "neck",
+      "pitch": -14
+     },
+     {
+      "twitch": "Head",
+      "at": [
+       0.05,
+       0.37,
+       0.71
+      ],
+      "roll": 30,
+      "pitch": 10,
+      "fall": 4
+     },
+     {
+      "twitch": "Head",
+      "at": [
+       0.21,
+       0.55,
+       0.88
+      ],
+      "roll": -26,
+      "yaw": 20,
+      "fall": 4
+     },
+     {
+      "tremor": [
+       "Head",
+       "LeftHand",
+       "RightHand"
+      ],
+      "deg": 6,
+      "seed": 11
+     }
+    ]
+   }
   },
   {
    "file": "C:/Users/perci/source/repos/Unity/LastCordon/ArtSource/meshy/z2/anim/z_first.glb",
