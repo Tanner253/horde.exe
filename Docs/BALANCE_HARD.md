@@ -208,19 +208,19 @@ P3. **Two sides at once, and sides open earlier.** Counters 1.5 item 6 and the s
 
 P4. **The brute pack leads and breaks walls.** Counters 1.5 items 1-2. Today 60 brutes at wave 4 are a third of the wave's health and never matter: at 1.7 m/s they arrive last and alone.
 - Brutes of a push spawn in the first 20% of its pour and walk at the push's pace (2.1 to 2.4, now 1.7). Blow against sandbags, barriers, wire and nests 60 -> 90 (a 300 hp bag in 4 blows). Health, share (from wave 4) and damage to men unchanged.
-- Where: `Game.Director.cs` `SpawnZombie` (take brutes from a per-push count while `p.left > 0.8 * p.count`), `ZombieHorde.cs:845` (structure blow), `:317` pace.
+- Where: `Game.Director.cs` `SpawnZombie` (take brutes from a per-push count while `p.left > 0.8 * p.count`), `ZombieHorde.cs:843` (structure blow), `:317` pace.
 - Fair: huge body, already has its own model and walk; add a "BREAKERS" pin on the pack and "Brutes lead the push: grenades, snipers, or a second wall" as the wave 4 forecast and tip. They can be shot the whole way in: 53 rifle hits each at wave 4.
 
 P5. **Spitters throw over walls.** Counters 1.5 item 1 (nobody dies behind a wall) and gives the first losses at wave 3.
 - A spitter with no roof or helicopter target stops 22 m from the nearest man or nest in the open and throws at him: 16 a stone (the existing open-ground value), roofs stay at 0.4x = 6.4 (owner decision), nests take 40. One stone per 4 to 6.5 s after the 0.9 s wind-up, as now. 22 m is inside a rifle's 25 m, so they can always be answered.
 - Share: 0.5% + 0.2% x wave from wave 3, cap 5% after P1 (now about 2% + 0.1% x wave): 17 in wave 3, about 65 in wave 6, about 140 in wave 10. Worst case in wave 3, nobody shooting at them: 8 per push x about 4 stones x 16 = 500 damage, five riflemen; expected with ordinary fire 1 to 3. This share is the knob for "first losses by wave 3".
 - Men pick them out by role: snipers (48 m) take the nearest brute, spitter or screamer in reach before anything else; machine gunners prefer spitters within 29 m. Riflemen stay on the nearest body. This is the job the trials say the sniper lacks (62 to 97 kills per 100 supply, the worst on foot).
-- Where: `ZombieHorde.cs:720-745` (thrower), `Game.cs:641` `HighTarget` (add a ground pass using the unit cells the bite code already uses, not a loop over all units per spitter), `Game.cs:686` (damage), `Unit.cs:404, 660-701` (`FindNearest` -> a `FindSpecial` walk over the same grid buckets, checked every 0.5 s, not every frame), `Game.Director.cs:262` (share).
+- Where: `ZombieHorde.cs:720-745` (thrower), `Game.cs:641` `HighTarget` (add a ground pass using the unit cells the bite code already uses, not a loop over all units per spitter), `Game.cs:686` (damage), `Unit.cs:404, 660-701` (`FindNearest` -> a `FindSpecial` walk over the same grid buckets, checked every 0.5 s, not every frame), `Game.Director.cs:267` (share).
 - Fair: taller worker body, the stone's arc is visible for 0.7 s and more, the hit is on where the man stood (moving dodges it). Forecast in wave 2's break: "Spitters next wave: they throw over walls. Snipers pick them off."
 
 P6. **Bites on works grow with the wave.** Counters 1.5 item 2 (a bag is 38 bites at every wave).
 - Blow against any structure 9 -> 9 x (1 + 0.08 x wave), then x E(w): 11.2 at wave 3, 13.3 at 6, 18.5 at 10, 32 at 15. Doors stay at 9 flat: roofs are already a trap (1.4) and need no nerf.
-- Where: `ZombieHorde.cs:845`.
+- Where: `ZombieHorde.cs:843`.
 - Fair: wall health bars already show; it only asks for Stack higher, barriers and repairs as the run goes on.
 
 P7. **The Alpha, every fifth wave.** The danger spike at wave 5 and a set piece for the leaderboard. (In GAME_DESIGN; not built.)
