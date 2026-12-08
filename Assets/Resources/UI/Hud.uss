@@ -736,17 +736,30 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .next-box { padding-left: 12px; }
 .next-tag { font-size: 14px; margin-right: 10px; flex-shrink: 0; }
 .next-cost { font-size: 17px; margin-right: 4px; flex-shrink: 0; }
-.next-tip { white-space: normal; max-width: 720px; flex-shrink: 1; }
+.next-tip { white-space: normal; max-width: 480px; flex-shrink: 1; }
+/* review B5: the line wraps instead of running wide, and the toasts under the supply wrap at 330, so the two no
+   longer print over each other (a wide tip and three toasts did) */
+.next-box .coach-text { white-space: normal; max-width: 480px; flex-shrink: 1; }
+.toast { max-width: 330px; white-space: normal; }
+.compact .toast { max-width: none; }
 .next-box .coach-x { flex-shrink: 0; }
 .compact .next-box { padding-left: 8px; max-width: 560px; }
 .compact .next-tag { font-size: 11px; margin-right: 6px; }
 .compact .next-cost { font-size: 13px; margin-right: 2px; }
 .compact .next-tip { max-width: 400px; font-size: 11px; }
-.idle-site-glyph { width: 30px; height: 22px; margin-top: 4px; }
-.compact .idle-site-glyph { width: 26px; height: 16px; margin: 0; }
+.compact .next-box .coach-text { max-width: 400px; }
+.idle-site { width: 84px; }
+.idle-site-top { flex-direction: row; align-items: center; justify-content: center; margin-top: 5px; }
+.idle-site-glyph { width: 28px; height: 20px; margin-right: 4px; }
+.idle-site-word { font-size: 11px; }
+.compact .idle-site { width: 78px; }
+.compact .idle-site-top { margin-top: 0; }
+.compact .idle-site-glyph { width: 24px; height: 15px; margin: 0 3px 0 0; }
+.compact .idle-site-word { font-size: 11px; height: 13px; margin-top: 1px; }
 .train-loop { position: absolute; right: 6px; top: 3px; font-size: 11px; }
-.compact .train-loop { font-size: 9px; right: 3px; top: 2px; }
+/* on a phone the mark was 9 px, half over the troop's picture: at 11 it takes the picture's whole strip instead */
+.compact .train-loop { top: 3px; right: 4px; left: 4px; height: 16px; font-size: 11px; -unity-text-align: middle-center; background-color: rgba(10, 11, 10, 0.94); }
 .wide .card-repeat { width: 92px; height: 34px; min-height: 34px; margin-left: auto; }
 .wide .card-repeat .btn-text { font-size: 12px; white-space: nowrap; }
-.idle-site-n { font-size: 13px; }
-.compact .idle-site-n { font-size: 12px; }
+.idle-site-n { font-size: 17px; height: 22px; }
+.compact .idle-site-n { font-size: 14px; height: 18px; }

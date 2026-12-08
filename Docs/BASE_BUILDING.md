@@ -81,7 +81,7 @@ Fortifications stay as they are (sandbags, wire, barrier, barrels, MG nest). Mor
 - Units are trained **one man at a time** (two with a Double Bay), from the building, out of its door, to its rally point. If the door is blocked they come out at the nearest open cell beside the building. A Motor Pool cannot be placed unless the two cells in front of its door are open (a truck is 4 m wide).
 - Each building has a queue of 5. A progress ring shows on the building and on its button. Supply is paid when the order is queued.
 - **Cancel:** click or tap a slot in the queue to cancel it for a full refund. Escape cancels the last one.
-- **Keep training (QOL, matters most on phones):** long-press or right-click a train button to turn on a loop mark. The building then requeues that unit whenever its queue is empty, supply allows and the force limit allows. Tap again to turn it off. This is what stops a touch player having to revisit every building every 10 seconds.
+- **Keep training (QOL, matters most on phones):** long-press or right-click a train button to turn on a loop mark. The building then requeues that unit whenever its queue is empty, supply allows and the force limit allows. Tap again to turn it off. This is what stops a touch player having to revisit every building every 10 seconds. Changed: a long press on a phone shows what a button is everywhere else in the game, so on touch the loop is the REPEAT button on the card's top row (it repeats the last troop ordered there, for every building picked); a mouse also right-clicks a train button. The mark is REPEAT on the button.
 - Shift-click a train button fills the queue with it.
 - Per-man price and time (squads are gone; a squad of four riflemen used to cost 120):
 
@@ -182,7 +182,7 @@ All of it works with mouse and keys, and with touch in landscape down to 812x375
    | 11 | A second Barracks with a Double Bay trains two men per order | placed |
    | 12 | Build a Helipad: helicopters, and the AC-130 | placed |
 
-   A step is skipped if already done. A step the player cannot yet afford shows its price and waits. Then one-time tips the first time you meet: a locked unit, the force limit, an add-on choice, a building under attack, a red ghost blocked by a city building ("Demolish it to build here").
+   A step is skipped if already done. Changed: a building step is done while one of that kind stands (finished or going up), not once one was ever placed, so a lost Barracks is asked for again before the Armory that needs it. A step the player cannot yet afford shows its price and waits. Then one-time tips the first time you meet: a locked unit, the force limit, an add-on choice, a building under attack, a red ghost blocked by a city building ("Demolish it to build here").
 10. **Announcer** lines (through the existing voice pipeline, once recorded): "Construction complete", "Training complete" (when a queue empties, not per man, and at most once in 20 seconds), "Research complete", "We need more depots", "Building under attack", "Not enough supply".
 
 ## 5. Visuals

@@ -156,9 +156,8 @@ namespace Horde
         public bool Classic { get { return Bench.Running || autopilot; } }
 
         public int didTrain, didSite;
-        // What has been done this run, for the NEXT line: buildings put down by kind, rifleman orders, men out of a
-        // door by kind, Tech Annexes and Double Bays put on a Barracks.
-        public readonly int[] placedKind = new int[16];
+        // What has been done this run, for the NEXT line: rifleman orders, men out of a door by kind, Tech Annexes and
+        // Double Bays put on a Barracks.
         public readonly int[] trainedKind = new int[UnitSpec.Count];
         public int rifleOrders, annexPlaced, bayPlaced;
 
@@ -451,7 +450,6 @@ namespace Horde
             fx.Dust(st.pos + Vector3.up * 0.3f, Mathf.Max(w, h) * 0.6f, 10, 3f, 1.6f);
             sfx.Play(sfx.place, st.pos, 0.9f, 0.8f);
             didSite++;
-            placedKind[(int)t]++;
             return st;
         }
 

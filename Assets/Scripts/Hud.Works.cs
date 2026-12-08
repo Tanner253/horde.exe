@@ -174,7 +174,7 @@ namespace Horde
             var add = AddOnSpec.Of(w.addon);
             int many = ctrl.picked.Count;
             Ui.Set(infoName, many > 1 ? spec.name.ToUpperInvariant() + "  x" + many : spec.name.ToUpperInvariant() + (add != null && !w.AddonRising ? "  +  " + add.name.ToUpperInvariant() : ""));
-            if (spec.Pad && w.Done && w.addon == AddOn.None) Tip("addon", "A Barracks or Motor Pool takes one add-on, on the strip beside it: a Tech Annex unlocks more, a Double Bay trains two an order. Pick on its card.");
+            if (spec.Pad && w.Done && w.addon == AddOn.None) Tip("addon", "A Barracks or Motor Pool takes one add-on, on the strip beside it: a Tech Annex unlocks more, a Double Bay trains two an order. Choose one on its card.");
             if (!w.Done)
             {
                 Ui.Set(infoSub, "BUILDING  " + Mathf.FloorToInt(w.built * 100f) + "%   " + Mathf.CeilToInt((1f - w.built) * spec.time) + " s left");
@@ -265,7 +265,8 @@ namespace Horde
                     q.fill.style.width = Length.Percent(100f * k);
                 }
                 Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? "QUEUE\ntap to cancel" : "QUEUE\nempty")
-                    : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel") : "QUEUE  ·  empty");
+                    // Two lines on a desktop card: on one, the hint pushed the fifth slot under REPEAT.
+                    : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one\nto cancel it" : "QUEUE  ·  click one\nto cancel, Esc the last") : "QUEUE  ·  empty");
             }
             if (spec.Pad) AddonOffers(s);
             if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));

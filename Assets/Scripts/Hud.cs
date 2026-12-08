@@ -956,6 +956,9 @@ namespace Horde
                 if (u.Moving) moving++;
             }
             UpdateArmyFront(n, idleN);
+            // The old coach taught moving and roofs; the NEXT line is about the base, so the first pick gets it as a tip.
+            if (n > 0) Tip("orders", Ui.Touch ? "Tap the ground to send them there, or a building to put them on its roof. Tap a soldier or ALL to pick others."
+                : "Right-click the ground to send them; hold and drag to form a line. Right-click a building to put them on its roof.");
             bool act = n > 0 && ctrl.mode == OrderMode.None;
             bool thing = ctrl.picked.Count > 0 || ctrl.house != null;
             Ui.Show(orders, act && !thing && !(Ui.Compact && open >= 0));

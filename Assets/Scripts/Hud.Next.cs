@@ -14,22 +14,25 @@ namespace Horde
         Label nextTag, nextText, nextCost;
         int nextAt = -1;
         Action nextAct;
-        // Tips waiting their turn, the one up now and how long it stays.
+        // Tips waiting their turn, the one up now and when it goes (real seconds: the card refreshes faster while
+        // something is being placed, so counting refreshes cut a tip short there). Keys already shown, so a tip asked
+        // for on every refresh does not read the saved settings each time.
         readonly List<string> tipQueue = new List<string>();
+        readonly HashSet<string> tipSeen = new HashSet<string>();
         string tipNow;
-        float tipLeft;
+        float tipUntil;
 
         static bool NextOn { get { return PlayerPrefs.GetInt("nextline", 1) != 0; } }
 
         void BuildNext()
         {
-            nextBtn = Ui.Button(coach, "", "coach-box next-box", () => { if (tipNow != null) { tipLeft = 0; return; } if (nextAct != null) { game.sfx.Ui(game.sfx.click, 0.5f); nextAct(); refresh = 0; } });
+            nextBtn = Ui.Button(coach, "", "coach-box next-box", () => { if (tipNow != null) { tipUntil = 0; return; } if (nextAct != null) { game.sfx.Ui(game.sfx.click, 0.5f); nextAct(); refresh = 0; } });
             nextTag = Ui.Text(nextBtn, "NEXT", "next-tag name amber");
             nextText = Ui.Text(nextBtn, "", "coach-text");
             nextCost = Ui.Text(nextBtn, "", "next-cost name amber");
             nextHide = Ui.Button(nextBtn, "HIDE", "coach-x", () =>
             {
-                if (tipNow != null) { tipLeft = 0; return; }
+                if (tipNow != null) { tipUntil = 0; return; }
                 PlayerPrefs.SetInt("nextline", 0);
                 Toast("Goals and tips off: SETTINGS turns them back on");
             });
@@ -39,13 +42,20 @@ namespace Horde
         // A tip the first time something happens, and never again on this device.
         public void Tip(string key, string text)
         {
-            if (game == null || game.autopilot || Bench.Running || !NextOn) return;
+            if (tipSeen.Contains(key) || game == null || game.autopilot || Bench.Running || !NextOn) return;
+            tipSeen.Add(key);
             string k = "tip_" + key;
             if (PlayerPrefs.GetInt(k, 0) != 0) return;
             PlayerPrefs.SetInt(k, 1);
-            if (tipNow == null) { tipNow = text; tipLeft = 10f; }
+            if (tipNow == null) { tipNow = text; tipUntil = Time.unscaledTime + TipFor; }
             else if (tipQueue.Count < 3) tipQueue.Add(text);
         }
+
+        const float TipFor = 10f;
+
+        // One of yours of this kind stands, finished or going up. The NEXT line asks again for one that was lost
+        // (a lost Barracks used to leave it asking for an Armory, which needs one).
+        bool Has(StructType t) { return FirstOf(t, false) != null; }
 
         // The steps, in order; the first one not yet done (and wanted now) is shown.
         static readonly string[] NextKey = { "rifle", "barracks", "assault", "depot", "annex", "armory", "weapons", "demolish", "comms", "motor", "bay", "helipad" };
@@ -104,7 +114,7 @@ namespace Horde
                     nextAct = () => PickSite(game.hq);
                     return true;
                 case 1:
-                    if (game.placedKind[(int)StructType.Barracks] > 0) return false;
+                    if (Has(StructType.Barracks)) return false;
                     text = "Build a Barracks: it trains Assault troopers and Medics";
                     cost = SiteSpec.Of(StructType.Barracks).cost;
                     nextAct = () => PlaceOrPick(StructType.Barracks);
@@ -125,7 +135,7 @@ namespace Horde
                     return true;
                 }
                 case 3:
-                    if (game.placedKind[(int)StructType.Depot] > 0 || game.Population < game.PopCap - 4) return false;
+                    if (Has(StructType.Depot) || game.Population < game.PopCap - 4) return false;
                     text = "Build a Depot: +8 force, room for eight more men";
                     cost = SiteSpec.Of(StructType.Depot).cost;
                     nextAct = () => PlaceOrPick(StructType.Depot);
@@ -141,7 +151,7 @@ namespace Horde
                     return true;
                 }
                 case 5:
-                    if (game.placedKind[(int)StructType.Armory] > 0) return false;
+                    if (Has(StructType.Armory)) return false;
                     text = "Build an Armory: weapon upgrades, Grenadiers, Flamers";
                     cost = SiteSpec.Of(StructType.Armory).cost;
                     nextAct = () => PlaceOrPick(StructType.Armory);
@@ -174,13 +184,13 @@ namespace Horde
                     return true;
                 }
                 case 8:
-                    if (game.placedKind[(int)StructType.Comms] > 0) return false;
+                    if (Has(StructType.Comms)) return false;
                     text = "Build a Comms Tower: it brings airstrikes";
                     cost = SiteSpec.Of(StructType.Comms).cost;
                     nextAct = () => PlaceOrPick(StructType.Comms);
                     return true;
                 case 9:
-                    if (game.placedKind[(int)StructType.Motor] > 0) return false;
+                    if (Has(StructType.Motor)) return false;
                     text = "Build a Motor Pool: it trains Gun Trucks";
                     cost = SiteSpec.Of(StructType.Motor).cost;
                     nextAct = () => PlaceOrPick(StructType.Motor);
@@ -198,7 +208,7 @@ namespace Horde
                     return true;
                 }
                 case 11:
-                    if (game.placedKind[(int)StructType.Helipad] > 0) return false;
+                    if (Has(StructType.Helipad)) return false;
                     text = "Build a Helipad: helicopters, and the AC-130";
                     cost = SiteSpec.Of(StructType.Helipad).cost;
                     nextAct = () => PlaceOrPick(StructType.Helipad);
@@ -210,10 +220,10 @@ namespace Horde
         // Ten times a second: the tip up now, else the first step not yet done.
         void UpdateNext()
         {
-            if (tipNow != null && (tipLeft -= 0.1f) <= 0f)
+            if (tipNow != null && Time.unscaledTime >= tipUntil)
             {
                 tipNow = null;
-                if (tipQueue.Count > 0) { tipNow = tipQueue[0]; tipQueue.RemoveAt(0); tipLeft = 10f; }
+                if (tipQueue.Count > 0) { tipNow = tipQueue[0]; tipQueue.RemoveAt(0); tipUntil = Time.unscaledTime + TipFor; }
             }
             string text = null;
             int cost = 0;
@@ -246,7 +256,7 @@ namespace Horde
 
         Btn idleSite;
         Label idleSiteN;
-        int idleSiteAt;
+        int idleSiteAt, idleShown = -1;
         readonly List<Structure> idleSites = new List<Structure>();
 
         // Buildings that train, finished, with nothing in their queue.
@@ -275,14 +285,19 @@ namespace Horde
 
         void BuildIdleSite(VisualElement parent)
         {
+            // A building mark and the count over NOT TRAINING: beside the troops' own IDLE chip on a phone, two chips
+            // both saying IDLE could not be told apart.
             idleSite = Ui.Button(parent, "", "chip word-chip idle-site", NextIdleSite);
+            var top = Ui.Box(idleSite, "idle-site-top");
+            top.pickingMode = PickingMode.Ignore;
             var g = new Glyph("barracks", 0);
             g.AddToClassList("idle-site-glyph");
-            idleSite.Add(g);
-            idleSiteN = Ui.Text(idleSite, "", "chip-n idle-site-n name");
-            idleSite.hold = on => { if (on) ShowInfo("IDLE BUILDINGS", null, "Buildings that train troops and have nothing in their queue. Press to go to the next one and open its card." + (Ui.Touch ? "" : " Key: ` (left of 1)."), null); else HideInfo(); };
+            top.Add(g);
+            idleSiteN = Ui.Text(top, "", "chip-n idle-site-n name");
+            Ui.Text(idleSite, "NOT TRAINING", "chip-word idle-site-word name");
+            idleSite.hold = on => { if (on) ShowInfo("NOT TRAINING", null, "Buildings that train troops and have nothing in their queue. Press to go to the next one and open its card." + (Ui.Touch ? "" : " Key: ` (left of 1)."), null); else HideInfo(); };
             // A mouse gets the same words while it is over it.
-            idleSite.hover = on => { if (Ui.Touch) return; if (on) ShowInfo("IDLE BUILDINGS", null, "Buildings that train troops and have nothing in their queue. Click to go to the next one and open its card. Key: ` (left of 1).", null); else HideInfo(); };
+            idleSite.hover = on => { if (Ui.Touch) return; if (on) ShowInfo("NOT TRAINING", null, "Buildings that train troops and have nothing in their queue. Click to go to the next one and open its card. Key: ` (left of 1).", null); else HideInfo(); };
             Ui.Show(idleSite, false);
         }
 
@@ -291,7 +306,7 @@ namespace Horde
             FindIdleSites();
             bool on = !game.Classic && idleSites.Count > 0;
             Ui.Show(idleSite, on);
-            if (on) Ui.Set(idleSiteN, "IDLE " + idleSites.Count);
+            if (on && idleSites.Count != idleShown) { idleShown = idleSites.Count; Ui.Set(idleSiteN, idleShown.ToString()); }
         }
     }
 }

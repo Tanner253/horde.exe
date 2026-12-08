@@ -1410,8 +1410,9 @@ namespace Horde
                 flowCells.Add(MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x));
                 flowCosts.Add(0);
             }
-            // Strays and stragglers want the men alone: a field from the troops only, while there are any to follow it.
-            if (horde.hunters > 0 || Straggling) grid.ComputeFlow(flowCells, flowCosts, flowCells.Count, grid.hunt);
+            // Strays and stragglers want the men alone: a field from the troops only, while there are any to follow it
+            // (not between waves with nobody awake: a second pass over the whole map for nothing).
+            if (horde.hunters > 0 || Straggling && horde.awake > 0) grid.ComputeFlow(flowCells, flowCosts, flowCells.Count, grid.hunt);
             for (int i = 0; i < structures.Count; i++)
             {
                 var s = structures[i];
