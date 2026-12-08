@@ -5,12 +5,14 @@ namespace Horde
 {
     // How each building of yours looks: told apart by shape, not by colour. Shipping containers stacked for a Depot,
     // two long tents behind a sandbagged gate for a Barracks, a pitched steel roof over a U of containers full of
-    // racks for an Armory. On the pad: a site cabin with a mast and a dish for a Tech Annex, an open canopy with
-    // two gates for a Double Bay. While one is going up it rises inside a scaffold.
+    // racks for an Armory, a tall lattice mast with dishes and a blinking light for a Comms Tower, an open steel
+    // hangar with a jeep under it for a Motor Pool, a painted H in a ring of lights for a Helipad. On the pad: a site
+    // cabin with a mast and a dish for a Tech Annex, an open canopy with two gates for a Double Bay. While one is
+    // going up it rises inside a scaffold.
     public static class SiteModels
     {
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
-        static Material metal, paint, pipe, stripe, glass, cabin, lamp;
+        static Material metal, paint, pipe, stripe, glass, cabin, lamp, white, green;
 
         static Material Surf(string name, Color tint, float tile) { return EnvLibrary.Surface(name, tint, tile, 0.4f); }
 
@@ -26,6 +28,8 @@ namespace Horde
                 glass = Mats.Lit(new Color(0.07f, 0.09f, 0.11f), 0.85f);
                 cabin = Mats.Lit(new Color(0.72f, 0.72f, 0.68f), 0.25f);
                 lamp = Mats.Unlit(new Color(1f, 0.25f, 0.15f), 2f);
+                white = Mats.Lit(new Color(0.86f, 0.85f, 0.8f), 0.15f);
+                green = Mats.Unlit(new Color(0.12f, 0.85f, 0.25f), 1.2f);
             }
             var go = new GameObject(w.spec.name);
             go.transform.SetParent(world, false);
@@ -38,6 +42,9 @@ namespace Horde
             if (s.type == StructType.Depot) Depot(body);
             else if (s.type == StructType.Barracks) Barracks(body, go.transform, w.spec);
             else if (s.type == StructType.Armory) Armory(body);
+            else if (s.type == StructType.Comms) w.lamp = Comms(body);
+            else if (s.type == StructType.Motor) Motor(body, go.transform, w.spec);
+            else if (s.type == StructType.Helipad) Helipad(body);
             if (!w.Done)
             {
                 w.scaffold = Part(go.transform, "Scaffold", Scaffold(w.spec), pipe).transform;
@@ -425,8 +432,14 @@ namespace Horde
             Prop("weapons_case", body, new Vector3(bx + 6.1f, 0.28f, 1.6f), 80, 1.1f);
             Prop("portable_generator", body, new Vector3(bx - 6.2f, 0.28f, -4.8f), 30, 1.2f);
             Prop("barrel_03", body, new Vector3(bx - 6.2f, 0.28f, -3.7f), 0, 1.1f);
-            // The strip for the add-on: gravel, with a painted pad at the front. It stays flat while the rest rises.
-            if (!meshes.TryGetValue("Pad", out Mesh pad))
+            Strip(root, spec);
+        }
+
+        // The strip for the add-on: gravel, with a painted pad at the front. It stays flat while the rest rises.
+        static void Strip(Transform root, SiteSpec spec)
+        {
+            float half = spec.d;
+            if (!meshes.TryGetValue("Pad" + spec.type, out Mesh pad))
             {
                 var mb = new MeshBuilder { metric = true };
                 float px = spec.body, wide = (spec.w - spec.body) * MapGrid.Cell;
@@ -441,10 +454,261 @@ namespace Horde
                     mb.Box(new Vector3(px - 2.62f, 0.13f, half - 3f + a), new Vector3(0.14f, 0.02f, 0.6f), 2);
                     mb.Box(new Vector3(px + 2.62f, 0.13f, half - 3f + a), new Vector3(0.14f, 0.02f, 0.6f), 2);
                 }
-                meshes["Pad"] = pad = mb.Build("Pad");
+                meshes["Pad" + spec.type] = pad = mb.Build("Pad");
             }
             var p = Part(root, "Pad", pad, Surf("sandy_gravel_02", new Color(0.5f, 0.5f, 0.48f), 3f), Surf("concrete_floor_worn_001", new Color(0.72f, 0.7f, 0.66f), 3f), paint);
             p.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        // ---- Comms Tower: a lattice mast with dishes and a light that blinks, a radio cabin at its foot --------
+
+        // A strut from one point to another.
+        static void Beam(MeshBuilder mb, Vector3 a, Vector3 b, float t, int sub)
+        {
+            Vector3 d = b - a;
+            mb.Box((a + b) * 0.5f, new Vector3(t, d.magnitude, t), Quaternion.FromToRotation(Vector3.up, d), sub);
+        }
+
+        static Transform Comms(Transform body)
+        {
+            const float H = 22f;
+            Vector3 foot = new Vector3(-1.3f, 0.14f, -1.3f);
+            if (!meshes.TryGetValue("Comms", out Mesh m))
+            {
+                var mb = new MeshBuilder { metric = true };
+                mb.Reserve(5);
+                mb.Box(new Vector3(0, 0.07f, 0), new Vector3(7.7f, 0.14f, 7.7f), 0);
+                // Four legs leaning in, a ring every two metres, crossed braces on every face.
+                System.Func<float, int, Vector3> leg = (y, k) =>
+                {
+                    float r = Mathf.Lerp(1.35f, 0.32f, y / H);
+                    return foot + new Vector3((k == 0 || k == 3) ? -r : r, y, k < 2 ? -r : r);
+                };
+                for (int k = 0; k < 4; k++) Beam(mb, leg(0, k), leg(H, k), 0.16f, 2);
+                for (float y = 0f; y < H - 0.1f; y += 2f)
+                    for (int k = 0; k < 4; k++)
+                    {
+                        Beam(mb, leg(y + 2f, k), leg(y + 2f, (k + 1) % 4), 0.08f, 2);
+                        Beam(mb, leg(y, k), leg(y + 2f, (k + 1) % 4), 0.06f, 2);
+                        Beam(mb, leg(y, (k + 1) % 4), leg(y + 2f, k), 0.06f, 2);
+                    }
+                // Two platforms with rails, and a ladder up one face.
+                foreach (float y in new[] { 9f, 15f })
+                {
+                    float r = Mathf.Lerp(1.35f, 0.32f, y / H) + 0.55f;
+                    mb.Box(foot + new Vector3(0, y, 0), new Vector3(r * 2f, 0.1f, r * 2f), 3);
+                    mb.Box(foot + new Vector3(0, y + 0.9f, r), new Vector3(r * 2f, 0.06f, 0.06f), 2);
+                    mb.Box(foot + new Vector3(0, y + 0.9f, -r), new Vector3(r * 2f, 0.06f, 0.06f), 2);
+                    mb.Box(foot + new Vector3(r, y + 0.9f, 0), new Vector3(0.06f, 0.06f, r * 2f), 2);
+                    mb.Box(foot + new Vector3(-r, y + 0.9f, 0), new Vector3(0.06f, 0.06f, r * 2f), 2);
+                }
+                for (float y = 0.4f; y < 15f; y += 0.45f)
+                {
+                    float r = Mathf.Lerp(1.35f, 0.32f, y / H);
+                    mb.Box(foot + new Vector3(0, y, r + 0.05f), new Vector3(0.5f, 0.04f, 0.04f), 2);
+                }
+                // Dishes on arms, panel aerials near the top, a whip aerial over it all.
+                Vector3 d1 = foot + new Vector3(1.6f, 12f, 0.5f), d2 = foot + new Vector3(-0.6f, 17.2f, 1.5f);
+                Beam(mb, foot + new Vector3(0.6f, 12f, 0.5f), d1, 0.1f, 2);
+                Disc(mb, d1 + new Vector3(0.25f, 0, 0), Quaternion.Euler(0, 90f, 0) * Quaternion.Euler(-10f, 0, 0), 1.2f, 1);
+                Beam(mb, foot + new Vector3(-0.2f, 17.2f, 0.4f), d2, 0.1f, 2);
+                Disc(mb, d2 + new Vector3(0, 0, 0.25f), Quaternion.Euler(-20f, 0, 0), 0.85f, 1);
+                for (int k = 0; k < 4; k++)
+                {
+                    var q = Quaternion.Euler(0, k * 90f + 45f, 0);
+                    mb.Box(foot + new Vector3(0, 19.6f, 0) + q * new Vector3(0, 0, 0.75f), new Vector3(0.45f, 1.8f, 0.12f), q, 1);
+                }
+                mb.Box(foot + new Vector3(0, H + 1.6f, 0), new Vector3(0.07f, 3.2f, 0.07f), 2);
+                // The radio cabin at its foot: a box with a door, a window, an air unit and a cable tray to the mast.
+                Vector3 c = new Vector3(1.9f, 0.14f, 2.0f);
+                mb.Box(c + new Vector3(0, 1.25f, 0), new Vector3(3.4f, 2.5f, 2.6f), 1);
+                mb.Box(c + new Vector3(0, 2.58f, 0), new Vector3(3.7f, 0.16f, 2.9f), 2);
+                mb.Box(c + new Vector3(-0.8f, 1.05f, 1.31f), new Vector3(0.9f, 1.9f, 0.05f), 2);
+                mb.Box(c + new Vector3(0.75f, 1.6f, 1.31f), new Vector3(1.0f, 0.7f, 0.05f), 4);
+                mb.Box(c + new Vector3(1.85f, 1.4f, 0), new Vector3(0.45f, 0.8f, 1.0f), 2);
+                mb.Box(c + new Vector3(-1.95f, 2.2f, -1.6f), new Vector3(0.3f, 0.1f, 2.2f), Quaternion.Euler(0, 45f, 0), 2);
+                meshes["Comms"] = m = mb.Build("Comms");
+            }
+            Part(body, "Mast", m,
+                Surf("concrete_floor_worn_001", new Color(0.68f, 0.67f, 0.62f), 3f),
+                cabin, metal, Surf("rusty_painted_metal", new Color(0.55f, 0.52f, 0.48f), 1.5f), glass);
+            // Red and white bands near the top, so the mast reads as a mast from far off.
+            if (!meshes.TryGetValue("CommsBands", out Mesh bands))
+            {
+                var mb = new MeshBuilder();
+                for (int k = 0; k < 3; k++)
+                {
+                    float y = 17.6f + k * 1.4f, r = Mathf.Lerp(1.35f, 0.32f, y / H) + 0.05f;
+                    mb.Box(foot + new Vector3(0, y, 0), new Vector3(r * 2f, 0.5f, r * 2f), 0);
+                }
+                meshes["CommsBands"] = bands = mb.Build("CommsBands");
+            }
+            Part(body, "Bands", bands, stripe);
+            var light = Part(body, "Lamp", Cube(), lamp).transform;
+            light.localPosition = foot + new Vector3(0, H + 0.15f, 0);
+            light.localScale = new Vector3(0.38f, 0.3f, 0.38f);
+            Prop("portable_generator", body, new Vector3(-2.6f, 0.14f, 2.5f), 30, 1.15f);
+            Prop("utility_box_01", body, new Vector3(3.3f, 0.14f, -0.4f), -90, 1f);
+            Prop("barrel_03", body, new Vector3(-3.1f, 0.14f, 3.3f), 10, 1.1f);
+            var bags = Resources.Load<GameObject>("Prefabs/Sandbags");
+            if (bags != null)
+            {
+                var o = Object.Instantiate(bags, body);
+                o.transform.localPosition = new Vector3(-1.3f, 0.14f, 1.4f);
+                o.transform.localScale = new Vector3(0.55f, 1f, 1f);
+            }
+            return light;
+        }
+
+        static Mesh cube;
+        static Mesh Cube()
+        {
+            if (cube != null) return cube;
+            var mb = new MeshBuilder();
+            mb.Box(Vector3.zero, Vector3.one);
+            return cube = mb.Build("Cube");
+        }
+
+        // ---- Motor Pool: an open steel hangar over two painted bays, a jeep in one, the add-on strip beside it ---
+
+        static void Motor(Transform body, Transform root, SiteSpec spec)
+        {
+            float bx = spec.body - spec.w, half = spec.d, hw = spec.body - 0.6f;
+            if (!meshes.TryGetValue("Motor", out Mesh m))
+            {
+                var mb = new MeshBuilder { metric = true };
+                mb.Reserve(6);
+                // Concrete floor, two yellow bay lines and a stop line at the back of each bay.
+                mb.Box(new Vector3(bx, 0.08f, 0), new Vector3(hw * 2f + 0.6f, 0.16f, half * 2f - 0.3f), 0);
+                foreach (float x in new[] { -5.2f, 0f, 5.2f }) mb.Box(new Vector3(bx + x, 0.17f, 0.4f), new Vector3(0.18f, 0.02f, 10.5f), 4);
+                foreach (float x in new[] { -2.6f, 2.6f }) mb.Box(new Vector3(bx + x, 0.17f, -4.6f), new Vector3(3.2f, 0.02f, 0.3f), 4);
+                // Steel portal frames: posts, rafters up to the ridge, a beam along each eave.
+                const float eave = 5.2f, ridge = 7.0f;
+                float[] frames = { -5.9f, -2.0f, 2.0f, 5.9f };
+                foreach (float z in frames)
+                {
+                    foreach (float sx in new[] { -1f, 1f })
+                    {
+                        mb.Box(new Vector3(bx + sx * hw, eave * 0.5f, z), new Vector3(0.32f, eave, 0.36f), 2);
+                        Beam(mb, new Vector3(bx + sx * hw, eave, z), new Vector3(bx, ridge, z), 0.3f, 2);
+                        // Knee brace.
+                        Beam(mb, new Vector3(bx + sx * hw, eave - 1.2f, z), new Vector3(bx + sx * (hw - 1.4f), eave + 0.3f, z), 0.14f, 2);
+                    }
+                }
+                foreach (float sx in new[] { -1f, 1f }) mb.Box(new Vector3(bx + sx * hw, eave, 0), new Vector3(0.26f, 0.3f, 12.2f), 2);
+                // Corrugated roof over the back half only, two slopes with an overhang; the front half is bare frame
+                // with purlins across it, so the bays and what stands in them show from above.
+                float run = hw + 0.5f, rise = (ridge - eave) * run / hw, len = Mathf.Sqrt(run * run + rise * rise), ang = Mathf.Atan2(rise, run) * Mathf.Rad2Deg;
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    mb.Box(new Vector3(bx + sx * run * 0.5f, ridge - rise * 0.5f + 0.22f, -3.2f), new Vector3(len, 0.1f, 7.2f), Quaternion.Euler(0, 0, -sx * ang), 1);
+                    foreach (float f in new[] { 0.12f, 0.42f, 0.72f, 0.98f })
+                        mb.Box(new Vector3(bx + sx * f * hw, ridge - (ridge - eave) * f + 0.2f, 3.3f), new Vector3(0.16f, 0.16f, 6.2f), 2);
+                }
+                mb.Box(new Vector3(bx, ridge + 0.3f, -3.2f), new Vector3(0.7f, 0.12f, 7.3f), 2);
+                // A closed back wall to the eaves, a low block wall down the left, a fascia over the open front.
+                mb.Box(new Vector3(bx, eave * 0.5f, -6.25f), new Vector3(hw * 2f, eave, 0.12f), 1);
+                for (int k = 0; k < 6; k++)
+                {
+                    float a = -1f + k * 0.4f;
+                    mb.Box(new Vector3(bx + a * hw * 0.5f, eave + (ridge - eave) * (1f - Mathf.Abs(a) * 0.5f) * 0.5f, -6.25f), new Vector3(hw * 0.4f + 0.02f, (ridge - eave) * (1f - Mathf.Abs(a) * 0.5f) + 0.02f, 0.12f), 1);
+                }
+                mb.Box(new Vector3(bx - hw - 0.05f, 0.75f, -0.6f), new Vector3(0.3f, 1.5f, 11f), 0);
+                mb.Box(new Vector3(bx, eave - 0.35f, 6.15f), new Vector3(hw * 2f + 0.3f, 0.7f, 0.14f), 1);
+                // Hazard stripes along the fascia, floodlights under it.
+                for (int k = 0; k < 14; k++) mb.Box(new Vector3(bx - hw + 0.7f + k * 1.08f, eave - 0.35f, 6.24f), new Vector3(0.5f, 0.68f, 0.04f), Quaternion.Euler(0, 0, 35f), 4);
+                foreach (float x in new[] { -4f, 4f }) mb.Box(new Vector3(bx + x, eave - 0.85f, 5.95f), new Vector3(0.7f, 0.3f, 0.4f), 5);
+                // A workbench and shelving along the back wall, an engine hoist in the empty bay.
+                mb.Box(new Vector3(bx + 2.6f, 0.95f, -5.7f), new Vector3(4.2f, 0.12f, 0.9f), 3);
+                foreach (float x in new[] { 0.7f, 4.5f }) mb.Box(new Vector3(bx + x, 0.5f, -5.7f), new Vector3(0.1f, 0.9f, 0.8f), 2);
+                for (int k = 0; k < 3; k++) mb.Box(new Vector3(bx - 5f, 0.6f + k * 0.8f, -5.75f), new Vector3(3.2f, 0.08f, 0.7f), 3);
+                foreach (float x in new[] { -6.5f, -3.5f }) mb.Box(new Vector3(bx + x, 1.4f, -5.75f), new Vector3(0.08f, 2.6f, 0.7f), 2);
+                Beam(mb, new Vector3(bx + 1.6f, 0.2f, -1.4f), new Vector3(bx + 2.4f, 3.3f, -1.4f), 0.14f, 2);
+                Beam(mb, new Vector3(bx + 3.2f, 0.2f, -1.4f), new Vector3(bx + 2.4f, 3.3f, -1.4f), 0.14f, 2);
+                Beam(mb, new Vector3(bx + 2.4f, 3.3f, -1.4f), new Vector3(bx + 2.4f, 3.0f, 0.6f), 0.12f, 2);
+                mb.Box(new Vector3(bx + 2.4f, 2.4f, 0.6f), new Vector3(0.03f, 1.2f, 0.03f), 2);
+                meshes["Motor"] = m = mb.Build("Motor");
+            }
+            Part(body, "Hangar", m,
+                Surf("concrete_floor_worn_001", new Color(0.62f, 0.61f, 0.58f), 3f),
+                Surf("corrugated_iron", new Color(0.62f, 0.64f, 0.64f), 1.6f),
+                metal,
+                Surf("weathered_planks", new Color(0.5f, 0.45f, 0.36f), 2f),
+                paint, Mats.Unlit(new Color(1f, 0.92f, 0.7f), 1.4f));
+            // A jeep in the left bay, nose out; tyres, drums and gas bottles round the walls.
+            Prop("uaz_469", body, new Vector3(bx - 2.6f, 0.16f, 0.6f), 0, 1f);
+            Prop("old_tyre", body, new Vector3(bx + 6.6f, 0.16f, -4.6f), 0, 1.1f);
+            Prop("old_tyre", body, new Vector3(bx + 6.6f, 0.42f, -4.6f), 30, 1.1f);
+            Prop("old_tyre", body, new Vector3(bx + 6.6f, 0.68f, -4.6f), 70, 1.1f);
+            Prop("old_tyre", body, new Vector3(bx + 6.5f, 0.16f, -3.5f), 10, 1.1f);
+            Prop("barrel_03", body, new Vector3(bx - 6.6f, 0.16f, 4.9f), 20, 1.1f);
+            Prop("barrel_03", body, new Vector3(bx - 5.9f, 0.16f, 5.3f), 70, 1.1f);
+            Prop("barrel_01", body, new Vector3(bx - 6.7f, 0.16f, 4.0f), 0, 1.1f);
+            Prop("propane_tank", body, new Vector3(bx + 6.7f, 0.16f, 1.5f), 90, 1f);
+            Prop("utility_box_01", body, new Vector3(bx - 1.0f, 0.16f, -5.9f), 0, 1f);
+            Prop("wooden_military_crate", body, new Vector3(bx + 4.8f, 0.16f, -4.4f), 15, 1.15f);
+            Prop("portable_generator", body, new Vector3(bx + 0.2f, 0.16f, -4.5f), 200, 1.1f);
+            Strip(root, spec);
+        }
+
+        // ---- Helipad: a raised concrete pad, a yellow ring and a white H, lights round it, a windsock -----------
+
+        static void Helipad(Transform body)
+        {
+            if (!meshes.TryGetValue("Helipad", out Mesh m))
+            {
+                var mb = new MeshBuilder { metric = true };
+                mb.Reserve(6);
+                // The pad, with a kerb round it and a step down on each side.
+                mb.Box(new Vector3(0, 0.2f, 0), new Vector3(13.4f, 0.4f, 13.4f), 0);
+                foreach (float s in new[] { -1f, 1f })
+                {
+                    mb.Box(new Vector3(s * 6.6f, 0.47f, 0), new Vector3(0.22f, 0.14f, 13.4f), 1);
+                    mb.Box(new Vector3(0, 0.47f, s * 6.6f), new Vector3(13.4f, 0.14f, 0.22f), 1);
+                }
+                // A yellow ring and a white H.
+                const int n = 28;
+                for (int k = 0; k < n; k++)
+                {
+                    float a = k * 360f / n;
+                    var q = Quaternion.Euler(0, a, 0);
+                    mb.Box(q * new Vector3(0, 0.41f, 5.0f), new Vector3(2f * Mathf.PI * 5f / n + 0.05f, 0.02f, 0.4f), q, 2);
+                }
+                mb.Box(new Vector3(-1.3f, 0.41f, 0), new Vector3(0.75f, 0.02f, 4.6f), 3);
+                mb.Box(new Vector3(1.3f, 0.41f, 0), new Vector3(0.75f, 0.02f, 4.6f), 3);
+                mb.Box(new Vector3(0, 0.41f, 0), new Vector3(1.9f, 0.02f, 0.7f), 3);
+                // Edge lights on short posts, eight round the pad.
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k * 45f * Mathf.Deg2Rad;
+                    Vector3 at = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 6.1f;
+                    if (k % 2 == 1) at *= 1.15f;
+                    mb.Box(at + new Vector3(0, 0.6f, 0), new Vector3(0.12f, 0.45f, 0.12f), 1);
+                    mb.Box(at + new Vector3(0, 0.9f, 0), new Vector3(0.26f, 0.2f, 0.26f), 4);
+                }
+                // A windsock on a mast at one corner, the sock blown out in bands.
+                Vector3 pole = new Vector3(-6.3f, 0, -6.3f);
+                mb.Box(pole + new Vector3(0, 2.6f, 0), new Vector3(0.12f, 5.2f, 0.12f), 1);
+                mb.Box(pole + new Vector3(0, 5.0f, 0.15f), new Vector3(0.7f, 0.06f, 0.06f), 1);
+                for (int k = 0; k < 4; k++)
+                {
+                    float r = 0.38f - k * 0.06f;
+                    mb.Box(pole + new Vector3(0.45f + k * 0.42f, 4.9f - k * 0.08f, 0.15f), new Vector3(0.42f, r * 2f, r * 2f), Quaternion.Euler(0, 0, -6f), k % 2 == 0 ? 5 : 3);
+                }
+                meshes["Helipad"] = m = mb.Build("Helipad");
+            }
+            Part(body, "Pad", m,
+                Surf("concrete_floor_worn_001", new Color(0.6f, 0.6f, 0.58f), 4f),
+                metal,
+                Mats.Lit(new Color(0.85f, 0.66f, 0.15f), 0.2f),
+                white, green,
+                Mats.Lit(new Color(0.85f, 0.35f, 0.12f), 0.2f));
+            // A fuel bowser and drums by one corner, a crate of rotor parts by another, sandbags on the windward side.
+            Prop("propane_tank", body, new Vector3(5.6f, 0.4f, -6.0f), 0, 1.1f);
+            Prop("barrel_03", body, new Vector3(6.3f, 0.4f, -4.9f), 20, 1.1f);
+            Prop("barrel_03", body, new Vector3(5.6f, 0.4f, -4.7f), 70, 1.1f);
+            Prop("old_military_crate", body, new Vector3(-5.8f, 0.4f, 5.6f), 10, 1.1f);
+            Prop("weapons_case", body, new Vector3(-4.9f, 0.4f, 6.1f), 90, 1f);
         }
 
         // ---- scaffold: pipes round the body while it goes up -------------------------------------
