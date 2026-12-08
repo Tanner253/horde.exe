@@ -69,7 +69,7 @@ namespace Horde
 
         void UpdateMarks()
         {
-            if (game.Drafting) { markLayer.visible = false; return; }
+            if (game.Held) { markLayer.visible = false; return; }
             markLayer.visible = true;
             bool foot = false;
             Vector3 at = Vector3.zero;

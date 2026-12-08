@@ -378,7 +378,7 @@ namespace Horde
             else return;
             Pace();
             sfx.Ui(sfx.click);
-            rig.inputEnabled = state == GameState.Playing && !Drafting && spectre == null;
+            rig.inputEnabled = state == GameState.Playing && !Held && spectre == null;
             if (spectre != null) Cursor.visible = state != GameState.Playing;
             hud.OnStateChanged();
         }
@@ -495,13 +495,25 @@ namespace Horde
         float draftWait;
         public bool Drafting { get { return draftOpen && offers.Count > 0 && state == GameState.Playing && spectre == null && !autopilot && !Bench.Running; } }
 
-        void Pace() { Time.timeScale = state != GameState.Playing ? 1f : Drafting ? 0f : speed; }
+        // The tech tree screen holds the fight still too: on a phone it covers the whole field.
+        public bool techOpen;
+        public bool Held { get { return Drafting || techOpen && state == GameState.Playing && spectre == null; } }
+
+        public void ShowTech(bool on)
+        {
+            techOpen = on;
+            rig.inputEnabled = state == GameState.Playing && !Held && spectre == null;
+            if (Held) ctrl.Cancel();
+            Pace();
+        }
+
+        void Pace() { Time.timeScale = state != GameState.Playing ? 1f : Held ? 0f : speed; }
 
         public void OpenDraft(bool on)
         {
             draftOpen = on && offers.Count > 0;
             draftWait = 0;
-            rig.inputEnabled = state == GameState.Playing && !Drafting && spectre == null;
+            rig.inputEnabled = state == GameState.Playing && !Held && spectre == null;
             if (Drafting) ctrl.Cancel();
             Pace();
         }
@@ -1440,7 +1452,7 @@ namespace Horde
             UpdateCutaway();
             if (state != GameState.Playing) return;
             if (draftWait > 0 && spectre == null && (draftWait -= Time.unscaledDeltaTime) <= 0) OpenDraft(true);
-            if (Drafting) return;
+            if (Held) return;
             // Fixed-size sub-steps keep the simulation stable when time is sped up.
             int steps = Mathf.Clamp(Mathf.CeilToInt(Time.deltaTime / 0.05f), 1, 6);
             for (int step = 0; step < steps && state == GameState.Playing; step++) Step(Mathf.Min(Time.deltaTime / steps, 0.05f));

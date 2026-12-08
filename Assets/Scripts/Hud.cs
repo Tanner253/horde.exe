@@ -41,6 +41,7 @@ namespace Horde
             BuildPlay();
             BuildMarks();
             BuildDraft();
+            BuildTech();
             BuildSight();
             BuildTitle();
             BuildPause();
@@ -89,7 +90,7 @@ namespace Horde
             Ui.Icon(left, icons[16], "force-icon dim");
             forceText = Ui.Text(left, "", "force num sh");
             // Close to the force limit: one press starts placing a Depot.
-            depotBtn = Ui.Button(left, "BUILD DEPOT", "tool depot-btn", () => { if (game.state == GameState.Playing && !game.Drafting) ctrl.Place(StructType.Depot); });
+            depotBtn = Ui.Button(left, "BUILD DEPOT", "tool depot-btn", () => { if (game.state == GameState.Playing && !game.Held) ctrl.Place(StructType.Depot); });
             Ui.Show(depotBtn, false);
 
             Ui.Box(top, "top-mid");
@@ -219,6 +220,8 @@ namespace Horde
             // The whole cooldown, so the ring empties exactly as the timer runs out.
             public Func<float> full;
             public string title, text;
+            // Where it sits in the tech tree, lit when a locked card is pressed.
+            public string tech;
         }
 
         readonly List<Card>[] decks = { new List<Card>(), new List<Card>(), new List<Card>() };
@@ -264,10 +267,16 @@ namespace Horde
             for (int i = 0; i < 3; i++)
             {
                 int k = i;
-                tab[i] = Ui.Button(tabs, names[i], "tab" + (i == 2 ? " tab-last" : ""), () => OpenDeck(k, false));
+                tab[i] = Ui.Button(tabs, names[i], "tab", () => OpenDeck(k, false));
                 tab[i].Insert(0, Ui.Icon(null, icons[pics[i]], ""));
                 Ui.Text(tab[i], keys[i], "key name dim");
             }
+            // The tech tree sits by the deck: what each building unlocks.
+            techTab = Ui.Button(tabs, "TECH", "tab tab-tech", () => OpenTech(!game.techOpen));
+            var tg = new Glyph("tree", 0);
+            tg.AddToClassList("tab-glyph");
+            techTab.Insert(0, tg);
+            Ui.Text(techTab, "Y", "key name dim");
             deckBody = Ui.Plate(deck, "deck-body");
             cardSlide = new Slide(true);
             deckBody.Add(cardSlide);
@@ -283,6 +292,7 @@ namespace Horde
                 var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t), () => game.Train(t));
                 c.needs = () => game.Classic ? null : game.Needs(t, true);
                 c.needsLong = () => game.Classic ? null : game.Needs(t, false);
+                c.tech = TechFor(t);
                 c.count = Ui.Text(c.el, "", "card-count name amber");
                 c.padlock = new Glyph("lock", 0);
                 c.padlock.AddToClassList("card-lock");
@@ -292,13 +302,14 @@ namespace Horde
                 c.countText = () => game.Classic ? (squad > 1 ? "x" + squad : "") : game.Queued(t) > 0 ? "+" + game.Queued(t) : "";
             }
             // Buildings first, then the defences.
-            foreach (var t in new[] { StructType.Depot, StructType.Barracks })
+            foreach (var t in new[] { StructType.Depot, StructType.Barracks, StructType.Armory })
             {
                 var sp = SiteSpec.Of(t);
                 var type = t;
-                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role, null, t == StructType.Depot ? "depot" : "barracks", sp.name,
+                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role, null, t == StructType.Depot ? "depot" : t == StructType.Armory ? "armory" : "barracks", sp.name,
                     sp.line + " Takes " + sp.time + " s to build.", () => sp.cost, () => ctrl.Place(type));
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
+                if (sp.needs != StructType.HQ) Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), TechFor(type));
             }
             foreach (var t in new[] { StructType.Sandbag, StructType.Barrier, StructType.Wire, StructType.Barrel, StructType.Nest, StructType.Mortar })
             {
@@ -307,6 +318,7 @@ namespace Horde
                 string glyph = t == StructType.Barrier ? "barrier" : t == StructType.Mortar ? "mortar" : t == StructType.Barrel ? "barrel" : null;
                 var c = AddCard(1, s.name.ToUpperInvariant(), RoleOf(t), glyph == null ? icons[s.icon] : null, glyph, s.name, s.text, () => Game.PriceOf(type), () => ctrl.Place(type));
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
+                if (t == StructType.Mortar) Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), "armory");
             }
             var a = AddCard(2, "AIRSTRIKE", "Bombs a line", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
             a.wait = () => game.airstrikeReady; a.full = () => Game.AirstrikeCooldown * game.up.strikeCd; a.busy = () => game.airstrikeBusy; a.active = () => ctrl.mode == OrderMode.Airstrike;
@@ -316,6 +328,18 @@ namespace Horde
             a.wait = () => game.spectreReady; a.full = () => Game.SpectreCooldown * game.up.strikeCd; a.busy = () => game.spectre != null; a.active = () => ctrl.mode == OrderMode.Spectre;
             foreach (var c in decks[2]) c.el.AddToClassList("wide3");
             ShowDeck();
+        }
+
+        // A card that stays locked until something stands: a padlock and the missing building on it.
+        void Lock(Card c, Func<string> brief, Func<string> full, string tech)
+        {
+            c.needs = brief;
+            c.needsLong = full;
+            c.tech = tech;
+            c.padlock = new Glyph("lock", 0);
+            c.padlock.AddToClassList("card-lock");
+            c.el.Add(c.padlock);
+            Ui.Show(c.padlock, false);
         }
 
         Card AddCard(int where, string label, string role, Texture2D pic, string glyph, string title, string text, Func<int> price, Action act)
@@ -341,7 +365,16 @@ namespace Horde
 
         void Press(Card c)
         {
-            if (game.state != GameState.Playing || game.Drafting) return;
+            if (game.state != GameState.Playing || game.Held) return;
+            // A locked card says what it needs and opens the tech tree with the way there lit.
+            string locked = c.needsLong != null ? c.needsLong() : null;
+            if (locked != null)
+            {
+                game.sfx.Ui(game.sfx.deny, 0.5f);
+                Toast(locked);
+                if (c.tech != null) OpenTech(true, c.tech);
+                return;
+            }
             game.sfx.Ui(game.sfx.click, 0.5f);
             c.act();
             // A phone needs the room: the drawer folds away while something is being placed.
@@ -547,7 +580,7 @@ namespace Horde
             int at = 0;
             while (at < done.Length && done[at]) at++;
             if (at == done.Length || game.wave >= 2) { if (!coached && !game.autopilot) PlayerPrefs.SetInt("coached", 1); coached = true; }
-            bool show = !coached && !game.autopilot && !Ui.Shown(banner) && ctrl.mode == OrderMode.None && !game.Drafting;
+            bool show = !coached && !game.autopilot && !Ui.Shown(banner) && ctrl.mode == OrderMode.None && !game.Held;
             Ui.Show(coach, show);
             if (!show) return;
             for (int i = 0; i < coachPip.Length; i++) coachPip[i].EnableInClassList("on", done[i]);
@@ -696,6 +729,7 @@ namespace Horde
             if (Bench.Blind || game == null || root == null) return;
             float dt = Time.unscaledDeltaTime;
             UpdateMenus();
+            UpdateTech();
             if (game.Drafting != Ui.Shown(draftRoot)) ShowDraft(game.Drafting);
             if (game.state != GameState.Playing) return;
 
@@ -713,12 +747,12 @@ namespace Horde
             }
             if (game.spectre != null) return;
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null && kb.iKey.wasPressedThisFrame && !game.Drafting) ToggleStats();
+            if (kb != null && kb.iKey.wasPressedThisFrame && !game.Held) ToggleStats();
             if (statsOn && (statT -= dt) <= 0) { statT = 0.5f; Ui.Set(statText, RunText(false)); }
             UpdateMarks();
 
             // What a click here would do, beside the pointer.
-            string tip = !Ui.Touch && !game.Drafting ? ctrl.tip : null;
+            string tip = !Ui.Touch && !game.Held ? ctrl.tip : null;
             Ui.Show(tipLabel, !string.IsNullOrEmpty(tip));
             if (!string.IsNullOrEmpty(tip))
             {
@@ -862,7 +896,7 @@ namespace Horde
 
             // What is being placed, and how to finish.
             bool mode = ctrl.mode != OrderMode.None;
-            Ui.Show(modeBar, mode && !game.Drafting);
+            Ui.Show(modeBar, mode && !game.Held);
             if (mode)
             {
                 // On a phone the bar sits right under the ghost, so it carries the reason a spot is refused, in red.
@@ -968,6 +1002,55 @@ namespace Horde
                     line(new[] { 0.05f, 0.96f, 0.05f, 0.04f });
                     poly(new[] { 0.05f, 0.04f, 0.32f, 0.12f, 0.05f, 0.2f });
                     if (kind == "post") line(new[] { 0.9f, 0.38f, 0.9f, 0.08f });
+                    break;
+                case "armory":
+                    // A pitched roof over a rack of rifles.
+                    poly(new[] { 0.02f, 0.44f, 0.5f, 0.1f, 0.98f, 0.44f, 0.86f, 0.44f, 0.5f, 0.2f, 0.14f, 0.44f });
+                    poly(new[] { 0.1f, 0.44f, 0.22f, 0.44f, 0.22f, 0.94f, 0.1f, 0.94f });
+                    poly(new[] { 0.78f, 0.44f, 0.9f, 0.44f, 0.9f, 0.94f, 0.78f, 0.94f });
+                    for (int i = 0; i < 3; i++) line(new[] { 0.36f + i * 0.14f, 0.5f, 0.32f + i * 0.14f, 0.92f });
+                    line(new[] { 0.28f, 0.78f, 0.72f, 0.78f });
+                    break;
+                case "annex":
+                    // A cabin with a mast and a dish.
+                    poly(new[] { 0.04f, 0.52f, 0.66f, 0.52f, 0.66f, 0.94f, 0.04f, 0.94f });
+                    line(new[] { 0.82f, 0.94f, 0.82f, 0.06f });
+                    line(new[] { 0.72f, 0.3f, 0.92f, 0.3f });
+                    poly(new[] { 0.52f, 0.1f, 0.7f, 0.2f, 0.62f, 0.38f, 0.44f, 0.28f });
+                    break;
+                case "bay":
+                    // Two gates side by side under one roof.
+                    line(new[] { 0.02f, 0.24f, 0.98f, 0.24f });
+                    line(new[] { 0.1f, 0.94f, 0.1f, 0.4f, 0.44f, 0.4f, 0.44f, 0.94f });
+                    line(new[] { 0.56f, 0.94f, 0.56f, 0.4f, 0.9f, 0.4f, 0.9f, 0.94f });
+                    break;
+                case "comms":
+                    line(new[] { 0.3f, 0.96f, 0.5f, 0.06f, 0.7f, 0.96f });
+                    line(new[] { 0.38f, 0.6f, 0.62f, 0.6f });
+                    line(new[] { 0.34f, 0.8f, 0.66f, 0.8f });
+                    poly(new[] { 0.62f, 0.14f, 0.92f, 0.08f, 0.86f, 0.38f });
+                    break;
+                case "motor":
+                    poly(new[] { 0.02f, 0.5f, 0.6f, 0.5f, 0.6f, 0.3f, 0.82f, 0.3f, 0.98f, 0.52f, 0.98f, 0.76f, 0.02f, 0.76f });
+                    poly(new[] { 0.14f, 0.72f, 0.32f, 0.72f, 0.32f, 0.92f, 0.14f, 0.92f });
+                    poly(new[] { 0.68f, 0.72f, 0.86f, 0.72f, 0.86f, 0.92f, 0.68f, 0.92f });
+                    break;
+                case "helipad":
+                    line(new[] { 0.08f, 0.08f, 0.92f, 0.08f, 0.92f, 0.92f, 0.08f, 0.92f, 0.08f, 0.08f });
+                    line(new[] { 0.32f, 0.26f, 0.32f, 0.74f });
+                    line(new[] { 0.68f, 0.26f, 0.68f, 0.74f });
+                    line(new[] { 0.32f, 0.5f, 0.68f, 0.5f });
+                    break;
+                case "tree":
+                    // Three boxes joined: what needs what.
+                    poly(new[] { 0.02f, 0.38f, 0.28f, 0.38f, 0.28f, 0.62f, 0.02f, 0.62f });
+                    poly(new[] { 0.7f, 0.06f, 0.98f, 0.06f, 0.98f, 0.3f, 0.7f, 0.3f });
+                    poly(new[] { 0.7f, 0.7f, 0.98f, 0.7f, 0.98f, 0.94f, 0.7f, 0.94f });
+                    line(new[] { 0.28f, 0.5f, 0.48f, 0.5f, 0.48f, 0.18f, 0.7f, 0.18f });
+                    line(new[] { 0.48f, 0.5f, 0.48f, 0.82f, 0.7f, 0.82f });
+                    break;
+                case "more":
+                    poly(new[] { 0.3f, 0.1f, 0.48f, 0.1f, 0.86f, 0.5f, 0.48f, 0.9f, 0.3f, 0.9f, 0.68f, 0.5f });
                     break;
                 case "lock":
                     poly(new[] { 0.18f, 0.46f, 0.82f, 0.46f, 0.82f, 0.96f, 0.18f, 0.96f });

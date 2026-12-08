@@ -9,13 +9,16 @@ namespace Horde
     // buildings while they go up or train, and the words under a building being placed.
     public partial class Hud
     {
-        class TrainBtn { public Btn el; public VisualElement icon; public Label name, cost, meta, key; public UnitType t; }
-        class QueueSlot { public Btn el; public VisualElement icon, fill; }
+        class TrainBtn { public Btn el; public VisualElement icon; public Label name, cost, meta, key; public Glyph padlock; public UnitType t; public bool locked; public float fresh; }
+        class QueueSlot { public Btn el; public VisualElement icon, fill; public Label n; }
 
         readonly TrainBtn[] trainBtn = new TrainBtn[8];
         readonly QueueSlot[] queueSlot = new QueueSlot[Game.QueueMax];
         VisualElement worksRow, trainRow, queueBox;
-        Label queueHint;
+        Slide trainSlide;
+        VisualElement trainWrap;
+        Btn trainNext, trainPrev;
+        Label queueHint, worksNote;
         Structure worksShown, confirmSell;
         float confirmT;
         int trainShown;
@@ -23,7 +26,27 @@ namespace Horde
         void BuildWorksCard()
         {
             worksRow = Ui.Box(info, "works-row");
-            trainRow = Ui.Box(worksRow, "train-row");
+            // A Barracks with an Annex trains eight kinds: the row slides sideways when they do not all fit.
+            trainWrap = Ui.Box(worksRow, "train-wrap");
+            trainSlide = new Slide(true);
+            trainSlide.AddToClassList("train-slide");
+            trainWrap.Add(trainSlide);
+            trainRow = trainSlide.inner;
+            trainRow.AddToClassList("train-row");
+            // As wide as its buttons, so the slide knows there is more.
+            trainRow.style.alignSelf = Align.FlexStart;
+            // Arrows at the ends say there is more along the row, and push it along.
+            trainNext = Ui.Button(trainWrap, "", "train-more next", () => trainSlide.Nudge(-240f));
+            var on = new Glyph("more", 0);
+            on.AddToClassList("more-glyph");
+            trainNext.Add(on);
+            trainPrev = Ui.Button(trainWrap, "", "train-more prev", () => trainSlide.Nudge(240f));
+            var back = new Glyph("more", 0);
+            back.style.rotate = new Rotate(180);
+            back.AddToClassList("more-glyph");
+            trainPrev.Add(back);
+            // What a building that trains nobody is for.
+            worksNote = Ui.Text(worksRow, "", "works-note dim");
             for (int i = 0; i < trainBtn.Length; i++)
             {
                 var b = new TrainBtn();
@@ -34,6 +57,9 @@ namespace Horde
                 b.name = Ui.Text(b.el, "", "train-name name");
                 b.cost = Ui.Text(b.el, "", "train-cost name amber");
                 b.meta = Ui.Text(b.el, "", "train-meta dim");
+                b.padlock = new Glyph("lock", 0);
+                b.padlock.AddToClassList("train-lock");
+                b.el.Add(b.padlock);
                 b.el.hover = on => { hoverTrain = on ? k : hoverTrain == k ? -1 : hoverTrain; };
                 Ui.Show(b.el, false);
                 trainBtn[i] = b;
@@ -48,6 +74,7 @@ namespace Horde
                 q.el = Ui.Button(slots, "", "qslot", () => { if (worksShown != null) { game.CancelQueue(worksShown, k); refresh = 0; } });
                 q.icon = Ui.Icon(q.el, null, "qslot-icon");
                 q.fill = Ui.Box(q.el, "qslot-fill");
+                q.n = Ui.Text(q.el, "", "qslot-n name amber");
                 queueSlot[i] = q;
             }
             Ui.Show(worksRow, false);
@@ -57,7 +84,14 @@ namespace Horde
 
         void PressTrain(int i)
         {
-            if (worksShown == null || i >= trainShown || game.state != GameState.Playing || game.Drafting) return;
+            if (worksShown == null || i >= trainShown || game.state != GameState.Playing || game.Held) return;
+            // A locked one says what it needs; the add-on that unlocks it is a button on this same card.
+            if (trainBtn[i].locked)
+            {
+                game.sfx.Ui(game.sfx.deny, 0.5f);
+                Toast(game.WhyNot(worksShown, trainBtn[i].t, false));
+                return;
+            }
             game.TrainAt(worksShown, trainBtn[i].t);
             refresh = 0;
         }
@@ -75,29 +109,42 @@ namespace Horde
         {
             var w = s.works;
             var spec = w.spec;
+            if (worksShown != s)
+            {
+                for (int i = 0; i < trainBtn.Length; i++) { trainBtn[i].locked = false; trainBtn[i].fresh = 0; }
+                trainSlide.Nudge(10000f); // each building's card opens at its first troop
+            }
             worksShown = s;
             float health = Mathf.Clamp01(s.hp / Mathf.Max(1f, s.maxHp));
-            Ui.Set(infoName, spec.name.ToUpperInvariant());
+            var add = AddOnSpec.Of(w.addon);
+            Ui.Set(infoName, spec.name.ToUpperInvariant() + (add != null && !w.AddonRising ? "  +  " + add.name.ToUpperInvariant() : ""));
             if (!w.Done)
             {
                 Ui.Set(infoSub, "BUILDING  " + Mathf.FloorToInt(w.built * 100f) + "%   " + Mathf.CeilToInt((1f - w.built) * spec.time) + " s left");
-                Ui.Show(trainRow, false);
+                Ui.Show(trainWrap, false);
                 Ui.Show(queueBox, false);
+                Ui.Show(worksNote, false);
                 trainShown = 0;
                 int back = game.CancelRefund(s);
                 float free = Game.FreeCancel - (game.elapsed - w.placed);
                 Offer("Cancel building", free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => { game.CancelSite(s); ctrl.Unpick(); }, true);
                 return w.built;
             }
-            string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + "   " + Mathf.CeilToInt(UnitSpec.Of(w.queue[0]).train - w.train) + " s"
+            string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + (w.queueN[0] > 1 ? " x" + w.queueN[0] : "") + "   " + Mathf.CeilToInt(UnitSpec.Of(w.queue[0]).train - w.train) + " s"
                 : spec.trains.Length > 0 ? "IDLE" : s.type == StructType.Depot ? "FORCE +" + spec.force : "";
+            if (w.AddonRising) state += (state.Length > 0 ? "     " : "") + add.tag + " " + Mathf.FloorToInt(w.addonBuilt * 100f) + "%";
             Ui.Set(infoSub, state + (state.Length > 0 ? "     " : "") + Mathf.CeilToInt(health * 100f) + "%");
             bool trains = spec.trains.Length > 0;
-            Ui.Show(trainRow, trains);
+            Ui.Show(trainWrap, trains);
+            Ui.Show(trainNext, trains && trainSlide.MoreAfter);
+            Ui.Show(trainPrev, trains && trainSlide.MoreBefore);
             Ui.Show(queueBox, trains);
+            Ui.Show(worksNote, !trains && !Ui.Compact);
+            if (!trains) Ui.Set(worksNote, spec.gives ?? spec.line);
             trainShown = 0;
             if (trains)
             {
+                bool bay = w.Has(AddOn.Bay);
                 for (int i = 0; i < trainBtn.Length; i++)
                 {
                     var b = trainBtn[i];
@@ -106,15 +153,23 @@ namespace Horde
                     if (!on) continue;
                     var t = spec.trains[i];
                     var us = UnitSpec.Of(t);
-                    int price = game.ManPrice(t);
+                    string why = game.WhyNot(s, t, true);
+                    bool locked = why != null;
+                    // Just unlocked: the button flashes for a moment, so the new men are seen.
+                    if (b.locked && !locked && b.t == t) b.fresh = Time.unscaledTime + 2.2f;
+                    b.locked = locked;
+                    int n = locked ? 1 : game.OrderSize(s, t), price = game.ManPrice(t) * n;
                     b.t = t;
                     b.icon.style.backgroundImage = icons[UnitIcon[(int)t]];
-                    Ui.Set(b.name, Short[(int)t]);
-                    Ui.Set(b.cost, price.ToString());
+                    Ui.Set(b.name, Short[(int)t] + (bay && !locked ? "  x" + n : ""));
+                    Ui.Set(b.cost, locked ? (why == "ANNEX" || why == "ARMORY" ? "NEEDS " + why : why) : price.ToString());
                     // A price you cannot pay is red; there is no error until it is pressed.
-                    b.cost.style.color = game.supply < price ? Red : Amber;
-                    Ui.Set(b.meta, Mathf.RoundToInt(us.train) + " s  ·  force " + us.force);
-                    b.el.EnableInClassList("poor", game.supply < price || w.queue.Count >= Game.QueueMax);
+                    b.cost.style.color = locked ? Dim : game.supply < price ? Red : Amber;
+                    Ui.Set(b.meta, locked ? "" : Mathf.RoundToInt(us.train) + " s  ·  force " + us.force * n);
+                    Ui.Show(b.padlock, locked);
+                    b.el.EnableInClassList("locked", locked);
+                    b.el.EnableInClassList("poor", locked || game.supply < price || w.queue.Count >= Game.QueueMax);
+                    b.el.EnableInClassList("fresh", b.fresh > Time.unscaledTime && Time.unscaledTime % 0.5f < 0.3f);
                     trainShown++;
                 }
                 for (int i = 0; i < queueSlot.Length; i++)
@@ -123,12 +178,14 @@ namespace Horde
                     bool has = i < w.queue.Count;
                     q.el.EnableInClassList("empty", !has);
                     q.icon.style.backgroundImage = has ? icons[UnitIcon[(int)w.queue[i]]] : null;
+                    Ui.Set(q.n, has && w.queueN[i] > 1 ? "x" + w.queueN[i] : "");
                     float k = has && i == 0 ? Mathf.Clamp01(w.train / UnitSpec.Of(w.queue[0]).train) : 0f;
                     q.fill.style.width = Length.Percent(100f * k);
                 }
                 Ui.Set(queueHint, w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel, Esc the last") : "QUEUE  ·  empty");
-                Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
             }
+            if (spec.Pad) AddonOffers(s);
+            if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
             int fix = game.RepairPrice(s);
             if (fix > 0) Offer("Repair   " + fix, "1 supply for 8 health", game.supply > 0, () => game.Repair(new List<Structure> { s }));
             if (s == game.hq)
@@ -149,6 +206,31 @@ namespace Horde
             }
             return health;
         }
+
+        // The add-on on the pad: pick one of the two, watch it go up (and cancel it), or swap it for the other.
+        void AddonOffers(Structure s)
+        {
+            var w = s.works;
+            if (w.AddonRising)
+            {
+                var a = AddOnSpec.Of(w.addon);
+                int back = game.AddonRefund(w);
+                float free = Game.FreeCancel - (game.elapsed - w.addonPlaced);
+                Offer("Cancel " + a.name, free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => game.CancelAddon(s), true);
+                return;
+            }
+            foreach (var a in new[] { AddOnSpec.Annex, AddOnSpec.Bay })
+            {
+                if (w.addon == a.kind) continue;
+                bool swap = w.addon != AddOn.None;
+                string why = game.AddonProblem(s, a.kind);
+                string sub = why ?? (swap ? "the " + AddOnSpec.Of(w.addon).name + " goes" : a.brief);
+                Offer((swap ? "Swap to " : "") + a.name + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.BuildAddon(s, a.kind), false, why);
+            }
+        }
+
+        // An add-on was finished somewhere: nothing more to do here, the card's buttons flash by themselves.
+        public void Unlocked(Structure s) { refresh = 0; }
 
         // ---- demolishing a city building ----------------------------------------------------------
 
@@ -211,6 +293,17 @@ namespace Horde
             Ui.Show(siteLabel, false);
         }
 
+        static string GlyphOf(Structure s)
+        {
+            switch (s.type)
+            {
+                case StructType.Depot: return "depot";
+                case StructType.Armory: return "armory";
+                case StructType.HQ: return "post";
+            }
+            return "barracks";
+        }
+
         void UpdateSiteMarks()
         {
             int n = 0;
@@ -224,7 +317,7 @@ namespace Horde
                 var w = s.works;
                 if (w == null || s.dead || n >= siteMarks.Count) continue;
                 bool sel = picked == s, hover = ctrl.hoverSite == s, hit = w.hitT > 0;
-                if (w.Done && w.queue.Count == 0 && !sel && !hover && !hit) continue;
+                if (w.Done && w.queue.Count == 0 && !w.AddonRising && !sel && !hover && !hit) continue;
                 // The post shows a mark only while it trains or is picked; it has its own bar at the top.
                 Vector3 sp = game.cam.WorldToScreenPoint(s.pos + Vector3.up * (w.spec.height * Mathf.Max(0.35f, w.built) + 1.6f));
                 if (sp.z < 0) continue;
@@ -235,15 +328,15 @@ namespace Horde
                 Ui.Show(m.el, true);
                 m.el.style.translate = new Translate(p.x, p.y);
                 Ui.Set(m.name, sel || hover ? w.spec.name.ToUpperInvariant() : "");
-                bool training = w.Done && w.queue.Count > 0;
+                bool training = w.Done && w.queue.Count > 0, rising = w.Done && !training && w.AddonRising;
                 Ui.Show(m.glyph, !training);
                 Ui.Show(m.icon, training);
                 float k;
-                if (!w.Done)
+                if (!w.Done || rising)
                 {
-                    m.glyph.SetKind(s.type == StructType.Depot ? "depot" : "barracks");
-                    Ui.Set(m.text, "BUILDING " + Mathf.FloorToInt(w.built * 100f) + "%");
-                    k = w.built;
+                    m.glyph.SetKind(rising ? (w.addon == AddOn.Annex ? "annex" : "bay") : GlyphOf(s));
+                    Ui.Set(m.text, (rising ? AddOnSpec.Of(w.addon).tag + " " : "BUILDING ") + Mathf.FloorToInt((rising ? w.addonBuilt : w.built) * 100f) + "%");
+                    k = rising ? w.addonBuilt : w.built;
                     m.fill.style.backgroundColor = Amber;
                 }
                 else if (training)
@@ -256,7 +349,7 @@ namespace Horde
                 }
                 else
                 {
-                    m.glyph.SetKind(s.type == StructType.Depot ? "depot" : s == game.hq ? "post" : "barracks");
+                    m.glyph.SetKind(s == game.hq ? "post" : GlyphOf(s));
                     k = Mathf.Clamp01(s.hp / s.maxHp);
                     Ui.Set(m.text, Mathf.CeilToInt(k * 100f) + "%");
                     m.fill.style.backgroundColor = Color.Lerp(Red, Green, k);

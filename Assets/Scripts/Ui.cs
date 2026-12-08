@@ -414,6 +414,11 @@ namespace Horde
 
         float Room { get { return across ? inner.layout.width - layout.width : inner.layout.height - layout.height; } }
 
+        // Whether there is more to see further along, or back towards the start.
+        public bool MoreAfter { get { float r = Room; return !float.IsNaN(r) && r > 1f && at > -r + 2f; } }
+        public bool MoreBefore { get { return at < -2f; } }
+        public void Nudge(float by) { Move(at + by); }
+
         void Move(float to)
         {
             float room = Room;

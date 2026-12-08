@@ -13,6 +13,10 @@ namespace Horde
         public float hp, time, height;
         public bool door;
         public UnitType[] trains = new UnitType[0];
+        // The building that has to be standing, finished, before this one can be put down (HQ: nothing).
+        public StructType needs = StructType.HQ;
+        // Words for the tech tree: what it unlocks, and its research (later).
+        public string gives;
 
         public static readonly SiteSpec[] All =
         {
@@ -21,7 +25,12 @@ namespace Horde
             new SiteSpec { type = StructType.Depot, name = "Depot", role = "Force +8", w = 4, d = 4, body = 4, cost = 100, time = 20, force = 8, hp = 1200, height = 5.4f,
                 line = "Force +8: room for eight more men. Low and solid, a good piece of wall." },
             new SiteSpec { type = StructType.Barracks, name = "Barracks", role = "Trains troops", w = 10, d = 6, body = 7, cost = 150, time = 35, hp = 2000, height = 4.8f, door = true,
-                trains = new[] { UnitType.Rifle, UnitType.Assault, UnitType.Medic }, line = "Trains Riflemen, Assault troopers and Medics. The strip beside it is kept for an add-on." },
+                // Basic men first; the rest need its Tech Annex (and the last two an Armory as well).
+                trains = new[] { UnitType.Rifle, UnitType.Assault, UnitType.Medic, UnitType.Breacher, UnitType.Gunner, UnitType.Sniper, UnitType.Grenadier, UnitType.Flamer },
+                line = "Trains Riflemen, Assault troopers and Medics. Takes one add-on on the strip beside it." },
+            new SiteSpec { type = StructType.Armory, name = "Armory", role = "Unlocks weapons", w = 6, d = 6, body = 6, cost = 175, time = 40, hp = 2000, height = 5.6f, needs = StructType.Barracks,
+                line = "Unlocks Grenadiers and Flamers at a Barracks with a Tech Annex, and the Mortar pit.",
+                gives = "Unlocks Grenadier and Flamer (at a Barracks with a Tech Annex) and the Mortar pit. Weapon and armour research comes in the next update." },
         };
 
         public static SiteSpec Of(StructType t)
@@ -31,9 +40,31 @@ namespace Horde
         }
 
         // The ones the player can put down.
-        public static bool Placeable(StructType t) { return t == StructType.Depot || t == StructType.Barracks; }
+        public static bool Placeable(StructType t) { return t == StructType.Depot || t == StructType.Barracks || t == StructType.Armory; }
+
+        public bool Pad { get { return w > body; } }
 
         public bool Trains(UnitType t) { for (int i = 0; i < trains.Length; i++) if (trains[i] == t) return true; return false; }
+    }
+
+    public enum AddOn { None, Annex, Bay }
+
+    // The two things that can stand on a production building's pad, one at a time.
+    public class AddOnSpec
+    {
+        public AddOn kind;
+        public string name, tag, line, brief;
+        public int cost;
+        public float time;
+
+        public static readonly AddOnSpec Annex = new AddOnSpec { kind = AddOn.Annex, name = "Tech Annex", tag = "ANNEX", cost = 100, time = 25,
+            brief = "Breacher, Gunner, Sniper",
+            line = "Unlocks Breachers, Machine Gunners and Snipers here; Grenadiers and Flamers too once an Armory stands." };
+        public static readonly AddOnSpec Bay = new AddOnSpec { kind = AddOn.Bay, name = "Double Bay", tag = "BAY", cost = 75, time = 20,
+            brief = "two men per order",
+            line = "Every order trains two men in the time of one, for two prices." };
+
+        public static AddOnSpec Of(AddOn a) { return a == AddOn.Annex ? Annex : a == AddOn.Bay ? Bay : null; }
     }
 
     // A building of yours: where it stands, how far its building has got, what it is training and where they go.
@@ -44,8 +75,19 @@ namespace Horde
         public float built = 1f, placed, train, hitT;
         // The open strip kept for the add-on: walkable, but nothing else may be put there.
         public readonly List<int> pad = new List<int>();
+        // The front three by three of that strip, where the add-on stands; the rest stays open ground.
+        public readonly List<int> addonCells = new List<int>();
         public readonly List<UnitType> queue = new List<UnitType>();
         public readonly List<int> queuePaid = new List<int>();
+        // How many men each order makes: two from a building with a Double Bay.
+        public readonly List<int> queueN = new List<int>();
+        // The add-on on the pad, how far it has gone up, when it was started and what was paid for it.
+        public AddOn addon;
+        public float addonBuilt, addonPlaced;
+        public int addonPaid;
+        public Transform addonBody, addonScaffold;
+        public bool Has(AddOn a) { return addon == a && addonBuilt >= 1f; }
+        public bool AddonRising { get { return addon != AddOn.None && addonBuilt < 1f; } }
         public bool rallied;
         public Vector3 rally;
         public Building rallyHouse;
@@ -85,7 +127,10 @@ namespace Horde
                 int n = 0;
                 for (int i = 0; i < units.Count; i++) if (!units[i].dead) n += units[i].spec.force;
                 foreach (var s in structures)
-                    if (s.works != null) foreach (var t in s.works.queue) n += UnitSpec.Of(t).force;
+                {
+                    var w = s.works;
+                    if (w != null) for (int i = 0; i < w.queue.Count; i++) n += UnitSpec.Of(w.queue[i]).force * w.queueN[i];
+                }
                 return n;
             }
         }
@@ -201,6 +246,8 @@ namespace Horde
                 if (rank > worst) { worst = rank; why = r; }
             }
             if (why != null) return why;
+            string need = SiteNeeds(s.type, false);
+            if (need != null) return need;
             if (SiteCount >= MaxSites) return "At most " + MaxSites + " buildings: demolish one first";
             if (!InReach(SiteCentre(x0, y0, w, h))) return "Too far from your base: build inside the outline";
             if (!Reachable(SiteBody(s, x0, y0, rot), SiteDoor(s, x0, y0, rot), s.door)) return "Would wall in your post or a door: leave a way through";
@@ -340,7 +387,11 @@ namespace Horde
                 int c = p.y * MapGrid.N + p.x;
                 grid.structAt[c] = st;
                 if (i < s.body) { st.cells.Add(c); grid.solid[c] = MapGrid.Built; }
-                else wk.pad.Add(c);
+                else
+                {
+                    wk.pad.Add(c);
+                    if (j >= s.d - 3) wk.addonCells.Add(c);
+                }
             }
             structures.Add(st);
             flowTimer = 0;
@@ -412,31 +463,45 @@ namespace Horde
                     if (w.Done) SiteDone(s);
                     continue;
                 }
+                // The add-on goes up beside it while it keeps training.
+                if (w.AddonRising)
+                {
+                    var a = AddOnSpec.Of(w.addon);
+                    w.addonBuilt = Mathf.Min(1f, w.addonBuilt + dt / a.time);
+                    SiteModels.RiseAddon(w);
+                    if (dust && Random.value < 0.5f) fx.Dust(PadCentre(w) + Vector3.up * 0.3f, 1.4f, 2, 2f, 1.2f);
+                    if (w.addonBuilt >= 1f) AddonDone(s);
+                }
                 if (w.queue.Count == 0) { w.train = 0; continue; }
                 w.train += dt;
                 if (w.train < UnitSpec.Of(w.queue[0]).train) continue;
                 var t = w.queue[0];
+                int n = w.queueN[0];
                 w.queue.RemoveAt(0);
                 w.queuePaid.RemoveAt(0);
+                w.queueN.RemoveAt(0);
                 w.train = 0;
-                TrainOut(s, t);
+                for (int k = 0; k < n; k++) TrainOut(s, t, k);
             }
         }
 
         void SiteDone(Structure s)
         {
+            KindsChanged();
             var w = s.works;
             SiteModels.Finish(w);
             fx.Dust(s.pos + Vector3.up * 0.4f, Mathf.Max(w.w, w.h) * 0.8f, 14, 3.5f, 2f);
             sfx.Play(sfx.place, s.pos, 1f, 0.75f);
             sfx.Ui(sfx.buy, 0.5f, 1.2f);
             sfx.Say("built", 4f, false);
+            lostKind.Remove(s.type);
             if (s.type == StructType.Depot) hud.Toast("Depot ready: force limit " + PopCap);
+            else if (s.type == StructType.Armory) hud.Toast(Done(AddOn.Annex) ? "Armory ready: Grenadiers and Flamers unlocked at your Tech Annex" : "Armory ready: Mortar pits unlocked. Grenadiers and Flamers need a Tech Annex");
             else hud.Toast(w.spec.name + " ready: it can train now");
         }
 
-        // A man out of the door, into his squad, and off to the rally point.
-        void TrainOut(Structure s, UnitType t)
+        // A man out of the door, into his squad, and off to the rally point. The second of a pair comes out beside the first.
+        void TrainOut(Structure s, UnitType t, int pair)
         {
             var w = s.works;
             var spec = UnitSpec.Of(t);
@@ -444,9 +509,10 @@ namespace Horde
             if (sq > 0) foreach (var o in units) if (!o.dead && o.squad == sq) n++;
             if (sq == 0 || n >= spec.squad) { sq = ++squads; n = 0; w.squadOf[(int)t] = sq; }
             Vector3 at = DoorPoint(w);
-            var u = SpawnUnit(t, at + new Vector3(Random.Range(-0.4f, 0.4f), 0, Random.Range(-0.4f, 0.4f)), sq);
+            Vector3 side = new Vector3(w.Front.z, 0, -w.Front.x) * (pair * 1.2f);
+            var u = SpawnUnit(t, at + side + new Vector3(Random.Range(-0.4f, 0.4f), 0, Random.Range(-0.4f, 0.4f)), sq);
             u.transform.rotation = Quaternion.LookRotation(w.Front);
-            sfx.Play(sfx.click, at, 0.4f, 0.8f, 0.1f);
+            if (pair == 0) sfx.Play(sfx.click, at, 0.4f, 0.8f, 0.1f);
             var house = RallyFrom(s).rallyHouse;
             if (house != null && !house.destroyed && u.Infantry && u.Garrison(house)) return;
             Vector3 dest = RallyPoint(s);
@@ -493,30 +559,158 @@ namespace Horde
             fx.Ping(w.rally);
         }
 
-        // ---- training ----------------------------------------------------------------------------
+        // ---- the tech tree: what needs what ------------------------------------------------------
 
-        const string NotYet = " (not in the game yet: coming in a later update)";
+        // Kinds of building that once stood and were lost, so a lock can say "yours was destroyed".
+        readonly HashSet<StructType> lostKind = new HashSet<StructType>();
+        bool lostAnnex;
+        public bool Lost(StructType t) { return lostKind.Contains(t); }
 
-        // What is missing before this kind of soldier can be trained, or null.
-        public string Needs(UnitType t, bool brief)
+        // Which kinds of building and add-on stand finished, worked out again once a frame or when one comes or goes,
+        // since the deck and the cards ask many times a second.
+        readonly bool[] kindDone = new bool[16];
+        bool annexDone, bayDone;
+        int kindFrame = -1;
+
+        void Kinds()
         {
-            if (BestTrainer(t) != null) return null;
+            if (kindFrame == Time.frameCount) return;
+            kindFrame = Time.frameCount;
+            System.Array.Clear(kindDone, 0, kindDone.Length);
+            annexDone = bayDone = false;
             foreach (var s in structures)
-                if (s.works != null && !s.dead && !s.works.Done && s.works.spec.Trains(t))
-                    return brief ? "BUILDING" : s.works.spec.name + " still being built: " + Mathf.CeilToInt((1f - s.works.built) * s.works.spec.time) + " s";
-            switch (t)
             {
-                case UnitType.Rifle: return brief ? "POST" : "Needs the Command Post";
-                case UnitType.Assault: case UnitType.Medic: return brief ? "BARRACKS" : "Needs a Barracks";
-                // These buildings come in later steps; until then the lock says so, so nobody hunts for them.
-                case UnitType.Breacher: case UnitType.Gunner: case UnitType.Sniper: return brief ? "ANNEX" : "Needs a Barracks with a Tech Annex" + NotYet;
-                case UnitType.Grenadier: case UnitType.Flamer: return brief ? "ARMORY" : "Needs a Barracks with a Tech Annex, and an Armory" + NotYet;
-                case UnitType.Humvee: return brief ? "MOTOR POOL" : "Needs a Motor Pool" + NotYet;
-                default: return brief ? "HELIPAD" : "Needs a Helipad" + NotYet;
+                var w = s.works;
+                if (w == null || s.dead || !w.Done) continue;
+                kindDone[(int)s.type] = true;
+                if (w.Has(AddOn.Annex)) annexDone = true;
+                if (w.Has(AddOn.Bay)) bayDone = true;
             }
         }
 
-        // The least busy finished building that trains this kind.
+        // Something was built, lost or swapped: ask again.
+        void KindsChanged() { kindFrame = -1; }
+
+        // A finished building of this kind stands.
+        public bool Done(StructType t) { Kinds(); return kindDone[(int)t]; }
+
+        // A finished add-on of this kind stands on one of your buildings.
+        public bool Done(AddOn a) { Kinds(); return a == AddOn.Annex ? annexDone : a == AddOn.Bay && bayDone; }
+
+        // One of this kind is going up: seconds left, or -1.
+        public float Rising(StructType t)
+        {
+            float best = -1f;
+            foreach (var s in structures)
+                if (s.type == t && !s.dead && s.works != null && !s.works.Done)
+                {
+                    float left = (1f - s.works.built) * s.works.spec.time;
+                    if (best < 0 || left < best) best = left;
+                }
+            return best;
+        }
+
+        public float Rising(AddOn a)
+        {
+            float best = -1f;
+            foreach (var s in structures)
+            {
+                var w = s.works;
+                if (w == null || s.dead || w.addon != a || !w.AddonRising) continue;
+                float left = (1f - w.addonBuilt) * AddOnSpec.Of(a).time;
+                if (best < 0 || left < best) best = left;
+            }
+            return best;
+        }
+
+        // How a missing building is put in a lock: still going up, lost, or never built.
+        string Missing(string name, float rising, bool lost, bool brief, string word)
+        {
+            if (rising >= 0) return brief ? word + " " + Mathf.CeilToInt(rising) + "s" : name + " still being built: " + Mathf.CeilToInt(rising) + " s";
+            return brief ? word : "Needs " + (name.StartsWith("A") ? "an " : "a ") + name + (lost ? ": yours was destroyed" : "");
+        }
+
+        string MissingSite(StructType t, bool brief)
+        {
+            var sp = SiteSpec.Of(t);
+            return Missing(sp.name, Rising(t), lostKind.Contains(t), brief, sp.name.ToUpperInvariant());
+        }
+
+        // What has to stand before a building (or a Mortar pit) can be put down, or null.
+        public string SiteNeeds(StructType t, bool brief)
+        {
+            if (Classic) return null;
+            var need = t == StructType.Mortar ? StructType.Armory : SiteSpec.Of(t) != null ? SiteSpec.Of(t).needs : StructType.HQ;
+            if (need == StructType.HQ || Done(need)) return null;
+            return MissingSite(need, brief);
+        }
+
+        // Whether this building may train this kind of man now: the Annex men need its Tech Annex, and the
+        // Grenadier and Flamer an Armory standing as well.
+        public bool Allowed(Works w, UnitType t)
+        {
+            if (!w.spec.Trains(t)) return false;
+            if (Classic) return true;
+            switch (t)
+            {
+                case UnitType.Breacher: case UnitType.Gunner: case UnitType.Sniper: return w.Has(AddOn.Annex);
+                case UnitType.Grenadier: case UnitType.Flamer: return w.Has(AddOn.Annex) && Done(StructType.Armory);
+            }
+            return true;
+        }
+
+        static bool AnnexMan(UnitType t) { return t == UnitType.Breacher || t == UnitType.Gunner || t == UnitType.Sniper || t == UnitType.Grenadier || t == UnitType.Flamer; }
+        static bool ArmoryMan(UnitType t) { return t == UnitType.Grenadier || t == UnitType.Flamer; }
+
+        string MissingAnnex(Works w, bool brief, bool here)
+        {
+            float rising = w != null && w.addon == AddOn.Annex && w.AddonRising ? (1f - w.addonBuilt) * AddOnSpec.Annex.time : w == null ? Rising(AddOn.Annex) : -1f;
+            if (rising >= 0) return Missing("Tech Annex", rising, false, brief, "ANNEX");
+            if (brief) return "ANNEX";
+            if (here) return w.addon == AddOn.Bay ? "Needs a Tech Annex: this one has a Double Bay (swap it on this card)" : "Needs a Tech Annex: add one on this card";
+            return "Needs a Barracks with a Tech Annex" + (lostAnnex ? ": yours was destroyed" : "");
+        }
+
+        // Why this building cannot train this kind now, or null.
+        public string WhyNot(Structure s, UnitType t, bool brief)
+        {
+            var w = s.works;
+            if (!w.spec.Trains(t)) return brief ? "NO" : "Not trained here";
+            if (Classic) return null;
+            if (AnnexMan(t) && !w.Has(AddOn.Annex)) return MissingAnnex(w, brief, true);
+            if (ArmoryMan(t) && !Done(StructType.Armory)) return MissingSite(StructType.Armory, brief);
+            return null;
+        }
+
+        // What is missing before this kind of soldier can be trained anywhere, or null. The first thing missing
+        // on the way is named: the Barracks, then its Tech Annex, then the Armory.
+        public string Needs(UnitType t, bool brief)
+        {
+            if (BestTrainer(t) != null) return null;
+            switch (t)
+            {
+                case UnitType.Rifle: return brief ? "POST" : "Needs the Command Post";
+                case UnitType.Humvee: return brief ? "MOTOR POOL" : "Needs a Motor Pool (not in the game yet: coming in the next update)";
+                case UnitType.Heli: return brief ? "HELIPAD" : "Needs a Helipad (not in the game yet: coming in the next update)";
+            }
+            if (!Done(StructType.Barracks))
+            {
+                if (!AnnexMan(t)) return MissingSite(StructType.Barracks, brief);
+                return brief ? (Rising(StructType.Barracks) >= 0 ? MissingSite(StructType.Barracks, true) : "BARRACKS")
+                    : "Needs a Barracks" + (Rising(StructType.Barracks) >= 0 ? " (still being built)" : "") + " with a Tech Annex" + (ArmoryMan(t) ? ", and an Armory" : "");
+            }
+            if (AnnexMan(t) && !Done(AddOn.Annex))
+            {
+                string why = MissingAnnex(null, brief, false);
+                return ArmoryMan(t) && !brief && !Done(StructType.Armory) ? why + ", and an Armory" : why;
+            }
+            if (ArmoryMan(t) && !Done(StructType.Armory)) return MissingSite(StructType.Armory, brief);
+            return brief ? "LOCKED" : "Not available";
+        }
+
+        // ---- training ----------------------------------------------------------------------------
+
+        // The least busy finished building that may train this kind. On a tie, the one with a Double Bay.
         public Structure BestTrainer(UnitType t)
         {
             Structure best = null;
@@ -524,8 +718,8 @@ namespace Horde
             foreach (var s in structures)
             {
                 var w = s.works;
-                if (w == null || s.dead || !w.Done || !w.spec.Trains(t)) continue;
-                float d = w.queue.Count >= QueueMax ? 1e6f + w.Busy : w.Busy;
+                if (w == null || s.dead || !w.Done || !Allowed(w, t)) continue;
+                float d = (w.queue.Count >= QueueMax ? 1e6f + w.Busy : w.Busy) - (w.Has(AddOn.Bay) ? 0.5f : 0f);
                 if (d < bd) { bd = d; best = s; }
             }
             return best;
@@ -534,8 +728,20 @@ namespace Horde
         public int Queued(UnitType t)
         {
             int n = 0;
-            foreach (var s in structures) if (s.works != null) foreach (var q in s.works.queue) if (q == t) n++;
+            foreach (var s in structures)
+            {
+                var w = s.works;
+                if (w != null) for (int i = 0; i < w.queue.Count; i++) if (w.queue[i] == t) n += w.queueN[i];
+            }
             return n;
+        }
+
+        // How many men one order here makes now: two with a Double Bay, unless only one can be paid for or fits.
+        public int OrderSize(Structure s, UnitType t)
+        {
+            if (Classic || !s.works.Has(AddOn.Bay)) return 1;
+            var us = UnitSpec.Of(t);
+            return supply >= ManPrice(t) * 2 && Population + us.force * 2 <= PopCap ? 2 : 1;
         }
 
         void Refuse(string why)
@@ -559,7 +765,8 @@ namespace Horde
             var w = s.works;
             if (state != GameState.Playing || w == null || s.dead) return false;
             if (!w.Done) { Refuse(w.spec.name + " is still being built"); return false; }
-            if (!w.spec.Trains(t)) { Refuse(Needs(t, false) ?? "Not trained here"); return false; }
+            string why = WhyNot(s, t, false);
+            if (why != null) { Refuse(why); return false; }
             if (w.queue.Count >= QueueMax) { Refuse("Queue full: five at a time"); return false; }
             if (Population + UnitSpec.Of(t).force > PopCap)
             {
@@ -567,10 +774,11 @@ namespace Horde
                 sfx.Say("force", 6f);
                 return false;
             }
-            int price = ManPrice(t);
+            int n = OrderSize(s, t), price = ManPrice(t) * n;
             if (!Spend(price, Sink.Units)) return false;
             w.queue.Add(t);
             w.queuePaid.Add(price);
+            w.queueN.Add(n);
             didTrain++;
             sfx.Ui(sfx.buy, 0.5f, 1.1f);
             return true;
@@ -584,6 +792,7 @@ namespace Horde
             Earn(w.queuePaid[i], Source.Refund);
             w.queue.RemoveAt(i);
             w.queuePaid.RemoveAt(i);
+            w.queueN.RemoveAt(i);
             if (i == 0) w.train = 0;
             sfx.Ui(sfx.click, 0.5f, 0.8f);
         }
@@ -593,7 +802,26 @@ namespace Horde
             for (int i = 0; i < w.queuePaid.Count; i++) Earn(w.queuePaid[i], Source.Refund);
             w.queue.Clear();
             w.queuePaid.Clear();
+            w.queueN.Clear();
         }
+
+        // Men waiting for something that is no longer there (an Armory lost, an Annex swapped) are refunded.
+        void PurgeQueues()
+        {
+            foreach (var s in structures)
+            {
+                var w = s.works;
+                if (w == null || s.dead) continue;
+                for (int i = w.queue.Count - 1; i >= 0; i--)
+                {
+                    if (Allowed(w, w.queue[i])) continue;
+                    hud.Toast(Short(w.queue[i]) + " order refunded: " + WhyNot(s, w.queue[i], false));
+                    CancelQueue(s, i);
+                }
+            }
+        }
+
+        static string Short(UnitType t) { return UnitSpec.Of(t).name; }
 
         // ---- taking one away ---------------------------------------------------------------------
 
@@ -603,7 +831,12 @@ namespace Horde
             return elapsed - w.placed <= FreeCancel ? w.spec.cost : Mathf.FloorToInt(w.spec.cost * 0.75f);
         }
 
-        public int SellRefund(Structure s) { return Mathf.FloorToInt(s.works.spec.cost * 0.5f); }
+        // Half of what it and a finished add-on cost.
+        public int SellRefund(Structure s)
+        {
+            var w = s.works;
+            return Mathf.FloorToInt((w.spec.cost + (w.addon != AddOn.None && !w.AddonRising ? w.addonPaid : 0)) * 0.5f);
+        }
 
         // Stop building: everything back in the first five seconds (a slip of the finger costs nothing), three quarters after.
         public void CancelSite(Structure s)
@@ -618,18 +851,22 @@ namespace Horde
         public void SellSite(Structure s)
         {
             if (s == null || s.dead || s.works == null || !s.works.Done || s == hq) return;
-            Earn(SellRefund(s), Source.Refund);
+            int back = SellRefund(s);
+            if (s.works.AddonRising) back += AddonRefund(s.works);
+            Earn(back, Source.Refund);
             RefundQueue(s.works);
             RemoveSite(s);
+            PurgeQueues();
             fx.Explosion(s.pos + Vector3.up, 2.5f);
-            hud.Toast(s.works.spec.name + " demolished: +" + SellRefund(s));
+            hud.Toast(s.works.spec.name + " demolished: +" + back);
         }
 
         void RemoveSite(Structure s)
         {
             s.dead = true;
+            KindsChanged();
             foreach (int c in s.cells) { grid.solid[c] = MapGrid.Open; grid.structAt[c] = null; }
-            foreach (int c in s.works.pad) grid.structAt[c] = null;
+            foreach (int c in s.works.pad) { grid.structAt[c] = null; grid.solid[c] = MapGrid.Open; }
             structures.Remove(s);
             flowTimer = 0;
             LotsUnder(s, false);
@@ -641,14 +878,132 @@ namespace Horde
         // Broken by the horde: men waiting to be trained are refunded, and what it gave is gone until it is rebuilt.
         void SiteLost(Structure s)
         {
-            foreach (int c in s.works.pad) grid.structAt[c] = null;
+            foreach (int c in s.works.pad) { grid.structAt[c] = null; grid.solid[c] = MapGrid.Open; }
             LotsUnder(s, false);
             RefundQueue(s.works);
+            KindsChanged();
+            if (s.works.Done && !Done(s.type)) lostKind.Add(s.type);
+            if (s.works.Has(AddOn.Annex) && !Done(AddOn.Annex)) lostAnnex = true;
+            PurgeQueues();
             fx.Explosion(s.pos + Vector3.up * 2f, 5f);
             fx.Dust(s.pos, 4f, 16, 4f, 2.5f);
             hud.Toast(s.works.spec.name + " destroyed");
             Raise(s.pos, s.works.spec.name.ToUpperInvariant() + " LOST");
             sfx.Ui(sfx.deny, 0.7f, 0.7f);
+        }
+
+        // ---- add-ons: a Tech Annex or a Double Bay on the pad -------------------------------------
+
+        public static RectInt PadRect(Works w)
+        {
+            if (w.addonCells.Count == 0) return new RectInt(0, 0, 0, 0);
+            int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
+            foreach (int c in w.addonCells)
+            {
+                int x = c % MapGrid.N, y = c / MapGrid.N;
+                x0 = Mathf.Min(x0, x); y0 = Mathf.Min(y0, y); x1 = Mathf.Max(x1, x); y1 = Mathf.Max(y1, y);
+            }
+            return new RectInt(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+        }
+
+        public static Vector3 PadCentre(Works w)
+        {
+            var r = PadRect(w);
+            return SiteCentre(r.x, r.y, r.width, r.height);
+        }
+
+        // Why this add-on cannot go on this building now, or null. Supply is left to the button.
+        public string AddonProblem(Structure s, AddOn a)
+        {
+            var w = s.works;
+            if (w == null || s.dead || !w.spec.Pad) return "This building takes no add-on";
+            if (!w.Done) return w.spec.name + " is still being built";
+            if (w.AddonRising) return "An add-on is already going up";
+            if (w.Has(a)) return "It has one already";
+            if (w.addon == AddOn.None)
+            {
+                foreach (int c in w.addonCells)
+                {
+                    if (grid.crowd[c] > 0) return "Infected on the pad";
+                    if (grid.solid[c] != MapGrid.Open) return "Something is in the way on the pad";
+                }
+                if (!Reachable(PadRect(w), -1, false)) return "It would wall in your post or a door";
+            }
+            return null;
+        }
+
+        // Puts an add-on on the pad, or swaps the one there for the other kind (the old one goes, nothing back for it).
+        public bool BuildAddon(Structure s, AddOn a)
+        {
+            if (state != GameState.Playing) return false;
+            string why = AddonProblem(s, a);
+            if (why != null) { Refuse(why); return false; }
+            var spec = AddOnSpec.Of(a);
+            if (!Spend(spec.cost, Sink.Buildings)) return false;
+            var w = s.works;
+            bool swap = w.addon != AddOn.None;
+            SiteModels.ClearAddon(w);
+            KindsChanged();
+            w.addon = a;
+            w.addonBuilt = 0f;
+            w.addonPlaced = elapsed;
+            w.addonPaid = spec.cost;
+            foreach (int c in w.addonCells)
+            {
+                if (!s.cells.Contains(c)) s.cells.Add(c);
+                grid.solid[c] = MapGrid.Built;
+            }
+            flowTimer = 0;
+            StepAside(s);
+            SiteModels.DressAddon(s);
+            fx.Dust(PadCentre(w) + Vector3.up * 0.3f, 2.5f, 8, 2.5f, 1.4f);
+            sfx.Play(sfx.place, PadCentre(w), 0.8f, 0.9f);
+            if (swap) PurgeQueues();
+            hud.Toast(spec.name + (swap ? " going up in place of the old add-on: " : " going up: ") + spec.time + " s");
+            didAddon++;
+            return true;
+        }
+
+        public int didAddon;
+
+        public int AddonRefund(Works w)
+        {
+            return elapsed - w.addonPlaced <= FreeCancel ? w.addonPaid : Mathf.FloorToInt(w.addonPaid * 0.75f);
+        }
+
+        // Stop an add-on going up: everything back in the first five seconds, three quarters after. The pad is open again.
+        public void CancelAddon(Structure s)
+        {
+            var w = s.works;
+            if (w == null || !w.AddonRising) return;
+            var spec = AddOnSpec.Of(w.addon);
+            Earn(AddonRefund(w), Source.Refund);
+            SiteModels.ClearAddon(w);
+            w.addon = AddOn.None;
+            w.addonPaid = 0;
+            foreach (int c in w.addonCells) { s.cells.Remove(c); grid.solid[c] = MapGrid.Open; }
+            flowTimer = 0;
+            sfx.Ui(sfx.click, 0.5f, 0.8f);
+            hud.Toast(spec.name + " cancelled");
+        }
+
+        void AddonDone(Structure s)
+        {
+            KindsChanged();
+            var w = s.works;
+            var spec = AddOnSpec.Of(w.addon);
+            SiteModels.FinishAddon(w);
+            fx.Dust(PadCentre(w) + Vector3.up * 0.4f, 3f, 10, 3f, 1.6f);
+            sfx.Play(sfx.place, s.pos, 1f, 0.85f);
+            sfx.Ui(sfx.buy, 0.5f, 1.3f);
+            sfx.Say("built", 4f, false);
+            if (w.addon == AddOn.Annex)
+            {
+                lostAnnex = false;
+                hud.Toast(Done(StructType.Armory) ? "Tech Annex ready: Breachers, Gunners, Snipers, Grenadiers and Flamers" : "Tech Annex ready: Breachers, Gunners and Snipers. An Armory adds Grenadiers and Flamers");
+            }
+            else hud.Toast("Double Bay ready: every order here trains two men");
+            hud.Unlocked(s);
         }
 
         // The building of yours the pointer is over, judged on its whole height, not only where the ground is.

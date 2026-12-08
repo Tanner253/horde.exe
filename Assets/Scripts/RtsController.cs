@@ -158,6 +158,15 @@ namespace Horde
             Cancel();
             Unpick();
             if (off) return;
+            // Not unlocked yet: say what it needs and show where that is in the tech tree.
+            string need = game.SiteNeeds(t, false);
+            if (need != null)
+            {
+                game.sfx.Ui(game.sfx.deny, 0.5f);
+                game.hud.Toast(need);
+                game.hud.OpenTech(true, Hud.TechFor(t));
+                return;
+            }
             mode = OrderMode.Build;
             placing = t;
             if (SiteSpec.Placeable(t)) StartSite();
@@ -235,7 +244,7 @@ namespace Horde
             tip = null;
             tipBad = false;
             if (k != null) Keys(k);
-            if (game.state != GameState.Playing || game.Drafting)
+            if (game.state != GameState.Playing || game.Held)
             {
                 HideGhosts();
                 ShowSlots(false);
@@ -265,6 +274,7 @@ namespace Horde
             {
                 if (game.state != GameState.Playing || k.pKey.wasPressedThisFrame) game.TogglePause();
                 else if (game.Drafting) game.OpenDraft(false);
+                else if (game.techOpen) game.hud.OpenTech(false);
                 else if (mode != OrderMode.None) Cancel();
                 else if (Trainer != null && Trainer.works.queue.Count > 0) game.CancelQueue(Trainer, Trainer.works.queue.Count - 1);
                 else if (picked.Count > 0 || house != null) Unpick();
@@ -277,6 +287,9 @@ namespace Horde
                 for (int i = 0; i < 3; i++) if (digits[i].wasPressedThisFrame) { game.TakeOffer(i); return; }
                 return;
             }
+            // Y: the tech tree, open or shut (T stays the cutaway key).
+            if (k.yKey.wasPressedThisFrame) { game.hud.OpenTech(!game.techOpen); return; }
+            if (game.techOpen) return;
             bool ctrlKey = k.ctrlKey.isPressed;
             if (k.rKey.wasPressedThisFrame && !ctrlKey) { if (CanTurn) Turn(); else game.hud.OpenDeck(0, true); }
             if (k.bKey.wasPressedThisFrame) game.hud.OpenDeck(1, true);

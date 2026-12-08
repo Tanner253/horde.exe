@@ -23,7 +23,8 @@ namespace Horde
             new StructSpec { type = StructType.Fob, name = "Forward base", plural = "Forward base", cost = Game.CostFob, upCost = 300, hp = 2500, upHp = 1.8f, range = 30f, icon = 14, text = "Needs open ground or rubble. Its own gun, heals and rearms everyone near, +6 force, +2 supply a second. Takes over if the command post falls.", upName = "Fortify", upText = "Nearly twice as strong, second gun" },
             new StructSpec { type = StructType.HQ, name = "Command post", plural = "Command post", cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = "Fortify", upText = "Much stronger, second gun" },
             new StructSpec { type = StructType.Depot, name = "Depot", plural = "Depot", cost = 100, upCost = 0, hp = 1200, icon = 13, text = "" },
-            new StructSpec { type = StructType.Barracks, name = "Barracks", plural = "Barracks", cost = 150, upCost = 0, hp = 2000, icon = 14, text = "" }
+            new StructSpec { type = StructType.Barracks, name = "Barracks", plural = "Barracks", cost = 150, upCost = 0, hp = 2000, icon = 14, text = "" },
+            new StructSpec { type = StructType.Armory, name = "Armory", plural = "Armory", cost = 175, upCost = 0, hp = 2000, icon = 14, text = "" }
         };
 
         static readonly Dictionary<StructType, StructSpec> map = new Dictionary<StructType, StructSpec>();
@@ -67,6 +68,7 @@ namespace Horde
         public bool TryPlace(StructType t, int cx, int cy, float yaw = float.NaN)
         {
             if (state != GameState.Playing || !CanPlace(t, cx, cy)) return false;
+            if (SiteNeeds(t, false) != null) { hud.Toast(SiteNeeds(t, false)); return false; }
             if (!Spend(PriceOf(t), Sink.Fortifications)) return false;
             didFortify = true;
             lastBuilt.Clear();
@@ -369,6 +371,8 @@ namespace Horde
                 int p = Worth(l.type, l.level);
                 if (supply < p) break;
                 if (!CanPlace(l.type, l.x, l.y) || grid.crowd[l.y * MapGrid.N + l.x] > 0) continue;
+                // A Mortar pit is not put back while there is no Armory.
+                if (SiteNeeds(l.type, false) != null) continue;
                 Debit(p, Sink.Fortifications);
                 Put(l.type, l.x, l.y, l.yaw, l.level);
             }
