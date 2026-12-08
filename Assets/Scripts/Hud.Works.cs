@@ -171,10 +171,12 @@ namespace Horde
                     b.t = t;
                     b.icon.style.backgroundImage = icons[UnitIcon[(int)t]];
                     Ui.Set(b.name, Short[(int)t] + (bay && !locked ? "  x" + n : ""));
-                    Ui.Set(b.cost, locked ? (why == "ANNEX" || why == "ARMORY" ? "NEEDS " + why : why) : price.ToString());
+                    // On a phone NEEDS ARMORY is wider than the button: it takes two lines, where the price and time were.
+                    bool two = locked && Ui.Compact && (why == "ANNEX" || why == "ARMORY");
+                    Ui.Set(b.cost, locked ? (two ? "NEEDS" : why == "ANNEX" || why == "ARMORY" ? "NEEDS " + why : why) : price.ToString());
                     // A price you cannot pay is red; there is no error until it is pressed.
                     b.cost.style.color = locked ? Dim : game.supply < price ? Red : Amber;
-                    Ui.Set(b.meta, locked ? "" : Ui.Compact ? Mathf.RoundToInt(us.train) + " s" : Mathf.RoundToInt(us.train) + " s  ·  force " + us.force * n);
+                    Ui.Set(b.meta, two ? why : locked ? "" : Ui.Compact ? Mathf.RoundToInt(us.train) + " s" : Mathf.RoundToInt(us.train) + " s  ·  force " + us.force * n);
                     Ui.Show(b.padlock, locked);
                     b.el.EnableInClassList("locked", locked);
                     b.el.EnableInClassList("poor", locked || game.supply < price || w.queue.Count >= Game.QueueMax);
@@ -191,7 +193,7 @@ namespace Horde
                     float k = has && i == 0 ? Mathf.Clamp01(w.train / UnitSpec.Of(w.queue[0]).train) : 0f;
                     q.fill.style.width = Length.Percent(100f * k);
                 }
-                Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? "QUEUE\ntap one to cancel" : "QUEUE\nempty")
+                Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? "QUEUE\ntap to cancel" : "QUEUE\nempty")
                     : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one to cancel" : "QUEUE  ·  click one to cancel, Esc the last") : "QUEUE  ·  empty");
             }
             if (spec.Pad) AddonOffers(s);
@@ -348,6 +350,7 @@ namespace Horde
                 var m = siteMarks[n++];
                 Ui.Show(m.el, true);
                 m.el.style.translate = new Translate(p.x, p.y);
+                if (Ui.Compact) Dodge(p, sel || hover);
                 Ui.Set(m.name, sel || hover ? w.spec.name.ToUpperInvariant() : "");
                 bool training = w.Done && w.queue.Count > 0, rising = w.Done && !training && w.AddonRising;
                 Ui.Show(m.glyph, !training);

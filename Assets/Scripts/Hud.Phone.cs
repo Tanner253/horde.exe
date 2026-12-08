@@ -245,6 +245,9 @@ namespace Horde
             if (!Ui.Compact) return false;
             if (Inside(map, p, 50f, 40f)) return true;
             if (alerts.childCount > 0 && Inside(alerts, p, 50f, 40f)) return true;
+            // And the notices while they are up, so a line of text is not printed across a roof count.
+            for (int i = 0; i < 2 && i < toast.Count; i++)
+                if (toastLife[i] > 0 && toast[i].text.Length > 0 && Inside(toast[i], p, 50f, 38f)) return true;
             return false;
         }
 

@@ -652,6 +652,9 @@ namespace Horde
             play.style.top = markLayer.style.top = s.z;
             play.style.bottom = markLayer.style.bottom = s.w;
             for (int i = 0; i < toast.Count; i++) Ui.Show(toast[i], !Ui.Compact || i < 2);
+            // On a phone the middle panel is see-through and as wide as the screen: only its buttons take a finger,
+            // or the ground beside the order row could not be tapped.
+            mid.pickingMode = Ui.Compact ? PickingMode.Ignore : PickingMode.Position;
             if (Ui.Compact)
             {
                 // The map sits apart, up under the bar.
@@ -667,10 +670,10 @@ namespace Horde
                 baseRow.Add(armySlide);
                 baseRow.Add(tabs);
                 armySlide.inner.Add(army);
-                bottom.Insert(bottom.IndexOf(baseRow), modeBar);
+                Before(modeBar, baseRow);
                 modeBar.style.bottom = StyleKeyword.Null;
                 // The card's top row carries the queue.
-                infoTop.Insert(infoTop.IndexOf(repeatBtn), queueBox);
+                Before(queueBox, repeatBtn);
                 infoLeft.Add(infoSub);
                 cardSlide.inner.style.flexShrink = 0;
                 cardSlide.inner.style.width = StyleKeyword.Auto;
@@ -702,6 +705,14 @@ namespace Horde
             RelayoutSight();
             RelayoutMenus();
             ShowDeck();
+        }
+
+        // Puts one element just before another. Taken out first: inserting an element already in place, before the
+        // one after it, would land it after that one, and every relayout (a turn, the browser's bar) swapped them.
+        static void Before(VisualElement e, VisualElement next)
+        {
+            e.RemoveFromHierarchy();
+            next.parent.Insert(next.parent.IndexOf(next), e);
         }
 
         bool PhoneDeckStart;
@@ -952,7 +963,10 @@ namespace Horde
             selFill.style.backgroundColor = Color.Lerp(Red, Green, sf);
             Ui.Show(oOccupy.el, foot > 0);
             Ui.Show(oOut.el, inside > 0);
-            Ui.Show(oStop.el, moving > 0);
+            // On a phone STOP keeps its place, dimmed while nobody is moving, so the row does not shift under a thumb
+            // the moment a move order starts.
+            Ui.Show(oStop.el, moving > 0 || Ui.Compact);
+            oStop.el.SetEnabled(moving > 0 || !Ui.Compact);
             oLine.el.EnableInClassList("on", ctrl.tool == TouchTool.Line);
 
             UpdateInfo();

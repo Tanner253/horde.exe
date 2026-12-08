@@ -616,8 +616,9 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .card-name, .compact .card.wide3 .card-name { font-size: 11px; top: 25px; height: 15px; }
 .compact .card-cost, .compact .card.wide3 .card-cost { font-size: 13px; bottom: 1px; height: 17px; }
 .compact .card-count { right: 4px; top: 1px; font-size: 12px; }
-.compact .card-lock { left: 3px; right: auto; top: auto; bottom: 4px; width: 9px; height: 11px; }
-.compact .card.locked .card-cost { font-size: 11px; padding-left: 11px; }
+/* the padlock sits in the top left corner, so the missing building (MOTOR POOL, TECH ANNEX) has the card's whole width */
+.compact .card-lock { left: 4px; right: auto; top: 4px; bottom: auto; width: 9px; height: 11px; }
+.compact .card.locked .card-cost { font-size: 11px; padding-left: 0; }
 
 /* I: placing or aiming: the prompt takes the bottom strip */
 .compact .modebar { position: relative; left: auto; right: auto; bottom: auto; align-items: stretch; margin-top: 4px; }
@@ -638,7 +639,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .card-close { width: 56px; height: 40px; min-height: 40px; padding: 0; margin-left: 6px; }
 .card-close .btn-text { font-size: 12px; }
 .compact .queue { margin: 0 0 0 6px; flex-direction: row; align-items: center; }
-.compact .queue-hint { font-size: 11px; white-space: normal; width: 64px; margin: 0 4px 0 0; }
+.compact .queue-hint { font-size: 11px; white-space: nowrap; margin: 0 6px 0 0; }
 .compact .qslot { width: 38px; height: 40px; min-height: 40px; margin-right: 2px; --inset: 3; }
 .compact .qslot-icon { width: 30px; height: 20px; }
 .compact .works-row { margin-top: 2px; }
@@ -681,7 +682,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .tech-go .btn-text { font-size: 13px; }
 .compact .tech-head { height: 44px; }
 .compact .tech-glyph { width: 16px; height: 15px; }
-.compact .tech-name { font-size: 13px; }
+.compact .tech-name { font-size: 13px; white-space: normal; flex-shrink: 1; min-width: 0; }
 .compact .tech-state { font-size: 11px; }
 .compact .tech-text { font-size: 11px; }
 .compact .tech-addons { font-size: 11px; letter-spacing: 1px; margin: -3px 0 3px 8px; }
@@ -722,3 +723,6 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .ledger { font-size: 11px; margin-top: 0; }
 .compact .perk-buy { min-height: 40px; height: 40px; }
 .compact .logo { font-size: 50px; height: 64px; margin-bottom: 2px; }
+
+/* review: a STOP with nobody moving keeps its place on the order row, dimmed */
+.compact .act:disabled { opacity: 0.4; }

@@ -453,7 +453,8 @@ namespace Horde
             if (heli != null && !down) Land(false);
             game.cam.fieldOfView = oldFov;
             if (brain != null) brain.enabled = true;
-            game.rig.Focus(game.hq.pos + new Vector3(0, 0, Ui.Compact ? 12f : 4f), Ui.Compact ? 96f : 118f);
+            // The same view a run starts with when there is no film: on a phone closer in, the post mid-field.
+            game.rig.Focus(game.hq.pos + new Vector3(0, 0, 4f), Ui.Compact ? 72f : 118f);
             game.rig.inputEnabled = game.state == GameState.Playing;
             game.hud.ShowHud(true);
             game.hq.hp = game.hq.maxHp;

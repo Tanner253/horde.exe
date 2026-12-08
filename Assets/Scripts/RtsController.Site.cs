@@ -73,7 +73,29 @@ namespace Horde
             // On a phone the ghost starts in the middle of the open view, above the deck and the prompt bar, so it is clear
             // what is being placed and how big it is.
             Vector2 start = Ui.Compact ? game.hud.FieldCentre() : new Vector2(Screen.width * 0.5f, Screen.height * 0.56f);
-            if (Ui.Touch && game.GroundPoint(start, out Vector3 mid)) { MoveSite(mid); siteAimed = true; }
+            if (Ui.Touch && game.GroundPoint(start, out Vector3 mid)) { MoveSite(mid); siteAimed = true; FreeSpot(); }
+        }
+
+        // A ghost that would start on something (the Depot just put down, a wall) moves to the nearest spot it may
+        // stand on, so a finger is not shown a red refusal before it has done anything. Once, as the ghost appears.
+        void FreeSpot()
+        {
+            var s = SiteSpec.Of(placing);
+            if (game.SiteProblem(s, siteCell.x, siteCell.y, siteRot, null, null, out bool poor) == null) return;
+            // Refusals that hold anywhere are not helped by moving.
+            if (game.SiteNeeds(s.type, false) != null || game.SiteCount >= Game.MaxSites) return;
+            Vector2Int from = siteCell;
+            for (int r = 1; r <= 8; r++)
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue;
+                        int x = from.x + dx, y = from.y + dy;
+                        if (game.SiteProblem(s, x, y, siteRot, null, null, out poor) != null) continue;
+                        siteCell = new Vector2Int(x, y);
+                        siteDirty = true;
+                        return;
+                    }
         }
 
         public string SitePrompt

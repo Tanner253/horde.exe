@@ -10,7 +10,8 @@ namespace Horde
     public partial class Hud
     {
         class Mark { public Btn el; public Label text, tag; public VisualElement bar, icon; public Building house; }
-        class Pin { public Btn el; public Glyph arrow; public Label text; public Action act; }
+        class Pin { public Btn el; public Glyph arrow; public Label text; public Action act; public Vector2 at; }
+        int pinsUp;
 
         readonly List<Mark> marks = new List<Mark>();
         readonly List<Pin> pins = new List<Pin>();
@@ -142,7 +143,27 @@ namespace Horde
             foreach (var a in game.alarms) k = PinAt(k, a.pos, a.text, Red, 2, a.pos);
             if (game.hasRally) k = PinAt(k, game.rally, "RALLY", Green, 3, game.rally);
             for (int i = k; i < pins.Count; i++) Ui.Show(pins[i].el, false);
+            pinsUp = k;
             UpdateSiteMarks();
+        }
+
+        // On a phone a building's badge and a pin held at the top of the field often land on the same spot: the pin
+        // steps aside, to whichever side of the badge has room.
+        void Dodge(Vector2 p, bool named)
+        {
+            float half = named ? 70f : 52f;
+            Rect badge = Rect.MinMaxRect(p.x - half, p.y - (named ? 62f : 44f), p.x + half, p.y - 6f);
+            Rect f = Field();
+            for (int i = 0; i < pinsUp; i++)
+            {
+                var pin = pins[i];
+                Vector2 q = pin.at;
+                if (!Rect.MinMaxRect(q.x - 46f, q.y - 21f, q.x + 46f, q.y + 44f).Overlaps(badge)) continue;
+                float left = badge.xMin - 48f, right = badge.xMax + 48f;
+                q.x = q.x < p.x && left > f.xMin + 30f || right > f.xMax - 30f ? left : right;
+                pin.at = q;
+                pin.el.style.translate = new Translate(q.x, q.y);
+            }
         }
 
         Vector2 Local(Vector3 screen) { return Ui.ToPanel(screen) - new Vector2(Ui.Safe.x, Ui.Safe.z); }
@@ -153,6 +174,9 @@ namespace Horde
             Vector3 sp = game.cam.WorldToScreenPoint(world + Vector3.up * 2f);
             Vector2 p = Local(sp);
             var f = Field();
+            // On a phone a pin is held a whole pin's size inside the field, so its arrow and words stay off the
+            // top bar, a banner and whatever has the bottom edge.
+            if (Ui.Compact) f = Rect.MinMaxRect(f.xMin + 30f, f.yMin + 22f, f.xMax - 30f, Mathf.Max(f.yMin + 60f, f.yMax - 24f));
             Vector2 mid = f.center;
             if (sp.z < 0) p = mid - (p - mid) * 50f;
             bool off = !f.Contains(p);
@@ -167,6 +191,7 @@ namespace Horde
             }
             var pin = pins[k];
             Ui.Show(pin.el, true);
+            pin.at = p;
             pin.el.style.translate = new Translate(p.x, p.y);
             pin.arrow.style.rotate = new Rotate(turn);
             pin.arrow.Ink(ink);

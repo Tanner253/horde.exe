@@ -147,6 +147,8 @@ namespace Horde
             techRoot.style.paddingLeft = 16 + Ui.Safe.x;
             techRoot.style.paddingRight = 16 + Ui.Safe.y;
             techRoot.style.paddingTop = (Ui.Compact ? 6 : 26) + Ui.Safe.z;
+            // The footer's button stays above the home bar.
+            techRoot.style.paddingBottom = (Ui.Compact ? 6 : 16) + Ui.Safe.w;
             techT = 0;
             Ui.Set(techSub, Ui.Touch ? "What each building needs and unlocks. Tap one to see what it does. Paused."
                 : "What each building needs and unlocks. Click one you can build to place it. The fight waits while this is open.");
