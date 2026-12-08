@@ -17,7 +17,8 @@ namespace Horde
     //   -plandump [file]     write what decided each run (city loot, twists, push sides, drafts); default out.txt.plan
     //   -curve [file]        print the wave table (sizes, health, pay) with no simulation, then quit if nothing else runs
     //   -policy P            how the autopilot plays: build (default: the NEXT order, every building), post (riflemen
-    //                        from the Command Post and depots only, no other production) or classic (the old squad rules)
+    //                        from the Command Post and depots only, no other production), skilled (a careful human's
+    //                        wall game, BALANCE_HARD 2.6) or classic (the old squad rules)
     // Every -auto run also writes one ledger row per wave to out.txt.csv.
     // In the Editor, in Play mode: Bench.Launch("-auto C:/path/out.txt 1 -seed 7 -towave 2").
     // Time steps are fixed, so the result does not depend on how fast the machine renders.
@@ -92,7 +93,7 @@ namespace Horde
             plandump = Has(a, "-plandump");
             desktop = Has(a, "-desktop");
             string pol = After(a, "-policy");
-            Game.botPlan = pol == "classic" ? BotPlan.Classic : pol == "post" ? BotPlan.Post : BotPlan.Build;
+            Game.botPlan = pol == "classic" ? BotPlan.Classic : pol == "post" ? BotPlan.Post : pol == "skilled" ? BotPlan.Skilled : BotPlan.Build;
             if (seedArg != 0) Game.nextSeed = seedArg;
             if (!bench) return;
             Running = true;
@@ -162,6 +163,8 @@ namespace Horde
                     gf.SetValue(null, gf.FieldType == typeof(int) ? (object)Mathf.RoundToInt(v) : v);
                     continue;
                 }
+                // Sk.N=9: how far out the skilled autopilot's wall stands on that side (N, E, S, W), in cells.
+                if (p[0] == "Sk") { Game.SkD["NESW".IndexOf(p[1][0])] = (int)v; continue; }
                 if (p[0] == "Nest") { if (p[1] == "cost") Game.CostNest = (int)v; else Game.nestDamage = v; continue; }
                 // Mix.Flamer=4: how much of a kind the autopilot's full build wants (0: none).
                 if (p[0] == "Mix") { Game.BotMix[(int)System.Enum.Parse(typeof(UnitType), p[1])] = v; continue; }

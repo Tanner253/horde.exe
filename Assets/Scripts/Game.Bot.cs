@@ -3,8 +3,9 @@ using UnityEngine;
 
 namespace Horde
 {
-    // How the autopilot plays: the old rules, the post alone, or a full build in the order the NEXT line teaches.
-    public enum BotPlan { Classic, Post, Build }
+    // How the autopilot plays: the old rules, the post alone, a full build in the order the NEXT line teaches, or a
+    // careful human's wall game (Game.Skilled.cs).
+    public enum BotPlan { Classic, Post, Build, Skilled }
 
     // The autopilot under the building rules: it puts buildings down, adds add-ons, researches and trains through
     // queues the way a player does, so the bench measures the game people play.

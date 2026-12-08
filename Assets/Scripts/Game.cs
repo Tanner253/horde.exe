@@ -406,7 +406,7 @@ namespace Horde
             ctrl.Cancel();
             sfx.Ui(won ? sfx.win : sfx.lose, 0.9f);
             CloseLedger();
-            runLog.Add("ENDED wave=" + wave + " t=" + (int)elapsed + "s kills=" + horde.kills + " lost=" + lost + " units=" + units.Count);
+            runLog.Add("ENDED wave=" + wave + " t=" + (int)elapsed + "s kills=" + horde.kills + " lost=" + lost + " units=" + units.Count + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear);
             earned = Meta.Award(this);
             hud.ShowEnd(won);
         }
@@ -576,6 +576,7 @@ namespace Horde
         public int BotPick()
         {
             if (offers.Count == 0) return 0;
+            if (botPlan == BotPlan.Skilled) return SkPick();
             var k = owedKeys.Count > 0 ? owedKeys.Peek() : new Vector2Int(wave, 99);
             return Rng.For(Rng.DraftStream, k.x, k.y * 64 + 63 - rerolls).Next(offers.Count);
         }
@@ -949,6 +950,7 @@ namespace Horde
             }
             structures.Remove(s);
             flowTimer = 0;
+            if (s.works != null) botSitesLost++; else botWorksLost++;
             if (s.works != null && s != hq) SiteLost(s);
             Remember(s);
             if (s.type == StructType.Barrel) Explode(s.pos);
@@ -1090,6 +1092,9 @@ namespace Horde
         float botTimer;
         bool botWasActive, botDeployed;
         int botLogged;
+        // For the bench's wave lines: what this wave cost and how near the horde came to the post.
+        int botSitesLost, botWorksLost, botLostAt, botWorksAt, botSitesAt;
+        float botNear = 999f;
 
         void Autopilot(float dt)
         {
@@ -1100,13 +1105,21 @@ namespace Horde
                 {
                     botLogged = wave;
                     runLog.Add("wave " + wave + " cleared t=" + (int)elapsed + "s kills=" + horde.kills + " units=" + units.Count + " lost=" + lost + " hq=" + (int)hq.hp + " supply=" + supply + " income=" + incomeRate
-                        + (Classic ? "" : " force=" + Population + "/" + PopCap + " sites=" + BotSites()));
+                        + (Classic ? "" : " force=" + Population + "/" + PopCap + " sites=" + BotSites())
+                        + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear);
                 }
+                if (waveActive) { botLostAt = lost; botWorksAt = botWorksLost; botSitesAt = botSitesLost; botNear = 999f; }
+            }
+            if (waveActive)
+            {
+                int near = horde.FindNearest(hq.pos.x, hq.pos.z, Mathf.Min(botNear, 60f), false);
+                if (near >= 0 && !horde.Asleep(near)) botNear = Mathf.Min(botNear, new Vector2(horde.px[near] - hq.pos.x, horde.pz[near] - hq.pos.z).magnitude);
             }
             botTimer -= dt;
             if (botTimer > 0) return;
             botTimer = 1f;
             int lineY = city.hqY + 13, x0 = city.hqX - 13, x1 = city.hqX + 13;
+            if (botPlan == BotPlan.Skilled && !Classic) { BotSkilled(); SkTactics(); return; }
             if (Classic) BotClassic(lineY, x0, x1);
             else BotBase(lineY, x0, x1);
             BotTactics(lineY, x0, x1);

@@ -199,7 +199,8 @@ namespace Horde
 
         void LateUpdate()
         {
-            if (Bench.Blind) return;
+            // Nothing is drawn on the bench, but the gun still needs a muzzle at the man: a shot's line runs from it.
+            if (Bench.Blind) { Muzzle = transform.position + Vector3.up * 1.4f; return; }
             if (body == null) return;
             float d = Time.deltaTime * lib.fps * rate;
             timeA = Advance(lib.clips[clipA], timeA, d);
