@@ -168,15 +168,44 @@ namespace Horde
             return t - c.frames * Mathf.Floor(t / c.frames);
         }
 
+        // The baked kneel and prone "loops" are nine frames in which the hands drift 25 cm (11 cm prone) and then
+        // snap back, which shook the arms and rifle three times a second. Their first frame is the settled pose
+        // (the same one their reloads start and end on), so those clips hold it.
+        // The aiming clip is a look-round: twice a cycle the hands swing 34 cm to the side and back, which swung the
+        // rifle about while men stood ready or fired. Its first 20 frames are the still, shouldered part (under 3 cm
+        // of breathing), so it rocks back and forth inside those.
+        // Returns the frames a clip is kept within: 0 = hold the first frame, -1 = play the whole clip.
+        static float Window(CrowdClip c)
+        {
+            if (c.name == "kneel" || c.name == "prone") return 0f;
+            if (c.name == "aim") return 20f;
+            return -1f;
+        }
+
+        static float Advance(CrowdClip c, float t, float d)
+        {
+            float w = Window(c);
+            if (w == 0f) return 0f;
+            if (w < 0f) return Step(c, t, d);
+            t += d;
+            return t - 2f * w * Mathf.Floor(t / (2f * w));
+        }
+
+        static float Row(CrowdClip c, float t)
+        {
+            float w = Window(c);
+            return c.start + (w < 0f ? t : w == 0f ? 0f : Mathf.PingPong(t, w));
+        }
+
         void LateUpdate()
         {
             if (Bench.Blind) return;
             if (body == null) return;
             float d = Time.deltaTime * lib.fps * rate;
-            timeA = Step(lib.clips[clipA], timeA, d);
+            timeA = Advance(lib.clips[clipA], timeA, d);
             if (fade > 0)
             {
-                timeB = Step(lib.clips[clipB], timeB, d);
+                timeB = Advance(lib.clips[clipB], timeB, d);
                 fade = Mathf.Max(0, fade - Time.deltaTime * fadeRate);
             }
             kick = Mathf.Max(0, kick - Time.deltaTime * 14f);
@@ -192,7 +221,7 @@ namespace Horde
 
         void Apply()
         {
-            float ra = lib.clips[clipA].start + timeA, rb = lib.clips[clipB].start + timeB, w = fade * fade * (3f - 2f * fade);
+            float ra = Row(lib.clips[clipA], timeA), rb = Row(lib.clips[clipB], timeB), w = fade * fade * (3f - 2f * fade);
             block.SetVector(AnimId, new Vector4(ra, rb, w, 0));
             block.SetVector(TintId, new Vector4(tint.r, tint.g, tint.b, 0));
             foreach (var r in lods) r.SetPropertyBlock(block);
