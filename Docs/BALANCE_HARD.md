@@ -145,7 +145,7 @@ So walls are the switch between "dies at wave 6" (B) and "never in danger" (A, C
 
 ## 2. The plan
 
-Status: design, nothing built. Every number below is a starting value for the bench, not a tuned one; 2.7 says how they are calibrated and 2.8 the order to build in. "Now" is the live value at commit `0563d39`.
+Status: built, except P7 (the Alpha), ranked mode and A2; section 3 has the shipped values and what the bench says. Every number below is the starting value; 2.7 says how they are calibrated and 2.8 the order to build in. "Now" is the live value at commit `0563d39`.
 
 ### 2.1 Targets
 
@@ -350,3 +350,150 @@ Steps 1 to 4 are numbers and can land in one sitting; they should already bring 
 - **Phone play.** Pairs of pushes ask for two looks at the map in one wave; the pins and the minimap must carry it. Check at 812x375 before shipping step 5.
 - **Performance.** Nothing here adds bodies; P1 removes them (3,600 a wave against 8,600 at wave 10). P5 and the role targeting are the only new searches and must use the grid buckets.
 - **The bench is still not a human.** A scripted policy does not panic, misclick or look away; expect the owner to land one or two waves under the skilled policy, and set the targets by his runs in the end.
+
+## 3. What was built, and what the bench says
+
+### 3.1 First, a bench fix
+
+With nothing drawn (`-batchmode -nographics`) a soldier's muzzle stayed at the map's centre, so every piercing shot (machine gunners, snipers, rifles with Penetrators) was traced along the wrong line and mostly missed. Fixed in `SoldierActor.LateUpdate` (commit `868ea28`). The fix touches the bench only; the game was always right. Every headless number before it undercounts gunners, snipers and pierce cards, including the unit trials in 1.5 (the sniper's "62 to 97 kills per 100 supply" and the gunner's figures). Treat those as lower bounds. Every number in this section was taken after the fix.
+
+### 3.2 The skilled policy on live values
+
+`-policy skilled` (`Game.Skilled.cs`) does most of 2.6:
+- crates by truck;
+- walls on each marked side, built before the horn and put back each break;
+- buildings behind the post;
+- men before buildings, and Depots ahead of the limit;
+- MG nests behind the wall;
+- the army shared over the sides by what comes at each;
+- cards taken by worth.
+
+Not done from 2.6: barriers, the second line, the retreat, the roof garrison and air calls.
+
+The flags that shipped as defaults are `skClose=1` (blocks stand close behind the wall), `skTrim=2` and `skFall=0`.
+
+Live values (commit `0563d39` numbers, 2,600 alive, seeds 1-8, run to wave 12, M3 below):
+
+| Seed | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Died in wave | alive 12 | 5 | alive 12 | 5 | 6 | alive 12 | 5 | alive 12 |
+| First man lost | w4 | w3 | none | w4 | w4 | w7 | w4 | w4 |
+| Banked after wave 11 | 8,057 | - | 14,144 | - | - | 2,360 | - | 2,494 |
+
+Median 9.25. The first loss came by wave 3 on 1 seed of 8. On the four seeds that live, nothing threatens after wave 5 and the bank grows without limit. That is section 1's finding again, by a second route.
+
+It fails 2.6's validation: no loss in waves 3-7 on only 2 of 8 seeds. On the other four seeds it dies in waves 5-6, and always the same way. It sets its Depots and Barracks in the open ground south of the post, outside the walled box. The wave-4 pushes eat them, and the force limit collapses (seed 4 fell from 54 places to 10, seed 7 from 54 to 2).
+
+So the bot is still about four waves weaker than a careful human on the live game. Run A in section 1, a hand-steered run, lost 2 men in waves 2-7. Everything below is read with that gap in mind.
+
+### 3.3 The plan's start values: too hard for every policy
+
+With every value of 2.4 at its start (start 300, purse 300 + 110 a wave, crates 150 every 80-120 s, and the rest), all three policies died in wave 4 on every seed. Skilled H1 and H2 died in wave 4 on all 8 seeds; build was [3,3,3,3,4,4,5,6] and post [4 x7, 5].
+
+To see which change does it, I put the changes back to live one group at a time (skilled, seeds 1-4, to wave 12):
+
+| Run | Back at live | Skilled died in |
+|---|---|---|
+| A1-A6 | pairs, or brute blow, or start 500, or the old nest, one at a time | 4, 4, 4, 4 in every run |
+| C1 / C3 | no spitters / no bite growth and 12-supply bags | 4, 4, 4, 4 |
+| C4 | all of A and C together | 5, 5, 5, 6 |
+| R1 | everything except the economy | 4, 4, 4, 4 |
+| R0 | everything (body cap and smaller cards kept) | 4, 5, 5, alive |
+| R2 / R3 / R4 / R5 | everything except fortifications / pushes / spitters / bites, brutes and endless | 4-7 / 5-9 / 4-alive / 4-alive |
+| E1 / E2 / E3 | only the start (300) / only the purse / only the crates kept new | 4-alive / 4-6 / 4-6 |
+
+What this shows:
+- Wave 4 is a knife edge for the bot.
+- The economy is the largest single lever. The new economy alone (R1) holds the bot to wave 4 on every seed. Every other group, alone, moves it by a wave at most.
+- Each tightening of the economy costs it the run.
+
+### 3.4 The calibration that shipped (K)
+
+These are the values in the code now. Where a value differs from 2.4, the plan's start value is in brackets.
+
+- **Economy:**
+  - start 400 [300];
+  - purse 450 + 130 a wave [300 + 110], so 580 at wave 1, 1,230 at wave 6 and 1,750 at wave 10, x1.25 on Tide and Encircle;
+  - strays 1 per 5 kills;
+  - crates 200 every 70-100 s [150, 80-120].
+- **Pushes:**
+  - 1 / 2 / 2 / 2 / 2 / 4 by wave [1/2/2/3/3/4];
+  - pairs from wave 5 [4];
+  - south opens at wave 6 [5];
+  - one pace a push.
+- **Brutes:** the pack leads; blow on works 75 [90].
+- **As planned:**
+  - body cap 3,600 (W starts at wave 6, since the table for waves 2-5 was not raised);
+  - endless x1.07 from wave 9;
+  - spitters 0.5% + 0.2% a wave from wave 3, 22 m, 16 a stone (40 to a nest, roofs 0.4x);
+  - snipers and gunners pick out specials;
+  - bites x(1 + 0.08 x wave);
+  - sandbags 16 / 300 hp / Stack higher 20 for x2;
+  - barrier 45, needs an Armory;
+  - nest 220, 22 a round, 2 force, needs a Barracks;
+  - the card table D1;
+  - perks halved;
+  - airstrike every 60 s.
+
+The bench knobs are all static fields, so `-tune` lines (`Game.purseStep=`, `Game.pairFrom=`, `Works.Sandbag.hp=` and so on) reach every one.
+
+Seeds 1-8, web limits, seeded twists, perks off:
+
+| Policy | Live: died in | Live median | K: died in | K median | Target (2.1) |
+|---|---|---|---|---|---|
+| post | 4,4,4,4,5,5,5,9 | 4.5 | 4,4,4,4,4,4,4,5 | 4 | 3-4: met (one seed in 5) |
+| build | 4,4,4,5,6,7,8,alive 12 | 5.5 | 3,4,4,5,5,5,7,7 | 5 | 6-8: **not met** |
+| skilled | 5,5,5,6, alive 12 x4 | 9.25 | 4,4,4,4,4,5,5,5 | 4 | median 12 inside 10-15: **not met** |
+| skilled: first man lost by wave 3 | 1 of 8 | | 6 of 8 | | 6 of 8: met |
+| skilled: real loss in wave 4-5 | 7 of 8 | | 8 of 8 (5 died in wave 4) | | 6 of 8: met |
+| wave 1 | no man lost for any policy | | no man lost for any policy | | met |
+
+Why K and not something kinder to the bot:
+- 2.7 says never to soften the curve to help a weaker policy.
+- The owner, who plays far better than this bot, finds the live game easy. On live values the bot already dies in wave 5-6 on half the seeds.
+- Applied to K, the gap of about four waves (3.2) puts a careful human around waves 8-10. That is an inference, not a measurement.
+- The softer economies (G6: start 500, purse 500 + 150, live crates) only moved the bot to [4,4,4,5,5,6,6,15]. That is a wider spread with the same floor, and it gives back the bank.
+
+What K does to a run: banked supply at the end of each break stays under 600 in waves 1-3 for every policy, and nobody lives long enough to bank (live: the same early, then 1,000 to 4,000 by wave 8 on the seeds that live). Spitters cost the skilled bot its first men in wave 3 on 6 seeds of 8.
+
+### 3.5 In the Editor
+
+The same skilled policy ran on seed 1 in Play mode (`Bench.Launch`, 4x speed) with the shipped values. I could not play by hand: the desktop-control request went unanswered.
+
+| Wave | Men lost | Wall pieces lost | Buildings lost | Closest approach to the post | Banked at the break |
+|---|---|---|---|---|---|
+| 1 | 0 | 0 | 0 | 22 m | 294 |
+| 2 | 0 | 0 | 0 | 21 m | 111 |
+| 3 | 0 | 0 | 0 | 22 m | 150 |
+| 4 | 19 | 37 | 6 (every Depot and Barracks) | 3 m | 1,094 (nothing left to spend it on: force 25 of 20) |
+| 5 | 29, fell | 56 | 1 | 2 m | - |
+
+Wave 4 is the cliff the bench shows: the brute-led pair of pushes breaks the north and east lines, and the buildings outside the wall go with them.
+
+Telegraphs seen in screenshots, at 1920x1080 and at 812x375 with the phone settings (TestDpr 2, touch):
+- the bounty on the break line ("Wave 1 in 40 s · bounty 580", and 970 before wave 4);
+- the "Brutes next wave: they lead the pushes and break walls." toast at the end of wave 3;
+- the BREAKERS pin on the brute pack in wave 4;
+- the Barrier and MG Nest cards locked with "ARMORY" and "BARRACKS".
+
+In code but not caught on a screenshot:
+- the banner's health figure;
+- the spitters and pairs forecasts and the three one-time tips;
+- "brutes leading" on the 10 s toast;
+- "FORCE FULL" on the nest.
+
+The screenshots also caught a stray byte before the middle dot on the break line ("Â·"). My patch script had put it there while making these edits, and it was fixed before commit.
+
+### 3.6 Not done
+
+- **P7, the Alpha.** It is not built, so wave 5 has no set piece.
+- **Ranked mode.** It does not exist yet, so perks are halved rather than off.
+- **A2.** The gunship, AC-130 and helicopter were not measured; the skilled policy does not call them.
+- **The skilled policy's gaps:**
+  - it puts buildings outside the wall, the single biggest reason it dies in wave 4;
+  - no barriers or second line;
+  - no retreat;
+  - no air calls.
+
+  Until these are fixed the bench cannot tell whether K is right for a human. Fix the placement first, then re-run K before moving any number.
+- **The 2.1 targets for build (6-8) and skilled (median 12) are not met** at K. The next knobs by 2.7 are `purseStep` (+10 at a time), then `pairFrom` 5 -> 6, then `StartSupply` 400 -> 450. The owner's own two runs should set the last value: wave of first loss and wave of death.

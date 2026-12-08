@@ -238,3 +238,57 @@ What a strong player does differently on the same clock:
 - Calls waves early for the early-call pay once the base is safe.
 
 Risks this walk turned up that only the bench can settle (B6): whether 8 riflemen, a truck and six trained men hold wave 1 comfortably (the current game fields about twice the infantry at that point; if not, raise the starting supply to 600 before touching prices); whether half bite damage is enough for a Barracks at the front on waves 6-8; and whether supply still piles up after wave 10 once the open-ended research is in.
+
+## 8. Balance log
+
+### 8.1 Making it hard (BALANCE_HARD.md sections 2 and 3)
+
+The owner's verdict on the live build was "the game seems too easy". The plan is in BALANCE_HARD section 2; what shipped, and every bench number, is in section 3.
+
+Changes to what this spec says:
+- **Supply:**
+  - starting supply 500 -> 400;
+  - kills pay a fixed purse per wave (450 + 130 x wave, x1.25 on Tide and Encircle), shared over that wave's bodies, instead of a rate per body;
+  - stray and sleeper kills pay 1 supply per 5;
+  - crates 250 -> 200, every 70-100 s.
+
+  The break line shows the next wave's bounty.
+- **Fortifications:**
+  - sandbags 16 (Stack higher 20, x2), 300 hp;
+  - the Barrier 45 and needs an Armory;
+  - the MG nest 220, 22 a round, needs a Barracks and takes 2 places in the force while it stands.
+
+  The cards say what they need, and the nest says FORCE FULL.
+- **Waves:**
+  - at most 3,600 bodies, with the surplus paid in health and specials;
+  - from wave 9, x1.07 a wave;
+  - pushes 1 / 2 / 2 / 2 / 2 / 4, leaving in pairs from wave 5;
+  - south from wave 6;
+  - one pace a push;
+  - the brutes of a push lead it and hit works for 75;
+  - bites on works grow 8% a wave;
+  - spitters from wave 3 throw over walls at men in the open and at nests;
+  - snipers and gunners pick out the specials.
+
+  Each new threat is forecast in the break before it, with a one-time tip; the BREAKERS pin follows the brute pack.
+- **Cards and perks:**
+  - draft cards are smaller (BALANCE_HARD D1);
+  - meta perks are halved;
+  - the airstrike rearms in 60 s.
+
+Bench, seeds 1-8, browser limits, seeded twists, no perks. The live columns are the values before this change. "alive" means still standing at wave 12.
+
+| Policy | Live: wave of death | Median | Now: wave of death | Median |
+|---|---|---|---|---|
+| post (nothing beyond the post) | 4,4,4,4,5,5,5,9 | 4.5 | 4,4,4,4,4,4,4,5 | 4 |
+| build (the NEXT order) | 4,4,4,5,6,7,8,alive | 5.5 | 3,4,4,5,5,5,7,7 | 5 |
+| skilled (walls, crates, split army) | 5,5,5,6,alive x4 | 9.25 | 4,4,4,4,4,5,5,5 | 4 |
+
+- Wave 1 costs no policy a man, before or after.
+- Under the skilled policy the first man is now lost by wave 3 on 6 seeds of 8 (live: 1 of 8).
+- The bank no longer runs away. Live, the skilled policy held 2,400 to 14,000 after wave 11 on the seeds that lived.
+
+What this does not show:
+- The bench is still well short of a human. On live values the skilled policy dies in wave 5-6 on half the seeds, mostly because it builds outside its wall; the owner finds the same game easy.
+- The targets in BALANCE_HARD 2.1 are not yet met for build (6-8) or skilled (median 12). Reaching them needs the policy's building placement fixed and then the owner's own runs.
+- The knobs to ease it, in order, are `Game.purseStep`, `Game.pairFrom` and `Game.StartSupply`. All are bench `-tune` names.
