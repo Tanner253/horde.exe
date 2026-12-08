@@ -70,7 +70,7 @@ namespace Horde
         // Puts up what is missing of one side, keeping `keep` in hand. True if the side is whole.
         // For the bench: skClose 0 walls only the marked sides; skTrim leaves that many cells open at each end of a
         // side (gaps at the corners, so the horde streams in through them instead of packing the whole wall).
-        public static int skClose = 1, skTrim, skFall = 1;
+        public static int skClose = 1, skTrim = 2, skFall;
         // skBlock 1: the whole army in one block on the side with the most coming (or the most at the wall), as run A
         // played it; skBackM: metres the army stands behind its wall.
         public static int skBlock;

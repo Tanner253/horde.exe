@@ -136,8 +136,8 @@ namespace Horde
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             for (int w = 1; w <= 50; w++)
             {
-                int bodies = Game.WaveSizeAt(w, 1f);
-                float hp = Game.PlainHealth(w), pool = bodies * hp;
+                int asked = Game.WaveSizeAt(w, 1f), bodies = Mathf.Min(asked, Mathf.RoundToInt(Game.bodyCap));
+                float hp = Game.PlainHealth(w) * Mathf.Sqrt(asked / (float)bodies) * Game.Endless(w), pool = bodies * hp;
                 sb.Append(w).Append(',').Append(bodies).Append(',').Append(hp.ToString("F0", ic)).Append(',').Append(pool.ToString("F0", ic)).Append(',')
                   .Append(lastPool > 0 ? (pool / lastPool).ToString("F3", ic) : "").Append(',').Append(Game.RunnerShare(w).ToString("F3", ic)).Append(',').Append(Game.BruteShare(w).ToString("F3", ic)).Append(',')
                   .Append(Game.KillsPerSupply(w).ToString("F2", ic)).Append(',').Append(Mathf.FloorToInt(bodies / Game.KillsPerSupply(w))).Append(',').Append(Game.WaveBonusAt(w)).Append(',')
@@ -169,6 +169,13 @@ namespace Horde
                 // Mix.Flamer=4: how much of a kind the autopilot's full build wants (0: none).
                 if (p[0] == "Mix") { Game.BotMix[(int)System.Enum.Parse(typeof(UnitType), p[1])] = v; continue; }
                 // Site.Barracks.cost=175, Site.Depot.time=25, Site.HQ.pace=1.5: a building's price, build time or training pace.
+                // Works.Sandbag.hp=340: a fortification's numbers (hp, upHp, upCost, cost).
+                if (p[0] == "Works")
+                {
+                    var ws = StructSpec.Of((StructType)System.Enum.Parse(typeof(StructType), p[1]));
+                    if (p[2] == "hp") ws.hp = v; else if (p[2] == "upHp") ws.upHp = v; else if (p[2] == "upCost") ws.upCost = (int)v; else ws.cost = (int)v;
+                    continue;
+                }
                 if (p[0] == "Site")
                 {
                     var site = SiteSpec.Of((StructType)System.Enum.Parse(typeof(StructType), p[1]));
