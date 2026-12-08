@@ -1,6 +1,6 @@
 # HORDE.EXE - Making it hard
 
-Status: findings, no balance change yet. The owner plays the live build (base building B1-B5, the old wave curve) and says "the game seems too easy...". This file is the brief for the designer who makes it hard. Section 1 says why it is easy, with the numbers; later sections will hold the plan and its bench checks.
+Status: findings and a plan, no balance change yet. The owner plays the live build (base building B1-B5, the old wave curve) and says "the game seems too easy...". This file is the brief for the designer who makes it hard. Section 1 says why it is easy, with the numbers; section 2 is the plan to make it hard; a later section will hold the bench checks.
 
 ## 1. Why it is easy
 
@@ -142,3 +142,211 @@ So walls are the switch between "dies at wave 6" (B) and "never in danger" (A, C
 - Twelve supply of sandbag does what a rifleman does for a second's worth of the crowd, and an MG nest does the work of 6 to 25 riflemen; neither needs a building, a place in the force or a minute of training.
 - Every threat in the game is a positional one (a door, a flank, a building outside the wall, men caught in the open), and a block of men in a sandbag box facing the gate marks answers all of them by wave 3.
 - The bench bot is far below a human: it dies at wave 4 on seed 1, where a careful human is in no danger at wave 9 with 86 to 140 men. Any balance target must be set by a human-like policy (1.6), not by this bot.
+
+## 2. The plan
+
+Status: design, nothing built. Every number below is a starting value for the bench, not a tuned one; 2.7 says how they are calibrated and 2.8 the order to build in. "Now" is the live value at commit `0563d39`.
+
+### 2.1 Targets
+
+Measured with the browser's limits (2,600 alive, 260 sleepers), no meta perks, seeded twists, seeds 1-8.
+
+| Who | What must happen |
+|---|---|
+| Newcomer, wave 1 | Wins wave 1 with the 8 starting riflemen and no orders at all: at most 2 men lost, nothing within 10 m of the post. |
+| Builds nothing beyond the post (`-policy post`) | Dies in wave 3 or 4. |
+| The NEXT order, no micro, few walls (`-policy build`) | Dies in wave 6 to 8. |
+| Skilled human, the owner (`-policy skilled`, 2.7) | First man lost by wave 2-3 on at least 6 seeds of 8. In wave 4 or 5: at least 15% of the force lost, or a wall line broken, or a building lost, on at least 6 of 8. Median death in wave 12, every seed between 10 and 15, none before wave 8. |
+| The best players | Past 15, but each wave from 9 on is at least 15% harder than the last in what it takes to kill it (health x specials), for ever. No policy reaches wave 25. |
+| Leaderboard | On one seed the skilled policy's score spread over 5 repeats is at most 12% (GAME_DESIGN test 15), and skilled scores at least 2x build. |
+
+Today: skilled play is in no danger at wave 9 (1.3), so every target from row 4 down fails; rows 1 to 3 roughly hold already (post dies in wave 4, build in wave 4 to 8).
+
+### 2.2 The four ideas
+
+Section 1 comes down to four faults; each group of changes answers one.
+
+1. **The wall is a switch.** Behind sandbags nobody dies, so nothing is ever replaced (1.5 items 1-3, 1.7). Answer: three things that get past a wall and each has its own answer in the tree: spitters that throw over it (answer: snipers, a sortie, a roof), a brute pack that leads the push and breaks it (answer: grenadiers, snipers, a second line, an airstrike), and bites that grow with the wave (answer: barriers, repair, depth). Walls stay good; they stop being enough.
+2. **Pressure stops at wave 6.** The live cap turns bigger waves into longer ones (1.5 item 5). Answer: a wave is never more than 3,600 bodies; what the table asks for beyond that is paid in health and specials, and from wave 9 a compounding step on top. This is GAME_DESIGN's "past the cap a wave gets meaner, not longer", in its simplest form.
+3. **Income compounds.** Pay follows the body count and nothing gets dearer (1.5 items 4, 7, 9). Answer: each wave carries a fixed purse that grows in a straight line; smaller start; smaller, rarer crates; the free power (nests, cards, perks) priced or trimmed.
+4. **One block facing the gate mark answers everything.** (1.5 item 6.) Answer: two sides at once from wave 4, sides opening earlier. The marks and the 10 s warning stay: the player always knows where and when, and has to split the force anyway.
+
+Fairness rule for everything below: it has a name, a look of its own, a line in the break's forecast the wave before it first appears, a pin on the map while it matters, and a one-time tip (the tip line in `Hud.Next.cs`) that names the answer. No colour codes; a locked thing says what it needs. Nothing in this plan hides information the player has today.
+
+### 2.3 What stays easy on purpose
+
+- Wave 1 is unchanged: 400 bodies, north only, 45 s after the start, plain infected only, a card afterwards. The 8 riflemen and the post's gun win it untouched (target row 1).
+- Wave 2 teaches the flank and nothing else: the same plain infected, a second, smaller push from the east 18 s after the first, both marked for the whole break.
+- Nothing new before wave 3: spitters first appear in wave 3 (a handful), the brute pack in wave 4, two sides at once in wave 4, the first Alpha in wave 5. One new thing a wave, each forecast the wave before.
+- Sandbags stay available from the first second with no prerequisite. The NEXT line, the tips, the gate marks, the 10 s warning and the 30 s break all stay. Breaks are not shortened (see 2.5).
+- A card after every wave stays; the cards get smaller (2.4 D1), not rarer.
+- Supply is tighter but a first Barracks (150) and four riflemen still fit in the opening 300 plus wave 1's purse.
+
+### 2.4 The changes
+
+Each: what it counters, now -> start value, where, why it is fair.
+
+**Pressure**
+
+P1. **Body cap: a wave gets meaner, not longer.** Counters 1.5 item 5.
+- Bodies in a wave = min(table, 3,600). W = table / bodies (1 up to wave 5; 1.11 at wave 6, 1.47 at 7, 1.89 at 8, 2.39 at 10, 3.64 at 15, 4.89 at 20). The surplus is split evenly: ordinary health x sqrt(W), and the share of brutes, armoured and spitters x sqrt(W) (caps: brutes 12%, armoured 35%, spitters 5%). Same rule on desktop, so both play the same game.
+- Table for waves 2 to 5 rises a little to keep the opening honest with less money about: 400 / 900 / 1,500 / 2,300 / 3,200, then as now (4,000, 5,300, 6,800, +900).
+- Where: `Game.Director.cs` `WaveSizeAt` (return bodies; add `WaveWeight(w)`), `PlainHealth` callers in `SpawnZombie`, `RunnerShare`/`BruteShare` and the armoured and spitter rolls in `SpawnZombie`. `Bench.cs` tune names: `Game.bodyCap`.
+- Fair: the wave banner already gives the count; add the health of an ordinary infected next to it ("3,600 hostiles, 131 health each"), so the player reads the escalation as a number.
+
+P2. **Endless step.** Counters the flattening after the force limit is reached.
+- From wave 9, health, bite and stone damage x 1.07 per wave, compounding: E(w) = 1.07^(w-8). With P1 an ordinary infected has 78 hp at wave 6, 103 at 7, 131 at 8, 168 at 9, 212 at 10, 329 at 12, 597 at 15, 1,443 at 20 (now: 74, 85, 96, 107, 120, 148, 195, 290).
+- Where: `Game.Director.cs` next to `PlainHealth` (`Game.endless = 1.07f`, `Game.endlessFrom = 8`); bite in `ZombieHorde.cs:795`.
+- Fair: it is the leaderboard's clock. Exponential growth beats any army that is capped at 120 to 140 places, so every run ends and the wave reached separates players. It is the first knob for "the best climb too far" (1.05 to 1.10).
+
+P3. **Two sides at once, and sides open earlier.** Counters 1.5 item 6 and the single block.
+- Pushes: wave 1: 1; waves 2-3: 2; waves 4-5: 3; wave 6 on: 4 (now `1 + w/3`, +1 from 7: 1, 1, 2, 2, 2, 3, 4). South opens at wave 5 (now 6).
+- From wave 4 pushes leave in pairs: the second of a pair 0 to 4 s after the first, pairs 20 to 28 s apart (now every push 14 to 22 s after the last, so a block can turn to face each in order).
+- Walkers of one push share a pace: one base of 2.1 to 2.4 m/s per push, each body +-0.12 (now each 2.0 to 2.5), so a push lands as a block instead of a 14 s stream.
+- Where: `Game.Director.cs` `PlanWave` (the `open` test, `n`, the `t +=` line), `SpawnZombie` (speed; add `Push.pace`).
+- Fair: both gates of a pair are marked for the whole break and warned 10 s ahead, as now. The answer is to split the force or wall one side heavily: a decision, not a reflex.
+
+P4. **The brute pack leads and breaks walls.** Counters 1.5 items 1-2. Today 60 brutes at wave 4 are a third of the wave's health and never matter: at 1.7 m/s they arrive last and alone.
+- Brutes of a push spawn in the first 20% of its pour and walk at the push's pace (2.1 to 2.4, now 1.7). Blow against sandbags, barriers, wire and nests 60 -> 90 (a 300 hp bag in 4 blows). Health, share (from wave 4) and damage to men unchanged.
+- Where: `Game.Director.cs` `SpawnZombie` (take brutes from a per-push count while `p.left > 0.8 * p.count`), `ZombieHorde.cs:845` (structure blow), `:317` pace.
+- Fair: huge body, already has its own model and walk; add a "BREAKERS" pin on the pack and "Brutes lead the push: grenades, snipers, or a second wall" as the wave 4 forecast and tip. They can be shot the whole way in: 53 rifle hits each at wave 4.
+
+P5. **Spitters throw over walls.** Counters 1.5 item 1 (nobody dies behind a wall) and gives the first losses at wave 3.
+- A spitter with no roof or helicopter target stops 22 m from the nearest man or nest in the open and throws at him: 16 a stone (the existing open-ground value), roofs stay at 0.4x = 6.4 (owner decision), nests take 40. One stone per 4 to 6.5 s after the 0.9 s wind-up, as now. 22 m is inside a rifle's 25 m, so they can always be answered.
+- Share: 0.5% + 0.2% x wave from wave 3, cap 5% after P1 (now about 2% + 0.1% x wave): 17 in wave 3, about 65 in wave 6, about 140 in wave 10. Worst case in wave 3, nobody shooting at them: 8 per push x about 4 stones x 16 = 500 damage, five riflemen; expected with ordinary fire 1 to 3. This share is the knob for "first losses by wave 3".
+- Men pick them out by role: snipers (48 m) take the nearest brute, spitter or screamer in reach before anything else; machine gunners prefer spitters within 29 m. Riflemen stay on the nearest body. This is the job the trials say the sniper lacks (62 to 97 kills per 100 supply, the worst on foot).
+- Where: `ZombieHorde.cs:720-745` (thrower), `Game.cs:641` `HighTarget` (add a ground pass using the unit cells the bite code already uses, not a loop over all units per spitter), `Game.cs:686` (damage), `Unit.cs:404, 660-701` (`FindNearest` -> a `FindSpecial` walk over the same grid buckets, checked every 0.5 s, not every frame), `Game.Director.cs:262` (share).
+- Fair: taller worker body, the stone's arc is visible for 0.7 s and more, the hit is on where the man stood (moving dodges it). Forecast in wave 2's break: "Spitters next wave: they throw over walls. Snipers pick them off."
+
+P6. **Bites on works grow with the wave.** Counters 1.5 item 2 (a bag is 38 bites at every wave).
+- Blow against any structure 9 -> 9 x (1 + 0.08 x wave), then x E(w): 11.2 at wave 3, 13.3 at 6, 18.5 at 10, 32 at 15. Doors stay at 9 flat: roofs are already a trap (1.4) and need no nerf.
+- Where: `ZombieHorde.cs:845`.
+- Fair: wall health bars already show; it only asks for Stack higher, barriers and repairs as the run goes on.
+
+P7. **The Alpha, every fifth wave.** The danger spike at wave 5 and a set piece for the leaderboard. (In GAME_DESIGN; not built.)
+- Waves 5, 10, 15...: one Alpha with the last push of the wave (two from wave 15). Health 60 x an ordinary of that wave x (wave / 5): about 3,900 at wave 5, 25,000 at wave 10. Pace 1.9. Blow 60 to men, 220 to works. Every 8 s it roars: everything within 13 m comes on faster for 6 s (the screamer's effect). Small arms do half damage to it; sniper rounds, grenades, shells and bombs do full. Pays 150 when it dies.
+- Where: a new class in `ZombieHorde.cs` (constants at line 162, `Damage` at 437), spawned from `Game.Director.cs` `TickWaves`; pin in `Hud.Marks.cs`.
+- Fair: forecast a full wave ahead ("NEXT: ALPHA"), its own pin and health bar on the map from the moment it spawns, slow enough to hit with an airstrike. Build it last (2.8): it is new content, the rest are numbers.
+
+**Fortifications**
+
+F1. **Sandbags.** 12 -> 16 supply; 340 -> 300 hp; Stack higher 12 -> 20 for x2.4 -> x2.0. Still from the first second. Where: `Game.cs:45` `CostSandbag`, `Game.Build.cs:17`. A 38 m line goes from 228 to 304.
+
+F2. **Barrier needs an Armory.** 32 -> 45 supply, 1,100 hp unchanged (today it is cheaper per hit point than a sandbag and needs nothing). It becomes the answer to P4 and P6 that the tree sells. Where: `Game.Build.cs:18`, `Game.Base.cs:725` `SiteNeeds` (says "Needs an Armory" like the mortar).
+
+F3. **The MG nest is crewed.** Counters 1.5 item 3.
+- Takes 2 places in the force; needs a finished Barracks; 190 -> 220 supply; damage 30 -> 22 a round (300 -> 220 a second); Twin guns 150 -> 180. A nest is then about four riflemen's fire for 220 supply and 2 places (four riflemen: 140 and 4 places): the choice when the force is full, not always.
+- Where: `Game.cs:33, 35`, `Game.Build.cs:21`, `SiteNeeds`, `Population` in `Game.Base.cs` (count 2 per standing nest; a nest cannot be laid with the force full, and says "Force full: build a Depot"), the bot's nest line `Game.cs:1126`.
+- Fair: the card and the button say "2 force"; same rule as every man.
+
+F4. Repair price, salvage and Undo stay. Wire, barrels and the mortar stay.
+
+**Economy**
+
+E1. **Starting supply 500 -> 300.** The owner's words. Where: `Game.cs:45` `StartSupply`.
+
+E2. **A purse per wave.** Counters 1.5 items 4, 7 and 9.
+- A wave pays Purse(w) = 300 + 110 x w in kills, shared evenly over its bodies (410 at wave 1, 630 at 3, 960 at 6, 1,400 at 10, 1,950 at 15; now 400, 730, 1,436, 2,457 and rising with the body count). Tide and Encircled pay x1.25. Strays and sleepers pay 1 per 5 kills (now the wave's rate: 1,164 in run A). The wave bonus (60 + 15 x wave) and the early call stay.
+- Run A's income to wave 9 falls from 15,708 to about 9,300 (start 300, purses 6,360, strays about 500, bonus 1,020, crates about 900, refunds). It spent 12,854 and banked 2,354, so the cut removes the bank and about a third of the army. It also ends the airstrike paying for itself: at wave 6 a kill is worth 0.27, so 360 kills return 96 of the 150.
+- Where: `Game.cs:1010` `OnZombieKilled` (per = waveTotal / Purse), `Game.Director.cs:75` `KillsPerSupply`; `Bench.cs` tune names `Game.purseBase`, `Game.purseStep`. The Bounty and Blood Money cards multiply the purse.
+- Fair: the break shows "Wave 6 bounty: 960" beside the count; income is now a number the player can plan on.
+
+E3. **Crates.** 250 -> 150, every 60-90 s -> 80-120 s. Where: `Game.cs:1681, 1720` and the three texts that say +250 (`Game.cs:1705, 1722`, `Hud.Marks.cs:128`).
+
+E4. **No cap or decay on banked supply.** Considered and rejected: it punishes saving for a Helipad, it is one more rule to explain, and E1-E3 remove the bank at its source. If the skilled policy still ends breaks with more than 600 unspent after wave 6, lower `purseStep`, not the bank.
+
+**Draft and perks**
+
+D1. **Smaller cards.** Counters 1.5 item 8. One card a wave stays. Where: `Upgrades.cs:39-83`, texts on the same lines.
+
+| Card | Now | Start |
+|---|---|---|
+| Match Ammunition (x2) | +40% | +25% |
+| Belt Feed, Submachine Drills (x2) | +35% | +25% |
+| Heavy Barrels (x2) | +50% | +25% |
+| Extended Magazines (x2) | reload -33% | -20% |
+| Elite Training (x2) | +25% | +15% |
+| Glass Cannons | +60% damage, -40% health | +40%, -40% |
+| Overwatch | roof damage +50% | +30% |
+| Reinforced Sandbags (x2) | damage taken -50% | -30% |
+| Conscription (x4) / Deep Reserves (x2) | +10 / +20 force | +6 / +12 |
+| Salvage Crews (x3) | +1 supply a second | +0.5 |
+| Bounty (x2) / Blood Money | kills +50% / x2 | +25% / x1.5 |
+| Supply Line (x2) / Skeleton Crew | cost -20% / -50% | -10% / -30% |
+| Forward Air Controller / Air War | cooldown -40% / -50% | -25% / -35% |
+
+D2. **Perks.** Counters 1.5 item 11. Ranked runs ignore every perk (GAME_DESIGN 3.17; where: `Meta.Apply`, `Meta.FreeRerolls`). Unranked: Stockpile +100 -> +50 a rank, Veterans 5% -> 3%, Better Plates 8% -> 5%, Barracks +4 -> +2 (`Meta.cs:20-25`). The title screen says which mode the run is.
+
+**Air**
+
+A1. **Airstrike.** Cooldown 40 -> 60 s, price stays 150 (`Game.cs:53`). E2 has already ended the payback and P1-P2 end "kills every ordinary to wave 25": 8 bombs of 420 stop one-shotting at wave 13 (329 hp at 12, about 400 at 13).
+
+A2. **Gunship, AC-130, helicopter: measure first.** Not played in section 1. Once the skilled policy uses them (2.6), if any makes more than 1.5x the kills per supply of riflemen: the helicopter takes 4 places in the force and a stone that finds it does 24 -> 40; the gunship and AC-130 get +25% cooldown. Do not change them blind.
+
+### 2.5 Left alone, and why
+
+- **Break length (30 s) and the first wave (45 s).** Shorter breaks hit phone players and newcomers hardest and a skilled player least (he pauses to think). The wave itself is the clock.
+- **Gate marks and the 10 s warning.** They are what makes P3 fair.
+- **Doors and roofs.** A small garrison already loses its door (1.4); spitters stay at 0.4x on roofs. Roofs become one of the answers to P5, which is the role they should have. Watch Overwatch plus Barred Doors in the bench; if a full roof becomes the new wall, the door's blow takes P6's scaling too.
+- **Riflemen.** 35 supply, 17 a hit: unchanged. They stay the backbone; P4, P5 and P7 are what they cannot answer alone, which is what makes the Annex and the Armory worth their price (1.5 item 12).
+- **Twists.** Unchanged; with the base pressure up they will start to matter. From wave 10, if needed, a wave draws two.
+- **Force limit** (20 + 8 a Depot, 120 at most). It is the fixed ceiling P2 climbs past.
+
+### 2.6 The skilled bench policy
+
+`-policy skilled` (`BotPlan.Skilled` in `Game.Bot.cs`), through the same calls a player's clicks make. It is the stand-in for the owner; without it no number in 2.4 can be checked. Everything in 1.6, plus the answers to the new threats:
+
+1. Crates: the truck fetches every crate whose route is clear of awake infected within 25 m; a pair of men searches the nearest unsearched building in each break.
+2. Walls: sandbags across the marked gate side from the first second, 16 to 20 m out; a side wall for every gate marked this break before the horn; lost pieces put back each break (`lostWorks`); Stack higher once the force is at the limit; barriers in place of bags on the brute side once the Armory stands. From wave 4 a second line 6 m behind the first on any side that had a breach.
+3. Buildings go inside the wall or behind the post. Depots before the force is within 4 of the limit. The post and every Barracks train all the time.
+4. The army stands in blocks 3 to 5 m behind the wall, split across the marked sides in proportion to each push's count (the plan is known: `pushes`), and moves only between pushes.
+5. Composition after the Annex: 1 sniper team per 12 men from wave 3 (spitters), 1 grenadier per 8 from wave 4 (brutes, the Alpha), 1 medic per 10, machine gunners on the widest side, riflemen for the rest. Nests when the force is within 6 of the limit.
+6. Retreat: a block whose wall is open in front of it and that has lost a quarter of its men this push falls back to within 10 m of the post (the fast-reload ring) and returns in the break.
+7. Calls on cooldown, when paid for: the airstrike along the densest 45 m of crowd outside 12 m of any man (`grid.crowd`), kept for the brute pack or the Alpha when one is forecast; gunship and AC-130 on the heaviest push once researched.
+8. Cards by a fixed order: damage for the commonest troop, reload, pierce, force, Heavy Barrels if 2 or more nests, Reinforced Sandbags, then economy; never Blood Money after wave 6.
+9. Research: Weapons first, then Armour, as the money allows after troops and depots.
+10. Roofs: one roof beside the heaviest gate gets the snipers and 8 riflemen if its door is inside the wall; otherwise none.
+
+Validation before any tuning: on the live values (commit `0563d39`), seed 1, it must do what run A did or better: no man lost in waves 3 to 7, wave 9 reached with 80 or more men and 1,000 or more banked. If it cannot, it is not skilled yet and nothing may be tuned against it.
+
+### 2.7 The calibration rule
+
+- Runs: seeds 1-8, `-policy post`, `build` and `skilled`, web limits, perks off, `-twists seeded`, to death or wave 25. Read: wave of death, men lost per wave, wall pieces lost per wave, supply at each horn, seconds per wave.
+- Pass: every row of 2.1. In short: post 3-4, build 6-8, skilled median 12 inside 10-15, skilled's first loss by wave 3 and a real loss in wave 4-5 on 6 seeds of 8, wave 1 clean for all three.
+- Never tune so that a weaker policy lives longer by softening the curve; if `build` dies before wave 6, teach the NEXT line to ask for a wall (it does not today) before touching a number.
+- Which knob for which miss, one at a time, in this order:
+  - skilled loses nobody by wave 3: spitter share (P5) up by 0.3%; then the wave 2-3 table.
+  - no real loss in wave 4-5: brute pack pace and blow (P4); then the pair gap (P3).
+  - skilled dies before 10: `purseStep` up 10 at a time; then the nest back toward 30 a round.
+  - skilled passes 15: the endless step 1.07 -> 1.09 (P2); then the body cap's health share.
+  - post survives wave 4: wave 3-4 table up; post dies before 3: spitter share down, never wave 1.
+  - breaks end with more than 600 unspent after wave 6: `purseStep` down.
+  - waves longer than 240 s: lower the body cap (more weight, fewer bodies).
+- Then the owner plays it. The bench sets the first value; the owner's "first lost men at wave N, died at wave M" on two runs sets the last.
+
+### 2.8 Build order
+
+Smallest change with the most effect first. Each step: compile check, bench on seeds 1-4 with all three policies, a line in section 3 of this file (to be added) with the numbers. The forecast line, pin and tip of a mechanic ship in the same step as the mechanic.
+
+0. **The skilled policy** (2.6) and its validation on live values. No game change. Everything after is measured with it.
+1. **Economy numbers** (E1, E2, E3): start 300, the purse, crates. A dozen lines in `Game.cs` and `Game.Director.cs`, plus the bounty in the break's forecast.
+2. **Body cap, weight and the endless step** (P1, P2), with the health figure on the wave banner. `Game.Director.cs` only, plus one line in the bite.
+3. **Fortification numbers** (F1, F2, F3, P6): sandbag, barrier behind the Armory, the crewed nest, bites that grow.
+4. **Cards and perks** (D1, D2): numbers and texts in `Upgrades.cs` and `Meta.cs`; perks off when ranked.
+5. **Push plan** (P3): counts, south at wave 5, pairs, one pace per push.
+6. **The brute pack** (P4): spawn order, pace, blow, pin, tip.
+7. **Spitters over walls and the role targeting** (P5): the largest code change of the numbers work; watch for per-frame cost (no loop over all units per spitter, no allocation in the target search).
+8. **Airstrike cooldown** (A1); then measure the gunship, AC-130 and helicopter with the skilled policy (A2).
+9. **The Alpha** (P7).
+10. **Calibrate** (2.7) over seeds 1-8, write the result here, update BASE_BUILDING section 8 and GAME_DESIGN where the numbers differ, and only then hand it to the owner.
+
+Steps 1 to 4 are numbers and can land in one sitting; they should already bring the skilled policy's first losses forward and stop the bank. Steps 5 to 7 are what make it hard for a wall player; step 9 is what makes wave 5 and 10 feel like events.
+
+### 2.9 Risks to watch
+
+- **Bullet sponges.** At wave 15 an ordinary infected has about 600 hp, 35 unimproved rifle hits. That is the endless tail and is meant to end runs, but if waves 9 to 12 feel like shooting sandbags, move weight from health to specials (the split in P1: health x W^0.4, shares x W^0.6).
+- **Spitters are the sharpest new knob.** Too many and the answer becomes "no infantry"; keep the cap at 5% and the range inside a rifle's.
+- **The purse makes stalling pointless but also makes Tide waves poor**; the x1.25 is there for that.
+- **Phone play.** Pairs of pushes ask for two looks at the map in one wave; the pins and the minimap must carry it. Check at 812x375 before shipping step 5.
+- **Performance.** Nothing here adds bodies; P1 removes them (3,600 a wave against 8,600 at wave 10). P5 and the role targeting are the only new searches and must use the grid buckets.
+- **The bench is still not a human.** A scripted policy does not panic, misclick or look away; expect the owner to land one or two waves under the skilled policy, and set the targets by his runs in the end.
