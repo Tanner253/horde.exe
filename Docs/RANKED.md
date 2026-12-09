@@ -1,6 +1,6 @@
 # HORDE.EXE - Ranked mode, leaderboard and anticheat
 
-Status: **design, waiting for the owner's yes.** Nothing in here is built. Section 11 lists what needs a yes before work starts (the design itself, two service accounts, one paid plan, a handful of npm packages).
+Status: **design, waiting for the owner's yes.** Nothing in here is built. Section 10 lists what needs a yes before work starts (the design itself, two service accounts, one paid plan, a handful of npm packages).
 
 Background reading, all in `Docs/audits/`:
 - `DETERMINISM.md`: how repeatable the simulation is today (it is not), with the evidence.
@@ -31,7 +31,7 @@ A global leaderboard where the best player of a season is paid in Solana by the 
 | Slowing the game down to think, or pausing to plan | The server times the run with its own clock, from the ticket to each wave report to the submission, and compares with the simulated time. A ranked run has a pause allowance (section 5). | Well. Thinking time inside the allowance is legal. |
 | Many wallets from one person | Wallets are free, so this cannot be prevented. It is made pointless: only one prize, limits per device and network as well as per wallet, and the payout review looks for shared devices and funding. | Partly; enough because extra wallets do not multiply winnings |
 | A bot that plays through the real game, or a search over inputs done offline ("tool-assisted") | Not detectable by replay: any legal sequence of orders verifies. Mitigated by a fresh seed per attempt, a ticket expiry, limits on attempts, order-rate statistics, publishing top replays, and the live confirmation run before payout. | **Not fully. This is the honest limit of any replay system.** |
-| Two people sharing one account, or a hired player | Not detectable. The rules say one prize per person and the winner confirms identity at payout. | Rules only |
+| Two people sharing one account, or a hired player | Not detectable. The owner's review before payout is the only check. | Rules only |
 
 The speed bump: the ranked build is minified and has its debug hooks stripped. That stops casual poking from the console. It is not a defence and nothing depends on it.
 
@@ -41,7 +41,7 @@ The speed bump: the ranked build is minified and has its debug hooks stripped. T
 - **Proof of ownership.** The server issues a one-time nonce. The wallet signs a short readable message that contains the site's address, the wallet's address, the nonce and the time ("Sign in to HORDE.EXE ranked. This is free and cannot move funds."). The server checks the ed25519 signature against the public address and burns the nonce. This is a message signature, not a transaction: it cannot move anything.
 - **What is stored.** The public address, and a session cookie the page's scripts cannot read. Never a private key or seed phrase; the game never asks for one and has no field for one.
 - **Phones.** A phone browser has no wallet extension. The title shows "Open in Phantom / Solflare", which opens the game inside the wallet app's own browser, where sign-in works as on desktop. Android Chrome can also sign through the installed wallet app. Whether the 68 MB build holds frame rate inside each wallet's browser is untested and needs a real device.
-- **Device fingerprint.** At ranked sign-in the page computes a hash from the canvas, the graphics card string, the audio stack, the screen and the time zone. The server stores only a keyed hash of it, next to a hash of the network prefix. It is a secondary signal that links wallets for the payout review. It is never an identity and never a reason to ban by itself: it is computed in the browser, so a cheat can fake it, and identical phones collide. Because it reads device characteristics, ranked sign-in shows one plain sentence and a tick box for consent (section 10).
+- **Device fingerprint.** At ranked sign-in the page computes a hash from the canvas, the graphics card string, the audio stack, the screen and the time zone. The server stores only a keyed hash of it, next to a hash of the network prefix. It is a secondary signal that links wallets for the payout review. It is never an identity and never a reason to ban by itself: it is computed in the browser, so a cheat can fake it, and identical phones collide.
 
 ## 5. Ranked rules
 
@@ -114,7 +114,7 @@ Steps 1 to 5 are worth doing whether or not ranked ships, and are scheduled insi
 
 | Part | Choice | Cost |
 |---|---|---|
-| Page, build files, API | The existing Vercel project, with plain Node functions under `/api` | Free on Hobby. **Hobby is for non-commercial use only**, and a prize game may count as commercial: Vercel Pro is $20 a month and should be on before a prize is announced |
+| Page, build files, API | The existing Vercel project, with plain Node functions under `/api` | Free on Hobby. Vercel's Hobby plan is for non-commercial sites and they can pause a project over it; Pro is $20 a month if that ever matters |
 | Database | Postgres on Neon (free tier: about 0.5 to 1 GB, sleeps when idle) | $0 in a pilot; about $5 to $20 a month at 1,000 ranked runs a day |
 | Nonces and rate limits | The same Postgres at pilot size. A Redis (Upstash, free tier) only if volume needs it | $0 |
 | Order logs | A column in Postgres. About 10 to 50 KB a run, and only board runs are kept | $0 |
@@ -123,7 +123,7 @@ Steps 1 to 5 are worth doing whether or not ranked ships, and are scheduled insi
 
 Because only runs that beat the board's cutoff are replayed, the verifier's load is small and does not grow with the number of players, only with how often the board changes.
 
-**Total: $0 a month for a pilot with no prize; about $20 to $32 a month with a prize announced** (Vercel Pro plus a small verifier). First-visit downloads are the other cost to watch: each new player downloads about 71 MB, so the free plan's 100 GB is about 1,400 new players a month and Pro's 1 TB about 14,000.
+**Total: $0 a month with the verifier on the owner's PC; about $1 to $12 a month with a hosted verifier; $20 more if Vercel Pro is ever needed.** First-visit downloads are the other cost to watch: each new player downloads about 71 MB, so the free plan's 100 GB is about 1,400 new players a month and Pro's 1 TB about 14,000.
 
 Tables (short form; the full list is in the research file): `wallets`, `nonces`, `sessions`, `devices` (keyed hashes), `seasons`, `builds` (active, grace, retired), `tickets`, `wave_reports`, `runs` (pending, verified, rejected, flagged; the order log; the server's score), `board` (top N per season), `flags`, `bans`, `counters` (attempts per wallet, device, network prefix), `admin_log`.
 
@@ -137,22 +137,9 @@ Endpoints: `POST /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/logo
 - **Ranked versus casual**: casual runs never reach the server. The title shows the season, the player's best verified run and rank, and the board.
 - **The board**: rank, short wallet address, score, wave, date, a "verified" mark, and a link to the run's replay summary. A pending run shows as pending and is not ranked.
 - **Run history**: kept for runs that reached the board (including ones later pushed off it) and for rejected or flagged runs, which are evidence. Runs below the cutoff leave only counters.
-- **Payout, by hand**: at season end the owner freezes the board and opens the admin export: the top N with full wallet addresses, each run's replay result, and the overlap report (shared device or network hashes among finalists, wallet age). The owner reviews the top entries, arranges the winner's confirmation run, checks the points in section 10, and sends the prize from their own wallet. The owner then marks the season paid, with the transaction signature as a note. The system never holds or sends funds.
+- **Payout, by hand**: at season end the owner freezes the board and opens the admin export: the top N with full wallet addresses, each run's replay result, and the overlap report (shared device or network hashes among finalists, wallet age). The owner reviews the top entries, arranges the winner's confirmation runand sends the prize from their own wallet. The owner then marks the season paid, with the transaction signature as a note. The system never holds or sends funds.
 
-## 10. Open items for the owner (not blocking the build)
-
-These are questions for a professional where the owner lives. They are noted here so they are not forgotten; none of this is legal advice.
-
-1. **Skill contest or gambling.** Entry is free and skill decides, which usually keeps a contest out of gambling law, but the rules differ by country and by US state. Some places need registration or official rules above a prize value.
-2. **Official rules** before a prize is announced: who runs it, dates, how the winner is chosen, the verification and disqualification rights (the confirmation run, one prize per person), ties, what happens if cheating is found after payment.
-3. **Tax.** A prize is usually income to the winner, and the payer may have reporting duties (in the US, a form above a yearly threshold, which means collecting the winner's details before paying). Paying in SOL is also a disposal of SOL for the owner.
-4. **Sanctions.** Paying a blocked person is an offence in the US whatever the intent. A wallet address does not identify a person, which argues for collecting the winner's name and country at payout and screening the address.
-5. **Age.** A minimum age (18 or the local age of majority), confirmed for the winner.
-6. **Privacy.** A short notice covering wallet address, network data, the device fingerprint and replays; consent for the fingerprint (it falls under the EU's device-storage rules); how long each is kept (proposed: fingerprint hashes deleted 90 days after the season).
-7. **Vercel's terms.** Hobby is non-commercial. Move to Pro before announcing a prize, or get Vercel's answer in writing.
-8. **A token.** If a token is ever tied to the game, most answers above change.
-
-## 11. What needs the owner's yes
+## 10. What needs the owner's yes
 
 | # | Decision | Recommendation |
 |---|---|---|
@@ -160,13 +147,13 @@ These are questions for a professional where the owner lives. They are noted her
 | 2 | The ranked rules in section 5 (per-ticket seeds, 10 minutes of pause, no resume, the score formula, one-month seasons, the confirmation run) | Yes, or change the numbers |
 | 3 | npm packages for the server and the page, all free and open source: `tweetnacl`, `bs58`, `pg` or `@neondatabase/serverless`, `@electric-sql/pglite` (a local Postgres for tests), `puppeteer-core` (drives the Chrome already installed) | Yes. Needed to build and test locally |
 | 4 | A Neon account (free tier) for the hosted database | Yes, when the local flow works. Not needed to build and test locally |
-| 5 | Vercel Pro, $20 a month | Only before a prize is announced |
+| 5 | Vercel Pro, $20 a month | Optional. Only if Vercel objects to a prize game on the free plan, or downloads pass 100 GB a month |
 | 6 | Where the verifier runs: the owner's PC (free, by hand or scheduled) or Fly.io (about $1 to $12 a month, needs an account and a card) | The owner's PC for the pilot |
-| 7 | The device fingerprint, with its consent line | Yes, as a secondary signal only |
+| 7 | The device fingerprint | Yes, as a secondary signal only |
 
 With a yes on 1 to 3, the whole flow (wallet connect, ticket, submission, replay verification, board, admin export) is built and tested end to end on this machine, followed by a red-team pass that tries to cheat it and a written list of what it caught and what it cannot. Items 4 to 6 are only needed to put it online.
 
-## 12. Build order after the yes
+## 11. Build order after the yes
 
 1. Game: steps 1 to 5 of section 7 (already under way in Track A), then 6 to 9, with the replay test in the bench.
 2. Measure replay speed and cross-browser identity (Chrome, Firefox; Safari when a device is at hand).
