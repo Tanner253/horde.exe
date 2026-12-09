@@ -1,6 +1,6 @@
 # HORDE.EXE - Ranked mode, leaderboard and anticheat
 
-Status: **design, waiting for the owner's yes.** Nothing in here is built. Section 10 lists what needs a yes before work starts.
+Status: **approved by the owner on 2026-12-09 ("build everything"), with two changes already folded in: identity is a typed Solana address with nothing to sign, and no legal section.** The build and local end-to-end test go ahead. Hosted accounts (section 10, items 4 to 6) are still asked for one by one when the local flow works. Co-op play, asked for the same day, is designed in `Docs/COOP.md` and shares the deterministic simulation and the command layer described here.
 
 Background reading, all in `Docs/audits/`:
 - `DETERMINISM.md`: how repeatable the simulation is today (it is not), with the evidence.
