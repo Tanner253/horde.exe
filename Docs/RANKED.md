@@ -56,11 +56,37 @@ These change only ranked runs. Casual play keeps its perks, film and settings.
 | Leaving the tab | The run pauses and the allowance runs down | No stall by hiding the tab |
 | Resume after a reload | Not in ranked. A reload ends the run; the score so far can still be submitted | A resume cannot be replay-verified |
 | Tickets | One active ticket per browser session; a ticket expires (proposed: 3 hours); proposed 10 tickets a day per device and a wider limit per network | Bounds brute force and farming |
-| Score | `1000 x waves cleared + 999 x share of the last wave's bodies killed`, whole numbers. Ties: the earlier verified submission ranks higher | Rewards only surviving. No term that grows with time, so stalling earns nothing |
+| Score | Points for what the player does, not only for how long they last: see 5.1. Ties: the earlier verified submission ranks higher | A player who uses every mechanic well must place above one who does the bare minimum and survives |
 | Season | Proposed: one month. A board of 100. The board freezes at the season's end; payout follows the review | |
 | Prize | One prize, one person. The winner plays one confirmation run on a fresh seed at an agreed time, screen-shared, before payment | The one check a bot or a bought run cannot pass |
 
 Every number in this table is the owner's to change.
+
+### 5.1 Score
+
+The owner's rule: rank by score, where combos and actions in the game give points, so a highly skilled player who works every mechanic places above someone who does the bare minimum and survives a long time.
+
+The score is counted inside the simulation, tick by tick, so the server's replay recomputes it exactly and a client cannot claim points it did not earn. It is shown live in every mode (a counter and the multiplier in the top bar, points popping where they are earned, a breakdown on the end screen); only ranked submits it.
+
+| Source | Points | Notes |
+|---|---|---|
+| Kill | plain 1, runner 2, armoured 3, spitter 5, bloater 5, screamer 8, brute 25; times the multiplier | The bulk of a score. A wave's bodies are fixed, so this cannot be farmed |
+| Wave cleared | 300 x wave | Surviving still counts, but it is not the whole score |
+| **Multiplier (x1 to x5)** | Rises with skilled play, falls with losses; applies to kill points | The heart of it. See below |
+| Multikill | 10 or more with one blast, strike or burst: 5 x the count | Grenades, mortars, barrels, airstrikes, the AC-130, demolition |
+| Clean wave | No men lost: 150 x wave | |
+| Sealed wave | No wall, gun or building lost: 150 x wave | |
+| Untouched | The Command Post took no damage: 100 x wave | |
+| Fast clear | Up to 200 x wave, scaled by how far under the wave's par time it was cleared | Rewards killing power over stalling |
+| Early call | 10 for each second of the break skipped, times the wave | Risk taken on purpose |
+| Arsenal | 100 x wave for each kind of weapon beyond the third that made 25 or more kills in the wave | Riflemen alone score less than a mixed force with guns, mortars, calls and roofs in use |
+| Field work | Crate fetched in a wave 150; survivors brought in 100 a man; a building searched 100; a brute killed before it touched a wall 75 | The risky jobs outside the wall |
+
+**The multiplier.** It starts at x1 and has a meter. The meter fills from the skilled events above (multikills, brutes stopped short, an early call, field work, a clean or sealed wave) and from kills themselves at a slow rate. It drains slowly with time during a wave and sharply on a loss: a man lost, a wall breached, a building lost; damage to the Command Post drops it a whole step. So x5 is held only by a player who is killing fast with every tool and losing nothing, and a passive defence that bleeds men sits at x1 or x2 on the same kills.
+
+Why it cannot be farmed: every source is tied to a wave's fixed bodies or to a once-a-wave event; nothing pays for time passing; the wave clock (below) ends a stalled wave; and the replay recounts every point.
+
+The numbers are a first proposal. They are tuned on the bench so that, on the same seed, the skilled bot's score for a wave is two to three times the bare-minimum bot's, and a strong run that falls two waves earlier than a passive one still outscores it.
 
 **Every run must end.** Today it does in the limit, but the wave by which perfect play must lose is not proven, and two holes make late waves easier, not harder (`RUNS_MUST_END.md`): sleeping infected take up wave slots, and nothing makes a long wave cost anything. Three changes close this without touching waves 1 to 8, and a bench proof follows them (Track A, in `BALANCE_HARD.md`): sleepers stop counting against the wave, a wave clock sounds the next horn whether or not the wave is cleared, and the late-game health step grows faster each wave.
 
