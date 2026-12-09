@@ -1,11 +1,11 @@
 # HORDE.EXE - Ranked mode, leaderboard and anticheat
 
-Status: **design, waiting for the owner's yes.** Nothing in here is built. Section 10 lists what needs a yes before work starts (the design itself, two service accounts, one paid plan, a handful of npm packages).
+Status: **design, waiting for the owner's yes.** Nothing in here is built. Section 10 lists what needs a yes before work starts.
 
 Background reading, all in `Docs/audits/`:
 - `DETERMINISM.md`: how repeatable the simulation is today (it is not), with the evidence.
 - `RUNS_MUST_END.md`: whether every run ends, with the formulas.
-- `RANKED_BACKEND_RESEARCH.md`: wallet sign-in, hosting prices, data model, legal flags, with sources.
+- `RANKED_BACKEND_RESEARCH.md`: hosting prices and the data model, with sources. (Its wallet sign-in part is not used: the owner chose a typed address.)
 
 ## 1. What the owner asked for
 
@@ -17,7 +17,7 @@ A global leaderboard where the best player of a season is paid in Solana by the 
 2. **That needs the game to replay exactly, and today it does not.** Three identical bench runs give three different results (`DETERMINISM.md` section 2). Making the simulation repeatable is the biggest piece of work in this plan. It is game work, and it also fixes two things players feel today: fast machines shoot faster than slow ones, and 3x speed weakens fast guns.
 3. **A run enters the board only after a full replay.** A fixed top N per season (proposed: 100). A submitted run is replayed only if its claimed score beats the current Nth score; otherwise it is dropped and only abuse counters are kept. Every run on the board has therefore been replayed.
 4. **Automatic checks decide who is on the board. The owner decides who is paid.** Replay proves the orders produce the score. It cannot prove a person, and not a program, gave the orders. So the payout step has a manual review of the top entries and a live confirmation run by the winner, written into the rules.
-5. **No code touches money.** The system stores public wallet addresses and produces an export of the verified top players. The owner sends the prize by hand. No private key, seed phrase or token transfer exists anywhere in the code.
+5. **No code touches money.** The system stores the Solana address each player typed in and produces an export of the verified top players. The owner sends the prize by hand. No private key, seed phrase or token transfer exists anywhere in the code.
 
 ## 3. What can and cannot be stopped
 
@@ -27,21 +27,20 @@ A global leaderboard where the best player of a season is paid in Solana by the 
 | Editing memory (more supply, stronger men, an unkillable post) | The replay on the server runs a clean game. The edited client's orders do not produce the claimed result there, so the run is rejected at the first state check that differs. | Fully |
 | A modified WebAssembly or JavaScript bundle | Same. The server replays on its own clean copy of the exact build the ticket names. | Fully |
 | Calling game functions from the browser console (`game.SendMessage(...)`, the `?probe` helper) | Same, and the ranked build ships without the probe, the autopilot and the debug keys. | Fully for effect; the hooks are also removed |
-| Replaying someone else's run, or the same run twice | One ticket, one run. The ticket carries its own seed and belongs to one wallet. A replay hash can only be used once. | Fully |
+| Replaying someone else's run, or the same run twice | One ticket, one run. The ticket carries its own seed and belongs to one browser session. A replay hash can only be used once. | Fully |
 | Slowing the game down to think, or pausing to plan | The server times the run with its own clock, from the ticket to each wave report to the submission, and compares with the simulated time. A ranked run has a pause allowance (section 5). | Well. Thinking time inside the allowance is legal. |
-| Many wallets from one person | Wallets are free, so this cannot be prevented. It is made pointless: only one prize, limits per device and network as well as per wallet, and the payout review looks for shared devices and funding. | Partly; enough because extra wallets do not multiply winnings |
+| Many addresses from one person | Addresses are free, so this cannot be prevented. It is made pointless: only one prize, limits per device and network and not only per address, and the payout review looks for shared devices among the top entries. | Partly; enough because extra addresses do not multiply winnings |
 | A bot that plays through the real game, or a search over inputs done offline ("tool-assisted") | Not detectable by replay: any legal sequence of orders verifies. Mitigated by a fresh seed per attempt, a ticket expiry, limits on attempts, order-rate statistics, publishing top replays, and the live confirmation run before payout. | **Not fully. This is the honest limit of any replay system.** |
-| Two people sharing one account, or a hired player | Not detectable. The owner's review before payout is the only check. | Rules only |
+| A hired player, or a run played by someone else | Not detectable. The owner's review before payout is the only check. | Rules only |
 
 The speed bump: the ranked build is minified and has its debug hooks stripped. That stops casual poking from the console. It is not a defence and nothing depends on it.
 
 ## 4. Identity
 
-- **Wallet at the menu.** RANKED on the title opens "Connect wallet". Phantom, Solflare and Backpack are found through the Wallet Standard (with the older `window.solana` objects as a fallback). Casual play needs no wallet.
-- **Proof of ownership.** The server issues a one-time nonce. The wallet signs a short readable message that contains the site's address, the wallet's address, the nonce and the time ("Sign in to HORDE.EXE ranked. This is free and cannot move funds."). The server checks the ed25519 signature against the public address and burns the nonce. This is a message signature, not a transaction: it cannot move anything.
-- **What is stored.** The public address, and a session cookie the page's scripts cannot read. Never a private key or seed phrase; the game never asks for one and has no field for one.
-- **Phones.** A phone browser has no wallet extension. The title shows "Open in Phantom / Solflare", which opens the game inside the wallet app's own browser, where sign-in works as on desktop. Android Chrome can also sign through the installed wallet app. Whether the 68 MB build holds frame rate inside each wallet's browser is untested and needs a real device.
-- **Device fingerprint.** At ranked sign-in the page computes a hash from the canvas, the graphics card string, the audio stack, the screen and the time zone. The server stores only a keyed hash of it, next to a hash of the network prefix. It is a secondary signal that links wallets for the payout review. It is never an identity and never a reason to ban by itself: it is computed in the browser, so a cheat can fake it, and identical phones collide.
+- **An address at the menu, nothing to sign.** RANKED on the title asks for a Solana address: the player types or pastes it once and the browser remembers it. No wallet connection, no signature, no extension, so it works the same on a phone. The page and the server both check that it is a well-formed address (base58, 32 bytes) so a typo is caught before a run is played for nothing. Casual play needs no address.
+- **What an address is here.** It is where the prize would be sent and the name on the board. Nothing proves the player owns it, and nothing needs to: a run submitted under somebody else's address can only win that person the prize. For the same reason the server never limits or blocks by address alone (anyone could type a rival's address to use up their attempts): tickets, limits and bans attach to the browser session, the device hash and the network.
+- **What is stored.** The address string, and an anonymous session cookie the server issues on the first ranked visit. Never a private key or seed phrase; the game never asks for one and has no field for one.
+- **Device fingerprint.** When a ticket is asked for, the page computes a hash from the canvas, the graphics card string, the audio stack, the screen and the time zone. The server stores only a keyed hash of it, next to a hash of the network prefix. It is what the attempt limits count on and what links entries for the payout review. It is computed in the browser, so a cheat can fake it and identical phones collide: it limits and flags, and is never a reason to ban by itself.
 
 ## 5. Ranked rules
 
@@ -56,7 +55,7 @@ These change only ranked runs. Casual play keeps its perks, film and settings.
 | Pause | Allowed, with a total allowance per run (proposed: 10 minutes, counting the draft and tech screens). No orders while paused | Unlimited pause is unlimited planning time. The server enforces it with its own clock |
 | Leaving the tab | The run pauses and the allowance runs down | No stall by hiding the tab |
 | Resume after a reload | Not in ranked. A reload ends the run; the score so far can still be submitted | A resume cannot be replay-verified |
-| Tickets | One active ticket per wallet; a ticket expires (proposed: 3 hours); proposed 10 tickets a day per wallet and per device | Bounds brute force and farming |
+| Tickets | One active ticket per browser session; a ticket expires (proposed: 3 hours); proposed 10 tickets a day per device and a wider limit per network | Bounds brute force and farming |
 | Score | `1000 x waves cleared + 999 x share of the last wave's bodies killed`, whole numbers. Ties: the earlier verified submission ranks higher | Rewards only surviving. No term that grows with time, so stalling earns nothing |
 | Season | Proposed: one month. A board of 100. The board freezes at the season's end; payout follows the review | |
 | Prize | One prize, one person. The winner plays one confirmation run on a fresh seed at an agreed time, screen-shared, before payment | The one check a bot or a bought run cannot pass |
@@ -68,8 +67,8 @@ Every number in this table is the owner's to change.
 ## 6. How a ranked run flows
 
 ```
-Title: RANKED  ->  connect wallet  ->  sign nonce            (page <-> /api/auth)
-PLAY RANKED    ->  server issues a ticket                    (/api/ranked/ticket)
+Title: RANKED  ->  type or paste a Solana address (once)
+PLAY RANKED    ->  server issues a ticket for { address, session, device hash }   (/api/ranked/ticket)
                    { ticket id, seed, build id, rules version, issued at, expiry }, signed by the server
 The game starts from the ticket's seed with the ranked rules.
 Every order the player gives is recorded with its tick number.
@@ -125,9 +124,9 @@ Because only runs that beat the board's cutoff are replayed, the verifier's load
 
 **Total: $0 a month with the verifier on the owner's PC; about $1 to $12 a month with a hosted verifier; $20 more if Vercel Pro is ever needed.** First-visit downloads are the other cost to watch: each new player downloads about 71 MB, so the free plan's 100 GB is about 1,400 new players a month and Pro's 1 TB about 14,000.
 
-Tables (short form; the full list is in the research file): `wallets`, `nonces`, `sessions`, `devices` (keyed hashes), `seasons`, `builds` (active, grace, retired), `tickets`, `wave_reports`, `runs` (pending, verified, rejected, flagged; the order log; the server's score), `board` (top N per season), `flags`, `bans`, `counters` (attempts per wallet, device, network prefix), `admin_log`.
+Tables (short form; the research file has a longer list): `sessions`, `devices` (keyed hashes), `seasons`, `builds` (active, grace, retired), `tickets` (with the address), `wave_reports`, `runs` (pending, verified, rejected, flagged; the order log; the server's score; the address), `board` (top N per season), `flags`, `bans` (by device, network or address), `counters` (attempts per session, device, network prefix), `admin_log`.
 
-Endpoints: `POST /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/logout`, `GET /api/me`, `GET /api/season`, `POST /api/ranked/ticket`, `POST /api/ranked/wave`, `POST /api/ranked/submit`, `GET /api/leaderboard`, `GET /api/runs/{id}` (verified runs are public, replays included), `GET /api/admin/export`, `POST /api/admin/ban`, `POST /api/admin/review`, `POST /api/admin/season/freeze`. Every one is rate limited by wallet, by device hash and by network prefix together.
+Endpoints: `GET /api/season`, `POST /api/ranked/ticket`, `POST /api/ranked/wave`, `POST /api/ranked/submit`, `GET /api/leaderboard`, `GET /api/runs/{id}` (verified runs are public, replays included), `GET /api/admin/export`, `POST /api/admin/ban`, `POST /api/admin/review`, `POST /api/admin/season/freeze`. Every public one is rate limited by session, by device hash and by network prefix together.
 
 **Builds.** A replay is only valid on the exact build it was played on. Each deploy gets a build id; the ticket pins it; the server keeps the files of the last builds; a build stays valid for 24 hours after it is replaced, then tickets on it are refused. Deploys during a season therefore do not break runs in progress.
 
@@ -143,21 +142,21 @@ Endpoints: `POST /api/auth/nonce`, `POST /api/auth/verify`, `POST /api/auth/logo
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 1 | This design: wallet sign-in, a ticket per run, order log, replay in a clean build, a top-100 board, manual payout | Yes |
+| 1 | This design: a typed Solana address, a ticket per run, order log, replay in a clean build, a top-100 board, manual payout | Yes |
 | 2 | The ranked rules in section 5 (per-ticket seeds, 10 minutes of pause, no resume, the score formula, one-month seasons, the confirmation run) | Yes, or change the numbers |
-| 3 | npm packages for the server and the page, all free and open source: `tweetnacl`, `bs58`, `pg` or `@neondatabase/serverless`, `@electric-sql/pglite` (a local Postgres for tests), `puppeteer-core` (drives the Chrome already installed) | Yes. Needed to build and test locally |
+| 3 | npm packages for the server and the page, all free and open source: `pg` or `@neondatabase/serverless`, `@electric-sql/pglite` (a local Postgres for tests), `puppeteer-core` (drives the Chrome already installed) | Yes. Needed to build and test locally |
 | 4 | A Neon account (free tier) for the hosted database | Yes, when the local flow works. Not needed to build and test locally |
 | 5 | Vercel Pro, $20 a month | Optional. Only if Vercel objects to a prize game on the free plan, or downloads pass 100 GB a month |
 | 6 | Where the verifier runs: the owner's PC (free, by hand or scheduled) or Fly.io (about $1 to $12 a month, needs an account and a card) | The owner's PC for the pilot |
 | 7 | The device fingerprint | Yes, as a secondary signal only |
 
-With a yes on 1 to 3, the whole flow (wallet connect, ticket, submission, replay verification, board, admin export) is built and tested end to end on this machine, followed by a red-team pass that tries to cheat it and a written list of what it caught and what it cannot. Items 4 to 6 are only needed to put it online.
+With a yes on 1 to 3, the whole flow (address entry, ticket, submission, replay verification, board, admin export) is built and tested end to end on this machine, followed by a red-team pass that tries to cheat it and a written list of what it caught and what it cannot. Items 4 to 6 are only needed to put it online.
 
 ## 11. Build order after the yes
 
 1. Game: steps 1 to 5 of section 7 (already under way in Track A), then 6 to 9, with the replay test in the bench.
 2. Measure replay speed and cross-browser identity (Chrome, Firefox; Safari when a device is at hand).
 3. Server: schema, auth, ticket, wave report, submit, verifier, board, admin export. Local Postgres.
-4. Game and page: RANKED on the title, wallet connect, the board, the end screen's submit and status.
-5. Red team: a workflow of agents that try memory edits, a modified build, forged logs, replayed logs, clock tricks, ticket abuse and multi-wallet farming against the local stack. Written results in this file.
+4. Game and page: RANKED on the title, the address field, the board, the end screen's submit and status.
+5. Red team: a workflow of agents that try memory edits, a modified build, forged logs, replayed logs, clock tricks, ticket abuse and multi-address farming against the local stack. Written results in this file.
 6. Put it online (needs items 4 to 6 above).
