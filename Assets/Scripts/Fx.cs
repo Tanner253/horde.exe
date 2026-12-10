@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 
 namespace Horde
 {
@@ -10,7 +11,7 @@ namespace Horde
     // the ground up (FxBurst). Tracers, lights and scorch marks are pooled here too.
     public class Fx : MonoBehaviour
     {
-        const int MaxCards = 5000, MaxTracers = 256, MaxScorch = 600, LightCount = 6, MaxBursts = 10;
+        const int MaxCards = 5000, MaxScorch = 600, LightCount = 6, MaxBursts = 10;
 
         // Tiles of the puff sheet, four to a row from the top.
         const int Puffs = 6, Clod = 6, Streak = 9, Embers = 10, Rays = 12, Ring = 13, Dot = 14, Hoop = 15;
@@ -53,11 +54,7 @@ namespace Horde
 
         Game game;
         Mesh cube, splat;
-        Material tracerMat, scorchMat;
-        struct Shot { public Vector3 a, b; public float t; }
-        readonly Shot[] tracers = new Shot[MaxTracers];
-        int tracerHead;
-        readonly Matrix4x4[] matrices = new Matrix4x4[MaxTracers];
+        Material scorchMat;
         readonly Matrix4x4[] scorch = new Matrix4x4[MaxScorch];
         int scorchCount, scorchHead;
 
@@ -102,7 +99,9 @@ namespace Horde
             }
             cardMesh.SetIndexBufferData(idx, 0, 0, idx.Length);
 
-            tracerMat = Mats.Tracer(Palette.Tracer, 3.2f);
+            jetMesh = JetMesh();
+            jetMat = Mats.Lit(new Color(0.15f, 0.16f, 0.18f), 0.4f);
+            jetShadowMat = Mats.Alpha(null, new Color(0f, 0f, 0f, 0.22f));
             scorchMat = Mats.Lit(Palette.Scorch, 0.3f);
             splat = MeshGen.Splat(9);
             if (Mats.HasDecal)
@@ -133,6 +132,8 @@ namespace Horde
         void OnDestroy()
         {
             if (verts.IsCreated) verts.Dispose();
+            // The interface outlives the scene: the veil must not stay behind in it.
+            if (veil != null) veil.RemoveFromHierarchy();
         }
 
         // Two numbers that vary smoothly over a square and meet themselves at its edges.
@@ -189,14 +190,107 @@ namespace Horde
 
         // ---- shots -----------------------------------------------------------------------------
 
+        // Rounds traced since the start (the probe reports how many a second).
+        public static int Traced;
+
+        // A round in flight: a glowing streak with a hotter head, running from the muzzle to where it ends. Drawn as
+        // two cards of the sorted card mesh (no draw of its own), facing the eye, added light, never thinner on the
+        // screen than about 2.5 pixels however far out the camera is, so a firing line reads from the play camera.
         public void Tracer(Vector3 a, Vector3 b)
         {
-            tracers[tracerHead] = new Shot { a = a, b = b, t = 0 };
-            tracerHead = (tracerHead + 1) % MaxTracers;
+            Traced++;
+            Impact(a, b);
+            if (Bench.Blind || game == null || game.cam == null) return;
+            Vector3 d = b - a;
+            float len = d.magnitude;
+            if (len < 0.05f) return;
+            Vector3 way = d / len;
+            var cam = game.cam;
+            float far = game.rig != null ? game.rig.distance : 75f;
+            float seg = Mathf.Max(0.15f, Mathf.Min(len, 3.2f + 0.03f * far));
+            const float life = 0.14f;
+            float dist = Vector3.Distance(cam.transform.position, a + d * 0.5f);
+            // A metre at that distance in pixels of this screen; the dot's bright core is about half the card's width.
+            float m = 2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * dist / Mathf.Max(240, Screen.height);
+            float r = Mathf.Max(0.03f, 2.3f * m);
+            Vector3 v = way * (Mathf.Max(0.05f, len - seg) / life);
+            var c = New(a + way * (seg * 0.5f), life, Tile(Dot));
+            c.kind = 3; c.lies = 1; c.glow = 1; c.v = v; c.along = seg; c.r0 = c.r1 = r; c.thick = 3f; c.fadeIn = 0; c.fadeOut = 0.55f;
+            c.c0 = Rgb(Palette.Tracer, 4.5f); c.c1 = Rgb(Palette.Tracer, 3f);
+            Add(c);
+            var h = New(a + way * (seg * 0.82f), life, Tile(Dot));
+            h.kind = 3; h.lies = 1; h.glow = 1; h.v = v; h.along = Mathf.Max(0.12f, seg * 0.32f); h.r0 = h.r1 = r * 1.35f; h.thick = 3f; h.fadeIn = 0; h.fadeOut = 0.55f;
+            h.c0 = new Vector3(7f, 6.2f, 4.4f); h.c1 = new Vector3(4.5f, 3.6f, 2f);
+            Add(h);
+        }
+
+        // Exhaust from an engine: a small, thin, grey-blue puff that drifts off (no glow in it, so it is not taken for fire).
+        public void Exhaust(Vector3 p, float size, float life)
+        {
+            var g = new Vector3(0.34f, 0.36f, 0.4f);
+            Puff(p, new Vector3(R(-0.3f, 0.3f), R(0.6f, 1.2f), R(-0.3f, 0.3f)), size * 0.25f, size * 0.6f, life, g, g * 1.15f, 0.28f, 1.2f, -0.3f);
+        }
+
+        // How much bigger a flash, a tracer or a hit is drawn so it still reads from the play camera (1 in street
+        // view, about 1.5 at the default 75, 2 at the 118 that H frames).
+        float Far { get { float d = game != null && game.rig != null ? game.rig.distance : 75f; return 1f + Mathf.Clamp((d - 35f) * 0.0115f, 0f, 1.6f); } }
+
+        // Where a round ends says what it did, so the callers need not say: a rifleman's hit is traced to the chest
+        // (1.15 m up) and the post's to 1 m; a miss is thrown down to 0.15 m; a gun in the air ends on the street.
+        // What it shows is drawn from UnityEngine.Random only and capped per frame, so a firing line cannot flood it.
+        // The AC-130 traces its rounds frame by frame from 270 m up and has its own strikes: it is left alone.
+        int hitsShown, missesShown;
+        const int MaxHits = 5, MaxMisses = 6;
+
+        void Impact(Vector3 a, Vector3 b)
+        {
+            if (Bench.Blind || game == null || a.y > 60f) return;
+            Vector3 d = b - a;
+            float len = d.magnitude;
+            if (len < 0.5f) return;
+            d /= len;
+            float k = Far;
+            if (Mathf.Abs(b.y - 1.15f) < 0.01f || Mathf.Abs(b.y - 1f) < 0.01f)
+            {
+                if (hitsShown >= MaxHits || Random.value > 0.34f) return;
+                hitsShown++;
+                Hit(b, d, k);
+                game.sfx.Hit(b);
+            }
+            else if (b.y < 0.35f || a.y > 6f && b.y < 0.9f)
+            {
+                if (missesShown >= MaxMisses || Random.value > 0.6f) return;
+                missesShown++;
+                Miss(new Vector3(b.x, 0.08f, b.z), d, k);
+            }
+        }
+
+        // A round in a body: a dark red puff thrown out of its back, and a drop or two falling.
+        void Hit(Vector3 p, Vector3 dir, float k)
+        {
+            var red = new Vector3(0.16f, 0.008f, 0.006f);
+            Puff(p + dir * 0.15f, dir * R(1.2f, 2.2f) + Vector3.up * R(0.2f, 0.8f), 0.08f * k, R(0.32f, 0.5f) * k, R(0.3f, 0.45f), red * 1.4f, red * 0.8f, 0.8f, 4f, 0.6f);
+            var c = New(p, R(0.3f, 0.5f), Tile(Clod + Random.Range(0, 3)));
+            c.v = dir * R(1f, 2.5f) + new Vector3(R(-0.6f, 0.6f), R(0.8f, 2f), R(-0.6f, 0.6f)); c.fall = 9.8f; c.drag = 0.5f; c.r0 = 0.06f * k; c.r1 = 0.22f * k;
+            c.c0 = c.c1 = red; c.thick = 3f; c.floor = 0; c.soft = 0.15f; c.fadeOut = 0.5f; c.fadeIn = 0.01f;
+            Add(c);
+        }
+
+        // A round into the street: a flick of dust, now and then a spark off the stone.
+        void Miss(Vector3 p, Vector3 dir, float k)
+        {
+            Vector3 back = new Vector3(-dir.x, 0, -dir.z) * R(0.6f, 1.6f);
+            Puff(p, back + Vector3.up * R(1.2f, 2.6f), 0.06f * k, R(0.35f, 0.55f) * k, R(0.45f, 0.75f), Rgb(Palette.Dust, 0.7f), Rgb(Palette.Dust, 0.9f), 0.6f, 3f, 0.3f);
+            if (Random.value > 0.3f) return;
+            var c = New(p, R(0.1f, 0.2f), Tile(Streak));
+            c.kind = 3; c.lies = 1; c.v = back * 4f + Vector3.up * R(3f, 6f); c.along = 0.02f; c.fall = 9.8f; c.r0 = 0.035f * k; c.r1 = 0.015f * k; c.glow = 1;
+            c.c0 = new Vector3(7f, 4f, 1.4f); c.c1 = new Vector3(3f, 1f, 0.2f); c.thick = 2.5f; c.fadeIn = 0;
+            Add(c);
         }
 
         public void Muzzle(Vector3 p, float size, Vector3 dir = default)
         {
+            size *= Far;
             if (dir != Vector3.zero)
             {
                 // Burning gas along the barrel, then the glow of it.
@@ -303,20 +397,26 @@ namespace Horde
         // The layers of a car going up, scaled to the blast: flash, fireball, the smoke it turns into, a black
         // column, dust rolled out along the ground with a ring ahead of it, sparks, embers and thrown ground.
         // Only what is seen and heard by the player: what the horde hears of a blast is Game.Blast's.
-        public void Explosion(Vector3 p, float radius)
+        public void Explosion(Vector3 p, float radius) { Explosion(p, radius, false); }
+
+        // light: a mortar round or a grenade, which land every second or two in a fight: a smaller, cooler fireball
+        // whose flash cannot burn the picture white, about half the smoke for half as long and thinner, fewer clods,
+        // so the fight stays in sight. The big smoke is kept for airstrikes, rockets and buildings.
+        public void Explosion(Vector3 p, float radius, bool light)
         {
             float k = radius / 3.0f;
+            float hot = light ? 0.55f : 1f, sm = light ? 0.5f : 1f, sa = light ? 0.5f : 1f;
             Vector3 foot = new Vector3(p.x, 0.05f, p.z);
             System.Func<Vector3> any = () => Random.onUnitSphere;
 
             var f = New(p, 0.09f, Tile(Dot));
-            f.kind = 3; f.r0 = 2.4f * k; f.r1 = 4f * k; f.c0 = new Vector3(7f, 5f, 2.6f); f.c1 = new Vector3(4f, 2f, 0.6f); f.glow = 1; f.fadeIn = 0; f.fadeOut = 0.15f; f.thick = 1.3f;
+            f.kind = 3; f.r0 = 2.4f * k * (light ? 0.7f : 1f); f.r1 = 4f * k * (light ? 0.7f : 1f); f.c0 = new Vector3(7f, 5f, 2.6f) * hot; f.c1 = new Vector3(4f, 2f, 0.6f); f.glow = 1; f.fadeIn = 0; f.fadeOut = 0.15f; f.thick = 1.3f;
             Add(f);
             f = New(p, 0.07f, Tile(Rays));
-            f.kind = 3; f.r0 = 2.2f * k; f.r1 = 5f * k; f.c0 = new Vector3(8f, 5.4f, 2.4f); f.c1 = new Vector3(4f, 2f, 0.6f); f.glow = 1; f.fadeIn = 0; f.fadeOut = 0.1f; f.thick = 1.6f;
+            f.kind = 3; f.r0 = 2.2f * k * (light ? 0.7f : 1f); f.r1 = 5f * k * (light ? 0.7f : 1f); f.c0 = new Vector3(8f, 5.4f, 2.4f) * hot; f.c1 = new Vector3(4f, 2f, 0.6f); f.glow = 1; f.fadeIn = 0; f.fadeOut = 0.1f; f.thick = 1.6f;
             Add(f);
 
-            const int balls = 18;
+            int balls = light ? 12 : 18;
             for (int i = 0; i < balls; i++)
             {
                 Vector3 way = any();
@@ -326,23 +426,23 @@ namespace Horde
                 var c = New(p + way * R(0.05f, 0.45f) * 1.4f * k, R(0.85f, 1.45f), Stills[still]);
                 c.kind = 1; c.v = way * R(0.45f, 1f) * 4f * k * (last ? 0.5f : 1f); c.v.y = (way.y * 1.6f + R(0.5f, 1f) * 4f) * k;
                 c.wait = i < 2 ? 0 : R(0, 0.28f); c.drag = 2.6f; c.fall = -2.4f * k;
-                c.r0 = 0.7f * k * R(0.8f, 1.2f); c.r1 = 2.7f * k * R(0.75f, 1.15f) * (last ? 0.8f : 1f); c.swell = 2.4f; c.tall = still == 0 ? 0.9f : 1f;
-                c.turn = still == 0 ? R(-0.5f, 0.5f) : R(0, 6.3f); c.spin = R(-0.5f, 0.5f); c.fadeOut = 0.45f; c.heat0 = 1.6f * R(0.9f, 1.1f); c.heat1 = 0; c.floor = 0; c.soft = 0.4f;
+                c.r0 = 0.7f * k * R(0.8f, 1.2f); c.r1 = 2.7f * k * R(0.75f, 1.15f) * (last ? 0.8f : 1f) * (light ? 0.72f : 1f); c.swell = 2.4f; c.tall = still == 0 ? 0.9f : 1f;
+                c.turn = still == 0 ? R(-0.5f, 0.5f) : R(0, 6.3f); c.spin = R(-0.5f, 0.5f); c.fadeOut = 0.45f; c.heat0 = (light ? 1.15f : 1.6f) * R(0.9f, 1.1f); c.heat1 = 0; c.floor = 0; c.soft = 0.4f;
                 Add(c);
             }
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < (light ? 7 : 12); i++)
             {
                 Vector3 way = any();
                 way.y = Mathf.Abs(way.y);
-                Puff(p + way * R(0.1f, 0.6f) * k, new Vector3(way.x * 3.2f * R(0.4f, 1f), R(3.4f, 6.6f) * (0.35f + 0.65f * way.y), way.z * 3.2f * R(0.4f, 1f)) * k,
-                    0.9f * k * R(0.8f, 1.2f), 3.4f * k * R(0.8f, 1.2f), R(3.2f, 5f), Grey(0.03f * R(0.8f, 1.5f)), Grey(0.16f), 0.95f, 2.0f, -1.6f, 0.9f, 0.6f, R(0.05f, 0.5f));
+                Puff(p + way * R(0.1f, 0.6f) * k, new Vector3(way.x * 3.2f * R(0.4f, 1f), R(3.4f, 6.6f) * (0.35f + 0.65f * way.y), way.z * 3.2f * R(0.4f, 1f)) * k * (light ? 0.7f : 1f),
+                    0.9f * k * R(0.8f, 1.2f) * sm, 3.4f * k * R(0.8f, 1.2f) * sm, R(3.2f, 5f) * sm, Grey(0.03f * R(0.8f, 1.5f)), Grey(0.16f), 0.95f * sa, 2.0f, -1.6f, 0.9f, 0.6f, R(0.05f, 0.5f));
             }
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < (light ? 3 : 8); i++)
                 Puff(p + new Vector3(R(-0.5f, 0.5f), 2f * R(0.6f, 1.1f), R(-0.5f, 0.5f)) * k, new Vector3(R(-0.4f, 0.4f), 2.5f * R(0.85f, 1.2f), R(-0.4f, 0.4f)) * k,
-                    1.0f * k, 3.4f * k * R(0.85f, 1.2f), R(5f, 8f), Grey(0.035f), Grey(0.17f), 0.92f, 0.42f, -0.55f, 0.5f, 0.8f, 0.4f + i * 0.3f);
+                    1.0f * k * sm, 3.4f * k * R(0.85f, 1.2f) * sm, R(5f, 8f) * sm, Grey(0.035f), Grey(0.17f), 0.92f * sa, 0.42f, -0.55f, 0.5f, 0.8f, 0.4f + i * 0.3f);
 
             Vector3 d0 = Rgb(Palette.Dust, 0.55f), d1 = Rgb(Palette.Dust, 0.75f);
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < (light ? 8 : 12); i++)
             {
                 float a = (i + Random.value) / 12f * 6.283f;
                 Vector3 o = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
@@ -368,14 +468,13 @@ namespace Horde
                 c.kind = 3; c.v = any() * 2f + Vector3.up * 2f; c.drag = 2; c.r0 = 0.4f * k; c.r1 = 2.7f * k * R(0.9f, 1.3f); c.glow = 1; c.c0 = new Vector3(4f, 1.9f, 0.45f); c.c1 = new Vector3(2f, 0.6f, 0.06f); c.a = 0.6f; c.thick = 2.2f; c.fadeIn = 0.015f;
                 Add(c);
             }
-            bursts[burstHead] = new Burst { p = foot, t = 0, size = Mathf.Clamp(k * 0.75f, 0.8f, 1.9f), turn = R(0, 6.28f), live = true };
+            bursts[burstHead] = new Burst { p = foot, t = 0, size = Mathf.Clamp(k * 0.75f, 0.8f, 1.9f) * (light ? 0.7f : 1f), turn = R(0, 6.28f), live = true };
             burstHead = (burstHead + 1) % MaxBursts;
 
-            Glow(p, new Color(1f, 0.62f, 0.3f), 520f * k, radius * 7f, 0.9f);
+            Glow(p, new Color(1f, 0.62f, 0.3f), 520f * k * hot, radius * 7f, 0.9f);
             Scorch(p, radius * 0.9f);
             game.rig.Shake(Mathf.Clamp(radius * 0.12f, 0.2f, 1.2f), p);
-            game.sfx.Play(game.sfx.explosion, p, 1f, R(0.85f, 1.1f), 0.08f);
-            if (game.sfx.heavy != null) game.sfx.Play(game.sfx.heavy, p, 0.8f, R(0.45f, 0.6f), 0.08f);
+            game.sfx.Blast(p, radius);
         }
 
         public void HealSpark(Vector3 p)
@@ -411,9 +510,22 @@ namespace Horde
         }
 
         // Smoke left behind by something flying.
-        public void Trail(Vector3 p)
+        public void Trail(Vector3 p) { Trail(p, 0.5f, 1.1f, 0.4f); }
+
+        public void Trail(Vector3 p, float size, float life, float a)
         {
-            Puff(p, Random.insideUnitSphere * 0.3f, 0.1f, 0.5f, 1.1f, Grey(0.45f), Grey(0.5f), 0.4f, 1f, -0.1f);
+            Puff(p, Random.insideUnitSphere * 0.15f, size * 0.25f, size, life, Grey(0.45f), Grey(0.5f), a, 1f, -0.1f);
+        }
+
+        // Smoke going up from something burning: one puff of a steady column, which leans with the wind and reads
+        // from the play camera; callers lay one every half second or so at the same point.
+        public void Column(Vector3 p, float size, float life)
+        {
+            Puff(p + new Vector3(R(-0.2f, 0.2f), 0, R(-0.2f, 0.2f)), new Vector3(R(-0.25f, 0.25f), R(2.2f, 2.8f), R(-0.25f, 0.25f)), size * 0.25f, size * R(0.85f, 1.1f), life,
+                Grey(0.03f), Grey(0.13f), 0.62f, 0.3f, -0.35f, 0.15f, 0.4f);
+            var w = cards[(cardHead + MaxCards - 1) % MaxCards];
+            w.wind = 0.9f;
+            cards[(cardHead + MaxCards - 1) % MaxCards] = w;
         }
 
         readonly Vector4[] flashAt = new Vector4[4], flashRgb = new Vector4[4];
@@ -440,9 +552,11 @@ namespace Horde
         {
             for (int i = 0; i < cards.Length; i++) cards[i].live = false;
             for (int i = 0; i < bursts.Length; i++) bursts[i].live = false;
-            for (int i = 0; i < tracers.Length; i++) tracers[i].t = 99f;
             for (int i = 0; i < LightCount; i++) { lights[i].enabled = false; lightLife[i] = 0; }
             scorchCount = 0;
+            for (int i = 0; i < strikes.Length; i++) EndStrike(i);
+            darkT = 99f;
+            for (int i = 0; i < sides.Length; i++) sides[i].live = false;
         }
 
         public void Heat(Vector3 p, float radius, float life)
@@ -475,6 +589,317 @@ namespace Horde
             ping.position = new Vector3(p.x, 0.08f, p.z);
             ping.gameObject.SetActive(true);
             pingT = 0;
+        }
+
+        // ---- an airstrike seen coming (drawn only) ---------------------------------------------
+
+        // A strike as the player sees it: a red flare and its smoke where the bombs are meant, two jets low over the
+        // street with their shadows and contrails, and each bomb a pale streak for the last 0.3 s before it lands.
+        // The game hands each of its bomb runs over every frame (its line, how many bombs, and when on the game's
+        // clock the first falls) and the clock drawn part-way between ticks, so this stops when the game does.
+        // Bombs land 1.5 m either way of where they are drawn falling: that jitter is the fight's dice, not read here.
+        struct StrikeView
+        {
+            public object key;
+            public Vector3 at, axis;
+            public int bombs, dropped, voice;
+            public float first, called, last, mark, trail;
+            public bool live, flare;
+        }
+
+        readonly StrikeView[] strikes = new StrikeView[4];
+        Mesh jetMesh;
+        Material jetMat, jetShadowMat;
+        // The jets are over the first bomb JetOver s before it lands; bombs land BombGap s and BombStep m apart.
+        const float JetSpeed = 110f, JetHigh = 34f, JetOver = -0.45f, BombGap = 0.08f, BombStep = 6.2f, Fall = 0.3f, Wing = 11f, Behind = 14f;
+
+        public void StrikeRun(object key, Vector3 at, Vector3 axis, int bombs, float first, float clock)
+        {
+            if (Bench.Blind || game == null) return;
+            int free = -1;
+            for (int i = 0; i < strikes.Length; i++)
+            {
+                if (strikes[i].live && strikes[i].key == key) { strikes[i].first = first; return; }
+                if (!strikes[i].live && free < 0) free = i;
+            }
+            if (free < 0) return;
+            axis.y = 0;
+            axis = axis.sqrMagnitude > 1e-4f ? axis.normalized : Vector3.right;
+            strikes[free] = new StrikeView { key = key, at = new Vector3(at.x, 0, at.z), axis = axis, bombs = Mathf.Max(1, bombs), first = first, called = clock, last = clock, voice = -1, live = true };
+        }
+
+        void EndStrike(int i)
+        {
+            if (!strikes[i].live) return;
+            if (strikes[i].voice >= 0 && game != null && game.sfx != null) game.sfx.JetStop(strikes[i].voice);
+            strikes[i] = default;
+        }
+
+        Vector3 JetAt(in StrikeView s, float t, float side, float behind)
+        {
+            float s0 = -(s.bombs - 1) * 0.5f * BombStep;
+            return s.at + s.axis * (s0 + JetSpeed * (t - JetOver) - behind) + new Vector3(s.axis.z, 0, -s.axis.x) * side + Vector3.up * JetHigh;
+        }
+
+        public void DrawStrikes(float clock)
+        {
+            if (Bench.Blind || game == null) return;
+            for (int i = 0; i < strikes.Length; i++)
+            {
+                if (!strikes[i].live) continue;
+                ref StrikeView s = ref strikes[i];
+                // The clock went back: a new run in the same scene. Whatever was in the air is gone.
+                if (clock < s.called - 0.5f) { EndStrike(i); continue; }
+                float t = clock - s.first, was = s.last - s.first, end = (s.bombs - 1) * BombGap;
+                bool moving = clock > s.last + 1e-5f;
+                s.last = clock;
+                if (t > end + 3f) { EndStrike(i); continue; }
+                float k = Far;
+
+                // The marker, until the bombs fall.
+                if (!s.flare) { s.flare = true; Flare(s.at, Mathf.Clamp(0.4f - t, 0.5f, 3f), k); }
+                if (moving && t < 0.2f)
+                {
+                    s.mark = Mathf.Min(s.mark + (t - was) * 9f, 4f);
+                    while (s.mark >= 1f) { s.mark -= 1f; MarkerSmoke(s.at, k); }
+                }
+
+                // The bombs, each in its last 0.3 s.
+                float s0 = -(s.bombs - 1) * 0.5f * BombStep;
+                while (s.dropped < s.bombs && t >= s.dropped * BombGap - Fall)
+                {
+                    float late = t - (s.dropped * BombGap - Fall);
+                    Vector3 hit = s.at + s.axis * (s0 + s.dropped * BombStep);
+                    s.dropped++;
+                    if (late < Fall * 0.8f) BombStreak(hit, s.axis, late, k);
+                }
+
+                // The jets: heard coming before they are over, then seen with their shadows and their contrails.
+                if (s.voice < 0 && t >= JetOver - 1.2f && t < JetOver + 0.6f) s.voice = game.sfx.JetStart();
+                if (s.voice >= 0) game.sfx.JetMove(s.voice, JetAt(s, t, 0, 0), s.axis, moving);
+                if (t < JetOver - 2.8f) continue;
+                Quaternion turn = Quaternion.LookRotation(s.axis, Vector3.up);
+                Vector3 sun = RenderSettings.sun != null ? -RenderSettings.sun.transform.forward : Vector3.up;
+                Vector3 lean = sun.y > 0.05f ? new Vector3(sun.x, 0, sun.z) / sun.y * JetHigh : Vector3.zero;
+                if (lean.sqrMagnitude > 64f) lean = lean.normalized * 8f;
+                for (int j = 0; j < 2; j++)
+                {
+                    Vector3 p = JetAt(s, t, j * Wing, j * Behind);
+                    Graphics.RenderMesh(new RenderParams(jetMat) { worldBounds = new Bounds(p, Vector3.one * 24f), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, jetMesh, 0, Matrix4x4.TRS(p, turn, Vector3.one));
+                    Vector3 g = new Vector3(p.x - lean.x, 0.12f, p.z - lean.z);
+                    Graphics.RenderMesh(new RenderParams(jetShadowMat) { worldBounds = new Bounds(g, Vector3.one * 24f), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, jetMesh, 0, Matrix4x4.TRS(g, turn, new Vector3(1.1f, 0.01f, 1.8f)));
+                }
+                if (!moving) continue;
+                // A puff of contrail every 3 m behind each jet, laid where the jet was when it passed that point.
+                s.trail = Mathf.Min(s.trail + (t - Mathf.Max(was, JetOver - 2.8f)) * JetSpeed / 3f, 40f);
+                while (s.trail >= 1f)
+                {
+                    s.trail -= 1f;
+                    float ago = s.trail * 3f / JetSpeed;
+                    for (int j = 0; j < 2; j++) Contrail(JetAt(s, t - ago, j * Wing, j * Behind + 7.5f));
+                }
+            }
+        }
+
+        void Flare(Vector3 at, float life, float k)
+        {
+            var c = New(new Vector3(at.x, 0.3f, at.z), life, Tile(Dot));
+            c.kind = 3; c.glow = 1; c.r0 = 0.55f * k; c.r1 = 0.75f * k; c.c0 = new Vector3(7f, 0.9f, 0.4f); c.c1 = new Vector3(5f, 0.5f, 0.2f); c.a = 0.9f; c.fadeIn = 0.05f; c.fadeOut = 0.85f;
+            Add(c);
+        }
+
+        void MarkerSmoke(Vector3 at, float k)
+        {
+            Puff(new Vector3(at.x + R(-0.3f, 0.3f), 0.4f, at.z + R(-0.3f, 0.3f)), new Vector3(R(-0.3f, 0.3f), R(1.6f, 2.6f), R(-0.3f, 0.3f)), 0.3f, R(2f, 3f) * Mathf.Sqrt(k), R(2.2f, 3.2f),
+                new Vector3(0.55f, 0.05f, 0.035f), new Vector3(0.42f, 0.16f, 0.14f), 0.75f, 0.9f, -0.3f);
+        }
+
+        // A bomb's last 0.3 s: a pale streak, carried on along the run, whose head lands where the bomb does.
+        void BombStreak(Vector3 hit, Vector3 axis, float late, float k)
+        {
+            const float along = 7f;
+            Vector3 from = hit + Vector3.up * 30f - axis * 18f, v = (hit - from) / Fall;
+            var c = New(from + v * late - v.normalized * along * 0.5f, Fall - late, Tile(Streak));
+            c.kind = 3; c.lies = 1; c.v = v; c.along = along; c.r0 = c.r1 = 0.22f * k; c.c0 = c.c1 = new Vector3(0.9f, 0.88f, 0.84f); c.a = 0.8f; c.fadeIn = 0.03f; c.fadeOut = 0.85f; c.thick = 1.5f;
+            Add(c);
+        }
+
+        void Contrail(Vector3 p)
+        {
+            Puff(p, new Vector3(R(-0.2f, 0.2f), R(-0.1f, 0.2f), R(-0.2f, 0.2f)), 0.4f, R(1.6f, 2.2f), R(1.4f, 1.9f), Grey(0.9f), Grey(0.8f), 0.4f, 0.6f, 0f);
+        }
+
+        // A delta-winged jet seen from above, nose along +z, about 15 m long: one mesh, two-sided, lit from above.
+        static Mesh JetMesh()
+        {
+            var v = new System.Collections.Generic.List<Vector3>();
+            var tri = new System.Collections.Generic.List<int>();
+            void Poly(float y, params Vector2[] p)
+            {
+                int b = v.Count;
+                foreach (var q in p) v.Add(new Vector3(q.x, y, q.y));
+                for (int i = 1; i + 1 < p.Length; i++) { tri.Add(b); tri.Add(b + i); tri.Add(b + i + 1); tri.Add(b); tri.Add(b + i + 1); tri.Add(b + i); }
+            }
+            for (int m = -1; m <= 1; m += 2)
+            {
+                Poly(0.15f, new Vector2(0.75f * m, 2.8f), new Vector2(5f * m, -3.4f), new Vector2(5f * m, -4.4f), new Vector2(0.85f * m, -4.6f));
+                Poly(0.3f, new Vector2(0.85f * m, -5.2f), new Vector2(2.9f * m, -7.1f), new Vector2(2.9f * m, -7.7f), new Vector2(0.85f * m, -7f));
+            }
+            Poly(0.5f, new Vector2(0, 7.5f), new Vector2(0.75f, 4.5f), new Vector2(0.85f, -7f), new Vector2(-0.85f, -7f), new Vector2(-0.75f, 4.5f));
+            int f = v.Count;
+            v.Add(new Vector3(0, 0.5f, -4.4f)); v.Add(new Vector3(0, 3f, -7.3f)); v.Add(new Vector3(0, 0.5f, -7.3f));
+            tri.Add(f); tri.Add(f + 1); tri.Add(f + 2); tri.Add(f); tri.Add(f + 2); tri.Add(f + 1);
+            var n = new Vector3[v.Count];
+            for (int i = 0; i < n.Length; i++) n[i] = Vector3.up;
+            var mesh = new Mesh { name = "Jet" };
+            mesh.SetVertices(v);
+            mesh.normals = n;
+            mesh.SetTriangles(tri, 0);
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        // ---- a wave coming (drawn only) --------------------------------------------------------
+
+        // When a wave begins the screen's edges darken for a moment, and as each push sets off the edge on its side
+        // breathes red for 3 s. Laid under the interface (first in its root, never picked), so nothing is covered.
+        VisualElement veil, shade;
+        readonly VisualElement[] edges = new VisualElement[4];   // left, right, top, bottom
+        struct Side { public Vector3 at; public float t; public bool live; }
+        readonly Side[] sides = new Side[6];
+        float darkT = 99f;
+        bool veilShown;
+        const float SideFor = 3f, DarkFor = 2.6f;
+
+        public void Dread() { if (!Bench.Blind) darkT = 0f; }
+
+        public void DreadFrom(Vector3 at)
+        {
+            if (Bench.Blind) return;
+            for (int i = 0; i < sides.Length; i++)
+                if (!sides[i].live) { sides[i] = new Side { at = at, t = 0, live = true }; return; }
+        }
+
+        // Where on the screen's edge a point in the world lies: x from -1 (left) to 1, y from -1 (bottom) to 1,
+        // the longer of the two 1; zero for a point near the middle of the view.
+        public Vector2 EdgeOf(Vector3 at)
+        {
+            if (game == null || game.cam == null) return Vector2.zero;
+            Vector3 vp = game.cam.WorldToViewportPoint(at);
+            float dx = vp.x - 0.5f, dy = vp.y - 0.5f;
+            if (vp.z < 0) { dx = -dx; dy = -dy; }
+            float m = Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy));
+            return m < 0.08f ? Vector2.zero : new Vector2(dx, dy) / m;
+        }
+
+        void DrawDread()
+        {
+            bool any = darkT < DarkFor;
+            for (int i = 0; i < sides.Length; i++) any |= sides[i].live;
+            if (!any || Ui.Root == null)
+            {
+                if (veilShown) { veil.style.display = DisplayStyle.None; veilShown = false; }
+                return;
+            }
+            if (veil == null) MakeVeil();
+            if (veil.parent != Ui.Root) Ui.Root.Insert(0, veil);
+            if (!veilShown) { veil.style.display = DisplayStyle.Flex; veilShown = true; }
+            float dt = Time.unscaledDeltaTime, l = 0, r = 0, up = 0, down = 0;
+            for (int i = 0; i < sides.Length; i++)
+            {
+                if (!sides[i].live) continue;
+                float t = sides[i].t += dt;
+                if (t >= SideFor) { sides[i].live = false; continue; }
+                float w = Smooth(0f, 0.35f, t) * (1f - Smooth(SideFor - 0.8f, SideFor, t)) * (0.6f + 0.4f * Mathf.Sin(t * 6.2832f * 1.1f));
+                Vector2 e = EdgeOf(sides[i].at);
+                if (e == Vector2.zero) { l = Mathf.Max(l, w * 0.4f); r = Mathf.Max(r, w * 0.4f); up = Mathf.Max(up, w * 0.4f); down = Mathf.Max(down, w * 0.4f); continue; }
+                l = Mathf.Max(l, w * Mathf.Clamp01(-e.x)); r = Mathf.Max(r, w * Mathf.Clamp01(e.x));
+                up = Mathf.Max(up, w * Mathf.Clamp01(e.y)); down = Mathf.Max(down, w * Mathf.Clamp01(-e.y));
+            }
+            if (darkT < DarkFor) darkT += dt;
+            float dark = darkT < DarkFor ? Smooth(0f, 0.4f, darkT) * (1f - Smooth(DarkFor - 1.2f, DarkFor, darkT)) : 0f;
+            shade.style.opacity = dark * 0.6f;
+            edges[0].style.opacity = l * 0.9f;
+            edges[1].style.opacity = r * 0.9f;
+            edges[2].style.opacity = up * 0.9f;
+            edges[3].style.opacity = down * 0.9f;
+        }
+
+        void MakeVeil()
+        {
+            veil = new VisualElement { name = "dread", pickingMode = PickingMode.Ignore };
+            Pin(veil.style, 0, 0, 0, 0);
+            shade = Layer(Vignette(), Color.black);
+            Pin(shade.style, 0, 0, 0, 0);
+            var red = new Color(0.72f, 0.02f, 0.015f);
+            for (int i = 0; i < 4; i++)
+            {
+                edges[i] = Layer(Ramp(i), red);
+                var s = edges[i].style;
+                if (i < 2)
+                {
+                    Pin(s, i == 0 ? 0 : -1, i == 1 ? 0 : -1, 0, 0);
+                    s.width = new Length(30, LengthUnit.Percent);
+                }
+                else
+                {
+                    Pin(s, 0, 0, i == 2 ? 0 : -1, i == 3 ? 0 : -1);
+                    s.height = new Length(34, LengthUnit.Percent);
+                }
+            }
+            veil.style.display = DisplayStyle.None;
+        }
+
+        VisualElement Layer(Texture2D tex, Color tint)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            e.style.backgroundImage = new StyleBackground(tex);
+            e.style.unityBackgroundImageTintColor = tint;
+            e.style.opacity = 0;
+            veil.Add(e);
+            return e;
+        }
+
+        // Absolute, with each edge at 0 or (for -1) left free.
+        static void Pin(IStyle s, float left, float right, float top, float bottom)
+        {
+            s.position = Position.Absolute;
+            s.left = left < 0 ? new StyleLength(StyleKeyword.Auto) : new StyleLength(left);
+            s.right = right < 0 ? new StyleLength(StyleKeyword.Auto) : new StyleLength(right);
+            s.top = top < 0 ? new StyleLength(StyleKeyword.Auto) : new StyleLength(top);
+            s.bottom = bottom < 0 ? new StyleLength(StyleKeyword.Auto) : new StyleLength(bottom);
+        }
+
+        // Opaque at one edge (0 left, 1 right, 2 top, 3 bottom), falling away to nothing across the strip.
+        static Texture2D Ramp(int edge)
+        {
+            const int n = 64;
+            bool across = edge < 2;
+            var t = new Texture2D(across ? n : 1, across ? 1 : n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int i = 0; i < n; i++)
+            {
+                // Texture rows run bottom up; the strip's own edge is where the ramp is 1.
+                float u = i / (n - 1f), from = edge == 0 || edge == 3 ? u : 1f - u;
+                float a = Mathf.Pow(1f - from, 2.2f);
+                if (across) t.SetPixel(i, 0, new Color(1, 1, 1, a)); else t.SetPixel(0, i, new Color(1, 1, 1, a));
+            }
+            t.Apply();
+            return t;
+        }
+
+        static Texture2D Vignette()
+        {
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x - 31.5f) / 31.5f, dy = (y - 31.5f) / 31.5f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy) / 1.4142f;
+                    t.SetPixel(x, y, new Color(1, 1, 1, Smooth(0.35f, 1f, d)));
+                }
+            t.Apply();
+            return t;
         }
 
         // ---- every frame -----------------------------------------------------------------------
@@ -600,31 +1025,18 @@ namespace Horde
                 if (!bursts[i].live) continue;
                 bursts[i].t += dt;
                 float t = bursts[i].t;
-                // It lies a few seconds, then sinks into the ground.
-                float sink = Mathf.Max(0, t - 6f) * 0.12f;
-                if (t > 10f) { bursts[i].live = false; continue; }
+                // It lies a few seconds, then sinks into the ground. Earth-brown and lit, not black: black clods read as
+                // holes in the picture round the men.
+                float sink = Mathf.Max(0, t - 4f) * 0.09f;
+                if (t > 7.5f) { bursts[i].live = false; continue; }
                 block.SetVector("_Clock", new Vector4(t, bursts[i].size, bursts[i].turn, sink));
-                block.SetColor("_Top", new Color(0.16f, 0.15f, 0.14f));
+                block.SetColor("_Top", new Color(0.46f, 0.39f, 0.31f));
                 Graphics.RenderMesh(new RenderParams(burstMat) { worldBounds = new Bounds(bursts[i].p, Vector3.one * 40f), matProps = block, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true }, burstMesh, 0, Matrix4x4.Translate(bursts[i].p));
             }
 
-            int n = 0;
-            const float life = 0.07f;
-            for (int i = 0; i < MaxTracers; i++)
-            {
-                if (tracers[i].b == Vector3.zero && tracers[i].a == Vector3.zero) continue;
-                tracers[i].t += dt;
-                float k = tracers[i].t / life;
-                if (k >= 1f) { tracers[i].a = tracers[i].b = Vector3.zero; continue; }
-                Vector3 d = tracers[i].b - tracers[i].a;
-                float len = d.magnitude;
-                if (len < 0.05f) continue;
-                float seg = Mathf.Min(len, 3.2f);
-                Vector3 mid = tracers[i].a + d / len * Mathf.Lerp(seg * 0.5f, len - seg * 0.5f, k);
-                matrices[n++] = Matrix4x4.TRS(mid, Quaternion.LookRotation(d / len), new Vector3(0.028f, 0.028f, seg));
-            }
-            if (n > 0)
-                Graphics.RenderMeshInstanced(new RenderParams(tracerMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false }, cube, 0, matrices, n, 0);
+            hitsShown = missesShown = 0;
+            DrawDread();
+
             if (scorchCount > 0)
                 Graphics.RenderMeshInstanced(new RenderParams(scorchMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true }, splat, 0, scorch, scorchCount, 0);
 

@@ -422,10 +422,10 @@ namespace Horde
 
         // A blast in the fight: the horde hears it (the simulation's), then it is drawn and sounded (not the
         // simulation's). How far it is heard can be given; a blast is heard further the bigger it is.
-        public void Blast(Vector3 p, float radius, float heard = -1f)
+        public void Blast(Vector3 p, float radius, float heard = -1f, bool light = false)
         {
             Noise(p, heard >= 0 ? heard : 55f + radius * 9f);
-            fx.Explosion(p, radius);
+            fx.Explosion(p, radius, light);
         }
 
         public void Noise(Vector3 p, float radius)

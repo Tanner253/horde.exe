@@ -71,48 +71,10 @@ namespace Horde
 
         Transform turret;
         float turretYaw;
-        static Mesh truckBody, truckGun;
+        // The simulation's point on the truck's gun ring (GunAt). The drawn truck, its gun, wheels and gunner are
+        // TruckRig's.
         static readonly Vector3 TurretAt = new Vector3(0f, 2.3f, -0.1f);
-
-        // The truck is one model with its gun on the roof: split it once into the body and the gun, so the gun
-        // can turn on its ring while the truck keeps its heading.
-        static Transform TruckTurret(Transform truck)
-        {
-            var model = truck.Find("Model");
-            var mf = model != null ? model.GetComponent<MeshFilter>() : null;
-            if (mf == null || mf.sharedMesh == null) return null;
-            if (truckBody == null)
-            {
-                var m = mf.sharedMesh;
-                var M = Matrix4x4.TRS(model.localPosition, model.localRotation, model.localScale);
-                var v = m.vertices;
-                var tris = m.triangles;
-                var bodyTris = new System.Collections.Generic.List<int>();
-                var gunTris = new System.Collections.Generic.List<int>();
-                for (int i = 0; i < tris.Length; i += 3)
-                {
-                    Vector3 c = (M.MultiplyPoint3x4(v[tris[i]]) + M.MultiplyPoint3x4(v[tris[i + 1]]) + M.MultiplyPoint3x4(v[tris[i + 2]])) / 3f;
-                    bool gun = c.y > 2.36f && Mathf.Abs(c.x) < 1.0f && c.z > -1.3f && c.z < 1.3f;
-                    (gun ? gunTris : bodyTris).AddRange(new[] { tris[i], tris[i + 1], tris[i + 2] });
-                }
-                truckBody = Object.Instantiate(m);
-                truckBody.SetTriangles(bodyTris, 0);
-                truckGun = Object.Instantiate(m);
-                truckGun.SetTriangles(gunTris, 0);
-            }
-            mf.sharedMesh = truckBody;
-            var pivot = new GameObject("Turret").transform;
-            pivot.SetParent(truck, false);
-            pivot.localPosition = TurretAt;
-            var g = new GameObject("Gun").transform;
-            g.SetParent(pivot, false);
-            g.localPosition = model.localPosition - TurretAt;
-            g.localRotation = model.localRotation;
-            g.localScale = model.localScale;
-            g.gameObject.AddComponent<MeshFilter>().sharedMesh = truckGun;
-            g.gameObject.AddComponent<MeshRenderer>().sharedMaterials = model.GetComponent<MeshRenderer>().sharedMaterials;
-            return pivot;
-        }
+        TruckRig truckRig;
 
         public void Init(Game g, UnitType t)
         {
@@ -140,8 +102,8 @@ namespace Horde
             }
             else
             {
-                var prefab = Resources.Load<GameObject>("Prefabs/Truck");
-                if (prefab != null) turret = TruckTurret(Instantiate(prefab, body).transform);
+                truckRig = TruckRig.Create(view, body, TurretAt);
+                if (truckRig != null) turret = truckRig.turret;
                 muzzleLocal = new Vector3(0, 2.75f, 0.2f);
                 height = 2.7f;
             }
@@ -162,6 +124,7 @@ namespace Horde
             barFill = MakeBar("Fill", Mats.Unlit(Palette.Good, 1.1f), new Vector3(Full, 0.06f, 0.02f), 0f);
             barRoot.gameObject.SetActive(false);
             yaw = aimYaw = turretYaw = turretWas = transform.eulerAngles.y;
+            idleRate = Random.Range(0.9f, 1.1f);
         }
 
         // This unit's part of the state hash (Game.Hash): what the next tick is decided from, nothing that is only drawn.
@@ -198,8 +161,21 @@ namespace Horde
             if (heli != null) heli.Keep();
         }
 
-        // Put somewhere by hand (out of a door, onto a pad): drawn there at once.
-        public void Placed() { smooth.Keep(); }
+        // Put somewhere by hand (out of a door, onto a pad): drawn there at once. Only a trained unit is placed
+        // (Game.TrainOut), facing out of its door: on the ground it is drawn coming out of the building instead of
+        // appearing on the step (see DrawOut).
+        public void Placed()
+        {
+            smooth.Keep();
+            if (Air || Bench.Blind) return;
+            outT = 0f;
+            outFrom = -transform.forward * (Infantry ? 2.2f : 4.5f);
+            if (Infantry)
+            {
+                if (doorSound == null) doorSound = Resources.Load<AudioClip>("Audio/door_open");
+                game.sfx.Play(doorSound, transform.position, 0.3f, Random.Range(0.9f, 1.1f), 0.25f);
+            }
+        }
 
         // Every frame, a of the way from the last tick's start to its end: the body, the truck's gun on its ring,
         // the helicopter's lean and rotors, and the health bar turned to the camera.
@@ -210,7 +186,14 @@ namespace Horde
             smooth.Draw(a);
             if (heli != null) heli.Draw(a);
             if (dead) return;
-            if (turret != null) turret.rotation = Quaternion.Euler(0, Mathf.LerpAngle(turretWas, turretYaw, a), 0);
+            Vector3 outBy = DrawOut();
+            if (truckRig != null)
+            {
+                truckRig.Out(outBy);
+                truckRig.Draw(Mathf.LerpAngle(turretWas, turretYaw, a), firing || combat > 0, ammo, game.fx);
+            }
+            else if (turret != null) turret.rotation = Quaternion.Euler(0, Mathf.LerpAngle(turretWas, turretYaw, a), 0);
+            if (actor != null) DrawMan(outBy);
             bool show = (selected || barShow > 0) && post != Post.Inside && post != Post.Leaving;
             if (barRoot.gameObject.activeSelf != show) barRoot.gameObject.SetActive(show);
             if (!show) return;
@@ -425,6 +408,8 @@ namespace Horde
             }
             else if (!Infantry)
             {
+                // Nobody left in the hatch (and the crowd-drawn gunner must not take the wreck's material).
+                if (truckRig != null) truckRig.Wreck();
                 game.Blast(p + Vector3.up, 5f);
                 var wreck = Mats.Lit(Palette.Scorch, 0.1f);
                 foreach (var r in GetComponentsInChildren<MeshRenderer>())
@@ -896,26 +881,112 @@ namespace Horde
             combat -= dt;
             yaw = Mathf.MoveTowardsAngle(yaw, wantYaw, (Infantry ? 540f : 150f) * dt);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
-            if (turret != null) turret.rotation = Quaternion.Euler(0, turretYaw, 0);
-            if (actor == null) return;
-            stance = Stance(stance);
-            if (throwT > 0) return;
-            if (moving)
+            // The turret is turned where it is drawn (Draw, through TruckRig), between ticks, never here.
+            // How the man stands and moves is chosen where he is drawn (DrawMan), from what this step leaves.
+        }
+
+        // ---- drawn: the man's clips and the walk out of a door -------------------------------------------------
+        // Everything below runs in LateUpdate (Draw), reads the tick's state and writes only the actor and these
+        // draw-only fields, none of which the tick reads or the hash covers. Its dice are UnityEngine.Random.
+
+        static AudioClip doorSound;
+        float idleRate = 1f, drawnSpeed, settleIn = -1f, outT = -1f;
+        Vector3 drawnLast, outFrom;
+        bool drawnOnce;
+        string settleTo;
+
+        // The way out of a door: how far (world axes) the unit is drawn from where it is, closing to nothing.
+        Vector3 DrawOut()
+        {
+            if (outT < 0f) return Vector3.zero;
+            float dur = Infantry ? 0.6f : 1.1f;
+            outT += Time.deltaTime;
+            if (outT >= dur) { outT = -1f; return Vector3.zero; }
+            float k = 1f - outT / dur;
+            return outFrom * (k * k * (3f - 2f * k));
+        }
+
+        static bool Gait(string clip) { return clip == "run" || clip == "run_aim" || clip == "walk_aim"; }
+
+        void DrawMan(Vector3 outBy)
+        {
+            float dt = Time.deltaTime;
+            actor.offset = outBy.sqrMagnitude > 0f ? Quaternion.Inverse(body.rotation) * outBy : Vector3.zero;
+            if (post == Post.Inside || post == Post.Leaving) return;
+            // His speed as drawn: what the feet must keep up with.
+            Vector3 p = view.position;
+            if (dt > 0f)
             {
-                if (firing || combat > 0.8f) actor.Move("run_aim", pace);
-                else actor.Move("run", pace);
+                Vector3 d = p - drawnLast;
+                d.y = 0;
+                float v = drawnOnce && d.sqrMagnitude < 16f ? d.magnitude / dt : 0f;
+                drawnSpeed = Mathf.Lerp(drawnSpeed, v, 1f - Mathf.Exp(-dt * 8f));
             }
-            else if (reloading > 0)
+            drawnLast = p;
+            drawnOnce = true;
+            if (throwT > 0) { settleTo = null; actor.Scan(0f); return; }
+
+            bool onRoof = OnRoof;
+            bool going = onRoof ? (roofGoal != Vector3.zero && new Vector3(roofGoal.x - transform.position.x, 0, roofGoal.z - transform.position.z).sqrMagnitude > 0.09f) : pathI < path.Count;
+            if (going && drawnSpeed > 0.25f)
             {
-                string r = OnRoof ? "kneel_reload" : spec.reload;
+                // A shuffle is a walk; a soldier's own pace (3.4 to 5 m/s) the rifle-up jog, whose feet keep up to
+                // about 4.3 m/s; faster, or nothing to shoot at a full run, the sprint.
+                bool hot = firing || combat > 0.8f;
+                string g = drawnSpeed < 0.9f ? "walk_aim" : hot || drawnSpeed < 4.2f ? "run_aim" : "run";
+                actor.Move(g, drawnSpeed);
+                settleTo = null;
+                actor.Scan(0f);
+                return;
+            }
+            if (reloading > 0)
+            {
+                string r = onRoof ? "kneel_reload" : spec.reload;
                 actor.Play(r, 0.2f, actor.Length(r) / Mathf.Max(0.5f, spec.reloadTime * game.up.reload));
+                settleTo = null;
+                actor.Scan(0f);
+                return;
             }
-            else if (combat > 0) actor.Play(stance, 0.25f);
-            // At rest: weapon at the ready, a few down on one knee, the heavy guns lying behind theirs.
-            else if (OnRoof) actor.Play("kneel", 0.35f);
-            else if (spec.stance == "prone") actor.Play("prone", 0.35f);
-            else if (Infantry && (squad * 7 + id) % 5 < 2 && type != UnitType.Medic) actor.Play("kneel", 0.35f);
-            else actor.Play("aim", 0.35f, 0.35f);
+            // At rest: a few down on one knee, the heavy guns lying behind theirs, the rest standing easy.
+            string want;
+            if (combat > 0) want = Stance(spec.stance);
+            else if (onRoof) want = "kneel";
+            else if (spec.stance == "prone") want = "prone";
+            else if ((squad * 7 + id) % 5 < 2 && type != UnitType.Medic) want = "kneel";
+            // Standing easy is the rifle held ready (the aim clip's first frames, slowly), with his own breathing and
+            // weight shift on top (SoldierActor.Life): the idle clip swings the rifle up past the head, which reads
+            // from the high camera as a wave.
+            else want = "aim";
+            bool down = want == "kneel" || want == "prone";
+            // With nothing to shoot in a wave, eyes on the street: a slow look either way.
+            actor.Scan(combat <= 0 && game.waveActive ? (want == "prone" ? 8f : want == "kneel" ? 14f : 20f) : 0f);
+
+            string now = actor.Clip;
+            if (now == want)
+            {
+                // Shooting from the stance he rested in: at its own pace again.
+                if (combat > 0 && want == "aim") actor.Play("aim", 0.3f, 1f);
+                settleTo = null;
+                return;
+            }
+            if (settleTo != want)
+            {
+                // Each man in his own time, so a squad does not drop or rise as one: a quick start when the
+                // shooting starts, a stagger when they arrive, a slow ease when it stops.
+                settleTo = want;
+                settleIn = combat > 0 ? Random.Range(0f, 0.12f) : Gait(now) ? Random.Range(0.05f, 0.3f) : Random.Range(0.2f, 0.8f);
+                // Off his feet at once: he stands while he waits to go down.
+                if (Gait(now)) Stand(down ? "aim" : want);
+            }
+            if ((settleIn -= dt) > 0f) return;
+            Stand(want);
+            settleTo = null;
+        }
+
+        void Stand(string clip)
+        {
+            if (clip == "aim" && combat <= 0) actor.PlayAt("aim", 0.3f, idleRate * 0.5f, Random.value);
+            else actor.Play(clip, 0.3f);
         }
 
         // How long the health bar still shows after a hit or a heal; it is drawn in Draw.

@@ -107,12 +107,8 @@ Shader "Horde/Crowd"
 
                 float4 tint = UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdTint);
                 float gore = UNITY_ACCESS_INSTANCED_PROP(CrowdProps, _CrowdAnim).w;
-                // Weeks of dirt: clothes lose most of their colour and brightness, whites most of all.
-                half lum = dot(surfaceData.albedo, half3(0.3, 0.59, 0.11));
-                half3 drab = lerp(surfaceData.albedo, lum.xxx * half3(1.04, 0.97, 0.88), 0.62);
-                drab = drab / (1.0 + drab * 1.5);
-                surfaceData.albedo = lerp(surfaceData.albedo, drab, _CrowdDull);
-                surfaceData.albedo *= tint.rgb;
+                // Weeks of dirt, then each body's own clothes (CrowdSkin.hlsl).
+                surfaceData.albedo = CrowdDress(surfaceData.albedo, tint.rgb, _CrowdDull);
                 // Blood spreads over a body as it takes damage.
                 float blotch = CrowdNoise(input.uv * 34.0) * 0.55 + CrowdNoise(input.uv * 91.0) * 0.45;
                 float edge = 1.0 - gore * 0.62;
@@ -354,10 +350,7 @@ Shader "Horde/Crowd"
                     return half4(heat.xxx * lerp(0.8, 1.0, saturate(i.tint.r)), 1);
                 }
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
-                half lum = dot(albedo, half3(0.3, 0.59, 0.11));
-                half3 drab = lerp(albedo, lum.xxx * half3(1.04, 0.97, 0.88), 0.62);
-                drab = drab / (1.0 + drab * 1.5);
-                albedo = lerp(albedo, drab, _CrowdDull) * i.tint.rgb;
+                albedo = CrowdDress(albedo, i.tint.rgb, _CrowdDull);
                 float gore = i.extra.a, blood = 0;
                 if (gore > 0.02)
                 {

@@ -350,6 +350,8 @@ namespace Horde
             px[i] = wasX[i] = x;
             pz[i] = wasZ[i] = z;
             wasLift[i] = 0;
+            if (i >= offX.Length) GrowView(i + 1);
+            offX[i] = offZ[i] = poseW[i] = 0; poseT[i] = -1f;   // drawn only (see LateUpdate)
             hp[i] = health;
             maxHp[i] = health;
             phase[i] = Rng.Sim.Value() * 10f;
@@ -440,6 +442,7 @@ namespace Horde
             clipA[i] = clipA[last]; clipB[i] = clipB[last]; walkClip[i] = walkClip[last]; runClip[i] = runClip[last]; atkClip[i] = atkClip[last];
             timeA[i] = timeA[last]; timeB[i] = timeB[last]; fade[i] = fade[last]; rate[i] = rate[last]; flinch[i] = flinch[last];
             wasX[i] = wasX[last]; wasZ[i] = wasZ[last]; wasFace[i] = wasFace[last]; wasLift[i] = wasLift[last];
+            offX[i] = offX[last]; offZ[i] = offZ[last]; poseW[i] = poseW[last]; poseT[i] = poseT[last];   // drawn only
         }
 
         void SetClip(int i, int clip, bool keepPhase)
@@ -475,8 +478,9 @@ namespace Horde
                 else if (cause == CauseFire) clip = deathBurn;
                 else if (clips[clipA[i]].kind == "run" && Random.value < 0.6f) clip = deathForward;
                 else clip = shotDeaths[Random.Range(0, shotDeaths.Length)];
-                cX[k] = x;
-                cZ[k] = z;
+                // Falls where it was drawn (its rank in the crowd), not where the simulation holds it: no jump on death.
+                cX[k] = x + offX[i];
+                cZ[k] = z + offZ[i];
                 cFace[k] = facing;
                 cBirth[k] = game.elapsed;
                 cBody[k] = body[i];
@@ -1235,6 +1239,295 @@ namespace Horde
             }
         }
 
+        // ---- drawn only ------------------------------------------------------------------------------------
+        // The picture's own state beside the simulation's. Tick never reads it and Hash leaves it out; the simulated
+        // positions stay where they are. offX/offZ: how far a body is drawn from where it really stands, so a crowd round
+        // a man or a wall forms ranks instead of standing inside him and in each other (a tracer may end up to half a
+        // metre from the body it hit). poseW/poseT: a pose played over the body's clip (a back rank reaching over the
+        // front one), its weight and frame; poseT is below zero while unused.
+        float[] offX = new float[ViewStart], offZ = new float[ViewStart], poseW = new float[ViewStart], poseT = new float[ViewStart];
+        // This frame's scratch: where each body is drawn before its offset, the offset its rank asks for, and whether
+        // it is in or beside the view.
+        float[] drX = new float[ViewStart], drZ = new float[ViewStart], aimX = new float[ViewStart], aimZ = new float[ViewStart];
+        // A biter's target and the front rank's radius, which no push may bring it inside (rimR 0: not biting).
+        float[] rimX = new float[ViewStart], rimZ = new float[ViewStart], rimR = new float[ViewStart];
+        bool[] seen = new bool[ViewStart], backRank = new bool[ViewStart];
+        // These are sized to the crowd there has been (doubling as it grows), not to Max: a few hundred kilobytes
+        // fewer on a phone's web heap.
+        const int ViewStart = 2048;
+
+        void GrowView(int n)
+        {
+            int size = offX.Length;
+            while (size < n) size *= 2;
+            size = Mathf.Min(size, Max);
+            if (size <= offX.Length) return;
+            System.Array.Resize(ref offX, size); System.Array.Resize(ref offZ, size); System.Array.Resize(ref poseW, size); System.Array.Resize(ref poseT, size);
+            System.Array.Resize(ref drX, size); System.Array.Resize(ref drZ, size); System.Array.Resize(ref aimX, size); System.Array.Resize(ref aimZ, size);
+            System.Array.Resize(ref rimX, size); System.Array.Resize(ref rimZ, size); System.Array.Resize(ref rimR, size);
+            System.Array.Resize(ref seen, size); System.Array.Resize(ref backRank, size);
+        }
+        const int MaxBiters = 4096, MaxFoes = 256;
+        readonly int[] biter = new int[MaxBiters], biterOrd = new int[MaxBiters];
+        readonly long[] biterKey = new long[MaxBiters];
+        readonly float[] biterCX = new float[MaxBiters], biterCZ = new float[MaxBiters], biterR0 = new float[MaxBiters], biterA = new float[MaxBiters];
+        readonly float[] foeX = new float[MaxFoes], foeZ = new float[MaxFoes], foeR = new float[MaxFoes];
+        // Men standing close together (within 2.5 m) are one thing to crowd round: the circle round all of them, so a
+        // squad gets one ring two or three deep instead of one ring per man, each overlapping the next. foeG: a man's
+        // group; grpX/grpZ/grpR: its circle. foeOrd: the men by x, for the keep-out pass.
+        readonly int[] foeG = new int[MaxFoes], foeOrd = new int[MaxFoes];
+        readonly float[] grpX = new float[MaxFoes], grpZ = new float[MaxFoes], grpR = new float[MaxFoes], grpN = new float[MaxFoes], foeSX = new float[MaxFoes];
+        int foes;
+        float drawnAt;
+        // Hauling itself over a wall or sandbags, and reaching over the front rank: both fists forward. From climbFrom of
+        // the way into the clip, at 0.8x over a wall and 0.7x in a back rank, leaning forward climbLean degrees at the top.
+        public string climbName = "attack_slam";
+        public float climbFrom = 0.1f, climbLean = 25f, reachLean = 8f;
+        int clipClimb = -2;
+        // Where a lean pivots: about the hips of a 1.78 m body.
+        const float HipHeight = 0.95f;
+
+        static bool OpenAt(MapGrid g, float x, float z) { return g.solid[MapGrid.CY(z) * N + MapGrid.CX(x)] == MapGrid.Open; }
+
+        // Every frame, before drawing: where each body is drawn between ticks, and how the bodies at each target stand.
+        // Biters are ranked by distance round what they bite (one of our men, or the wall cell beside them): the nth
+        // stands no nearer than the ring that holds n bodies of `area` square metres each, so they form a ring two or
+        // three deep; then neighbours that still overlap are pushed apart by up to 0.3 m. Only ever pushed out, never
+        // into a wall or a building, and eased over about 0.3 s so a body slides to its place.
+        void Arrange(float a, bool between, float x0, float x1, float z0, float z1, float dtv)
+        {
+            const float Margin = 3f;
+            if (count > offX.Length) GrowView(count);
+            float ease = 1f - Mathf.Exp(-dtv * 10f), poseRate = dtv * 3f;
+            // Our men on the ground in or near the view: what the infected crowd round.
+            foes = 0;
+            var us = game.units;
+            for (int k = 0; k < us.Count && foes < MaxFoes; k++)
+            {
+                var u = us[k];
+                if (u == null || u.dead || u.Sheltered) continue;
+                Vector3 p = u.Drawn;
+                if (p.x < x0 - Margin || p.x > x1 + Margin || p.z < z0 - Margin || p.z > z1 + Margin) continue;
+                foeX[foes] = p.x; foeZ[foes] = p.z; foeR[foes] = u.radius;
+                foes++;
+            }
+            Group();
+
+            int nb = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float x = px[i], z = pz[i];
+                // Further than 3 m in a tick is a body put somewhere else (pulled out of a wall), not a step: no streak.
+                float mx = x - wasX[i], mz = z - wasZ[i];
+                if (between && mx * mx + mz * mz < 9f) { x = wasX[i] + mx * a; z = wasZ[i] + mz * a; }
+                drX[i] = x; drZ[i] = z;
+                aimX[i] = aimZ[i] = rimR[i] = 0f;
+                backRank[i] = false;
+                bool on = x >= x0 - Margin && x <= x1 + Margin && z >= z0 - Margin && z <= z1 + Margin;
+                seen[i] = on;
+                if (!on) { offX[i] = offZ[i] = poseW[i] = 0f; poseT[i] = -1f; continue; }
+                if (!attacking[i] || lift[i] > 0.02f || nb >= MaxBiters) continue;
+                // What it bites: the nearest of our men within reach, else the nearest wall, sandbag or door cell beside it.
+                float cx = 0f, cz = 0f, r0 = 0f, area = 0f, best = float.MaxValue;
+                int key = -1;
+                for (int f = 0; f < foes; f++)
+                {
+                    float dx = x - foeX[f], dz = z - foeZ[f], d2 = dx * dx + dz * dz, reach = foeR[f] + 1.6f;
+                    if (d2 >= reach * reach || d2 >= best) continue;
+                    int g = foeG[f];
+                    best = d2; key = N * N + g; cx = grpX[g]; cz = grpZ[g];
+                    // A man's front rank stands at arm's length (round his squad's circle); a truck's (a long box in a
+                    // circle) close in.
+                    r0 = grpR[g] + (foeR[f] > 1f ? 0.2f : 0.5f); area = 0.42f;
+                }
+                if (key < 0)
+                {
+                    int gx = MapGrid.CX(x), gy = MapGrid.CY(z);
+                    for (int oy = -1; oy <= 1; oy++)
+                    for (int ox = -1; ox <= 1; ox++)
+                    {
+                        int xx = gx + ox, yy = gy + oy;
+                        if ((ox | oy) == 0 || xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+                        int c = yy * N + xx;
+                        if (grid.solid[c] == MapGrid.Open) continue;
+                        Vector3 cc = MapGrid.Center(xx, yy);
+                        float dx = x - cc.x, dz = z - cc.z, d2 = dx * dx + dz * dz;
+                        if (d2 >= 2.3f * 2.3f || d2 >= best) continue;
+                        // Against a wall only the side it stands on is free: twice the ring for the same bodies.
+                        best = d2; key = c; cx = cc.x; cz = cc.z;
+                        r0 = MapGrid.Cell * 0.5f + 0.32f; area = 0.84f;
+                    }
+                    if (key < 0) continue;
+                }
+                biter[nb] = i;
+                biterCX[nb] = cx; biterCZ[nb] = cz; biterR0[nb] = r0; biterA[nb] = area;
+                biterKey[nb] = (long)key << 20 | (long)Mathf.Min(1048575, (int)(Mathf.Sqrt(best) * 10000f));
+                biterOrd[nb] = nb;
+                nb++;
+            }
+
+            // Nearest first at each target.
+            if (nb > 1) System.Array.Sort(biterKey, biterOrd, 0, nb);
+            long group = -1;
+            int rank = 0;
+            for (int k = 0; k < nb; k++)
+            {
+                long g = biterKey[k] >> 20;
+                rank = g == group ? rank + 1 : 0;
+                group = g;
+                int e = biterOrd[k], i = biter[e];
+                float r0 = biterR0[e], ring = Mathf.Sqrt(r0 * r0 + rank * biterA[e] / Mathf.PI);
+                float dx = drX[i] - biterCX[e], dz = drZ[i] - biterCZ[e], d = Mathf.Sqrt(dx * dx + dz * dz), ux, uz;
+                if (d < 0.05f) { float ang = seed[i] * (Mathf.PI * 2f / 256f); ux = Mathf.Sin(ang); uz = Mathf.Cos(ang); }
+                else { ux = dx / d; uz = dz / d; }
+                float out1 = Mathf.Min(Mathf.Max(0f, ring - d), 2.2f);
+                aimX[i] = ux * out1;
+                aimZ[i] = uz * out1;
+                backRank[i] = ring - r0 > 0.5f;
+                rimX[i] = biterCX[e]; rimZ[i] = biterCZ[e]; rimR[i] = Mathf.Min(r0, d + out1);
+            }
+
+            // Push apart what still overlaps, against the bodies listed in its own cell (as the tick listed them) and the
+            // three cells beside it nearest to it.
+            for (int i = 0; i < count; i++)
+            {
+                if (!seen[i]) continue;
+                float tx = 0f, tz = 0f;
+                if (lift[i] <= 0.02f)
+                {
+                    float x = drX[i] + aimX[i], z = drZ[i] + aimZ[i];
+                    float fx = (wasX[i] + MapGrid.Half) / MapGrid.Cell, fz = (wasZ[i] + MapGrid.Half) / MapGrid.Cell;
+                    int gx = MapGrid.CX(wasX[i]), gy = MapGrid.CY(wasZ[i]);
+                    int sx = fx - gx < 0.5f ? -1 : 1, sz = fz - gy < 0.5f ? -1 : 1;
+                    float px0 = 0f, pz0 = 0f;
+                    int checks = 0;
+                    for (int q = 0; q < 4 && checks < 16; q++)
+                    {
+                        int xx = gx + ((q & 1) != 0 ? sx : 0), yy = gy + ((q & 2) != 0 ? sz : 0);
+                        if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+                        for (int j = head[yy * N + xx]; j >= 0 && checks < 16; j = next[j])
+                        {
+                            if (j >= count || j == i || !seen[j] || lift[j] > 0.02f) continue;
+                            checks++;
+                            float dx = x - (drX[j] + aimX[j]), dz = z - (drZ[j] + aimZ[j]);
+                            float want = 0.29f * (size[i] + size[j]), d2 = dx * dx + dz * dz;
+                            if (d2 >= want * want) continue;
+                            float d = Mathf.Sqrt(d2), gap;
+                            if (d < 0.01f)
+                            {
+                                // Standing on the same spot: the pair parts along a line of their own, opposite ways.
+                                float ang = Mathf.Min(i, j) * 2.39996f + (i < j ? 0f : Mathf.PI);
+                                dx = Mathf.Sin(ang); dz = Mathf.Cos(ang); gap = want;
+                            }
+                            else { dx /= d; dz /= d; gap = want - d; }
+                            // Each of the pair moves half the overlap.
+                            px0 += dx * gap * 0.5f;
+                            pz0 += dz * gap * 0.5f;
+                        }
+                    }
+                    float pl = px0 * px0 + pz0 * pz0;
+                    if (pl > 0.09f) { float s = 0.3f / Mathf.Sqrt(pl); px0 *= s; pz0 *= s; }
+                    tx = aimX[i] + px0; tz = aimZ[i] + pz0;
+                    if (rimR[i] > 0f)
+                    {
+                        // Not pushed back inside the man or against the wall it bites.
+                        float rx = drX[i] + tx - rimX[i], rz = drZ[i] + tz - rimZ[i], rd = Mathf.Sqrt(rx * rx + rz * rz);
+                        if (rd < rimR[i] && rd > 0.01f) { float s = rimR[i] / rd - 1f; tx += rx * s; tz += rz * s; }
+                    }
+                    // Never drawn inside one of our men: out to arm's length of each (biting or not).
+                    KeepOut(i, ref tx, ref tz);
+                    // Never drawn inside a wall or a building.
+                    if ((tx != 0f || tz != 0f) && !OpenAt(grid, drX[i] + tx, drZ[i] + tz))
+                    {
+                        tx *= 0.5f; tz *= 0.5f;
+                        if (!OpenAt(grid, drX[i] + tx, drZ[i] + tz)) tx = tz = 0f;
+                    }
+                }
+                offX[i] += (tx - offX[i]) * ease;
+                offZ[i] += (tz - offZ[i]) * ease;
+                poseW[i] = Mathf.MoveTowards(poseW[i], backRank[i] ? 1f : 0f, poseRate);
+            }
+        }
+
+        // Groups the men in view: any two within 2.5 m of each other are in one group (trucks stay alone), and each
+        // group's circle is its men's middle and the distance to its farthest man's edge. Also sorts the men by x.
+        void Group()
+        {
+            for (int f = 0; f < foes; f++) foeG[f] = f;
+            for (int a = 0; a < foes; a++)
+            {
+                if (foeR[a] > 1f) continue;
+                for (int b = a + 1; b < foes; b++)
+                {
+                    if (foeR[b] > 1f) continue;
+                    float dx = foeX[a] - foeX[b], dz = foeZ[a] - foeZ[b];
+                    if (dx * dx + dz * dz > 2.5f * 2.5f) continue;
+                    int ra = Root(a), rb = Root(b);
+                    if (ra != rb) foeG[Mathf.Max(ra, rb)] = Mathf.Min(ra, rb);
+                }
+            }
+            for (int f = 0; f < foes; f++) { foeG[f] = Root(f); grpX[f] = grpZ[f] = grpR[f] = grpN[f] = 0f; }
+            for (int f = 0; f < foes; f++) { int g = foeG[f]; grpX[g] += foeX[f]; grpZ[g] += foeZ[f]; grpN[g] += 1f; }
+            for (int f = 0; f < foes; f++) if (grpN[f] > 0f) { grpX[f] /= grpN[f]; grpZ[f] /= grpN[f]; }
+            for (int f = 0; f < foes; f++)
+            {
+                int g = foeG[f];
+                float dx = foeX[f] - grpX[g], dz = foeZ[f] - grpZ[g];
+                grpR[g] = Mathf.Max(grpR[g], Mathf.Sqrt(dx * dx + dz * dz) + foeR[f]);
+            }
+            // By x, for KeepOut's search (a handful of men: insertion sort).
+            for (int f = 0; f < foes; f++)
+            {
+                int k = f;
+                while (k > 0 && foeSX[k - 1] > foeX[f]) { foeSX[k] = foeSX[k - 1]; foeOrd[k] = foeOrd[k - 1]; k--; }
+                foeSX[k] = foeX[f]; foeOrd[k] = f;
+            }
+        }
+
+        int Root(int f) { while (foeG[f] != f) f = foeG[f] = foeG[foeG[f]]; return f; }
+
+        // Moves a body's drawn offset so it stands no nearer than arm's length (his radius + 0.45 m) to any man on
+        // foot: straight out from him, along a line of its own if it stands on his very spot.
+        void KeepOut(int i, ref float tx, ref float tz)
+        {
+            if (foes == 0) return;
+            float x = drX[i] + tx, z = drZ[i] + tz;
+            const float Reach = 1.0f;
+            int lo = 0, hi = foes;
+            while (lo < hi) { int mid = (lo + hi) >> 1; if (foeSX[mid] < x - Reach) lo = mid + 1; else hi = mid; }
+            for (int k = lo; k < foes && foeSX[k] <= x + Reach; k++)
+            {
+                int f = foeOrd[k];
+                if (foeR[f] > 1f) continue;
+                float keep = foeR[f] + 0.45f, dx = x - foeX[f], dz = z - foeZ[f], d2 = dx * dx + dz * dz;
+                if (d2 >= keep * keep) continue;
+                float d = Mathf.Sqrt(d2);
+                if (d < 0.01f) { float ang = seed[i] * (Mathf.PI * 2f / 256f); tx += Mathf.Sin(ang) * keep; tz += Mathf.Cos(ang) * keep; }
+                else { float push = (keep - d) / d; tx += dx * push; tz += dz * push; }
+                x = drX[i] + tx; z = drZ[i] + tz;
+            }
+        }
+
+        // As Add, leaning forward pitchDeg about the hips: a body hauling itself over a wall, or reaching over another.
+        void AddLean(int bodyIndex, int lod, float x, float y, float z, float yawDeg, float pitchDeg, float scale, Vector4 anim, Vector4 tint)
+        {
+            var b = buckets[bodyIndex * 4 + lod];
+            int ci = b.n / ChunkSize, k = b.n % ChunkSize;
+            if (ci == b.chunks.Count) b.chunks.Add(new Chunk());
+            var ch = b.chunks[ci];
+            float r = yawDeg * Mathf.Deg2Rad, s = Mathf.Sin(r), c = Mathf.Cos(r);
+            float p = pitchDeg * Mathf.Deg2Rad, sp = Mathf.Sin(p), cp = Mathf.Cos(p), h = HipHeight * scale;
+            Matrix4x4 m = default;
+            m.m00 = c * scale; m.m01 = s * sp * scale; m.m02 = s * cp * scale; m.m03 = x - h * s * sp;
+            m.m11 = cp * scale; m.m12 = -sp * scale; m.m13 = y + h * (1f - cp);
+            m.m20 = -s * scale; m.m21 = c * sp * scale; m.m22 = c * cp * scale; m.m23 = z - h * c * sp;
+            m.m33 = 1f;
+            ch.m[k] = m;
+            ch.anim[k] = anim;
+            ch.tint[k] = tint;
+            b.n++;
+        }
+
         void Add(int bodyIndex, int lod, float x, float z, float yawDeg, float scale, Vector4 anim, Vector4 tint, float y = 0f)
         {
             var b = buckets[bodyIndex * 4 + lod];
@@ -1266,12 +1559,30 @@ namespace Horde
             return rage[i] > 0 ? new Vector4(t.x * 1.35f, t.y * 0.85f, t.z * 0.8f, t.w) : t;
         }
 
-        static Vector4 TintFor(byte s, float burning)
+        // What each body was turned in: one of a few grimy dyes, and how dark it has got. The shader (CrowdDress in
+        // CrowdSkin.hlsl) lays the dye's colour in full on the pale parts of a body (white shirts, grey coats) and
+        // mostly only its brightness on skin and on clothes that already have a colour, so the one baked white shirt
+        // is khaki on one body and slate or rust on the next, and a crowd seen from the play camera is mottled instead
+        // of one pale mass. From the body's own view-only seed, so its corpse keeps the same clothes.
+        static readonly Vector3[] dyes =
         {
-            // Small differences in brightness and warmth so a crowd of the same few bodies does not look cloned.
-            float v = 0.80f + (s & 15) * (0.26f / 15f);
-            float warm = ((s >> 4) & 7) * (0.07f / 7f) - 0.035f;
-            return new Vector4(v + warm, v, v - warm, burning);
+            new Vector3(1.00f, 0.91f, 0.74f),   // old khaki
+            new Vector3(0.68f, 0.79f, 0.98f),   // washed denim
+            new Vector3(0.80f, 0.87f, 0.58f),   // olive drab
+            new Vector3(1.00f, 0.66f, 0.54f),   // rust, or old blood
+            new Vector3(0.88f, 0.72f, 0.56f),   // mud
+            new Vector3(0.78f, 0.81f, 0.88f),   // slate
+            new Vector3(0.97f, 0.87f, 0.58f),   // mustard
+            new Vector3(0.64f, 0.62f, 0.60f),   // soot
+        };
+
+        // plain: false for the specials, whose coats (Coat) are their colour: only the brightness varies on them.
+        static Vector4 TintFor(byte s, float burning, bool plain = true)
+        {
+            float v = 0.72f + (s & 15) * (0.32f / 15f);
+            if (!plain) { v = 0.86f + (s & 15) * (0.18f / 15f); return new Vector4(v, v, v, burning); }
+            Vector3 d = dyes[(s >> 4) & 7];
+            return new Vector4(d.x * v, d.y * v, d.z * v, burning);
         }
 
         // Where a clip stood `rows` of playing ago: a loop wraps, a one-shot that has reached its end stays there.
@@ -1295,13 +1606,19 @@ namespace Horde
                 Vector3 cp = game.cam.transform.position;
                 float r0 = lod0Range * lod0Range, r1 = lod1Range * lod1Range, cy2 = cp.y * cp.y;
                 int n0 = 0, n1 = 0, n2 = 0;
+                // The picture's clock: stands still while the game is paused, as the ticks do.
+                float shownAt = game.elapsed - back, dtv = Mathf.Clamp(shownAt - drawnAt, 0f, 0.1f);
+                drawnAt = shownAt;
+                if (clipClimb == -2) clipClimb = lib.Find(climbName);
+                CrowdClip cl = clipClimb >= 0 ? clips[clipClimb] : null;
+                Arrange(a, between, x0, x1, z0, z1, dtv);
                 for (int i = 0; i < count; i++)
                 {
-                    float x = px[i], z = pz[i];
-                    // Further than 3 m in a tick is a body put somewhere else (pulled out of a wall), not a step: no streak.
-                    float mx = x - wasX[i], mz = z - wasZ[i];
+                    if (!seen[i]) continue;
+                    // Where Arrange put it: part-way between ticks, then moved to its place in the crowd.
+                    float x = drX[i] + offX[i], z = drZ[i] + offZ[i];
+                    float mx = px[i] - wasX[i], mz = pz[i] - wasZ[i];
                     bool blend = between && mx * mx + mz * mz < 9f;
-                    if (blend) { x = wasX[i] + mx * a; z = wasZ[i] + mz * a; }
                     if (x < x0 || x > x1 || z < z0 || z > z1) continue;
                     float dx = x - cp.x, dz = z - cp.z;
                     float d2 = dx * dx + dz * dz + cy2;
@@ -1323,7 +1640,32 @@ namespace Horde
                         y = wasLift[i] + (y - wasLift[i]) * a;
                     }
                     var anim = new Vector4(ca.start + ta, cb.start + tb, f, Mathf.Clamp01(1f - hp[i] / maxHp[i]) * 0.9f);
-                    Add(body[i], lod, x, z, yaw, size[i], anim, Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f)), y);
+                    float lean = 0f;
+                    if (cl != null)
+                    {
+                        // Lifted onto a wall and not biting: hauling itself over, both arms forward, leaning into it,
+                        // instead of floating up with its walk. In a back rank: reaching over the front one.
+                        bool hauling = !attacking[i] && y > 0.04f;
+                        float w = hauling ? Mathf.Clamp01((y - 0.04f) / 0.36f) : poseW[i];
+                        w = w * w * (3f - 2f * w);
+                        if (w > 0.001f)
+                        {
+                            if (poseT[i] < 0f) poseT[i] = hauling ? cl.frames * climbFrom : (seed[i] * 0.618034f % 1f) * cl.frames;
+                            float pt = poseT[i] + dtv * fps * (hauling ? 0.8f : 0.7f) * cl.rowRate;
+                            if (pt >= cl.frames) pt -= cl.frames * Mathf.Floor(pt / cl.frames);
+                            poseT[i] = pt;
+                            // The larger part goes first: the cheapest detail level, and every body's shadow, play only
+                            // the first clip, and take the pose once it outweighs the walk.
+                            if (lod == 2) { if (w >= 0.5f) anim = new Vector4(cl.start + pt, cl.start + pt, 0f, anim.w); }
+                            else if (w >= 0.5f) anim = new Vector4(cl.start + pt, anim.x, 1f - w, anim.w);
+                            else anim = new Vector4(anim.x, cl.start + pt, w, anim.w);
+                            lean = hauling ? climbLean * Mathf.Clamp01(y / 1.05f) : reachLean * w;
+                        }
+                        else poseT[i] = -1f;
+                    }
+                    var tint = Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f, sort[i] == Plain || sort[i] == Brute));
+                    if (lean > 0.5f) AddLean(body[i], lod, x, y, z, yaw, lean, size[i], anim, tint);
+                    else Add(body[i], lod, x, z, yaw, size[i], anim, tint, y);
                 }
 
                 // The dead fall and sink on the game's clock, so they hold still with it.

@@ -13,6 +13,10 @@ namespace Horde
         public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy, rotor, boom, drone, alert, squelch;
         AudioClip[] groans, dies, attacks, crackle;
         public AudioClip heavy, stone;
+        // The weapon kit and the rest of what is recorded (see Route): the launcher, the shotgun, the assault rifle,
+        // rounds landing, tin and glass in a blast, the siren and the infected's call.
+        AudioClip m32, siren, dread;
+        AudioClip[] shotguns, aks, cracks, crashes, alerts;
         AudioClip flameLoop, ambientLoop;
         public float flameHeat;
 
@@ -23,8 +27,15 @@ namespace Horde
         {
             public readonly List<AudioSource> src = new List<AudioSource>();
             public readonly List<float> ends = new List<float>();
+            public readonly List<int> kin = new List<int>();
             public int head;
         }
+
+        // Kinds of sound that may only have so many voices at once in the world pool, so a firing line cannot take
+        // every voice: a new one takes back the oldest of its kind instead (KinCap). 0 has no cap.
+        const int Guns = 1, Hits = 2, Throats = 3;
+        static readonly int[] KinCap = { 99, 7, 2, 4 };
+        readonly Dictionary<AudioClip, int> kinOf = new Dictionary<AudioClip, int>();
         readonly Pool uiPool = new Pool(), worldPool = new Pool();
         AudioSource ambient, flame;
         readonly Dictionary<AudioClip, float> lastPlayed = new Dictionary<AudioClip, float>();
@@ -230,6 +241,18 @@ namespace Horde
             dies = LoadSet(new[] { "z_die", "z_die_2", "z_die_3", "z_die_4" }, null);
             attacks = LoadSet(new[] { "z_attack", "z_attack_2", "z_attack_3", "z_attack_4" }, null);
             crackle = LoadSet(new[] { "fire_crack", "fire_crack_2", "fire_crack_3", "fire_crack_4" }, null);
+            m32 = Load("shot_m32", null);
+            shotguns = LoadSet(new[] { "shot_shotgun", "shot_shotgun_2" }, null);
+            aks = LoadSet(new[] { "shot_aks", "shot_aks_2" }, null);
+            cracks = LoadSet(new[] { "bullet_crack", "bullet_crack_2", "bullet_crack_3", "bullet_crack_4", "bullet_crack_5" }, null);
+            crashes = LoadSet(new[] { "crash_tin", "crash_tin_2", "crash_tin_3" }, null);
+            alerts = LoadSet(new[] { "z_alert", "z_alert_2", "z_alert_3", "z_alert_4" }, null);
+            siren = Load("siren", null);
+            dread = Bake("dread", Drone(4.8f));
+            Kin(Guns, shot, mg, heavy, m32);
+            Kin(Guns, shotguns); Kin(Guns, aks);
+            Kin(Hits, cracks);
+            Kin(Throats, groans); Kin(Throats, dies); Kin(Throats, attacks);
 
             foreach (var v in Resources.LoadAll<AudioClip>("Audio/Voice"))
             {
@@ -237,8 +260,9 @@ namespace Horde
                 else if (v.name.EndsWith("_down") || v.name.EndsWith("_help")) lossClips.Add(v);
             }
             screams = Resources.LoadAll<AudioClip>("Audio/Scream");
-            for (int i = 0; i < 8; i++) { uiPool.src.Add(NewSource("Ui" + i)); uiPool.ends.Add(0); }
-            for (int i = 0; i < 20; i++) { worldPool.src.Add(NewSource("World" + i)); worldPool.ends.Add(0); }
+            for (int i = 0; i < 8; i++) { uiPool.src.Add(NewSource("Ui" + i)); uiPool.ends.Add(0); uiPool.kin.Add(0); }
+            for (int i = 0; i < 20; i++) { worldPool.src.Add(NewSource("World" + i)); worldPool.ends.Add(0); worldPool.kin.Add(0); }
+            for (int i = 0; i < jets.Length; i++) jets[i] = NewSource("Jet" + i);
             rotor = Resources.Load<AudioClip>("Audio/rotor");
             foreach (var c in Resources.LoadAll<AudioClip>("Audio/Announcer")) lines[c.name] = c;
             voice = NewSource("Announcer");
@@ -305,6 +329,7 @@ namespace Horde
             lastScream = k;
             var s = Free(worldPool, screams[k], Random.Range(0.94f, 1.06f));
             s.volume = ScreamGain * Mathf.Lerp(0.45f, 1f, att) * Master;
+            s.panStereo = Pan(pos);
             s.Play();
         }
 
@@ -475,51 +500,225 @@ namespace Horde
             return s;
         }
 
-        // World sounds fade with distance from what the camera is looking at.
+        // World sounds fade with distance from what the camera is looking at, and sit left or right as it sees them.
         public void Play(AudioClip clip, Vector3 pos, float vol, float pitch = 1f, float minGap = 0f)
         {
             if (clip == null) return;
+            var key = clip;
+            clip = Route(clip, ref pitch, ref vol, ref key);
+            Out(clip, key, pos, vol, pitch, minGap);
+        }
+
+        void Out(AudioClip clip, AudioClip key, Vector3 pos, float vol, float pitch, float minGap)
+        {
+            if (clip == null) return;
             float now = Time.unscaledTime;
-            if (minGap > 0 && lastPlayed.TryGetValue(clip, out float last) && now - last < minGap) return;
+            if (minGap > 0 && lastPlayed.TryGetValue(key, out float last) && now - last < minGap) return;
             float reach = 60f + game.rig.distance * 1.1f;
             float d = Vector3.Distance(pos, game.rig.transform.position);
             float att = Mathf.Clamp01(1f - d / reach);
             att *= att * Mathf.Lerp(1f, 0.6f, game.rig.Zoom01);
             if (att < 0.02f) return;
-            lastPlayed[clip] = now;
-            var s = Free(worldPool, clip, pitch);
+            lastPlayed[key] = now;
+            var s = Free(worldPool, clip, pitch, KinOf(clip));
             s.volume = vol * att * Master;
+            s.panStereo = Pan(pos);
             s.Play();
+        }
+
+        // Left or right as the camera sees it, never fully to one side (-0.7 to 0.7).
+        float Pan(Vector3 pos)
+        {
+            var cam = game != null ? game.cam : null;
+            if (cam == null) return 0f;
+            Vector3 v = cam.WorldToViewportPoint(pos);
+            float x = v.x - 0.5f;
+            if (v.z < 0) x = -x;
+            return Mathf.Clamp(x * 1.6f, -0.7f, 0.7f);
+        }
+
+        // The weapon kit. The callers ask for three gun sounds (shot, mg, heavy) at pitches that already tell the
+        // weapons apart (Unit.cs: grenadier heavy at 1.7, breacher heavy at 1.2 to 1.4, sniper heavy at 1.0 to 1.12,
+        // assault shot at 1.15 to 1.3, rifleman shot at 0.92 to 1.1; Game.Build.cs: mortar heavy at 0.6 to 0.7). Each
+        // is given its own recording here at its natural pitch, give or take a little, so no caller changes and the
+        // fight is untouched. The Barrett is left to the sniper. key is what minGap is counted on.
+        AudioClip Route(AudioClip clip, ref float pitch, ref float vol, ref AudioClip key)
+        {
+            if (clip == heavy)
+            {
+                if (pitch >= 1.6f && m32 != null) { key = m32; pitch = Random.Range(0.94f, 1.06f); vol *= 1.3f; return m32; }
+                if (pitch >= 1.15f && shotguns != null) { key = shotguns[0]; pitch = Random.Range(0.93f, 1.05f); vol *= 1.1f; return shotguns[Random.Range(0, shotguns.Length)]; }
+                if (pitch >= 0.58f && pitch < 0.8f && m32 != null) { pitch = Random.Range(0.5f, 0.58f); vol *= 1.4f; return m32; }
+            }
+            else if (clip == shot && pitch >= 1.14f && aks != null)
+            {
+                key = aks[0];
+                pitch = Random.Range(0.95f, 1.06f);
+                return aks[Random.Range(0, aks.Length)];
+            }
+            if (KinOf(clip) == Guns) pitch *= Random.Range(0.97f, 1.03f);
+            return clip;
+        }
+
+        // A round landing in a body: a quiet tick, now and then.
+        public void Hit(Vector3 pos)
+        {
+            if (cracks == null) return;
+            Out(cracks[Random.Range(0, cracks.Length)], cracks[0], pos, 0.12f, Random.Range(0.85f, 1.15f), 0.07f);
+        }
+
+        // A blast: the rumble, the low crack of the charge, stone and tin thrown about under it.
+        public void Blast(Vector3 pos, float radius)
+        {
+            Out(explosion, explosion, pos, 1f, Random.Range(0.85f, 1.1f), 0.08f);
+            Out(heavy, heavy, pos, 0.8f, Random.Range(0.45f, 0.6f), 0.08f);
+            float big = Mathf.Clamp01(radius / 6f);
+            if (stone != null) Out(stone, stone, pos, Mathf.Lerp(0.25f, 0.5f, big), Random.Range(0.9f, 1.25f), 0.12f);
+            if (crashes != null && Random.value < 0.3f + 0.6f * big) Out(crashes[Random.Range(0, crashes.Length)], crashes[0], pos, Mathf.Lerp(0.2f, 0.38f, big), Random.Range(0.75f, 1.05f), 0.1f);
+        }
+
+        // ---- the jets of an airstrike, heard where they are ------------------------------------------------
+
+        readonly AudioSource[] jets = new AudioSource[2];
+        readonly bool[] jetHeld = new bool[2];
+        int jetNext;
+
+        public int JetStart()
+        {
+            if (jet == null || jets[0] == null || Bench.Running) return -1;
+            int i = jetNext;
+            jetNext = (jetNext + 1) % jets.Length;
+            var s = jets[i];
+            s.clip = jet;
+            s.volume = 0;
+            s.pitch = 1;
+            s.Play();
+            jetHeld[i] = false;
+            return i;
+        }
+
+        // Each frame of a pass: louder the nearer to what the camera looks at, panned to where the lead jet is, a
+        // little higher coming and lower going; held while the game is.
+        public void JetMove(int i, Vector3 pos, Vector3 way, bool moving)
+        {
+            var s = jets[i];
+            if (s == null) return;
+            if (!moving) { if (!jetHeld[i] && s.isPlaying) { s.Pause(); jetHeld[i] = true; } return; }
+            if (jetHeld[i]) { s.UnPause(); jetHeld[i] = false; }
+            Vector3 to = game.rig.transform.position - pos;
+            float d = to.magnitude, reach = 160f + game.rig.distance * 1.5f;
+            s.volume = 0.5f * Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(1f - d / reach)) * Master;
+            s.panStereo = Pan(pos);
+            s.pitch = 1f + 0.12f * Vector3.Dot(way, to / Mathf.Max(d, 1f));
+        }
+
+        public void JetStop(int i)
+        {
+            if (i < 0 || i >= jets.Length || jets[i] == null) return;
+            jets[i].Stop();
+            jetHeld[i] = false;
+        }
+
+        // ---- a wave coming ----------------------------------------------------------------------------------
+
+        // Under the horn: a low drone that swells and dies, and on a twist wave the siren, slowed to a wail.
+        public void Dread(bool twist)
+        {
+            if (Bench.Running) return;
+            Ui(dread, 0.9f);
+            if (twist && siren != null) Ui(siren, 0.32f, 0.72f);
+        }
+
+        // A push setting off, from the side it comes from (pan -1 left to 1 right): a swell of far throats, and on
+        // the first push of a wave one call from the gate.
+        public void Throng(float pan, bool call)
+        {
+            if (Bench.Running || groans == null || !isActiveAndEnabled) return;
+            StartCoroutine(ThrongFrom(Mathf.Clamp(pan, -0.85f, 0.85f), call));
+        }
+
+        System.Collections.IEnumerator ThrongFrom(float pan, bool call)
+        {
+            float[] at = { 0f, 0.3f, 0.75f, 1.25f, 1.8f };
+            float was = 0;
+            for (int i = 0; i < at.Length; i++)
+            {
+                yield return new WaitForSecondsRealtime(at[i] - was);
+                was = at[i];
+                Panned(groans[Random.Range(0, groans.Length)], 0.24f + 0.06f * Mathf.Sin(i * 1.3f), Random.Range(0.72f, 0.92f), pan + Random.Range(-0.12f, 0.12f));
+                if (call && i == 2 && alerts != null) Panned(alerts[Random.Range(0, alerts.Length)], 0.4f, Random.Range(0.8f, 0.9f), pan);
+            }
+        }
+
+        void Panned(AudioClip clip, float vol, float pitch, float pan)
+        {
+            if (clip == null) return;
+            var s = Free(worldPool, clip, pitch, 0);
+            s.volume = vol * Master;
+            s.panStereo = Mathf.Clamp(pan, -1f, 1f);
+            s.Play();
+        }
+
+        // A deep pad under the horn: two low notes a little apart, beating, with a breath of brown noise.
+        float[] Drone(float dur)
+        {
+            var d = new float[(int)(dur * Rate)];
+            float brown = 0, lp = 0;
+            for (int i = 0; i < d.Length; i++)
+            {
+                float t = i / (float)Rate, k = t / dur;
+                float env = Mathf.Clamp01(k / 0.3f) * Mathf.Pow(1f - k, 1.2f);
+                brown = Mathf.Clamp(brown + White() * 0.05f, -1f, 1f);
+                lp += (brown - lp) * 0.04f;
+                float v = Mathf.Sin(t * 41.2f * 6.2832f) * 0.6f + Mathf.Sin(t * 42.1f * 6.2832f) * 0.5f + Mathf.Sin(t * 61.8f * 6.2832f + 1f) * 0.18f * k;
+                d[i] = (v + lp * 1.2f) * env;
+            }
+            return d;
         }
 
         public void Ui(AudioClip clip, float vol = 0.7f, float pitch = 1f)
         {
             if (clip == null) return;
-            var s = Free(uiPool, clip, pitch);
+            var s = Free(uiPool, clip, pitch, 0);
             s.volume = vol * Master * UiGain;
+            s.panStereo = 0;
             s.Play();
         }
 
         public static float UiGain = 0.5f;
 
+        void Kin(int kin, params AudioClip[] clips)
+        {
+            if (clips == null) return;
+            foreach (var c in clips) if (c != null) kinOf[c] = kin;
+        }
+
+        int KinOf(AudioClip c) { return c != null && kinOf.TryGetValue(c, out int k) ? k : 0; }
+
         // A source that has finished if there is one. Otherwise a stream of one sound (a burst of shots) takes back
         // its own oldest copy before anything else, so it cannot cut off a boom; failing that, whatever ends soonest.
+        // A kind of sound already at its cap of voices takes back its own oldest first, even with sources free.
         // When each one ends is kept here rather than asked of the audio thread.
-        static AudioSource Free(Pool pool, AudioClip clip, float pitch)
+        static AudioSource Free(Pool pool, AudioClip clip, float pitch, int kin = 0)
         {
-            float now = Time.unscaledTime, least = float.MaxValue, leastSame = float.MaxValue;
-            int n = pool.src.Count, pick = pool.head, same = -1;
+            float now = Time.unscaledTime, least = float.MaxValue, leastSame = float.MaxValue, leastKin = float.MaxValue;
+            int n = pool.src.Count, pick = pool.head, same = -1, free = -1, mine = -1, kinPlaying = 0;
             for (int k = 0; k < n; k++)
             {
                 int i = (pool.head + k) % n;
-                if (pool.ends[i] <= now) { pick = i; same = -1; break; }
+                if (pool.ends[i] <= now) { if (free < 0) free = i; continue; }
                 if (pool.ends[i] < least) { least = pool.ends[i]; pick = i; }
                 if (pool.src[i].clip == clip && pool.ends[i] < leastSame) { leastSame = pool.ends[i]; same = i; }
+                if (kin > 0 && pool.kin[i] == kin) { kinPlaying++; if (pool.ends[i] < leastKin) { leastKin = pool.ends[i]; mine = i; } }
             }
-            if (same >= 0) pick = same;
+            if (kin > 0 && kinPlaying >= KinCap[kin] && mine >= 0) pick = mine;
+            else if (free >= 0) pick = free;
+            else if (same >= 0) pick = same;
             pool.head = (pick + 1) % n;
             pool.ends[pick] = now + clip.length / Mathf.Max(0.05f, Mathf.Abs(pitch));
+            pool.kin[pick] = kin;
             var s = pool.src[pick];
+            s.Stop();
             s.clip = clip;
             s.pitch = pitch;
             return s;

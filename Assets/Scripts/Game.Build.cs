@@ -130,6 +130,7 @@ namespace Horde
             if (spec.solid) grid.solid[c] = MapGrid.Built;
             else grid.slow[c] = level > 1 ? 0.22f : 0.32f;
             structures.Add(s);
+            WorksView.ClearAt(s.pos, 1.3f, 1.3f);
             Dress(s, delay);
             flowTimer = 0;
             for (int i = lostWorks.Count - 1; i >= 0; i--) if (lostWorks[i].x == cx && lostWorks[i].y == cy) lostWorks.RemoveAt(i);
@@ -149,6 +150,7 @@ namespace Horde
 
         void Dress(Structure s, float delay)
         {
+            WorksView.Ensure();
             if (s.go != null) Destroy(s.go);
             var go = new GameObject(s.type.ToString());
             go.transform.SetParent(world, false);
@@ -158,7 +160,7 @@ namespace Horde
             // A piece laid corner to corner has further to reach.
             float stretch = Mathf.Abs(Mathf.Repeat(s.yaw, 90f) - 45f) < 10f ? 1.4f : 1f;
             var bags = Resources.Load<GameObject>("Prefabs/Sandbags");
-            System.Action<Vector3, float, float> bag = (at, turn, len) =>
+            System.Func<Vector3, float, float, Transform> bag = (at, turn, len) =>
             {
                 var o = bags != null ? Instantiate(bags, go.transform) : new GameObject("Bags");
                 o.transform.SetParent(go.transform, false);
@@ -166,6 +168,7 @@ namespace Horde
                 o.transform.localPosition = at;
                 o.transform.localRotation = Quaternion.Euler(0, turn, 0);
                 o.transform.localScale = new Vector3(len, 1, 1);
+                return o.transform;
             };
             switch (s.type)
             {
@@ -198,53 +201,99 @@ namespace Horde
                     break;
                 case StructType.Nest:
                 {
-                    bag(Vector3.zero, 0, 1f);
-                    bag(Vector3.zero, 90, 1f);
-                    var prefab = Resources.Load<GameObject>("Prefabs/Rifle");
-                    var holder = new GameObject("Gun").transform;
-                    holder.SetParent(go.transform, false);
-                    holder.localPosition = new Vector3(0, 1.0f, 0);
-                    for (int i = 0; i < s.level; i++)
-                    {
-                        var gun = prefab != null ? Instantiate(prefab, holder) : new GameObject("Barrel");
-                        gun.transform.SetParent(holder, false);
-                        gun.transform.localPosition = new Vector3(s.level > 1 ? i * 0.5f - 0.25f : 0, 0, 0);
-                        gun.transform.localScale = Vector3.one * (prefab != null ? 1.9f : 1f);
-                        if (prefab == null) { gun.AddComponent<MeshFilter>().sharedMesh = meshTurret; gun.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Gear, 0.3f); }
-                    }
+                    // A horseshoe of bags open at the back, a second row on the front three, an MG on a tripod in the
+                    // middle with a gunner on each gun, a loader kneeling at his side, a case of belts at the gunner's knee.
+                    // The gun turns, kicks and flashes barrel by barrel in WorksView; the tick only says where it fired.
+                    var rig = go.AddComponent<WorkRig>();
+                    foreach (float a in new[] { -90f, -45f, 0f, 45f, 90f }) bag(Quaternion.Euler(0, a, 0) * new Vector3(0, 0, 1.15f), a, 0.5f);
+                    foreach (float a in new[] { -45f, 0f, 45f }) bag(Quaternion.Euler(0, a, 0) * new Vector3(0, 0, 1.18f) + Vector3.up * 0.55f, a, 0.42f).localScale = new Vector3(0.42f, 0.6f, 0.9f);
+                    Prop("weapons_case", go.transform, new Vector3(-0.62f, 0, -0.66f), 70, 0.35f);
+                    var gun = GunKit.Mg(go.transform, s.level > 1 ? 2 : 1, true, rig.crew);
+                    gun.front = gun.drawn = gun.aim = s.yaw;
+                    rig.guns = new[] { gun };
+                    // The twin's crew of two are its two gunners; a single gun has a loader at its side.
+                    if (s.level < 2) GunKit.Man(go.transform, UnitType.Rifle, new Vector3(0.86f, 0, -0.5f), -55f, "kneel", true, rig.crew);
                     break;
                 }
                 case StructType.Mortar:
                 {
-                    for (int i = 0; i < 4; i++) bag(Quaternion.Euler(0, i * 90, 0) * new Vector3(0, 0, 0.75f), i * 90, 0.8f);
-                    for (int i = 0; i < s.level; i++)
+                    // A ring of six bags; a round tube (two with the upgrade) on its baseplate and bipod that turns to
+                    // where its round will fall, lifts for close shots and slides back as it fires; a gunner at the
+                    // sight, a loader who drops each round in; rounds standing ready and a case.
+                    var rig = go.AddComponent<WorkRig>();
+                    for (int i = 0; i < 6; i++)
                     {
-                        var mb = new MeshBuilder();
-                        float x = s.level > 1 ? i * 0.56f - 0.28f : 0;
-                        mb.Box(new Vector3(x, 0.06f, -0.1f), new Vector3(0.5f, 0.1f, 0.5f));
-                        mb.Box(new Vector3(x, 0.72f, 0.16f), new Vector3(0.2f, 1.35f, 0.2f), Quaternion.Euler(24, 0, 0));
-                        mb.Box(new Vector3(x - 0.16f, 0.45f, 0.5f), new Vector3(0.05f, 0.95f, 0.05f), Quaternion.Euler(-28, 0, 12));
-                        mb.Box(new Vector3(x + 0.16f, 0.45f, 0.5f), new Vector3(0.05f, 0.95f, 0.05f), Quaternion.Euler(-28, 0, -12));
-                        var tube = new GameObject("Tube");
-                        tube.transform.SetParent(go.transform, false);
-                        tube.AddComponent<MeshFilter>().sharedMesh = mb.Build("Mortar");
-                        tube.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Gear, 0.35f);
+                        float a = i * 60f + 30f;
+                        bag(Quaternion.Euler(0, a, 0) * new Vector3(0, 0, 1.32f), a, 0.62f).localScale = new Vector3(0.62f, 0.8f, 0.85f);
                     }
-                    Prop("weapons_case", go.transform, new Vector3(0.5f, 0, -0.5f), 30, 0.6f);
+                    int tubes = s.level > 1 ? 2 : 1;
+                    var m = GunKit.NewMortar(tubes, s.yaw);
+                    for (int i = 0; i < tubes; i++)
+                    {
+                        GunKit.MortarTube(go.transform, new Vector3(tubes > 1 ? i * 0.84f - 0.42f : 0f, 0, 0.12f), m, i);
+                        GunKit.PoseTube(m, i);
+                    }
+                    rig.mortar = m;
+                    Prop("weapons_case", go.transform, new Vector3(0.62f, 0, -0.66f), 30, 0.6f);
+                    GunKit.Ready(go.transform, new Vector3(-0.55f, 0, -0.62f));
+                    m.gunner = GunKit.Man(m.pivots[0], UnitType.Rifle, new Vector3(-0.6f, 0, 0.25f), 70f, "kneel", false, rig.crew);
+                    // Two tubes: the loader kneels between them and serves both, instead of crowding the first.
+                    m.loader = tubes > 1 ? GunKit.Man(go.transform, UnitType.Rifle, new Vector3(0f, 0, -0.42f), 0f, "kneel", false, rig.crew)
+                                         : GunKit.Man(m.pivots[0], UnitType.Rifle, new Vector3(0.55f, 0, 0.55f), -110f, "kneel", false, rig.crew);
                     break;
                 }
             }
-            if (delay > 0) go.transform.localScale = new Vector3(1, 0.01f, 1);
-            StartCoroutine(Rise(go, s.pos, delay));
+            StartCoroutine(Rise(go, s.pos, delay, s.type == StructType.Nest || s.type == StructType.Mortar ? s.type.ToString() + s.level : null));
         }
 
-        System.Collections.IEnumerator Rise(GameObject go, Vector3 at, float delay)
+        // Laid: each part drops into place from 0.6 m, one after another (0.05 s apart), each sandbag with its own puff
+        // and thump. Drawing only, on the game's clock (it waits while the game is paused or held). A gun pit, once
+        // down, is drawn as one mesh while it stands whole (WorksView.Settle; `merge` names its kind and level).
+        System.Collections.IEnumerator Rise(GameObject go, Vector3 at, float delay, string merge)
         {
-            if (delay > 0) yield return new WaitForSecondsRealtime(delay);
-            if (go == null) yield break;
+            WorksView.Landing.Add(go);
+            var root = go.transform;
+            int n = root.childCount;
+            var kids = new Transform[n];
+            var pos = new Vector3[n];
+            var size = new Vector3[n];
+            var sack = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                kids[i] = root.GetChild(i);
+                pos[i] = kids[i].localPosition;
+                size[i] = kids[i].localScale;
+                sack[i] = kids[i].name.StartsWith("Sandbags") || kids[i].name.StartsWith("Bags");
+                kids[i].localScale = Vector3.zero;
+            }
+            if (delay > 0) yield return new WaitForSeconds(delay);
+            if (go == null) { WorksView.Landing.Remove(go); yield break; }
             fx.Dust(at + Vector3.up * 0.2f, 0.8f, 3, 1.1f, 0.6f);
             sfx.Play(sfx.place, at, 0.7f, Random.Range(0.9f, 1.1f), 0.03f);
-            yield return Ease.Tween(0.18f, k => { if (go != null) go.transform.localScale = new Vector3(1, k, 1); }, Ease.OutBack);
+            float now = 0f;
+            var down = new bool[n];
+            int landed = 0;
+            while (landed < n)
+            {
+                if (go == null) { WorksView.Landing.Remove(go); yield break; }
+                now += Time.deltaTime;
+                for (int i = 0; i < n; i++)
+                {
+                    if (down[i]) continue;
+                    if (kids[i] == null) { down[i] = true; landed++; continue; }
+                    float k = (now - i * 0.05f) / 0.16f;
+                    if (k < 0f) continue;
+                    kids[i].localScale = size[i];
+                    if (k < 1f) { kids[i].localPosition = pos[i] + Vector3.up * (0.6f * (1f - k * k)); continue; }
+                    kids[i].localPosition = pos[i];
+                    down[i] = true;
+                    landed++;
+                    if (sack[i]) WorksView.BagDown(this, kids[i].position);
+                }
+                yield return null;
+            }
+            WorksView.Landing.Remove(go);
+            WorksView.Settle(go, merge);
         }
 
         bool IsLike(int cx, int cy, StructType t)
@@ -492,8 +541,14 @@ namespace Horde
                     float d = (at - from).magnitude, dur = 1.1f + d * 0.02f;
                     // The further out, the wider the shells fall: a pit is a gun for the crowd at the wall, not a way to empty the street.
                     Vector2 off = Rng.Sim.InCircle() * d * mortarSpread;
-                    Lob("w_frag", from, Lead(at, dur) + new Vector3(off.x, 0, off.y), dur, 14f + d * 0.16f, mortarBlast, 230f * up.guns, 3f, true, 1.8f, 2);
-                    fx.Muzzle(from, 1.2f, Vector3.up);
+                    Vector3 to = Lead(at, dur) + new Vector3(off.x, 0, off.y);
+                    // Drawing only from here: the tube is told where this round falls (WorksView turns it and kicks it),
+                    // and the round is drawn leaving its mouth. `from`, which the shell keeps, is not touched. No model
+                    // is named "mortar_round": the shell flies as an empty object and the view dresses it.
+                    Vector3 mouth = WorksView.MortarFired(s, to, from, out Vector3 axis);
+                    Lob("mortar_round", from, to, dur, 14f + d * 0.16f, mortarBlast, 230f * up.guns, 3f, true, 1.8f, 2);
+                    WorksView.Round(nades[nades.Count - 1].t, mouth - from, axis);
+                    fx.Muzzle(mouth, 1.2f, axis);
                     fx.Dust(s.pos + Vector3.up * 0.4f, 0.7f, 3, 1.2f, 0.7f);
                     sfx.Play(sfx.heavy ?? sfx.shot, s.pos, 0.45f, Random.Range(0.6f, 0.7f), 0.08f);
                 }
@@ -540,8 +595,15 @@ namespace Horde
             Raise(p, text, null, true);
         }
 
+        // Where a nest's or a post's shot is drawn from (tracer and flash only; the shot itself is the tick's): the
+        // muzzle of the gun drawn there, which is also told to turn and kick. See WorksView.
+        Vector3 NestShot(Structure s, float aim) { return WorksView.NestShot(s, aim); }
+        Vector3 BaseShot(Structure s, Vector3 at) { return WorksView.BaseShot(s, at); }
+
         void WorksLost(Structure s)
         {
+            // Drawn coming down and left as a wreck a while, instead of vanishing (a barrel has gone up already).
+            if (s.type != StructType.Barrel) WorksView.Fall(this, s, true);
             if (AlarmsOff) return;
             bool gun = s.type == StructType.Nest || s.type == StructType.Mortar;
             // Wire wears out and barrels are there to go up: neither is news.

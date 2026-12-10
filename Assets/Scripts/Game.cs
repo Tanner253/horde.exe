@@ -1117,7 +1117,7 @@ namespace Horde
 
         // k: how far along its flight, 0 to 1, moved on in the tick. drawn: the k it was last drawn at. who: what
         // fired it (Game.Src*), for the kills it makes.
-        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show, drawn; public bool trail; public int src, who; }
+        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show, drawn, laid; public bool trail; public int src, who; }
         // For the bench: shells landed and infected they killed, by who threw them (hand grenade, launcher, mortar, rocket).
         public static readonly int[] shellsBy = new int[4], shellKills = new int[4];
         readonly List<Nade> nades = new List<Nade>();
@@ -1184,7 +1184,9 @@ namespace Horde
                 var n = nades[i];
                 n.k += dt / n.dur;
                 if (n.k < 1f) continue;
-                Blast(n.to + Vector3.up * 0.4f, n.show);
+                // Drawn lighter for what lands every second or two (hand grenades, launcher shells, mortar rounds);
+                // what the horde hears is the same either way.
+                Blast(n.to + Vector3.up * 0.4f, n.show, -1f, n.src <= 2);
                 int before = horde.kills, mark = KillMark;
                 horde.src = n.who;
                 horde.DamageRadius(n.to.x, n.to.z, n.radius, n.damage, 0f, wave >= shellCapFrom ? shellMost : 0);
@@ -1214,7 +1216,18 @@ namespace Horde
                 float k = Mathf.Clamp01(n.k - back / n.dur), age = k * n.dur;
                 Vector3 p = Vector3.Lerp(n.from, n.to, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * n.arc);
                 n.t.SetPositionAndRotation(p, Quaternion.Euler(700f * age, 300f * age, 0));
-                if (n.trail && k > n.drawn) fx.Trail(p);
+                // A mortar round leaves no smoke (a real one does not; the round itself is drawn). A launcher shell or a
+                // rocket leaves a thin line: small puffs every half metre of its path, so it is a line and not beads
+                // spaced by the frame rate.
+                if (n.trail && n.src != 2 && k > n.drawn)
+                {
+                    Vector3 was = Vector3.Lerp(n.from, n.to, n.drawn) + Vector3.up * (Mathf.Sin(n.drawn * Mathf.PI) * n.arc);
+                    float gone = Vector3.Distance(was, p), step = 0.5f;
+                    bool rocket = n.src == 3;
+                    for (float s = step - n.laid; s <= gone && n.drawn > 0f; s += step)
+                        fx.Trail(Vector3.Lerp(was, p, s / gone), rocket ? 0.5f : 0.26f, rocket ? 0.9f : 0.5f, rocket ? 0.4f : 0.32f);
+                    n.laid = gone > 0f && n.drawn > 0f ? (n.laid + gone) % step : 0f;
+                }
                 n.drawn = k;
             }
         }
@@ -1363,7 +1376,6 @@ namespace Horde
             bombRuns.Add(new BombRun { at = at, axis = axis, wait = 1.9f });
             hud.Toast("Airstrike inbound");
             sfx.Say("strike", 2f);
-            sfx.Ui(sfx.jet, 0.8f);
             return true;
         }
 
@@ -1795,7 +1807,7 @@ namespace Horde
                 int t = horde.FindNearest(s.pos.x, s.pos.z, 30f, false);
                 if (t < 0) { s.cooldown = 0.3f; continue; }
                 s.cooldown = s.level > 1 ? 0.055f : 0.11f;
-                Vector3 from = s.pos + Vector3.up * 3.6f, at = new Vector3(horde.px[t], 1f, horde.pz[t]);
+                Vector3 at = new Vector3(horde.px[t], 1f, horde.pz[t]), from = BaseShot(s, at);
                 horde.src = SrcBase;
                 horde.Damage(t, 17f * up.guns);
                 fx.Tracer(from, at);
@@ -2124,6 +2136,49 @@ namespace Horde
             for (int i = 0; i < units.Count; i++) units[i].Draw(Alpha);
             for (int i = 0; i < falling.Count; i++) if (falling[i] != null) falling[i].unit.Draw(Alpha);
             DrawShells(Alpha);
+            DrawStrikes(Alpha);
+            DrawDread();
+        }
+
+        // An airstrike as it is seen and heard (Fx.DrawStrikes, which also starts the jets' sound): each bomb run's
+        // line, its bombs and when its first falls, on the game's clock drawn part-way between ticks. Read only.
+        void DrawStrikes(float a)
+        {
+            float clock = elapsed - (1f - a) * TickDt;
+            for (int i = 0; i < bombRuns.Count; i++)
+            {
+                var r = bombRuns[i];
+                fx.StrikeRun(r, r.at, r.axis, up.strikes, elapsed + r.wait - r.k * 0.08f, clock);
+            }
+            fx.DrawStrikes(clock);
+        }
+
+        // A wave coming, as it is seen and heard: when it begins the edges darken and a drone (and on a twist wave
+        // the siren) sounds under the horn; as each push sets off, its side of the screen breathes red and a throng
+        // is heard from there. Read only: what has been shown is kept here, out of the hash and the tick.
+        bool dreadOn;
+        int dreadWave;
+        readonly List<Push> dreaded = new List<Push>();
+
+        void DrawDread()
+        {
+            if (!waveActive) { dreadOn = false; return; }
+            if (!dreadOn || wave != dreadWave)
+            {
+                dreadOn = true;
+                dreadWave = wave;
+                dreaded.Clear();
+                fx.Dread();
+                sfx.Dread(twist != Twist.None);
+            }
+            for (int i = 0; i < pushes.Count; i++)
+            {
+                var p = pushes[i];
+                if (waveClock < p.start || dreaded.Contains(p)) continue;
+                fx.DreadFrom(p.at);
+                sfx.Throng(fx.EdgeOf(p.at).x, dreaded.Count == 0);
+                dreaded.Add(p);
+            }
         }
 
         // Milliseconds the frame's ticks took.
@@ -2252,9 +2307,7 @@ namespace Horde
                 horde.src = SrcNest;
                 Vector3 target = new Vector3(horde.px[t], 1.1f, horde.pz[t]);
                 float aim = Mathf.Atan2(target.x - s.pos.x, target.z - s.pos.z) * Mathf.Rad2Deg;
-                var gun = s.go != null ? s.go.transform.Find("Gun") : null;
-                if (gun != null) gun.rotation = Quaternion.Euler(0, aim, 0);
-                Vector3 muzzle = s.pos + new Vector3(0, 1.25f, 0) + Quaternion.Euler(0, aim, 0) * new Vector3(0, 0, 1.0f);
+                Vector3 muzzle = NestShot(s, aim);
                 horde.Damage(t, nestDamage * up.guns);
                 fx.Tracer(muzzle, target);
                 fx.Muzzle(muzzle, 0.95f, (target - muzzle).normalized);
