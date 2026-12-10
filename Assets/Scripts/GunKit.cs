@@ -21,16 +21,20 @@ namespace Horde
         public int next, shots, heard;
     }
 
-    // A mortar pit, drawn: per tube a yaw pivot, a pitch, a tube that slides back on firing, two bipod legs.
+    // A mortar pit, drawn: per tube a yaw pivot, a pitch, a tube that slides back on firing, an A-frame bipod (two
+    // legs, the spreader between them, the elevating screw up to the collar).
     public class MortarRig
     {
-        public Transform[] pivots, pitches, slides, legs;
+        public Transform[] pivots, pitches, slides, legs, braces, screws;
         public float[] yaw, pitch, wantYaw, wantPitch, recoil;
         public float front, lastShot = -99f, shellInAt = -1f, loaderBack = -1f;
         public bool thrown = true;
         public int next;
         public SoldierActor gunner, loader;
-        public const float Length = 1.25f, Collar = 0.62f, Rest = 70f;
+        // At rest it leans at 62 degrees the way it last fired: steeper reads as a post from the play camera.
+        public const float Length = 1.25f, Collar = 0.62f, Rest = 62f;
+        // Where the bipod's feet stand (pivot space, either side): wide and ahead of the plate.
+        public static readonly Vector3 Foot = new Vector3(0.36f, 0.02f, 0.64f);
         public static readonly Vector3 PitchAt = new Vector3(0, 0.12f, -0.12f);
     }
 
@@ -56,7 +60,7 @@ namespace Horde
     public static class GunKit
     {
         static Mesh tripod, receiver, bar, plate, tube, collar, unit, shell, shellRack, lampCage, lampLens;
-        static Material metal, olive, shellMat, brass;
+        static Material metal, olive, shellMat, brass, tubeMat, bore;
         static Bounds rifleBounds;
         static bool rifleKnown;
         public const float MountY = 0.84f, RifleScale = 1.45f;
@@ -68,6 +72,9 @@ namespace Horde
             olive = Mats.Lit(new Color(0.30f, 0.33f, 0.2f), 0.2f);
             shellMat = Mats.Lit(new Color(0.33f, 0.36f, 0.22f), 0.35f);
             brass = Mats.Lit(new Color(0.42f, 0.36f, 0.2f), 0.55f);
+            // The tube a lighter, greener drab than the dark plate and legs, so its shape reads against them; the bore black.
+            tubeMat = Mats.Lit(new Color(0.27f, 0.31f, 0.18f), 0.3f);
+            bore = Mats.Lit(new Color(0.03f, 0.03f, 0.03f), 0f);
         }
 
         public static Material Metal { get { Init(); return metal; } }
@@ -277,28 +284,40 @@ namespace Horde
                 mb.Box(new Vector3(0, 0.012f, -0.12f), new Vector3(rimR * 2f, 0.024f, rimR * side), q);
             }
             mb.Box(new Vector3(0, 0.08f, -0.12f), new Vector3(0.16f, 0.07f, 0.16f));
+            // The bipod's two feet: small spades where its legs come down.
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                Vector3 f = new Vector3(MortarRig.Foot.x * sd, 0.025f, MortarRig.Foot.z);
+                mb.Box(f, new Vector3(0.1f, 0.05f, 0.13f), Quaternion.Euler(0, sd * 18f, 0));
+            }
             plate = mb.Build("MortarPlate");
 
-            // The tube: eight staves round the bore, a thicker band at the muzzle, a cap at the breech, a sight.
+            // The tube: eight staves round the bore in drab, a dark band at the muzzle and at the breech cap, a black
+            // bore just inside the mouth (from above it reads as a tube, not a post), and the sight on its bracket.
             mb = new MeshBuilder();
-            mb.Reserve(2);
+            mb.Reserve(3);
             const float r = 0.068f, L = MortarRig.Length;
             float stave = 2f * r * Mathf.Tan(22.5f * Mathf.Deg2Rad) * 1.12f;
             for (int i = 0; i < 8; i++)
             {
                 var q = Quaternion.Euler(0, 0, i * 45f);
                 mb.Box(q * new Vector3(0, r, 0) + new Vector3(0, 0, L * 0.5f), new Vector3(stave, 0.024f, L), q, 0);
-                mb.Box(q * new Vector3(0, r + 0.012f, 0) + new Vector3(0, 0, L - 0.05f), new Vector3(stave * 1.25f, 0.03f, 0.08f), q, 0);
+                mb.Box(q * new Vector3(0, r + 0.012f, 0) + new Vector3(0, 0, L - 0.05f), new Vector3(stave * 1.25f, 0.03f, 0.08f), q, 1);
+                mb.Box(q * new Vector3(0, r + 0.01f, 0) + new Vector3(0, 0, 0.11f), new Vector3(stave * 1.2f, 0.026f, 0.06f), q, 1);
             }
-            mb.Box(new Vector3(0, 0, 0.03f), new Vector3(0.16f, 0.16f, 0.08f), 0);
+            mb.Box(new Vector3(0, 0, 0.03f), new Vector3(0.16f, 0.16f, 0.08f), 1);
+            mb.Box(new Vector3(0, 0, L - 0.04f), new Vector3(0.11f, 0.11f, 0.012f), 2);
             mb.Box(new Vector3(0.11f, 0.04f, 0.42f), new Vector3(0.05f, 0.09f, 0.12f), 1);
-            mb.Box(new Vector3(0.11f, 0.11f, 0.42f), new Vector3(0.03f, 0.05f, 0.05f), 1);
+            mb.Box(new Vector3(0.11f, 0.11f, 0.42f), new Vector3(0.03f, 0.05f, 0.05f), 2);
             tube = mb.Build("MortarTube");
 
             // The collar the bipod holds the tube by.
             mb = new MeshBuilder();
             mb.Box(new Vector3(0, 0, MortarRig.Collar), new Vector3(0.2f, 0.2f, 0.08f));
             mb.Box(new Vector3(0, -0.1f, MortarRig.Collar), new Vector3(0.36f, 0.04f, 0.05f));
+            // The shock absorbers either side of the collar, along the tube.
+            mb.Box(new Vector3(0.12f, 0.02f, MortarRig.Collar - 0.1f), new Vector3(0.045f, 0.045f, 0.2f));
+            mb.Box(new Vector3(-0.12f, 0.02f, MortarRig.Collar - 0.1f), new Vector3(0.045f, 0.045f, 0.2f));
             collar = mb.Build("MortarCollar");
         }
 
@@ -317,7 +336,7 @@ namespace Horde
             Part(pitch, "Collar", collar, Vector3.zero, metal);
             var slide = new GameObject("Slide").transform;
             slide.SetParent(pitch, false);
-            Part(slide, "Barrel", tube, Vector3.zero, metal, olive);
+            Part(slide, "Barrel", tube, Vector3.zero, tubeMat, metal, bore);
             m.pivots[i] = pivot;
             m.pitches[i] = pitch;
             m.slides[i] = slide;
@@ -327,6 +346,12 @@ namespace Horde
                 leg.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
                 m.legs[i * 2 + k] = leg.transform;
             }
+            var brace = Part(pivot, "Brace", Unit(), Vector3.zero, metal);
+            brace.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            m.braces[i] = brace.transform;
+            var screw = Part(pivot, "Screw", Unit(), Vector3.zero, metal);
+            screw.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            m.screws[i] = screw.transform;
             m.yaw[i] = m.wantYaw[i] = m.front;
             m.pitch[i] = m.wantPitch[i] = MortarRig.Rest;
         }
@@ -337,12 +362,14 @@ namespace Horde
             {
                 front = front,
                 pivots = new Transform[tubes], pitches = new Transform[tubes], slides = new Transform[tubes], legs = new Transform[tubes * 2],
+                braces = new Transform[tubes], screws = new Transform[tubes],
                 yaw = new float[tubes], pitch = new float[tubes], wantYaw = new float[tubes], wantPitch = new float[tubes], recoil = new float[tubes]
             };
         }
 
-        // Puts a tube where the rig says: turned, raised, slid back by its recoil, the bipod legs from the collar
-        // down to their feet ahead of the plate.
+        // Puts a tube where the rig says: turned, raised, slid back by its recoil, the bipod's legs from the collar
+        // down to their feet wide and ahead of the plate, the spreader across them low down, the elevating screw from
+        // the spreader up to the collar.
         public static void PoseTube(MortarRig m, int i)
         {
             m.pivots[i].rotation = Quaternion.Euler(0, m.yaw[i], 0);
@@ -351,16 +378,28 @@ namespace Horde
             float e = m.recoil[i];
             m.slides[i].localPosition = new Vector3(0, 0, -0.13f * e * (2f - e));
             Vector3 hold = MortarRig.PitchAt + lift * new Vector3(0, -0.1f, MortarRig.Collar);
+            Vector3 lowL = Vector3.zero, lowR = Vector3.zero;
             for (int k = 0; k < 2; k++)
             {
                 float side = k == 0 ? -1f : 1f;
-                Vector3 top = hold + new Vector3(side * 0.16f, 0, 0), foot = new Vector3(side * 0.3f, 0.02f, 0.78f);
-                Vector3 d = top - foot;
-                var leg = m.legs[i * 2 + k];
-                leg.localPosition = (top + foot) * 0.5f;
-                leg.localRotation = Quaternion.FromToRotation(Vector3.up, d);
-                leg.localScale = new Vector3(0.04f, d.magnitude, 0.04f);
+                Vector3 top = hold + new Vector3(side * 0.15f, 0, 0), foot = new Vector3(side * MortarRig.Foot.x, MortarRig.Foot.y + 0.03f, MortarRig.Foot.z);
+                Stretch(m.legs[i * 2 + k], foot, top, 0.042f);
+                Vector3 low = Vector3.Lerp(foot, top, 0.36f);
+                if (k == 0) lowL = low; else lowR = low;
             }
+            if (m.braces == null || m.braces[i] == null) return;
+            Stretch(m.braces[i], lowL, lowR, 0.032f);
+            Vector3 mid = (lowL + lowR) * 0.5f;
+            Stretch(m.screws[i], mid, hold + lift * new Vector3(0, -0.04f, 0), 0.055f);
+        }
+
+        // A unit box laid from a to b, t thick.
+        static void Stretch(Transform s, Vector3 a, Vector3 b, float t)
+        {
+            Vector3 d = b - a;
+            s.localPosition = (a + b) * 0.5f;
+            s.localRotation = Quaternion.FromToRotation(Vector3.up, d);
+            s.localScale = new Vector3(t, d.magnitude, t);
         }
 
         // Where a tube's mouth is in the world, posed as the rig has it now, and the way the tube points.

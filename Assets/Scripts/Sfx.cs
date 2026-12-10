@@ -276,6 +276,8 @@ namespace Horde
             flame.loop = true;
             flame.volume = 0;
             flame.Play();
+            // The score (Music.cs): its own object, kept across runs; it reads the game, never writes it.
+            Music.Ensure(g);
         }
 
         static AudioClip Load(string name, AudioClip fallback)
@@ -341,6 +343,8 @@ namespace Horde
         readonly List<Line> sayQueue = new List<Line>();
         AudioSource voice;
         public static float VoiceGain = 0.85f;
+        // A line is being spoken (the music ducks under it).
+        public bool Speaking { get { return voice != null && voice.isPlaying; } }
         // The last line anything asked for, recorded or not (for checks from the Editor).
         public string lastAsked;
 
@@ -739,7 +743,8 @@ namespace Horde
         {
             TickVoice();
             if (ambient == null) return;
-            ambient.volume = Mathf.MoveTowards(ambient.volume, 0.5f * Master, Time.unscaledDeltaTime * 0.3f);
+            // The wind's drone sits lower under the music, whose own drone takes its place.
+            ambient.volume = Mathf.MoveTowards(ambient.volume, 0.5f * Master * (1f - 0.45f * Music.Volume), Time.unscaledDeltaTime * 0.3f);
             flameHeat = Mathf.MoveTowards(flameHeat, 0, Time.unscaledDeltaTime * 4f);
             flame.volume = flameHeat * 0.45f * Master;
         }

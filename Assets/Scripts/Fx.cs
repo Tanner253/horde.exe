@@ -387,6 +387,14 @@ namespace Horde
             Puff(p, new Vector3(R(-0.4f, 0.4f), R(1.5f, 3f), R(-0.4f, 0.4f)), size * 0.3f, size * 0.7f, life, Grey(0.025f), Grey(0.10f), 0.7f, 0.4f, -0.5f, 0.2f, 0.5f);
         }
 
+        // Coloured signal smoke (a supply drop's marker): thick orange-red, rising and leaning off.
+        public void Signal(Vector3 p)
+        {
+            var c0 = Rgb(new Color(0.95f, 0.32f, 0.12f), 0.85f);
+            var c1 = Rgb(new Color(0.8f, 0.42f, 0.3f), 0.7f);
+            Puff(p, new Vector3(R(-0.3f, 0.3f), R(1.6f, 2.6f), R(-0.3f, 0.3f)), 0.35f, R(1.6f, 2.4f), R(3f, 4.2f), c0, c1, 0.85f, 0.5f, -0.6f);
+        }
+
         public void Scorch(Vector3 p, float size)
         {
             scorch[scorchHead] = Matrix4x4.TRS(new Vector3(p.x, 0.012f + (scorchHead % 10) * 0.0008f, p.z), Quaternion.Euler(0, Random.value * 360f, 0), new Vector3(size, 1, size));
@@ -426,8 +434,9 @@ namespace Horde
                 var c = New(p + way * R(0.05f, 0.45f) * 1.4f * k, R(0.85f, 1.45f), Stills[still]);
                 c.kind = 1; c.v = way * R(0.45f, 1f) * 4f * k * (last ? 0.5f : 1f); c.v.y = (way.y * 1.6f + R(0.5f, 1f) * 4f) * k;
                 c.wait = i < 2 ? 0 : R(0, 0.28f); c.drag = 2.6f; c.fall = -2.4f * k;
-                c.r0 = 0.7f * k * R(0.8f, 1.2f); c.r1 = 2.7f * k * R(0.75f, 1.15f) * (last ? 0.8f : 1f) * (light ? 0.72f : 1f); c.swell = 2.4f; c.tall = still == 0 ? 0.9f : 1f;
-                c.turn = still == 0 ? R(-0.5f, 0.5f) : R(0, 6.3f); c.spin = R(-0.5f, 0.5f); c.fadeOut = 0.45f; c.heat0 = (light ? 1.15f : 1.6f) * R(0.9f, 1.1f); c.heat1 = 0; c.floor = 0; c.soft = 0.4f;
+                // Each ball its own size, stretch and turn, so a big fireball made of many of them shows no repeated stamp.
+                c.r0 = 0.7f * k * R(0.75f, 1.25f); c.r1 = 2.7f * k * R(0.6f, 1.3f) * (last ? 0.8f : 1f) * (light ? 0.72f : 1f); c.swell = 2.4f * R(0.85f, 1.15f); c.tall = still == 0 ? R(0.75f, 1.1f) : R(0.85f, 1.15f);
+                c.turn = still == 0 ? R(-1.3f, 1.3f) : R(0, 6.3f); c.spin = R(-0.5f, 0.5f); c.fadeOut = 0.45f; c.heat0 = (light ? 1.15f : 1.6f) * R(0.9f, 1.1f); c.heat1 = 0; c.floor = 0; c.soft = 0.4f;
                 Add(c);
             }
             for (int i = 0; i < (light ? 7 : 12); i++)

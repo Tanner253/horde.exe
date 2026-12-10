@@ -414,12 +414,16 @@ namespace Horde
                 game.fx.Dust(landAt, 6f, 24, 5f, 3f);
                 game.rig.Shake(1.1f, landAt);
             }
-            var wreck = Mats.Lit(Palette.Scorch, 0.12f);
-            foreach (var r in heli.GetComponentsInChildren<MeshRenderer>())
+            // Burnt: its own textures darkened to a quarter and greyed (flat black read as holes cut in the road).
+            if (!WorksView.Char(heli.gameObject, 0.25f))
             {
-                var arr = r.sharedMaterials;
-                for (int i = 0; i < arr.Length; i++) arr[i] = wreck;
-                r.sharedMaterials = arr;
+                var wreck = Mats.Lit(Palette.Scorch, 0.12f);
+                foreach (var r in heli.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var arr = r.sharedMaterials;
+                    for (int i = 0; i < arr.Length; i++) arr[i] = wreck;
+                    r.sharedMaterials = arr;
+                }
             }
             game.fireZones.Add(new FireZone { pos = landAt + new Vector3(0, 0, -4f), radius = 3f, life = 18f });
             // The wreck burns a while, then is cleared away.
