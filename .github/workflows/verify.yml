@@ -1,0 +1,29 @@
+# Replays pending ranked runs against the live server, so every run is checked without anyone's PC.
+# Runs every 15 minutes for up to 14 minutes; a run waits at most a few minutes to be checked.
+name: verify-ranked
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: verify-ranked
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: Server
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check runs for 14 minutes
+        env:
+          HORDE_SERVER: https://horde-exe-server.onrender.com
+          HORDE_BUILD_URLS: live1=https://horde-exe.vercel.app/
+          HORDE_VERIFY_TOKEN: ${{ secrets.HORDE_VERIFY_TOKEN }}
+        run: |
+          export HORDE_CHROME="$(command -v google-chrome || command -v chromium)"
+          timeout 840 node Server/verify.mjs || true
