@@ -8,22 +8,42 @@ namespace Horde
     // racks for an Armory, a tall lattice mast with dishes and a blinking light for a Comms Tower, an open steel
     // hangar with a jeep under it for a Motor Pool, a painted H in a ring of lights for a Helipad. On the pad: a site
     // cabin with a mast and a dish for a Tech Annex, an open canopy with two gates for a Double Bay. While one is
-    // going up it rises inside a scaffold.
+    // going up it comes up out of the ground inside a scaffold, on a dark slab, with two men working at its front;
+    // the loose things on it are put down one by one at the end (WorksView draws it, from how far the work has got).
     public static class SiteModels
     {
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
-        static Material metal, paint, pipe, stripe, glass, cabin, lamp, white, green;
+        static Material metal, paint, pipe, plank, slab, stripe, glass, cabin, lamp, white, green;
 
         static Material Surf(string name, Color tint, float tile) { return EnvLibrary.Surface(name, tint, tile, 0.4f); }
 
+        // How a building goes up, for the draw pass. Nothing here is simulation: the work done is Works.built.
+        public class Raise
+        {
+            public Transform body;
+            // How far down the body starts, and how much of the work one prop's pop takes.
+            public float sink, span;
+            public Transform[] props;
+            public Vector3[] scales;
+            public SoldierActor[] workers = new SoldierActor[0];
+            public GameObject site;
+            public float soundT, workT;
+            // The scaffold's lifts, bottom first: each shows once the work has risen near it, so the frame goes up
+            // with the building instead of standing full height over an empty slab.
+            public Transform[] lifts = new Transform[0];
+        }
+
         public static void Dress(Game g, Structure s, Transform world)
         {
+            WorksView.Ensure();
             var w = s.works;
             if (metal == null)
             {
                 metal = Surf("rusty_painted_metal", new Color(0.42f, 0.42f, 0.4f), 2f);
                 paint = Mats.Lit(new Color(0.78f, 0.72f, 0.5f), 0.2f);
-                pipe = Mats.Lit(new Color(0.52f, 0.53f, 0.52f), 0.45f);
+                pipe = Mats.Lit(new Color(0.2f, 0.2f, 0.19f), 0.3f);
+                plank = Surf("weathered_planks", new Color(0.58f, 0.5f, 0.38f), 2f);
+                slab = Mats.Lit(new Color(0.2f, 0.2f, 0.19f), 0.08f);
                 stripe = Mats.Lit(new Color(0.6f, 0.13f, 0.1f), 0.25f);
                 glass = Mats.Lit(new Color(0.07f, 0.09f, 0.11f), 0.85f);
                 cabin = Mats.Lit(new Color(0.72f, 0.72f, 0.68f), 0.25f);
@@ -47,9 +67,68 @@ namespace Horde
             else if (s.type == StructType.Helipad) Helipad(body);
             if (!w.Done)
             {
-                w.scaffold = Part(go.transform, "Scaffold", Scaffold(w.spec), pipe).transform;
-                Rise(w);
+                Transform[] lifts;
+                w.scaffold = Scaffold(go.transform, w.spec, out lifts);
+                var rig = go.AddComponent<WorkRig>();
+                float hw = w.spec.body * MapGrid.Cell * 0.5f, hd = w.spec.d, bx = w.spec.body - w.spec.w;
+                rig.raise = NewRaise(go.transform, body, w.spec.time, "Slab" + s.type, new Vector3(bx, 0, 0), new Vector3(hw * 2f + 0.3f, 0.05f, hd * 2f + 0.3f));
+                rig.raise.lifts = lifts;
+                // Two men on the first lift's boards at the front, inside the frame, facing the work: one kneeling,
+                // one standing.
+                float sw = w.spec.body * MapGrid.Cell * 0.5f - 0.2f, sd = w.spec.d - 0.2f, deck = LiftH + 0.09f;
+                var a = GunKit.Man(go.transform, UnitType.Rifle, new Vector3(bx - sw * 0.45f, deck, sd - 0.3f), 180f, "kneel_reload", false, rig.crew);
+                var b = GunKit.Man(go.transform, UnitType.Medic, new Vector3(bx + sw * 0.35f, deck, sd - 0.3f), 180f, "reload", false, rig.crew);
+                rig.raise.workers = new[] { a, b };
+                Prop("wooden_military_crate", rig.raise.site.transform, new Vector3(bx - hw * 0.55f + 1.0f, 0, hd + 1.3f), 20, 0.9f);
+                Prop("old_military_crate", rig.raise.site.transform, new Vector3(bx + hw + 1.1f, 0, hd * 0.3f + 1.1f), 75, 0.9f);
+                Rise(rig.raise, w.built);
             }
+        }
+
+        // The slab and the work's own clutter go under `site`; the body is pulled down by its full height to start.
+        static Raise NewRaise(Transform root, Transform body, float time, string key, Vector3 at, Vector3 size)
+        {
+            var r = new Raise { body = body, span = 0.25f / Mathf.Max(1f, time), sink = Top(body) + 0.3f };
+            var site = new GameObject("Works");
+            site.transform.SetParent(root, false);
+            r.site = site;
+            if (!meshes.TryGetValue(key, out Mesh m))
+            {
+                var mb = new MeshBuilder { metric = true };
+                mb.Box(new Vector3(at.x, size.y * 0.5f, at.z), size);
+                meshes[key] = m = mb.Build(key);
+            }
+            Part(site.transform, "Slab", m, slab).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // The loose things on it (crates, drums, tents, rifles in racks) are put down one by one at the end.
+            var props = new List<Transform>();
+            for (int i = 0; i < body.childCount; i++)
+            {
+                var c = body.GetChild(i);
+                if (c.name.EndsWith("(Clone)")) props.Add(c);
+            }
+            r.props = props.ToArray();
+            r.scales = new Vector3[r.props.Length];
+            for (int i = 0; i < r.props.Length; i++) r.scales[i] = r.props[i].localScale;
+            return r;
+        }
+
+        // The highest point of everything under a part, in its own space.
+        static float Top(Transform t)
+        {
+            float top = 0.5f;
+            var inv = t.worldToLocalMatrix;
+            foreach (var mf in t.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                var m = inv * mf.transform.localToWorldMatrix;
+                var b = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 c = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    top = Mathf.Max(top, m.MultiplyPoint3x4(c).y);
+                }
+            }
+            return top;
         }
 
         // ---- add-ons on the pad ------------------------------------------------------------------
@@ -70,27 +149,49 @@ namespace Horde
             w.addonBody = body;
             if (w.addon == AddOn.Annex) Annex(body);
             else Bay(body);
-            w.addonScaffold = Part(root, "Scaffold", ScaffoldBox("ScaffoldAddon", 0, 2.7f, 2.6f, 3.8f), pipe).transform;
-            RiseAddon(w);
+            Transform[] lifts;
+            w.addonScaffold = ScaffoldLifts(root, "ScaffoldAddon", 0, 2.7f, 2.6f, 3.8f, out lifts);
+            var rig = RigOf(s.go);
+            rig.addon = NewRaise(root, body, AddOnSpec.Of(w.addon).time, "SlabAddon", Vector3.zero, new Vector3(5.7f, 0.05f, 5.5f));
+            rig.addon.lifts = lifts;
+            RiseAddon(w, rig, w.addonBuilt);
         }
 
-        public static void RiseAddon(Works w)
+        public static WorkRig RigOf(GameObject go)
         {
-            if (w.addonBody == null) return;
-            float k = Mathf.Clamp01(w.addonBuilt);
-            w.addonBody.localScale = new Vector3(1f, Mathf.Lerp(0.03f, 1f, k * k * (3f - 2f * k)), 1f);
+            var rig = go.GetComponent<WorkRig>();
+            if (rig == null) rig = go.AddComponent<WorkRig>();
+            return rig;
+        }
+
+        // Drawn from WorksView every frame while it goes up (never from the tick), with the part of a tick's work the
+        // frame is past the last tick.
+        public static void RiseAddon(Works w, WorkRig rig, float k)
+        {
+            if (w.addonBody == null || rig == null) return;
+            Rise(rig.addon, k);
         }
 
         public static void FinishAddon(Works w)
         {
             if (w.addonScaffold != null) Object.Destroy(w.addonScaffold.gameObject);
             w.addonScaffold = null;
-            if (w.addonBody != null) w.addonBody.localScale = Vector3.one;
+            if (w.addonBody == null) return;
+            var rig = w.addonBody.parent.parent != null ? w.addonBody.parent.parent.GetComponent<WorkRig>() : null;
+            if (rig != null && rig.addon != null) { Rise(rig.addon, 1f); EndRaise(rig, rig.addon); rig.addon = null; }
+            w.addonBody.localScale = Vector3.one;
+            w.addonBody.localPosition = Vector3.zero;
         }
 
         public static void ClearAddon(Works w)
         {
-            if (w.addonBody != null) Object.Destroy(w.addonBody.parent.gameObject);
+            if (w.addonBody != null)
+            {
+                var root = w.addonBody.parent;
+                var rig = root.parent != null ? root.parent.GetComponent<WorkRig>() : null;
+                if (rig != null) rig.addon = null;
+                Object.Destroy(root.gameObject);
+            }
             w.addonBody = null;
             w.addonScaffold = null;
         }
@@ -291,18 +392,49 @@ namespace Horde
                 }
         }
 
-        public static void Rise(Works w)
+        // The body comes up out of the ground at full size (no squashing) over most of the work, then its loose things
+        // pop into place one after another. `k` is how far the work has got, 0 to 1.
+        public static void Rise(Raise r, float k)
         {
-            if (w.body == null) return;
-            float k = Mathf.Clamp01(w.built);
-            w.body.localScale = new Vector3(1f, Mathf.Lerp(0.03f, 1f, k * k * (3f - 2f * k)), 1f);
+            if (r == null || r.body == null) return;
+            float kb = Mathf.Clamp01((k - 0.04f) / 0.7f), e = kb * kb * (3f - 2f * kb);
+            r.body.localScale = Vector3.one;
+            r.body.localPosition = new Vector3(0, -r.sink * (1f - e), 0);
+            // A lift shows once the top of the work is within a lift of its boards (the first from the start).
+            float risen = (r.sink - 0.3f) - r.sink * (1f - e);
+            for (int i = 0; i < r.lifts.Length; i++)
+                if (r.lifts[i] != null) r.lifts[i].gameObject.SetActive(i == 0 || risen > i * LiftH - 0.6f);
+            int n = r.props.Length;
+            for (int i = 0; i < n; i++)
+            {
+                if (r.props[i] == null) continue;
+                float at = 0.76f + 0.2f * (n > 1 ? i / (float)(n - 1) : 0f), p = Mathf.Clamp01((k - at) / r.span);
+                r.props[i].localScale = p <= 0f ? Vector3.zero : r.scales[i] * Ease.OutBack(p);
+            }
         }
 
         public static void Finish(Works w)
         {
             if (w.scaffold != null) Object.Destroy(w.scaffold.gameObject);
             w.scaffold = null;
-            if (w.body != null) w.body.localScale = Vector3.one;
+            if (w.body == null) return;
+            var rig = w.body.parent != null ? w.body.parent.GetComponent<WorkRig>() : null;
+            if (rig != null && rig.raise != null) { Rise(rig.raise, 1f); EndRaise(rig, rig.raise); rig.raise = null; }
+            w.body.localScale = Vector3.one;
+            w.body.localPosition = Vector3.zero;
+        }
+
+        // The work's slab, clutter and men go once it stands.
+        static void EndRaise(WorkRig rig, Raise r)
+        {
+            if (r.site != null) Object.Destroy(r.site);
+            foreach (var man in r.workers)
+            {
+                if (man == null) continue;
+                rig.crew.Remove(man);
+                Object.Destroy(man.gameObject);
+            }
+            r.workers = new SoldierActor[0];
         }
 
         static GameObject Part(Transform parent, string name, Mesh m, params Material[] mats)
@@ -713,34 +845,74 @@ namespace Horde
 
         // ---- scaffold: pipes round the body while it goes up -------------------------------------
 
-        static Mesh Scaffold(SiteSpec spec)
+        const float LiftH = 1.7f;
+
+        static Transform Scaffold(Transform parent, SiteSpec spec, out Transform[] lifts)
         {
-            return ScaffoldBox("Scaffold" + spec.type, spec.body - spec.w, spec.body * MapGrid.Cell * 0.5f - 0.2f, spec.d - 0.2f, spec.height + 0.6f);
+            return ScaffoldLifts(parent, "Scaffold" + spec.type, spec.body - spec.w, spec.body * MapGrid.Cell * 0.5f - 0.2f, spec.d - 0.2f, spec.height + 0.6f, out lifts);
         }
 
-        static Mesh ScaffoldBox(string key, float bx, float hw, float hd, float h)
+        // A pipe frame round the body in lifts of 1.7 m: the standards and ledgers of each lift, a brace in each bay of
+        // the long sides, and boards 0.6 m wide all round the inside of the frame at the top of each lift (a working
+        // deck at its edge, not a floor across the building). Each lift is its own part (one mesh, two materials) so
+        // the frame can go up with the work.
+        static Transform ScaffoldLifts(Transform parent, string key, float bx, float hw, float hd, float h, out Transform[] lifts)
         {
-            if (meshes.TryGetValue(key, out Mesh m)) return m;
+            var root = new GameObject("Scaffold").transform;
+            root.SetParent(parent, false);
+            int n = Mathf.Max(1, Mathf.CeilToInt((h - 0.2f) / LiftH));
+            lifts = new Transform[n];
+            for (int i = 0; i < n; i++)
+            {
+                string k = key + "_" + i;
+                if (!meshes.TryGetValue(k, out Mesh m)) meshes[k] = m = Lift(k, bx, hw, hd, h, i, n);
+                lifts[i] = Part(root, "Scaffold", m, pipe, plank).transform;
+            }
+            return root;
+        }
+
+        static Mesh Lift(string key, float bx, float hw, float hd, float h, int i, int n)
+        {
             var mb = new MeshBuilder();
+            mb.Reserve(2);
+            float y0 = i * LiftH, y1 = Mathf.Min(h, (i + 1) * LiftH), tall = y1 - y0;
             int nx = Mathf.Max(2, Mathf.RoundToInt(hw * 2f / 3.4f)), nz = Mathf.Max(2, Mathf.RoundToInt(hd * 2f / 3.4f));
-            for (int i = 0; i <= nx; i++)
+            // Standards for this lift.
+            for (int s = 0; s <= nx; s++)
                 foreach (float z in new[] { -hd, hd })
-                    mb.Box(new Vector3(bx - hw + i * hw * 2f / nx, h * 0.5f, z), new Vector3(0.1f, h, 0.1f));
-            for (int i = 1; i < nz; i++)
+                    mb.Box(new Vector3(bx - hw + s * hw * 2f / nx, y0 + tall * 0.5f, z), new Vector3(0.1f, tall, 0.1f));
+            for (int s = 1; s < nz; s++)
                 foreach (float x in new[] { -hw, hw })
-                    mb.Box(new Vector3(bx + x, h * 0.5f, -hd + i * hd * 2f / nz), new Vector3(0.1f, h, 0.1f));
-            for (float y = 0.3f; y < h; y += 1.7f)
+                    mb.Box(new Vector3(bx + x, y0 + tall * 0.5f, -hd + s * hd * 2f / nz), new Vector3(0.1f, tall, 0.1f));
+            // Ledgers round it at the top of the lift (and at the foot of the first).
+            foreach (float y in i == 0 ? new[] { 0.3f, y1 } : new[] { y1 })
             {
                 foreach (float z in new[] { -hd, hd }) mb.Box(new Vector3(bx, y, z), new Vector3(hw * 2f, 0.08f, 0.08f));
                 foreach (float x in new[] { -hw, hw }) mb.Box(new Vector3(bx + x, y, 0), new Vector3(0.08f, 0.08f, hd * 2f));
             }
-            // A brace in each bay of the long sides.
-            float bay = hw * 2f / nx, len = Mathf.Sqrt(bay * bay + 1.7f * 1.7f), ang = Mathf.Atan2(1.7f, bay) * Mathf.Rad2Deg;
-            for (int i = 0; i < nx; i++)
+            // A brace in each bay of the long sides, alternating.
+            float bay = hw * 2f / nx, len = Mathf.Sqrt(bay * bay + tall * tall), ang = Mathf.Atan2(tall, bay) * Mathf.Rad2Deg;
+            for (int s = 0; s < nx; s++)
                 foreach (float z in new[] { -hd, hd })
-                    mb.Box(new Vector3(bx - hw + (i + 0.5f) * bay, 1.15f, z), new Vector3(len, 0.06f, 0.06f), Quaternion.Euler(0, 0, (i % 2 == 0 ? ang : -ang)));
-            meshes[key] = m = mb.Build(key);
-            return m;
+                    mb.Box(new Vector3(bx - hw + (s + 0.5f) * bay, y0 + tall * 0.5f, z), new Vector3(len, 0.06f, 0.06f), Quaternion.Euler(0, 0, ((s + i) % 2 == 0 ? ang : -ang)));
+            // The deck at the top of the lift: boards round the inside of the frame, not on the last (a guard rail
+            // there instead, at waist height).
+            if (i < n - 1 || n == 1)
+            {
+                const float W = 0.6f;
+                float y = y1 + 0.04f;
+                foreach (float z in new[] { -hd + W * 0.5f, hd - W * 0.5f }) mb.Box(new Vector3(bx, y, z), new Vector3(hw * 2f, 0.05f, W), 1);
+                foreach (float x in new[] { -hw + W * 0.5f, hw - W * 0.5f }) mb.Box(new Vector3(bx + x, y, 0), new Vector3(W, 0.05f, hd * 2f - W * 2f), 1);
+            }
+            else
+            {
+                foreach (float z in new[] { -hd, hd }) mb.Box(new Vector3(bx, y1 + 0.9f, z), new Vector3(hw * 2f, 0.06f, 0.06f));
+                foreach (float x in new[] { -hw, hw }) mb.Box(new Vector3(bx + x, y1 + 0.9f, 0), new Vector3(0.06f, 0.06f, hd * 2f));
+                for (int s = 0; s <= nx; s++)
+                    foreach (float z in new[] { -hd, hd })
+                        mb.Box(new Vector3(bx - hw + s * hw * 2f / nx, y1 + 0.45f, z), new Vector3(0.08f, 0.9f, 0.08f));
+            }
+            return mb.Build(key);
         }
     }
 }

@@ -12,17 +12,29 @@ namespace Horde
         CrowdBody body;
         UnitSpec spec;
         MeshRenderer[] lods;
+        MeshRenderer kit;
         MaterialPropertyBlock block;
         Transform weapon;
+        // Everything drawn hangs under the rig, which carries the looks the actor adds on its own (breathing, a look
+        // round, a walk out of a door, his size); whoever made the actor is free to place the actor itself.
+        Transform rig;
         int clipA = -1, clipB = -1;
         float timeA, timeB, fade, rate = 1f, kick;
         Color tint = Color.white;
-        // The end of the barrel in the soldier's own space (the unit turns it into the world from where the simulation
+        Vector3 muzzleRaw;
+        // The end of the barrel in the actor's space (the unit turns it into the world from where the simulation
         // has him, not from where he is drawn between ticks).
-        public Vector3 MuzzleLocal { get; private set; }
+        public Vector3 MuzzleLocal { get { return rig == null ? muzzleRaw : rig.localPosition + rig.localRotation * Vector3.Scale(rig.localScale, muzzleRaw); } }
         public bool Ready { get { return body != null; } }
 
-        public static SoldierActor Create(Transform parent, UnitSpec spec)
+        // Draw-only looks, set by whoever drives the actor each frame. Offset: where the rig is drawn from the actor
+        // (in the actor's parent's axes, e.g. still inside a doorway). Scan: how far, in degrees, a man with nothing to
+        // shoot looks left and right.
+        [System.NonSerialized] public Vector3 offset;
+        float scanWant, scanAmp, scanT, scanPeriod, breathT, breathPeriod, breathW, standW, shiftPeriod, size = 1f;
+
+        // A crew man (crew = true) has no weapon of his own: his hands are on a mounted gun.
+        public static SoldierActor Create(Transform parent, UnitSpec spec, bool crew = false)
         {
             if (lib == null) lib = Resources.Load<CrowdLibrary>("Crowd/Soldiers");
             if (lib == null || lib.bodies.Length == 0) return null;
@@ -30,34 +42,70 @@ namespace Horde
             go.transform.SetParent(parent, false);
             var a = go.AddComponent<SoldierActor>();
             a.spec = spec;
-            a.Build(spec.weapon.Length == 0);
+            a.Build(spec.weapon.Length == 0, crew);
             return a;
         }
 
-        void Build(bool flamer)
+        // The kind's colour, darker and a little greyer than the spec's, which was chosen for an older, darker body.
+        // Riflemen, whose spec colour is the brightest tan, are taken down further (in sun they read as mustard
+        // toys beside the gun crews otherwise).
+        static Color Uniform(Color c, float value, bool rifle)
+        {
+            float lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+            c = Color.Lerp(c, new Color(lum, lum, lum), rifle ? 0.41f : 0.26f) * (0.74f * value * (rifle ? 0.85f : 1f));
+            c.a = 0;
+            return c;
+        }
+
+        void Build(bool flamer, bool crew)
         {
             body = lib.bodies[0];
             block = new MaterialPropertyBlock();
+            rig = new GameObject("Rig").transform;
+            rig.SetParent(transform, false);
+            // No two men quite alike: a little taller or shorter, a shade lighter or darker.
+            size = Random.Range(0.96f, 1.04f);
+            rig.localScale = Vector3.one * size;
+            scanT = Random.value * 10f;
+            scanPeriod = Random.Range(3f, 5f);
+            breathT = Random.value * 10f;
+            breathPeriod = Random.Range(3f, 4f);
+            shiftPeriod = Random.Range(5f, 7.5f);
             lods = new MeshRenderer[body.lods.Length];
             var set = new LOD[lods.Length];
+            var kitMesh = crew ? null : SoldierKit.For(spec);
+            if (kitMesh != null && SoldierKit.Material(body.mats[0]) != null)
+            {
+                var kg = new GameObject("Kit");
+                kg.transform.SetParent(rig, false);
+                kg.AddComponent<MeshFilter>().sharedMesh = kitMesh;
+                kit = kg.AddComponent<MeshRenderer>();
+                kit.sharedMaterial = SoldierKit.Material(body.mats[0]);
+                kit.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             for (int k = 0; k < lods.Length; k++)
             {
                 var go = new GameObject("L" + k);
-                go.transform.SetParent(transform, false);
+                go.transform.SetParent(rig, false);
                 go.AddComponent<MeshFilter>().sharedMesh = body.lods[k];
                 lods[k] = go.AddComponent<MeshRenderer>();
                 lods[k].sharedMaterial = body.mats[k];
-                // The meshes' bounds are roomy (see CrowdImport), so the ratios look larger than usual.
-                set[k] = new LOD(k == 0 ? 0.26f : k == 1 ? 0.12f : 0.004f, new Renderer[] { lods[k] });
+                // The meshes' bounds are roomy (see CrowdImport), so the ratios look larger than usual. The kit shows
+                // at every level: it is what tells the kinds apart from far out.
+                var rs = kit != null ? new Renderer[] { lods[k], kit } : new Renderer[] { lods[k] };
+                set[k] = new LOD(k == 0 ? 0.26f : k == 1 ? 0.12f : 0.004f, rs);
             }
             var group = gameObject.AddComponent<LODGroup>();
             group.SetLODs(set);
             group.RecalculateBounds();
-            tint = spec.tint;
+            tint = Uniform(spec.tint, Random.Range(0.94f, 1.06f), spec == UnitSpec.Of(UnitType.Rifle));
+            // The weapon stays a direct child of the actor (crews find it by name to put it away); it is placed in
+            // the rig's frame by hand in Apply.
             weapon = new GameObject("Weapon").transform;
             weapon.SetParent(transform, false);
-            var gun = EnvLibrary.Model(spec.weapon);
-            if (!flamer && gun != null)
+            var gun = crew ? null : EnvLibrary.Model(spec.weapon);
+            if (crew) { }
+            else if (!flamer && gun != null)
             {
                 // The modelled rifle up close, a handful of boxes from any distance.
                 var near = Instantiate(gun, weapon);
@@ -104,7 +152,7 @@ namespace Horde
                 var tank = EnvLibrary.Model("propane_tank");
                 for (int i = 0; tank != null && i < 2; i++)
                 {
-                    var t = Instantiate(tank, transform);
+                    var t = Instantiate(tank, rig);
                     t.transform.localPosition = new Vector3(i == 0 ? -0.12f : 0.12f, 0.98f, -0.3f);
                     t.transform.localRotation = Quaternion.Euler(-8f, 0, 0);
                     t.transform.localScale = new Vector3(0.62f, 0.95f, 0.62f);
@@ -117,6 +165,23 @@ namespace Horde
         }
 
         readonly Transform[] tanks = new Transform[2];
+
+        // As Play, but a clip it was not already playing starts at a point through its cycle (0 to 1), so men who
+        // settle together do not move in step.
+        public void PlayAt(string name, float fadeTime, float speed, float phase)
+        {
+            int c = lib.Find(name);
+            if (c < 0) return;
+            bool fresh = c != clipA;
+            Play(name, fadeTime, speed);
+            if (fresh) timeA = Mathf.Repeat(phase, 1f) * lib.clips[c].frames;
+        }
+
+        // The clip playing now ("" before the first).
+        public string Clip { get { return clipA >= 0 ? lib.clips[clipA].name : ""; } }
+
+        // Look round with nothing to shoot: up to deg degrees either side, on a slow cycle; 0 brings the eyes back.
+        public void Scan(float deg) { scanWant = deg; }
 
         public void Play(string name, float fadeTime = 0.15f, float speed = 1f)
         {
@@ -154,6 +219,7 @@ namespace Horde
         {
             Play(Random.value < 0.5f ? "death" : "death2", 0.12f, 1.15f);
             foreach (var t in tanks) if (t != null) t.gameObject.SetActive(false);
+            scanWant = 0;
             // The rifle drops where the soldier stood.
             weapon.SetParent(transform.parent, true);
             weapon.position = new Vector3(weapon.position.x, 0.06f, weapon.position.z);
@@ -162,6 +228,7 @@ namespace Horde
         }
 
         bool dead, settled;
+        Quaternion gripTurn = Quaternion.identity;
 
         static float Step(CrowdClip c, float t, float d)
         {
@@ -202,8 +269,9 @@ namespace Horde
         void LateUpdate()
         {
             // Nothing is drawn on the bench, but the gun still needs a muzzle at the man: a shot's line runs from it.
-            if (Bench.Blind) { MuzzleLocal = Vector3.up * 1.4f; return; }
+            if (Bench.Blind) { muzzleRaw = Vector3.up * 1.4f; return; }
             if (body == null) return;
+            Life(Time.deltaTime);
             float d = Time.deltaTime * lib.fps * rate;
             timeA = Advance(lib.clips[clipA], timeA, d);
             if (fade > 0)
@@ -213,6 +281,28 @@ namespace Horde
             }
             kick = Mathf.Max(0, kick - Time.deltaTime * 14f);
             Apply();
+        }
+
+        // The rig's own small movements, all of them draw-only: kneeling and prone men breathe (their clips hold one
+        // frame, see Window), a man with nothing to shoot looks slowly round, and the rig is drawn at its offset.
+        void Life(float dt)
+        {
+            string n = clipA >= 0 ? lib.clips[clipA].name : "";
+            bool still = !dead && (n == "kneel" || n == "prone");
+            // Standing at rest (the aim clip's held stretch): breathing too, and a slow shift of weight from foot to foot.
+            bool stand = !dead && (n == "aim" || n == "idle") && rate < 0.8f;
+            breathW = Mathf.MoveTowards(breathW, still || stand ? 1f : 0f, dt * 2f);
+            standW = Mathf.MoveTowards(standW, stand ? 1f : 0f, dt * 1.5f);
+            breathT += dt;
+            float b = Mathf.Sin(breathT * (2f * Mathf.PI / breathPeriod));
+            float lift = breathW * 0.01f * b, tip = breathW * 0.6f * Mathf.Sin(breathT * (2f * Mathf.PI / breathPeriod) - 0.8f);
+            float shift = standW * Mathf.Sin(breathT * (2f * Mathf.PI / shiftPeriod) + size * 40f);
+            // Swing in slowly, back at once when there is something to shoot.
+            scanAmp = Mathf.MoveTowards(scanAmp, dead ? 0f : scanWant, dt * (scanWant > scanAmp ? 6f : 120f));
+            scanT += dt;
+            float look = scanAmp * Mathf.Sin(scanT * (2f * Mathf.PI / scanPeriod)) * (0.75f + 0.25f * Mathf.Sin(scanT * 0.37f));
+            rig.localPosition = offset + new Vector3(0.018f * shift, lift - 0.006f * Mathf.Abs(shift), 0);
+            rig.localRotation = Quaternion.Euler(tip, look + 4f * shift, -1.4f * shift);
         }
 
         Vector3 Hand(int which, float row)
@@ -228,6 +318,12 @@ namespace Horde
             block.SetVector(AnimId, new Vector4(ra, rb, w, 0));
             block.SetVector(TintId, new Vector4(tint.r, tint.g, tint.b, 0));
             foreach (var r in lods) r.SetPropertyBlock(block);
+            if (kit != null)
+            {
+                // The kit keeps its own colours: the same pose, no uniform tint.
+                block.SetVector(TintId, new Vector4(1f, 1f, 1f, 0));
+                kit.SetPropertyBlock(block);
+            }
             if (dead || body.hands == null || body.hands.Length == 0) return;
             Vector3 right = Vector3.Lerp(Hand(0, ra), Hand(0, rb), w), left = Vector3.Lerp(Hand(1, ra), Hand(1, rb), w);
             Vector3 dir = left - right;
@@ -239,10 +335,14 @@ namespace Horde
             dir = (dir.normalized * hands + Vector3.forward).normalized;
             var want = Quaternion.LookRotation(dir, Vector3.up);
             // Never a snap from one frame to the next.
-            weapon.localRotation = settled ? Quaternion.Slerp(weapon.localRotation, want, 1f - Mathf.Exp(-Time.deltaTime * 16f)) : want;
+            gripTurn = settled ? Quaternion.Slerp(gripTurn, want, 1f - Mathf.Exp(-Time.deltaTime * 16f)) : want;
             settled = true;
-            weapon.localPosition = right - dir * (0.02f + kick * 0.05f);
-            MuzzleLocal = weapon.localPosition + weapon.localRotation * new Vector3(0, 0.04f, spec.muzzle);
+            Vector3 grip = right - dir * (0.02f + kick * 0.05f);
+            muzzleRaw = grip + gripTurn * new Vector3(0, 0.04f, spec.muzzle);
+            // From the rig's frame (the body's own space) to the actor's.
+            weapon.localPosition = rig.localPosition + rig.localRotation * (grip * size);
+            weapon.localRotation = rig.localRotation * gripTurn;
+            weapon.localScale = rig.localScale;
         }
     }
 }

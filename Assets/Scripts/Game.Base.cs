@@ -454,6 +454,7 @@ namespace Horde
             ClearLoose(x0, y0, w, h);
             LotsUnder(st, true);
             StepAside(st);
+            WorksView.ClearAt(st.pos, w * MapGrid.Cell * 0.5f, h * MapGrid.Cell * 0.5f);
             SiteModels.Dress(this, st, world);
             fx.Dust(st.pos + Vector3.up * 0.3f, Mathf.Max(w, h) * 0.6f, 10, 3f, 1.6f);
             sfx.Play(sfx.place, st.pos, 0.9f, 0.8f);
@@ -510,12 +511,12 @@ namespace Horde
                     float step = dt / Mathf.Max(0.1f, w.spec.time);
                     w.built = Mathf.Min(1f, w.built + step);
                     s.hp = Mathf.Min(s.maxHp, s.hp + s.maxHp * 0.75f * step);
-                    SiteModels.Rise(w);
+                    // How it looks going up (rising out of the ground, the men at work, hammering) is drawn by
+                    // WorksView every frame from `built`, not stepped here.
                     if (dust)
                     {
                         Vector3 edge = s.pos + new Vector3(Random.Range(-0.5f, 0.5f) * w.w * MapGrid.Cell, 0.3f, Random.Range(-0.5f, 0.5f) * w.h * MapGrid.Cell);
                         fx.Dust(edge, 1.2f, 2, 2f, 1.2f);
-                        if (Random.value < 0.35f) sfx.Play(sfx.place, s.pos, 0.35f, Random.Range(0.7f, 1.2f), 0.2f);
                     }
                     if (w.Done) SiteDone(s);
                     continue;
@@ -525,7 +526,6 @@ namespace Horde
                 {
                     var a = AddOnSpec.Of(w.addon);
                     w.addonBuilt = Mathf.Min(1f, w.addonBuilt + dt / a.time);
-                    SiteModels.RiseAddon(w);
                     if (dust && Random.value < 0.5f) fx.Dust(PadCentre(w) + Vector3.up * 0.3f, 1.4f, 2, 2f, 1.2f);
                     if (w.addonBuilt >= 1f) AddonDone(s);
                 }
@@ -1002,12 +1002,15 @@ namespace Horde
             LotsUnder(s, false);
             fx.Dust(s.pos + Vector3.up * 0.5f, Mathf.Max(s.works.w, s.works.h) * 0.7f, 14, 3f, 2f);
             sfx.Play(sfx.collapse ?? sfx.place, s.pos, 0.6f, 1.3f);
-            if (s.go != null) Destroy(s.go);
+            // Drawn going down into its own dust rather than vanishing.
+            if (!WorksView.Fall(this, s, false) && s.go != null) Destroy(s.go);
         }
 
         // Broken by the horde: men waiting to be trained are refunded, and what it gave is gone until it is rebuilt.
         void SiteLost(Structure s)
         {
+            // Drawn: it leans, sinks into its dust and leaves a burnt wreck a while (WorksView), instead of vanishing.
+            WorksView.Fall(this, s, true);
             foreach (int c in s.works.pad) { grid.structAt[c] = null; grid.solid[c] = MapGrid.Open; }
             LotsUnder(s, false);
             RefundQueue(s.works);

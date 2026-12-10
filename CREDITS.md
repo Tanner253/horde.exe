@@ -6,6 +6,12 @@ Recorded sounds were copied from the Zona project and keep its credits:
 - Zombies: Zombies Sound Pack by artisticdude (CC0).
 - Impacts, thuds, fire crackle and breaking stone: Impact Sounds by Kenney (CC0), 100 CC0 metal and wood SFX by rubberduck (CC0), and CC0 recordings from freesound.org as listed in Zona's CREDITS.md.
 - C4 beep: Digital Audio by Kenney (CC0).
+- Grenade launcher (shot_m32), shotgun (shot_shotgun, shot_shotgun_2), assault rifle (shot_aks, shot_aks_2) and rounds landing (bullet_crack to bullet_crack_5): the two gunshot libraries above.
+- Tin and glass thrown by a blast (crash_tin to crash_tin_3): Impact Sounds by Kenney (CC0) and 100 CC0 metal and wood SFX by rubberduck (CC0).
+- The infected's call at a wave's start (z_alert to z_alert_4): Zombies Sound Pack by artisticdude (CC0).
+- Siren under the horn on twist waves: "Police Siren" by TitanKaempfer, https://freesound.org/s/746302/ (CC0).
+- A door opening as a trained man steps out (door_open): Impact Sounds by Kenney (CC0) and 100 CC0 metal and wood SFX by rubberduck (CC0), cut in Zona.
+- Building work, hits on buildings and things coming down (`Audio/Works`), all cut in Zona: nails driven (nail to nail_4) and wood struck (hit_wood to hit_wood_4) from 100 CC0 metal and wood SFX by rubberduck (CC0); spadework (dig to dig_5), heavy things set down (take_heavy to take_heavy_5) and steel struck (hit_metal to hit_metal_4) from Impact Sounds by Kenney (CC0); a hand saw, "Hand Saw Sawing Wood" by deleted_user_7146007, https://freesound.org/s/383725/ (CC0); a sledgehammer (sledge to sledge_4), "sledgehammer hitting drywall stonewall" by jerryberumen, https://freesound.org/s/827432/ (CC0); wood splintering (break_wood to break_wood_3), "R29-30-Breaking Wooden Poles" by craigsmith, https://freesound.org/s/481936/ (CC0); steel coming down (break_metal), "Big falling debris crash" by xkeril, https://freesound.org/s/703247/ (CC0); a mortar round dropped in its tube (shell_in), Snake's Authentic Gun Sounds by Snake (free to use).
 
 Character, vehicle and prop models, their animations, and the building and ground textures were generated with Meshy.
 All other sounds are synthesised by the game.

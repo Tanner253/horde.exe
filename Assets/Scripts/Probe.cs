@@ -9,7 +9,13 @@ namespace Horde
     {
         Game game;
         float worst, sum, tick, draw, step, since;
-        int frames;
+        int frames, traced, tracedAt;
+
+        // Set once any command here has changed the fight from outside the tick (money, men, infected, buildings,
+        // damage, waves). The probe answers to any address with ?probe, release builds included, so a run it has
+        // touched is not a fair one: a ranked or co-op submission must refuse a run while this is set.
+        public static bool Changed { get; private set; }
+        void Touch() { Changed = true; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -33,10 +39,11 @@ namespace Horde
             tick += game.horde.msTick;
             draw += game.horde.msDraw;
             step += game.msStep;
+            traced = Fx.Traced;
         }
 
         public void Begin()
-        {
+        { Touch();
             game.StartRun();
             game.waveTimer = 1e6f;
             game.Earn(20000 - game.supply, Source.Debug);
@@ -45,11 +52,11 @@ namespace Horde
             Say("began, units " + game.units.Count);
         }
 
-        public void Cap(string n) { Game.HordeCap = int.Parse(n, CultureInfo.InvariantCulture); }
+        public void Cap(string n) { Touch(); Game.HordeCap = int.Parse(n, CultureInfo.InvariantCulture); }
 
         // A crowd with health enough to last while it is measured.
         public void Spawn(string n)
-        {
+        { Touch();
             int want = int.Parse(n, CultureInfo.InvariantCulture), made = 0;
             Vector3 h = game.hq.pos;
             for (int k = 0; k < want * 6 && made < want; k++)
@@ -61,11 +68,11 @@ namespace Horde
             Say("spawned " + made + ", horde " + game.horde.count);
         }
 
-        public void Wipe() { game.horde.Wipe(); }
+        public void Wipe() { Touch(); game.horde.Wipe(); }
         public void View(string d) { float f = float.Parse(d, CultureInfo.InvariantCulture); game.rig.Focus(game.hq.pos + new Vector3(0, 0, 24f), f); game.rig.distance = f; }
-        public void Buy(string t) { game.Buy((UnitType)System.Enum.Parse(typeof(UnitType), t)); Say("units " + game.units.Count); }
-        public void Spectre() { game.Earn(5000, Source.Debug); game.spectreReady = 0; Say("ac130 " + game.CallSpectre(game.hq.pos + new Vector3(0, 0, 34f), game.rig.yaw)); }
-        public void Boom() { game.Blast(game.hq.pos + new Vector3(0, 0.5f, 26f), 6f); }
+        public void Buy(string t) { Touch(); game.Buy((UnitType)System.Enum.Parse(typeof(UnitType), t)); Say("units " + game.units.Count); }
+        public void Spectre() { Touch(); game.Earn(5000, Source.Debug); game.spectreReady = 0; Say("ac130 " + game.CallSpectre(game.hq.pos + new Vector3(0, 0, 34f), game.rig.yaw)); }
+        public void Boom() { Touch(); game.Blast(game.hq.pos + new Vector3(0, 0.5f, 26f), 6f); }
         // Settings by name, so one build can be measured many ways:  cascades=1  distance=120  scale=0.75  msaa=1  post=0
         public void Set(string kv)
         {
@@ -83,14 +90,14 @@ namespace Horde
             Say("set " + kv);
         }
 
-        public void Supply(string n) { game.Earn(int.Parse(n), Source.Debug); }
-        public void Draft() { game.offersOwed++; game.offers = game.up.Draw(3, Rng.For(Rng.DraftStream, game.wave, 98 * 64 + game.offersOwed)); game.OpenDraft(true); }
+        public void Supply(string n) { Touch(); game.Earn(int.Parse(n), Source.Debug); }
+        public void Draft() { Touch(); game.offersOwed++; game.offers = game.up.Draw(3, Rng.For(Rng.DraftStream, game.wave, 98 * 64 + game.offersOwed)); game.OpenDraft(true); }
         // For checking that two browsers (or a browser and the bench) are in the same state: the run seed, the tick
         // and the state hash. Seed starts the scene again on a given seed.
         public void Hash() { Say("hash seed " + game.seed + " tick " + game.Tick + " " + game.Hash().ToString("x16")); }
         public void Seed(string n) { Game.nextSeed = int.Parse(n, CultureInfo.InvariantCulture); game.Restart(); }
-        public void Wave() { game.waveTimer = 0.01f; }
-        public void Lose() { game.DamageStructure(game.hq, 1e7f); }
+        public void Wave() { Touch(); game.waveTimer = 0.01f; }
+        public void Lose() { Touch(); game.DamageStructure(game.hq, 1e7f); }
         public void Where(string type)
         {
             // Where the first of a kind is on the page, for a test to click.
@@ -99,15 +106,149 @@ namespace Horde
         }
         public void State() { Say("state " + game.state + " sel " + game.ctrl.selected.Count + " mode " + game.ctrl.mode + " structs " + game.structures.Count + " supply " + game.supply + " house " + (game.ctrl.house != null) + " picked " + game.ctrl.picked.Count + " touch " + Ui.Touch + " compact " + Ui.Compact + " size " + Ui.Size + " draft " + game.Drafting + " garrisoned " + game.units.FindAll(u => u.house != null).Count + " moving " + game.units.FindAll(u => u.Moving).Count + " rig " + game.rig.transform.position + " dist " + game.rig.distance); }
 
-        public void Auto() { game.StartRun(); game.autopilot = true; Say("autopilot"); }
+        public void Auto() { Touch(); game.StartRun(); game.autopilot = true; Say("autopilot"); }
+
+        // ---- test helpers for looking at the drawing; the page passes "a b c" (space separated) as one argument ----
+
+        static string[] Args(string s) { return s.Split(new[] { ' ', ';' }, System.StringSplitOptions.RemoveEmptyEntries); }
+        static float F(string s) { return float.Parse(s, CultureInfo.InvariantCulture); }
+        Vector3 At(string dx, string dz) { return game.hq.pos + new Vector3(F(dx), 0, F(dz)); }
+
+        // Place "Nest 6 20" or "Barracks -20 10 1": the type, an offset from the post, and a turn; the nearest free cell wins.
+        public void Place(string a)
+        { Touch();
+            var p = Args(a);
+            var t = (StructType)System.Enum.Parse(typeof(StructType), p[0]);
+            Vector3 at = At(p[1], p[2]);
+            int rot = p.Length > 3 ? int.Parse(p[3], CultureInfo.InvariantCulture) : 0;
+            int cx = MapGrid.CX(at.x), cy = MapGrid.CY(at.z);
+            var site = SiteSpec.Of(t);
+            for (int r = 0; r < 12; r++)
+                for (int dy = -r; dy <= r; dy++)
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)) != r) continue;
+                        int x = cx + dx, y = cy + dy;
+                        if (site != null && t != StructType.HQ)
+                        {
+                            if (game.SiteProblem(site, x, y, rot, null, null, out bool poor) != null) continue;
+                            var s = game.PlaceSite(t, x, y, rot);
+                            if (s != null) { Say("placed " + t + " at " + s.pos); return; }
+                        }
+                        else if (game.CanPlace(t, x, y) && game.TryPlace(t, x, y)) { Say("placed " + t + " at " + MapGrid.Center(x, y)); return; }
+                    }
+            Say("could not place " + a);
+        }
+
+        // Line "Sandbag x0 z0 x1 z1": a run of pieces between two offsets from the post.
+        public void Line(string a)
+        { Touch();
+            var p = Args(a);
+            var t = (StructType)System.Enum.Parse(typeof(StructType), p[0]);
+            Vector3 f = At(p[1], p[2]), to = At(p[3], p[4]);
+            var cells = new System.Collections.Generic.List<Vector2Int>();
+            var yaws = new System.Collections.Generic.List<float>();
+            int n = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(f, to) / MapGrid.Cell));
+            float yaw = Mathf.Atan2(to.x - f.x, to.z - f.z) * Mathf.Rad2Deg + 90f;
+            for (int i = 0; i <= n; i++)
+            {
+                Vector3 q = Vector3.Lerp(f, to, i / (float)n);
+                var c = new Vector2Int(MapGrid.CX(q.x), MapGrid.CY(q.z));
+                if (!cells.Contains(c)) { cells.Add(c); yaws.Add(yaw); }
+            }
+            Say("line " + game.PlaceRun(t, cells, yaws) + " of " + cells.Count);
+        }
+
+        // Finish every building now (the next tick completes them).
+        public void Rush() { Touch(); foreach (var s in game.structures) if (s.works != null && !s.works.Done) s.works.built = 0.995f; Say("rushed"); }
+
+        // Upgrade every piece of a type to level 2.
+        public void Up(string t)
+        { Touch();
+            var ty = (StructType)System.Enum.Parse(typeof(StructType), t);
+            var run = game.structures.FindAll(s => s.type == ty && !s.dead);
+            Say("upgraded " + game.Upgrade(run) + " " + run.Count);
+        }
+
+        // SpawnAt "dx dz n radius": a crowd in a disc at an offset from the post.
+        public void SpawnAt(string a)
+        { Touch();
+            var p = Args(a);
+            Vector3 c = At(p[0], p[1]);
+            int want = int.Parse(p[2], CultureInfo.InvariantCulture), made = 0;
+            float r = p.Length > 3 ? F(p[3]) : 6f;
+            for (int k = 0; k < want * 6 && made < want; k++)
+            {
+                Vector2 o = Random.insideUnitCircle * r;
+                Vector3 q = c + new Vector3(o.x, 0, o.y);
+                if (game.grid.solid[MapGrid.CY(q.z) * MapGrid.N + MapGrid.CX(q.x)] != MapGrid.Open) continue;
+                if (game.horde.Spawn(q.x, q.z, p.Length > 4 ? F(p[4]) : 1e5f, Random.Range(2.2f, 4f))) made++;
+            }
+            Say("spawned " + made + ", horde " + game.horde.count);
+        }
+
+        // Move "Humvee dx dz": every unit of a type walks or drives to an offset from the post.
+        public void Move(string a)
+        { Touch();
+            var p = Args(a);
+            Vector3 to = At(p[1], p[2]);
+            int n = 0;
+            foreach (var u in game.units) if (u.type.ToString() == p[0] && u.house == null) { u.MoveTo(to + new Vector3((n % 4) * 1.6f, 0, (n / 4) * 1.6f)); n++; }
+            Say("moving " + n);
+        }
+
+        // Look "dx dz dist [yaw pitch]": the camera on an offset from the post.
+        public void Look(string a)
+        {
+            var p = Args(a);
+            float d = F(p[2]);
+            if (p.Length > 3) game.rig.yaw = F(p[3]);
+            if (p.Length > 4) game.rig.pitch = F(p[4]);
+            game.rig.Focus(At(p[0], p[1]), d);
+            game.rig.distance = d;
+        }
+
+        // Hurt "Barracks 0.3": every piece of a type set to that share of its health; 0 destroys them.
+        public void Hurt(string a)
+        { Touch();
+            var p = Args(a);
+            var ty = (StructType)System.Enum.Parse(typeof(StructType), p[0]);
+            float f = F(p[1]);
+            foreach (var s in game.structures.ToArray())
+            {
+                if (s.type != ty || s.dead) continue;
+                if (f <= 0) game.DamageStructure(s, 1e8f);
+                else { s.hp = s.maxHp * f; game.DamageStructure(s, 0.01f); }
+            }
+            Say("hurt " + a);
+        }
+
+        // Strike "dx dz": an airstrike along x at an offset, with the tower check and rearm skipped.
+        public void Strike(string a)
+        { Touch();
+            var p = Args(a);
+            game.airstrikeReady = 0;
+            game.Earn(2000, Source.Debug);
+            Say("strike " + game.CallAirstrike(At(p[0], p[1]), Vector3.right));
+        }
+
+        public void Pause() { game.TogglePause(); }
+
+        // Train "Rifle": one squad through the training queue, so it walks out of its building's door.
+        public void Train(string t) { Touch(); Say("train " + game.Train((UnitType)System.Enum.Parse(typeof(UnitType), t))); }
+
+        // Hud "0" hides the interface for clean pictures, "1" brings it back.
+        public void Hud(string on) { if (Ui.Root != null) Ui.Root.style.display = on == "1" ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None; }
 
         public void Report()
         {
             int n = Mathf.Max(1, frames);
             Say("fps " + (n / Mathf.Max(0.001f, sum)).ToString("F1") + " worst " + (worst * 1000f).ToString("F0") + "ms | step " + (step / n).ToString("F1") + "ms tick " + (tick / n).ToString("F1") + " draw " + (draw / n).ToString("F1")
                 + " | horde " + game.horde.count + " units " + game.units.Count + " kills " + game.horde.kills + " wave " + game.wave + " " + game.state + " | lods " + game.horde.drawn0 + "/" + game.horde.drawn1 + "/" + game.horde.drawn2
-                + " | " + Screen.width + "x" + Screen.height + " mem " + (System.GC.GetTotalMemory(false) >> 20) + "MB");
+                + " | " + Screen.width + "x" + Screen.height + " mem " + (System.GC.GetTotalMemory(false) >> 20) + "MB"
+                + " | tracers " + ((traced - tracedAt) / Mathf.Max(0.001f, sum)).ToString("F0") + "/s");
             frames = 0; sum = worst = tick = draw = step = 0;
+            tracedAt = traced;
         }
     }
 }

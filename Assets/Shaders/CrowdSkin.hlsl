@@ -52,6 +52,24 @@ void CrowdSkin(float4 bones, float4 weights, inout float3 positionOS, inout floa
     normalOS = normalize(mul((float3x3)m, normalOS));
 }
 
+// A body's colour from its texture, its dirt and its tint. dull 1 (the infected): weeks of dirt take most of the colour
+// and brightness out of the clothes, whites most of all; then the tint's colour goes in full on what was pale (white
+// shirts, grey coats) and at under half strength on skin and on clothes that had a colour, while its brightness goes on
+// everything. So the same baked white shirt comes out khaki, slate or rust, body by body, and a crowd is mottled rather
+// than one pale mass. dull 0 (our men): the texture times the tint, as it always was.
+half3 CrowdDress(half3 albedo, half3 tint, half dull)
+{
+    half hi = max(albedo.r, max(albedo.g, albedo.b)), lo = min(albedo.r, min(albedo.g, albedo.b));
+    half pale = saturate(1.0 - (hi - lo) / max(hi, 0.04) * 3.5) * smoothstep(0.1, 0.35, hi);
+    half lum = dot(albedo, half3(0.3, 0.59, 0.11));
+    half3 drab = lerp(albedo, lum.xxx * half3(1.04, 0.97, 0.88), 0.55);
+    drab = drab / (1.0 + drab * 1.5);
+    albedo = lerp(albedo, drab, dull);
+    half tl = dot(tint, half3(0.3, 0.59, 0.11));
+    half hue = lerp(1.0, lerp(0.4, 1.0, pale), dull);
+    return albedo * lerp(tl.xxx, tint, hue);
+}
+
 float CrowdHash(float2 p)
 {
     return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
