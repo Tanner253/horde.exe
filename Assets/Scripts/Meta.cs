@@ -30,6 +30,16 @@ namespace Horde
         static int Rank(string key) { return PlayerPrefs.GetInt("perk_" + key, 0); }
         public static int FreeRerolls { get { return Bench.Running ? 0 : Rank("look"); } }
 
+        // The ranks a run starts with, one digit a perk in the order above ("-" when none apply), for its run line:
+        // with the seed they decide how the run begins.
+        public static string Ranks()
+        {
+            if (Bench.Running) return "-";
+            var s = new System.Text.StringBuilder(Perks.Length);
+            foreach (var p in Perks) s.Append(p.Rank);
+            return s.ToString();
+        }
+
         public static bool Buy(Perk p)
         {
             if (p.Full || Purse < p.Cost) return false;

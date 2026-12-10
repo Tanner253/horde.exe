@@ -382,8 +382,12 @@ namespace Horde
             System.Array.Clear(shellsBy, 0, shellsBy.Length);
             System.Array.Clear(shellKills, 0, shellKills.Length);
             OpenLedger();
+            // Besides the seed, a run begins from the perks bought between runs and from whether the opening film
+            // plays (it spawns and moves men and infected). Both are read once here and written on the run line.
             Meta.Apply(this);
-            runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=" + bodyCap + " sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode);
+            freeRerolls = Meta.FreeRerolls;
+            bool film = Intro.Wanted && !Bench.Running && !autopilot && Application.isPlaying;
+            runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=" + bodyCap + " sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode + " perks=" + Meta.Ranks() + " film=" + (film ? 1 : 0));
             rig.drift = false;
             rig.inputEnabled = true;
             // A phone starts closer in, so a soldier is more than a speck, with the post in the clear middle of the screen.
@@ -391,15 +395,15 @@ namespace Horde
             PlanWave();
             if (!Bench.On) SeedCity();
             hud.OnStateChanged();
-            if (Intro.Wanted && !Bench.Running && !autopilot && Application.isPlaying) { Intro.Play(this); return; }
+            if (film) { Intro.Play(this); return; }
             sfx.Say("start");
             hud.Banner("HOLD THE CORDON", "Red marks show where they will come from. Dig in.", Palette.Accent, 3.5f);
         }
 
-        // The canonical start: everything the fight is decided from begins from the seed and from nothing else,
-        // whatever the title screen, the browser's warm-up or an earlier run in the same session did first. The
-        // dice start again, the clock is at zero, the horde is empty, and the men and buildings already on the
-        // field are numbered afresh in the order they stand.
+        // The canonical start: everything the fight is decided from begins from the seed (and the perks and film
+        // flag that StartRun records beside it), whatever the title screen, the browser's warm-up or an earlier run
+        // in the same session did first. The dice start again, the clock is at zero, the horde is empty, and the men
+        // and buildings already on the field are numbered afresh in the order they stand.
         void Canon()
         {
             Rng.Start(seed);
@@ -777,7 +781,9 @@ namespace Horde
 
         // Draw three different cards. Dearer each time within one draft.
         public int rerolls, earned;
-        public int RerollPrice { get { return rerolls < Meta.FreeRerolls ? 0 : 60 + (rerolls - Meta.FreeRerolls) * 60; } }
+        // Free rerolls as the run started with them, so a perk bought later cannot change this run.
+        int freeRerolls;
+        public int RerollPrice { get { return rerolls < freeRerolls ? 0 : 60 + (rerolls - freeRerolls) * 60; } }
         public void Reroll()
         {
             if (offers.Count == 0 || !Spend(RerollPrice, Sink.Rerolls)) return;
@@ -798,7 +804,8 @@ namespace Horde
             }
         }
 
-        public bool CallSpectre(Vector3 at)
+        // yaw: the caller's view, in degrees, that the orbit starts square to; part of the order.
+        public bool CallSpectre(Vector3 at, float yaw = CameraRig.NorthYaw)
         {
             if (state != GameState.Playing || spectre != null) return false;
             // Rearming: it says when, not only a beep (the caller makes the beep). Not for the bots.
@@ -808,7 +815,7 @@ namespace Horde
             if (!Spend(SpectrePrice, Sink.Calls)) return false;
             speedWas = speed;
             SetSpeed(1f);
-            spectre = Spectre.Call(this, at);
+            spectre = Spectre.Call(this, at, yaw);
             sfx.Say("spectre", 2f);
             return true;
         }
@@ -1030,14 +1037,16 @@ namespace Horde
             return false;
         }
 
-        public Building BuildingUnder(Ray ray)
+        // The first building a ray meets. The pointer and the eye see buildings as drawn, shrunk by the cutaway;
+        // the simulation (full set) sees them at their real height, whatever the camera did.
+        public Building BuildingUnder(Ray ray, bool full = false)
         {
             Building best = null;
             float bd = float.MaxValue;
             foreach (var b in city.buildings)
             {
                 if (b.destroyed || b.go == null) continue;
-                float h = b.height * b.go.transform.localScale.y;
+                float h = full ? b.height : b.height * b.go.transform.localScale.y;
                 var bounds = new Bounds(b.center + Vector3.up * h * 0.5f, new Vector3(b.width, h, b.depth));
                 if (bounds.IntersectRay(ray, out float d) && d < bd) { bd = d; best = b; }
             }

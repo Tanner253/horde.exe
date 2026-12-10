@@ -68,16 +68,16 @@ namespace Horde
         static readonly string[] Good = { "Good effect on target.", "That cleared the street.", "Solid hit. Keep it there.", "They are going down.", "Right on top of them." };
         static readonly string[] Great = { "Nothing left standing down there.", "Whole block just went quiet.", "Ground says thank you.", "Put another one right beside it." };
 
-        public static Spectre Call(Game g, Vector3 at)
+        public static Spectre Call(Game g, Vector3 at, float yaw)
         {
             var s = new GameObject("Spectre").AddComponent<Spectre>();
             s.game = g;
             s.centre = s.look = new Vector3(at.x, 0, at.z);
-            s.Begin();
+            s.Begin(yaw);
             return s;
         }
 
-        void Begin()
+        void Begin(float yaw)
         {
             var up = game.up;
             stay = up.station;
@@ -87,8 +87,9 @@ namespace Horde
             guns[1].clip = Mathf.RoundToInt(guns[1].clip * up.bofors); guns[1].rate /= Mathf.Sqrt(up.bofors);
             guns[2].reload *= up.autoload;
             foreach (var g in guns) { g.left = g.clip; g.radius *= Mathf.Sqrt(up.blast); }
-            // North up to begin with, as the player was looking; the view is given back afterwards.
-            float facing = game.rig.yaw * Mathf.Deg2Rad;
+            // North up to begin with, as the player was looking; the view is given back afterwards. The yaw comes with
+            // the order, not from the camera, because the orbit is simulation state.
+            float facing = yaw * Mathf.Deg2Rad;
             angle = Mathf.Atan2(-Mathf.Cos(facing), -Mathf.Sin(facing));
             came = game.rig.transform.position;
             game.ctrl.Cancel();
@@ -272,10 +273,14 @@ namespace Horde
             var kb = Keyboard.current;
             if (kb != null && (kb.pKey.wasPressedThisFrame && !kb.ctrlKey.isPressed || game.state == GameState.Paused && kb.escapeKey.wasPressedThisFrame))
             {
+                trigger = pulled = false;
                 game.TogglePause();
                 return;
             }
             bool run = game.state == GameState.Playing;
+            // Hands are only read while the fight runs, so a trigger held into a pause is let go: after it the first
+            // ticks would otherwise fire at the old aim before the next read.
+            if (!run) trigger = pulled = false;
             float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (!run) Cursor.visible = true;
             else if (Ui.Touch) Cursor.visible = false;
@@ -337,7 +342,7 @@ namespace Horde
                 // would for a player.
                 Vector3 eye = look + new Vector3(Mathf.Cos(angle) * Orbit, Altitude, Mathf.Sin(angle) * Orbit);
                 var ray = new Ray(eye, aimAt - eye);
-                var b = game.BuildingUnder(ray);
+                var b = game.BuildingUnder(ray, true);
                 float d = 0;
                 aimRoof = b != null && new Bounds(b.center + Vector3.up * b.height * 0.5f, new Vector3(b.width, b.height, b.depth)).IntersectRay(ray, out d);
                 if (aimRoof) aimAt = ray.GetPoint(d);

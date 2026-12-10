@@ -64,7 +64,7 @@ namespace Horde
         public void Wipe() { game.horde.Wipe(); }
         public void View(string d) { float f = float.Parse(d, CultureInfo.InvariantCulture); game.rig.Focus(game.hq.pos + new Vector3(0, 0, 24f), f); game.rig.distance = f; }
         public void Buy(string t) { game.Buy((UnitType)System.Enum.Parse(typeof(UnitType), t)); Say("units " + game.units.Count); }
-        public void Spectre() { game.Earn(5000, Source.Debug); game.spectreReady = 0; Say("ac130 " + game.CallSpectre(game.hq.pos + new Vector3(0, 0, 34f))); }
+        public void Spectre() { game.Earn(5000, Source.Debug); game.spectreReady = 0; Say("ac130 " + game.CallSpectre(game.hq.pos + new Vector3(0, 0, 34f), game.rig.yaw)); }
         public void Boom() { game.Blast(game.hq.pos + new Vector3(0, 0.5f, 26f), 6f); }
         // Settings by name, so one build can be measured many ways:  cascades=1  distance=120  scale=0.75  msaa=1  post=0
         public void Set(string kv)

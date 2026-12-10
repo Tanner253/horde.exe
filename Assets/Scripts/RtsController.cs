@@ -400,7 +400,7 @@ namespace Horde
             var m = mode;
             if (m == OrderMode.Airstrike) ok = game.CallAirstrike(aim, Quaternion.Euler(0, aimYaw, 0) * Vector3.right);
             else if (m == OrderMode.Gunship) ok = game.CallGunship(aim);
-            else if (m == OrderMode.Spectre) ok = game.CallSpectre(aim);
+            else if (m == OrderMode.Spectre) ok = game.CallSpectre(aim, game.rig.yaw);
             if (ok) Cancel();
             else game.sfx.Ui(game.sfx.deny, 0.4f);
         }
