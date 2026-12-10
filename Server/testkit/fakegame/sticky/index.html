@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HORDE.EXE fake game that keeps things between visits (tests only)</title>
+<body>
+<script type="module">
+// The same game as ../index.html, with the fault a real build could have: it reads something it
+// saved on an earlier visit (as PlayerPrefs are kept in IndexedDB), and that changes the result.
+// A verifier that gives every replay its own storage never sees it.
+import { simulate } from '../sim.mjs';
+window.hordeReplayStart = function (json) {
+  const job = JSON.parse(json);
+  setTimeout(() => {
+    const result = simulate(job.seed, job.log);
+    const seen = Number(localStorage.getItem('horde.visits') || 0);
+    localStorage.setItem('horde.visits', String(seen + 1));
+    result.score += seen;
+    window.hordeReplayResult(JSON.stringify(result));
+  }, 0);
+};
+</script>
+</body>

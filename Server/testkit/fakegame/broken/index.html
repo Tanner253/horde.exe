@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HORDE.EXE broken fake game (tests only)</title>
+<body>
+<script>
+// A game that goes wrong in the way the log's first order asks for, to test the verifier's handling:
+//   op 90: never answers            op 91: throws on the log        op 92: answers with something that is not a result
+//   op 93: never returns (a busy main thread)                       op 94: works for 4 s inside the call, then answers
+//   op 95: answers "failed" with nothing but an error text          op 96: opens a dialog
+//   op 97: answers with a score the server would not take
+//   anything else: answers that the replay failed
+window.hordeReplayStart = function (json) {
+  var job = JSON.parse(json);
+  var op = Number(String(job.log).split(',')[1]);
+  var answer = function (o) { setTimeout(function () { window.hordeReplayResult(typeof o === 'string' ? o : JSON.stringify(o)); }, 0); };
+  if (op === 90) return;
+  if (op === 91) throw new Error('order 91 is not a thing');
+  if (op === 92) return answer('{"ok":"maybe"}');
+  if (op === 93) for (;;) {}
+  if (op === 94) { var end = Date.now() + 4000; while (Date.now() < end) {} return answer({ ok: true, wave: 1, tick: 100, score: 5, hash: 'abcd', waves: [] }); }
+  if (op === 95) return answer({ ok: false, error: 'bad log line 1' });
+  if (op === 96) { alert('something went wrong'); return; }
+  if (op === 97) return answer({ ok: true, wave: 1, tick: 100, score: 5e12, hash: 'abcd', waves: [] });
+  answer({ ok: false, wave: 0, tick: 0, score: 0, hash: '', waves: [] });
+};
+</script>
+</body>
