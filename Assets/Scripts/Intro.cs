@@ -11,6 +11,9 @@ namespace Horde
     // bringing the first squads in is hit and goes down hard by the command post, and the men climb out of the wreck
     // while the sergeant says what to do. About eighteen seconds; any key, click or touch skips it. It plays by itself
     // on the first run only; the settings can turn it back on.
+    // What the film does to the fight (its bombs, the landing, the men getting out, its end) happens in the game's
+    // tick (Tick, called first in every tick while the film is up), on the film's own clock t. The frame draws: the
+    // camera, the transport between ticks, the words, and the hold-to-skip ring.
     public class Intro : MonoBehaviour
     {
         public static bool Running { get; private set; }
@@ -21,10 +24,11 @@ namespace Horde
         const float Length = 18.3f;
         Game game;
         float t;
-        Transform heli, frame, disc, tailDisc;
-        Vector3 landAt, heliFrom, heliVel;
-        float heliYaw, heliSpin, burnT;
-        bool hit, down, out1, struck1, struck2, mopped;
+        Transform heli, heliView, frame, disc, tailDisc;
+        Smooth smooth;
+        Vector3 landAt, heliFrom;
+        float heliYaw, heliSpin, burnT, outAt;
+        bool hit, down, out1, struck1, struck2, mopped, skipAsked;
         CinemachineBrain brain;
         float oldFov;
         Canvas canvas;
@@ -57,6 +61,7 @@ namespace Horde
             var go = new GameObject("Intro");
             var i = go.AddComponent<Intro>();
             i.game = g;
+            g.film = i;
             i.Begin();
         }
 
@@ -75,8 +80,8 @@ namespace Horde
             game.horde.uncounted = true;
             for (int k = 0; k < 160; k++)
             {
-                Vector3 p = h + new Vector3(Random.Range(-45f, 45f), 0, Random.Range(8f, 70f));
-                if (game.grid.solid[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)] == MapGrid.Open) game.horde.Spawn(p.x, p.z, 120f, Random.Range(1.6f, 2.4f));
+                Vector3 p = h + new Vector3(Rng.Sim.Range(-45f, 45f), 0, Rng.Sim.Range(8f, 70f));
+                if (game.grid.solid[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)] == MapGrid.Open) game.horde.Spawn(p.x, p.z, 120f, Rng.Sim.Range(1.6f, 2.4f));
             }
             game.waveTimer += Length + 6f;
             game.rig.inputEnabled = false;
@@ -93,8 +98,12 @@ namespace Horde
             heliFrom = landAt + new Vector3(-170f, 52f, -150f);
             heli = new GameObject("Transport").transform;
             heli.position = heliFrom;
+            // heli is where the film's clock has it; what is drawn hangs under heliView, blended between ticks.
+            heliView = new GameObject("View").transform;
+            heliView.SetParent(heli, false);
+            smooth = new Smooth(heli, heliView);
             frame = new GameObject("Frame").transform;
-            frame.SetParent(heli, false);
+            frame.SetParent(heliView, false);
             var model = new GameObject("Model").transform;
             model.SetParent(frame, false);
             model.localScale = Vector3.one * 0.62f;
@@ -189,12 +198,24 @@ namespace Horde
 
         // ---- the shot ---------------------------------------------------------------------------
 
+        // A tick of the film: its clock, and everything it does to the fight.
+        public void Tick(float dt)
+        {
+            t += dt;
+            if (filmOver) return;
+            if (skipAsked) { Skip(); return; }
+            Strikes(dt);
+            FlyHeli(dt);
+            if (down && !out1 && t >= outAt) Disembark();
+            // Nothing the film does wakes the city.
+            game.noise.Clear();
+            if (t >= Length) Finish();
+        }
+
         void LateUpdate()
         {
             if (game == null) return;
             if (game.state == GameState.Paused) return;
-            float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            t += dt;
             if (voice == null && t >= Voice)
             {
                 voice = gameObject.AddComponent<AudioSource>();
@@ -208,7 +229,6 @@ namespace Horde
                 line++;
                 if (subtitle != null) subtitle.text = Lines[line].text;
             }
-            if (canvas != null && !filmOver) game.noise.Clear();
             if (filmOver)
             {
                 // The film is over: the last of the briefing plays while you already have control.
@@ -216,11 +236,11 @@ namespace Horde
                 return;
             }
             Skippable();
-            fade.color = new Color(0, 0, 0, Mathf.Clamp01(1f - t / 1.2f));
-            Strikes();
-            FlyHeli(dt);
-            Camera(dt);
-            if (t >= Length) Finish();
+            // The film as it is at this frame's moment: part of a tick behind where the last tick has it.
+            float now = Mathf.Max(0f, t - (1f - game.Alpha) * Game.TickDt);
+            fade.color = new Color(0, 0, 0, Mathf.Clamp01(1f - now / 1.2f));
+            DrawHeli(now);
+            Camera(now, Mathf.Min(Time.deltaTime, 0.05f));
         }
 
         float fitFor = -1f;
@@ -263,37 +283,50 @@ namespace Horde
             held = hold ? held + Time.unscaledDeltaTime : Mathf.Max(0, held - Time.unscaledDeltaTime * 3f);
             ring.fillAmount = Mathf.Clamp01(held / 0.8f);
             skip.color = hold ? new Color(0.92f, 0.89f, 0.8f) : new Color(0.66f, 0.64f, 0.57f);
-            if (held < 0.8f) return;
-            // Jump to the end of it: horde gone, men on the ground.
+            // The next tick ends the film.
+            if (held >= 0.8f) skipAsked = true;
+        }
+
+        // Jump to the end of it: horde gone, men on the ground.
+        void Skip()
+        {
             struck1 = struck2 = true;
+            passes.Clear();
             if (!down) Land(false);
             MopUp();
             if (!out1) Disembark();
             Finish();
         }
 
-        void Strikes()
-        {
-            Vector3 h = game.hq.pos;
-            if (!struck1 && t > 4.0f) { struck1 = true; game.StartCoroutine(Run(h + new Vector3(-40f, 0, 40f), new Vector3(1f, 0, 0.15f).normalized)); }
-            if (!struck2 && t > 6.8f) { struck2 = true; game.StartCoroutine(Run(h + new Vector3(8f, 0, 52f), new Vector3(0.2f, 0, -1f).normalized)); }
-            if (!mopped && t > 12.2f) MopUp();
-        }
+        // One pass of the jets: ten bombs along a line, the first 0.9 s after the jets are heard, then 0.09 s apart.
+        class Pass { public Vector3 start, dir; public float wait; public int k; }
+        readonly List<Pass> passes = new List<Pass>();
 
-        System.Collections.IEnumerator Run(Vector3 start, Vector3 dir)
+        void Jets(Vector3 start, Vector3 dir)
         {
             game.sfx.Ui(game.sfx.jet, 0.7f);
-            yield return new WaitForSeconds(0.9f);
-            for (int k = 0; k < 10; k++)
+            passes.Add(new Pass { start = start, dir = dir, wait = 0.9f });
+        }
+
+        void Strikes(float dt)
+        {
+            Vector3 h = game.hq.pos;
+            if (!struck1 && t > 4.0f) { struck1 = true; Jets(h + new Vector3(-40f, 0, 40f), new Vector3(1f, 0, 0.15f).normalized); }
+            if (!struck2 && t > 6.8f) { struck2 = true; Jets(h + new Vector3(8f, 0, 52f), new Vector3(0.2f, 0, -1f).normalized); }
+            for (int i = passes.Count - 1; i >= 0; i--)
             {
-                Vector3 p = start + dir * (k * 8.5f) + new Vector3(Random.Range(-2f, 2f), 0, Random.Range(-2f, 2f));
-                if ((p - landAt).magnitude > 12f)
+                var s = passes[i];
+                s.wait -= dt;
+                for (; s.wait <= 0 && s.k < 10; s.k++, s.wait += 0.09f)
                 {
-                    game.fx.Explosion(p + Vector3.up, 6.5f);
+                    Vector3 p = s.start + s.dir * (s.k * 8.5f) + new Vector3(Rng.Sim.Range(-2f, 2f), 0, Rng.Sim.Range(-2f, 2f));
+                    if ((p - landAt).magnitude <= 12f) continue;
+                    game.Blast(p + Vector3.up, 6.5f);
                     game.horde.DamageRadius(p.x, p.z, 10f, 2000f, 4f);
                 }
-                yield return new WaitForSeconds(0.09f);
+                if (s.k >= 10) passes.RemoveAt(i);
             }
+            if (!mopped && t > 12.2f) MopUp();
         }
 
         // Whatever the jets left, the door gunners finish off as they come down.
@@ -305,34 +338,43 @@ namespace Horde
             {
                 int z = game.horde.FindNearest(h.x, h.z + 30f, 60f, false);
                 if (z < 0) break;
-                game.fx.Explosion(new Vector3(game.horde.px[z], 1f, game.horde.pz[z]), 2.5f);
+                game.Blast(new Vector3(game.horde.px[z], 1f, game.horde.pz[z]), 2.5f);
             }
             game.horde.DamageRadius(h.x, h.z + 30f, 62f, 1e5f);
             game.horde.SleepAll();
         }
 
+        // The transport on the screen at the film's moment `now`: between ticks, rotors turning, rocking.
+        void DrawHeli(float now)
+        {
+            if (heli == null || down) return;
+            smooth.Draw(game.Alpha);
+            float spin = now * (hit ? 900f : 1100f);
+            if (disc != null) disc.localRotation = Quaternion.Euler(0, spin, 0);
+            if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, spin * 1.7f, 0);
+            if (rotor != null) rotor.volume = Sfx.Master * 0.7f * Mathf.Clamp01((now - 1.5f) / 2f);
+            if (hit) frame.localRotation = Quaternion.Euler(12f + Mathf.Sin(now * 6f) * 6f, 0, Mathf.Sin(now * 4.3f) * 14f);
+            else frame.localRotation = Quaternion.Euler(Mathf.Lerp(14f, 6f, Mathf.Clamp01((now - 1.5f) / 7.8f)), 0, Mathf.Sin(now * 1.3f) * 3f);
+        }
+
+        // Where the transport is: its flight in, the hit, the fall, and the moment it is down.
         void FlyHeli(float dt)
         {
             if (heli == null || down) return;
-            float spin = t * (hit ? 900f : 1100f);
-            if (disc != null) disc.localRotation = Quaternion.Euler(0, spin, 0);
-            if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, spin * 1.7f, 0);
-            if (rotor != null) rotor.volume = Sfx.Master * 0.7f * Mathf.Clamp01((t - 1.5f) / 2f);
+            smooth.Keep();
             Vector3 p = heli.position;
             if (!hit)
             {
                 // Coming in low and fast, nose down.
                 float k = Mathf.Clamp01((t - 1.5f) / 7.8f);
                 Vector3 target = Vector3.Lerp(heliFrom, landAt + new Vector3(-20f, 34f, -16f), k * k * (3f - 2f * k));
-                heliVel = (target - p) / Mathf.Max(dt, 0.001f);
                 heli.position = target;
                 heli.rotation = Quaternion.Euler(0, heliYaw, 0);
-                frame.localRotation = Quaternion.Euler(Mathf.Lerp(14f, 6f, k), 0, Mathf.Sin(t * 1.3f) * 3f);
                 if (t > 8.9f)
                 {
                     hit = true;
                     heliSpin = 80f;
-                    game.fx.Explosion(heli.position + heli.forward * -5f + Vector3.up * 2f, 3f);
+                    game.Blast(heli.position + heli.forward * -5f + Vector3.up * 2f, 3f);
                     game.sfx.Play(game.sfx.explosion, heli.position, 1f, 1.1f);
                     game.rig.Shake(0.5f, heli.position);
                 }
@@ -347,7 +389,6 @@ namespace Horde
             p.y = Mathf.MoveTowards(p.y, landAt.y + 2.2f, Mathf.Max(4f, p.y / left) * dt);
             heli.position = p;
             heli.rotation = Quaternion.Euler(0, heliYaw, 0);
-            frame.localRotation = Quaternion.Euler(12f + Mathf.Sin(t * 6f) * 6f, 0, Mathf.Sin(t * 4.3f) * 14f);
             if ((burnT -= dt) <= 0)
             {
                 burnT = 0.05f;
@@ -362,13 +403,14 @@ namespace Horde
             if (down) return;
             down = true;
             heli.position = landAt + Vector3.up * 1.6f;
+            smooth.Rest();
             frame.localRotation = Quaternion.Euler(8f, 0, 21f);
             if (disc != null) disc.gameObject.SetActive(false);
             if (tailDisc != null) tailDisc.gameObject.SetActive(false);
             if (rotor != null) rotor.Stop();
             if (show)
             {
-                game.fx.Explosion(landAt + Vector3.up, 3.5f);
+                game.Blast(landAt + Vector3.up, 3.5f);
                 game.fx.Dust(landAt, 6f, 24, 5f, 3f);
                 game.rig.Shake(1.1f, landAt);
             }
@@ -382,7 +424,8 @@ namespace Horde
             game.fireZones.Add(new FireZone { pos = landAt + new Vector3(0, 0, -4f), radius = 3f, life = 18f });
             // The wreck burns a while, then is cleared away.
             heli.gameObject.AddComponent<Wreck>().game = game;
-            if (!out1) Invoke(nameof(Disembark), show ? 0.9f : 0f);
+            // The men are out a moment after it is down.
+            outAt = t + (show ? 0.9f : 0f);
         }
 
         void Disembark()
@@ -392,7 +435,7 @@ namespace Horde
             Vector3 h = game.hq.pos, door = landAt + new Vector3(-3.5f, 0, -1.5f);
             for (int i = 0; i < 8; i++)
             {
-                var u = game.SpawnUnit(UnitType.Rifle, door + new Vector3(Random.Range(-1.2f, 1.2f), 0, Random.Range(-1.2f, 1.2f)), 1 + i / 4);
+                var u = game.SpawnUnit(UnitType.Rifle, door + new Vector3(Rng.Sim.Range(-1.2f, 1.2f), 0, Rng.Sim.Range(-1.2f, 1.2f)), 1 + i / 4);
                 u.MoveTo(h + new Vector3(-9f + (i / 4) * 9f + (i % 2) * 1.9f, 0, 9f + (i % 4 / 2) * 1.9f));
             }
             // The truck came by road.
@@ -400,7 +443,8 @@ namespace Horde
             truck.MoveTo(h + new Vector3(9f, 0, 8f));
         }
 
-        void Camera(float dt)
+        // t: the film's moment being drawn. dt: the frame, for how fast the camera follows.
+        void Camera(float t, float dt)
         {
             Vector3 h = game.hq.pos;
             // Three moves: in high over the park, down with the transport, then round to where play starts.
@@ -409,13 +453,13 @@ namespace Horde
             {
                 float k = Mathf.SmoothStep(0, 1, t / 8.8f);
                 pos = Vector3.Lerp(h + new Vector3(-150f, 120f, -150f), h + new Vector3(-75f, 55f, -60f), k);
-                look = Vector3.Lerp(h + new Vector3(0, 0, 40f), heli != null ? heli.position : h, k * 0.6f);
+                look = Vector3.Lerp(h + new Vector3(0, 0, 40f), heli != null ? heliView.position : h, k * 0.6f);
             }
             else if (t < 13f)
             {
                 float k = Mathf.SmoothStep(0, 1, (t - 8.8f) / 4.2f);
                 pos = Vector3.Lerp(h + new Vector3(-75f, 55f, -60f), landAt + new Vector3(-26f, 16f, -24f), k);
-                look = heli != null ? heli.position : landAt;
+                look = heli != null ? heliView.position : landAt;
             }
             else
             {
@@ -453,6 +497,7 @@ namespace Horde
             }
             if (rotor != null && !down) rotor.Stop();
             if (heli != null && !down) Land(false);
+            if (!out1) Disembark();
             game.cam.fieldOfView = oldFov;
             if (brain != null) brain.enabled = true;
             // The same view a run starts with when there is no film: on a phone closer in, the post mid-field.

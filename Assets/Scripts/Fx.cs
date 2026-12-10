@@ -302,10 +302,9 @@ namespace Horde
 
         // The layers of a car going up, scaled to the blast: flash, fireball, the smoke it turns into, a black
         // column, dust rolled out along the ground with a ring ahead of it, sparks, embers and thrown ground.
-        // How far it is heard can be given; a blast is heard further the bigger it is.
-        public void Explosion(Vector3 p, float radius, float heard = -1f)
+        // Only what is seen and heard by the player: what the horde hears of a blast is Game.Blast's.
+        public void Explosion(Vector3 p, float radius)
         {
-            game.Noise(p, heard >= 0 ? heard : 55f + radius * 9f);
             float k = radius / 3.0f;
             Vector3 foot = new Vector3(p.x, 0.05f, p.z);
             System.Func<Vector3> any = () => Random.onUnitSphere;
@@ -667,6 +666,55 @@ namespace Horde
                 yield return null;
             }
             apply(1f);
+        }
+    }
+
+    // Draws a thing that moves in the tick (30 a second) smoothly on a faster screen. The root transform is where
+    // the simulation has it, and everything that reads a position for the fight reads the root. What is drawn hangs
+    // under `view`, a child that each frame is put part-way from where the root stood when the last tick began to
+    // where that tick left it. During a tick the view sits on the root, so parts placed in world space land right.
+    public class Smooth
+    {
+        // Further than this in one tick is a placement (onto a roof, out of a door), not a movement: no streak.
+        const float Jump = 4f;
+        readonly Transform root, view;
+        Vector3 from;
+        Quaternion turn;
+        bool off;
+
+        public Smooth(Transform root, Transform view)
+        {
+            this.root = root;
+            this.view = view;
+            from = root.position;
+            turn = root.rotation;
+        }
+
+        // The start of a tick, before anything moves.
+        public void Keep()
+        {
+            Rest();
+            from = root.position;
+            turn = root.rotation;
+        }
+
+        // Back on the root.
+        public void Rest()
+        {
+            if (!off) return;
+            off = false;
+            view.localPosition = Vector3.zero;
+            view.localRotation = Quaternion.identity;
+        }
+
+        // A frame: a of the way (0 to 1) from the last tick's start to its end.
+        public void Draw(float a)
+        {
+            Vector3 p = root.position;
+            Quaternion r = root.rotation;
+            if (a >= 1f || p == from && r == turn || (p - from).sqrMagnitude > Jump * Jump) { Rest(); return; }
+            off = true;
+            view.SetPositionAndRotation(Vector3.Lerp(from, p, a), Quaternion.Slerp(turn, r, a));
         }
     }
 }

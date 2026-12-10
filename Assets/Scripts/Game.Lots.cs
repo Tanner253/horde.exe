@@ -211,17 +211,45 @@ namespace Horde
                 charged.RemoveAt(i);
                 b.fuse = 0;
                 b.destroyed = true;
-                StartCoroutine(Collapse(b));
+                Collapse(b);
             }
         }
 
-        IEnumerator Collapse(Building b)
+        // A building coming down. The fall is three seconds of the game's clock: the strike on what is underneath
+        // at 0.8 s and the lot opening at 3 s happen in the tick (TickFalls). The blocks and the dust are only drawn,
+        // every frame, from that same clock (Tumble).
+        class Fall { public Building b; public float t; public bool struck, done; public Material wall; }
+        readonly List<Fall> falls = new List<Fall>();
+        const float FallTime = 3f;
+
+        void TickFalls(float dt)
+        {
+            for (int i = falls.Count - 1; i >= 0; i--)
+            {
+                var f = falls[i];
+                f.t += dt;
+                if (!f.struck && f.t > 0.8f)
+                {
+                    f.struck = true;
+                    Strike(f.b);
+                }
+                if (f.t < FallTime) continue;
+                falls.RemoveAt(i);
+                f.done = true;
+                Destroy(f.b.go);
+                f.b.go = null;
+                f.b.rubble = true;
+                OpenLot(f.b, f.wall);
+            }
+        }
+
+        void Collapse(Building b)
         {
             sfx.Play(sfx.collapse, b.center, 1f);
             if (sfx.stone != null) sfx.Play(sfx.stone, b.center, 1f, 0.8f);
             Vector3 c = b.center;
             for (int i = 0; i < 6; i++)
-                fx.Explosion(c + new Vector3(Random.Range(-0.5f, 0.5f) * b.width, 1f, Random.Range(-0.5f, 0.5f) * b.depth), 4f, HeardFrom);
+                Blast(c + new Vector3(Rng.Sim.Range(-0.5f, 0.5f) * b.width, 1f, Rng.Sim.Range(-0.5f, 0.5f) * b.depth), 4f, HeardFrom);
             // The shell breaks into floor-sized blocks: lower floors give way first and the rest
             // pancakes down on top of them, throwing dust as each block lands.
             var shell = b.go.GetComponent<MeshRenderer>();
@@ -230,6 +258,15 @@ namespace Horde
             if (b.warn != null) Destroy(b.warn);
             b.warn = null;
             b.go.SetActive(false);
+            var f = new Fall { b = b, wall = blockMat };
+            falls.Add(f);
+            StartCoroutine(Tumble(f, blockMat));
+        }
+
+        IEnumerator Tumble(Fall f, Material blockMat)
+        {
+            var b = f.b;
+            Vector3 c = b.center;
             int nx = Mathf.Clamp(Mathf.CeilToInt(b.width / 5f), 2, 6), ny = Mathf.Clamp(Mathf.CeilToInt(b.height / 3.6f), 2, 10), nz = Mathf.Clamp(Mathf.CeilToInt(b.depth / 5f), 2, 6);
             Vector3 size = new Vector3(b.width / nx, b.height / ny, b.depth / nz);
             int total = nx * ny * nz;
@@ -260,14 +297,15 @@ namespace Horde
                 rest[n] = Random.Range(0.2f, 0.9f) * (1f - Mathf.Clamp01(new Vector2(local.x / b.width, local.z / b.depth).magnitude));
                 n++;
             }
-            float t = 0, dur = 3.0f;
-            bool struck = false;
-            while (t < dur)
+            float t = 0, dur = FallTime;
+            while (!f.done)
             {
-                if (state != GameState.Paused)
+                // The fall's clock at this frame's moment: part of a tick behind where the last tick has it. It
+                // stands still while the game is paused or held, and so do the blocks.
+                float now = Mathf.Min(dur, f.t - (1f - Alpha) * TickDt), dt = now - t;
+                if (dt > 0)
                 {
-                    float dt = Time.deltaTime;
-                    t += dt;
+                    t = now;
                     for (int k = 0; k < total; k++)
                     {
                         if (landed[k] || t < delay[k]) continue;
@@ -290,19 +328,10 @@ namespace Horde
                         fx.Dust(c + edge, 2.5f, 1, Mathf.Lerp(5f, 12f, t / dur), Random.Range(2.5f, 4.5f));
                     }
                     if (t < 2.2f) rig.Shake(0.4f, c);
-                    if (!struck && t > 0.8f)
-                    {
-                        struck = true;
-                        Strike(b);
-                    }
                 }
                 yield return null;
             }
             for (int k = 0; k < total; k++) Destroy(blocks[k].gameObject);
-            Destroy(b.go);
-            b.go = null;
-            b.rubble = true;
-            OpenLot(b, blockMat);
             for (int i = 0; i < 26; i++)
                 fx.Dust(c + new Vector3(Random.Range(-0.7f, 0.7f) * b.width, Random.Range(0f, 4f), Random.Range(-0.7f, 0.7f) * b.depth), 4f, 1, Random.Range(9f, 16f), Random.Range(3f, 6f));
             rig.Shake(1.4f, c);

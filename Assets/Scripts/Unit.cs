@@ -10,6 +10,9 @@ namespace Horde
     {
         enum Post { None, Walking, Inside, Roof, Leaving }
 
+        // Its number in the run: handed out by the game in the order units are made, never reused. What orders and
+        // the state hash name it by, and what breaks a tie wherever two units would otherwise be equal.
+        public int id;
         public UnitType type;
         public UnitSpec spec;
         public float hp, maxHp, speed, range, radius;
@@ -22,6 +25,11 @@ namespace Horde
         List<Vector3> path = new List<Vector3>();
         int pathI, ammo, postSlot;
         Transform body, barRoot, barFill;
+        // Everything drawn (model, ring, bar) hangs under view, which is blended between ticks; this transform is
+        // where the simulation has the unit.
+        Transform view;
+        Smooth smooth;
+        float turretWas;
         SoldierActor actor;
         GameObject ring;
         Vector3 muzzleLocal, doorPos, leaveTo;
@@ -116,14 +124,17 @@ namespace Horde
             range = spec.range;
             radius = spec.radius;
             ammo = spec.magazine;
-            throwCd = Random.Range(1f, 3f);
+            throwCd = Rng.Sim.Range(1f, 3f);
+            view = new GameObject("View").transform;
+            view.SetParent(transform, false);
+            smooth = new Smooth(transform, view);
             body = new GameObject("Body").transform;
-            body.SetParent(transform, false);
+            body.SetParent(view, false);
             float height = 1.8f;
             if (Infantry) actor = SoldierActor.Create(body, spec);
             else if (Air)
             {
-                heli = HeliBody.Create(g, transform);
+                heli = HeliBody.Create(g, this, view);
                 airGoal = transform.position;
                 height = 2.5f;
             }
@@ -136,7 +147,7 @@ namespace Horde
             }
 
             ring = new GameObject("Ring");
-            ring.transform.SetParent(transform, false);
+            ring.transform.SetParent(view, false);
             ring.transform.localPosition = new Vector3(0, 0.07f, 0);
             ring.AddComponent<MeshFilter>().sharedMesh = MeshGen.Ring(radius + 0.2f, radius + 0.26f);
             var rr = ring.AddComponent<MeshRenderer>();
@@ -145,13 +156,83 @@ namespace Horde
             ring.SetActive(false);
 
             barRoot = new GameObject("Bar").transform;
-            barRoot.SetParent(transform, false);
+            barRoot.SetParent(view, false);
             barRoot.localPosition = new Vector3(0, height + 0.5f, 0);
             MakeBar("Back", Mats.Unlit(Palette.Shadow), new Vector3(Full + 0.06f, 0.1f, 0.02f), 0.01f);
             barFill = MakeBar("Fill", Mats.Unlit(Palette.Good, 1.1f), new Vector3(Full, 0.06f, 0.02f), 0f);
             barRoot.gameObject.SetActive(false);
-            yaw = aimYaw = turretYaw = transform.eulerAngles.y;
+            yaw = aimYaw = turretYaw = turretWas = transform.eulerAngles.y;
         }
+
+        // This unit's part of the state hash (Game.Hash): what the next tick is decided from, nothing that is only drawn.
+        public void Hash(ref Fnv f)
+        {
+            f.Add(id); f.Add((int)type); f.Add(squad); f.Add(dead);
+            f.Add(transform.position); f.Add(yaw); f.Add(aimYaw); f.Add(turretYaw);
+            f.Add(hp); f.Add(maxHp); f.Add(ammo); f.Add(cd); f.Add(reloading); f.Add(combat);
+            f.Add((int)post); f.Add(postT); f.Add(postSlot); f.Add(house != null ? house.id : -2);
+            f.Add(pathI); f.Add(path.Count); f.Add(stuck); f.Add(tries); f.Add(recheck); f.Add(ram);
+            f.Add(throwCd); f.Add(throwT); f.Add(flameTick); f.Add(holdYaw); f.Add(firing); f.Add(leaving);
+            if (heli != null) heli.Hash(ref f);
+        }
+
+        // At the start of a run, for a unit that was already on the field: what it rolled when it was made is
+        // rolled again from the run's own dice.
+        public void Fresh() { throwCd = Rng.Sim.Range(1f, 3f); }
+
+        // ---- drawn between ticks ---------------------------------------------------------------
+
+        // Where it is drawn this frame: for what follows the picture (picking with the pointer, markers on the screen).
+        public Vector3 Drawn { get { return view.position; } }
+
+        // The start of a tick: where it stands, before anything moves it. Once a tick (a helicopter shot down is
+        // kept by the game's list of units in the tick it dies, and by its own fall from the next).
+        int keptAt = -1;
+
+        public void Keep()
+        {
+            if (keptAt == game.Tick) return;
+            keptAt = game.Tick;
+            smooth.Keep();
+            turretWas = turretYaw;
+            if (heli != null) heli.Keep();
+        }
+
+        // Put somewhere by hand (out of a door, onto a pad): drawn there at once.
+        public void Placed() { smooth.Keep(); }
+
+        // Every frame, a of the way from the last tick's start to its end: the body, the truck's gun on its ring,
+        // the helicopter's lean and rotors, and the health bar turned to the camera.
+        public void Draw(float a)
+        {
+            // A dead man or wreck lies where he fell; a helicopter is still drawn falling.
+            if (dead && heli == null) return;
+            smooth.Draw(a);
+            if (heli != null) heli.Draw(a);
+            if (dead) return;
+            if (turret != null) turret.rotation = Quaternion.Euler(0, Mathf.LerpAngle(turretWas, turretYaw, a), 0);
+            bool show = (selected || barShow > 0) && post != Post.Inside && post != Post.Leaving;
+            if (barRoot.gameObject.activeSelf != show) barRoot.gameObject.SetActive(show);
+            if (!show) return;
+            barRoot.rotation = game.cam.transform.rotation;
+            Vector3 s = barFill.localScale;
+            s.x = Full * Mathf.Clamp01(hp / maxHp);
+            barFill.localScale = s;
+            barFill.localPosition = new Vector3(-(Full - s.x) * 0.5f, 0, 0);
+        }
+
+        // Where a shot starts in the simulation: a fixed point at the man, or on the truck's gun ring from the
+        // heading and the gun's turn the simulation holds. Never the drawn barrel, which follows the animation
+        // and so differs from one machine's frames to another's.
+        Vector3 GunAt(float height)
+        {
+            if (Infantry) return transform.position + Vector3.up * height;
+            if (turret != null) return transform.position + Quaternion.Euler(0, yaw, 0) * TurretAt + Quaternion.Euler(0, turretYaw, 0) * new Vector3(0, 0.45f, 1.3f);
+            return transform.TransformPoint(muzzleLocal);
+        }
+
+        // Where the shot is drawn leaving the barrel: for flashes and tracers only.
+        Vector3 MuzzleAt(float height) { return actor != null ? transform.TransformPoint(actor.MuzzleLocal) : GunAt(height); }
 
         float Full { get { return Infantry ? 0.7f : 1.8f; } }
 
@@ -255,6 +336,8 @@ namespace Horde
 
         void Show(bool on)
         {
+            // Back in view somewhere else (a roof, a door): drawn there at once, not sliding over from where it went in.
+            if (on) smooth.Keep();
             body.gameObject.SetActive(on);
             ring.SetActive(on && selected && !dead);
         }
@@ -307,12 +390,12 @@ namespace Horde
                 float low = 0.995f;
                 foreach (var u in game.units)
                 {
-                    if (u.dead || !u.Infantry || u.healMark == Time.frameCount || u.hp / u.maxHp >= low || (u.transform.position - transform.position).sqrMagnitude > 81f) continue;
+                    if (u.dead || !u.Infantry || u.healMark == game.Tick || u.hp / u.maxHp >= low || (u.transform.position - transform.position).sqrMagnitude > 81f) continue;
                     low = u.hp / u.maxHp;
                     worst = u;
                 }
                 if (worst == null) return;
-                worst.healMark = Time.frameCount;
+                worst.healMark = game.Tick;
                 worst.Heal(spec.heal);
                 game.fx.HealSpark(worst.transform.position + Vector3.up * 1.4f);
             }
@@ -331,6 +414,8 @@ namespace Horde
             house = null;
             ring.SetActive(false);
             barRoot.gameObject.SetActive(false);
+            // He falls where the simulation has him.
+            if (heli == null) smooth.Rest();
             if (heli != null)
             {
                 // It falls on its own from here, and burns where it lands.
@@ -340,7 +425,7 @@ namespace Horde
             }
             else if (!Infantry)
             {
-                game.fx.Explosion(p + Vector3.up, 5f);
+                game.Blast(p + Vector3.up, 5f);
                 var wreck = Mats.Lit(Palette.Scorch, 0.1f);
                 foreach (var r in GetComponentsInChildren<MeshRenderer>())
                 {
@@ -413,7 +498,7 @@ namespace Horde
             }
             if ((rocketCd -= dt) <= 0 && !travelling && game.Thickest(p, 8f, reach, out Vector3 spot))
             {
-                rocketCd = Random.Range(7f, 10f);
+                rocketCd = Rng.Sim.Range(7f, 10f);
                 rockets = 2;
             }
             if (rockets > 0 && (rocketGap -= dt) <= 0 && game.Thickest(p, 6f, reach + 6f, out Vector3 aimAt))
@@ -422,7 +507,7 @@ namespace Horde
                 rocketGap = 0.28f;
                 Vector3 pod = p + transform.right * (rockets % 2 == 0 ? 1.4f : -1.4f) - Vector3.up * 0.8f + transform.forward * 0.5f;
                 game.fx.Muzzle(pod, 1.2f, transform.forward);
-                game.LaunchRocket(pod, game.Lead(aimAt, 0.55f) + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f)));
+                game.LaunchRocket(pod, game.Lead(aimAt, 0.55f) + new Vector3(Rng.Sim.Range(-1.5f, 1.5f), 0, Rng.Sim.Range(-1.5f, 1.5f)));
                 heli.Kick(1.5f);
             }
             if (t < 0 || cd > 0) return;
@@ -432,7 +517,7 @@ namespace Horde
             cd = spec.interval;
             ammo--;
             Vector3 gun = p + transform.right * (ammo % 2 == 0 ? 0.9f : -0.9f) - Vector3.up * 0.9f + transform.forward * 0.6f;
-            at += new Vector3(Random.Range(-0.8f, 0.8f), 0, Random.Range(-0.8f, 0.8f));
+            at += new Vector3(Rng.Sim.Range(-0.8f, 0.8f), 0, Rng.Sim.Range(-0.8f, 0.8f));
             game.horde.DamageRadius(at.x, at.z, spec.blast, Power);
             game.fx.Tracer(gun, at);
             if (ammo % 2 == 0) game.fx.Muzzle(gun, 0.8f, (at - gun).normalized);
@@ -580,7 +665,7 @@ namespace Horde
                 float dx = p.x - op.x, dz = p.z - op.z, min = radius + o.radius + 0.1f, d2 = dx * dx + dz * dz;
                 if (d2 >= min * min) continue;
                 float d = Mathf.Sqrt(d2);
-                if (d < 0.001f) { dx = Random.value - 0.5f; dz = Random.value - 0.5f; d = 0.5f; }
+                if (d < 0.001f) { dx = Rng.Sim.Value() - 0.5f; dz = Rng.Sim.Value() - 0.5f; d = 0.5f; }
                 float push = (min - d) * (moving ? 2f : 5f) * dt;
                 if (!Infantry && o.Infantry) push *= 0.15f;
                 p.x += dx / d * push;
@@ -667,9 +752,9 @@ namespace Horde
                 if (Mathf.Abs(Mathf.DeltaAngle(yaw, aimYaw)) > 25f) return;
                 cd = spec.interval;
                 ammo--;
-                Vector3 mzl = actor != null ? actor.Muzzle : p + Vector3.up * 1.4f;
+                Vector3 mzl = GunAt(1.4f);
                 game.LaunchShell(mzl, game.Lead(spot, 0.35f + (spot - mzl).magnitude * 0.026f), Power, spec.blast);
-                game.fx.Muzzle(mzl, 0.7f, transform.forward);
+                game.fx.Muzzle(MuzzleAt(1.4f), 0.7f, transform.forward);
                 if (actor != null) actor.Kick();
                 game.sfx.Play(game.sfx.heavy ?? game.sfx.shot, p, 0.35f, 1.7f, 0.05f);
                 if (ammo <= 0) StartReload();
@@ -683,7 +768,7 @@ namespace Horde
                 Vector3 to = new Vector3(horde.px[ft] - p.x, 0, horde.pz[ft] - p.z).normalized;
                 aimYaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg;
                 if (!moving) wantYaw = aimYaw;
-                Vector3 mz = actor != null ? actor.Muzzle : p + Vector3.up * 1.3f;
+                Vector3 mz = MuzzleAt(1.3f);
                 Vector3 jet = OnRoof ? (new Vector3(horde.px[ft], 0.8f, horde.pz[ft]) - mz).normalized : to;
                 game.fx.FlameJet(mz, jet, dt);
                 flameTick -= dt;
@@ -714,19 +799,20 @@ namespace Horde
                 if (hasSpecial) t = horde.FindSpecial(specialPos.x, specialPos.z, 4f, false, ZombieHorde.GunnerPrey);
             }
             if (t < 0) t = horde.FindNearest(p.x, p.z, reach, sight);
-            if (t < 0) { cd = 0.12f + Random.value * 0.08f; if (ammo < spec.magazine / 2 && combat <= 0) StartReload(); return; }
+            if (t < 0) { cd = 0.12f + Rng.Sim.Value() * 0.08f; if (ammo < spec.magazine / 2 && combat <= 0) StartReload(); return; }
             firing = true;
             Vector3 tp = new Vector3(horde.px[t], 1.15f, horde.pz[t]);
             aimYaw = Mathf.Atan2(tp.x - p.x, tp.z - p.z) * Mathf.Rad2Deg;
             if (!moving) wantYaw = aimYaw;
             // Bring the gun round before the first shot.
             if (!moving && Infantry && Mathf.Abs(Mathf.DeltaAngle(yaw, aimYaw)) > 25f) { combat = 1f; return; }
-            Vector3 muzzle = actor != null ? actor.Muzzle : turret != null ? turret.position + Quaternion.Euler(0, turretYaw, 0) * new Vector3(0, 0.45f, 1.3f) : transform.TransformPoint(muzzleLocal);
-            Vector3 dir = (tp - muzzle).normalized;
+            // The line of the shot is the simulation's (GunAt); the flash and the tracer start at the drawn barrel.
+            Vector3 muzzle = MuzzleAt(1.4f);
+            Vector3 dir = (tp - GunAt(1.4f)).normalized;
             if (actor != null) actor.Kick();
-            cd = spec.interval * Random.Range(0.9f, 1.15f);
+            cd = spec.interval * Rng.Sim.Range(0.9f, 1.15f);
             if (type == UnitType.Humvee) cd /= game.TruckFire;
-            if (type == UnitType.Rifle && ammo % 4 == 1) cd += Random.Range(0.25f, 0.5f);
+            if (type == UnitType.Rifle && ammo % 4 == 1) cd += Rng.Sim.Range(0.25f, 0.5f);
             ammo--;
             switch (type)
             {
@@ -737,12 +823,12 @@ namespace Horde
                     break;
                 case UnitType.Sniper:
                     horde.DamageLine(p.x, p.z, dir.x, dir.z, reach + 8f, 0.55f, Power, spec.pierce + 1, t, true, 0f, game.Piercing ? 1.25f : 1f);
-                    if (game.up.tracers) { game.fx.Explosion(tp, 1.4f); horde.DamageRadius(tp.x, tp.z, 2.4f, 90f); }
+                    if (game.up.tracers) { game.Blast(tp, 1.4f); horde.DamageRadius(tp.x, tp.z, 2.4f, 90f); }
                     game.fx.Tracer(muzzle, muzzle + dir * Mathf.Min(reach, (tp - muzzle).magnitude + 6f));
                     game.sfx.Play(game.sfx.heavy ?? game.sfx.shot, p, 0.5f, Random.Range(1.0f, 1.12f), 0.1f);
                     break;
                 default:
-                    if (Random.value > spec.spread)
+                    if (Rng.Sim.Value() > spec.spread)
                     {
                         int through = spec.pierce + (type == UnitType.Rifle ? game.up.riflePierce : 0);
                         // Incendiary and armour-piercing rounds, once researched, for the rifle and the machine gun.
@@ -764,7 +850,7 @@ namespace Horde
 
         void StartReload()
         {
-            reloading = spec.reloadTime * game.up.reload * (game.NearBase(transform.position) ? 0.65f : 1f) * Random.Range(0.9f, 1.1f);
+            reloading = spec.reloadTime * game.up.reload * (game.NearBase(transform.position) ? 0.65f : 1f) * Rng.Sim.Range(0.9f, 1.1f);
             cd = 0;
         }
 
@@ -828,21 +914,11 @@ namespace Horde
             // At rest: weapon at the ready, a few down on one knee, the heavy guns lying behind theirs.
             else if (OnRoof) actor.Play("kneel", 0.35f);
             else if (spec.stance == "prone") actor.Play("prone", 0.35f);
-            else if (Infantry && (squad * 7 + GetInstanceID()) % 5 < 2 && type != UnitType.Medic) actor.Play("kneel", 0.35f);
+            else if (Infantry && (squad * 7 + id) % 5 < 2 && type != UnitType.Medic) actor.Play("kneel", 0.35f);
             else actor.Play("aim", 0.35f, 0.35f);
         }
 
-        void Bar(float dt)
-        {
-            barShow -= dt;
-            bool show = (selected || barShow > 0) && post != Post.Inside && post != Post.Leaving;
-            if (barRoot.gameObject.activeSelf != show) barRoot.gameObject.SetActive(show);
-            if (!show) return;
-            barRoot.rotation = game.cam.transform.rotation;
-            Vector3 s = barFill.localScale;
-            s.x = Full * Mathf.Clamp01(hp / maxHp);
-            barFill.localScale = s;
-            barFill.localPosition = new Vector3(-(Full - s.x) * 0.5f, 0, 0);
-        }
+        // How long the health bar still shows after a hit or a heal; it is drawn in Draw.
+        void Bar(float dt) { barShow -= dt; }
     }
 }

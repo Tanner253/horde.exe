@@ -508,11 +508,11 @@ namespace Horde
                     // Freed men go where the horde is now, or where a push of this wave is still to come.
                     for (int sd = 0; sd < 4; sd++) skShare[sd] = 0.5f * skPress[sd] / press + (skCount[sd] > 0 ? 0.5f * skShare[sd] : 0f);
                     skFree.Clear();
-                    foreach (var kv in skSide)
+                    foreach (var u in units)
                     {
-                        var u = kv.Key;
-                        int sd = kv.Value >> 8;
-                        if (u == null || u.dead || skCount[sd] > 0 || skPress[sd] > 0.15f * press) continue;
+                        if (!skSide.TryGetValue(u, out int had)) continue;
+                        int sd = had >> 8;
+                        if (u.dead || skCount[sd] > 0 || skPress[sd] > 0.15f * press) continue;
                         Vector3 p = u.transform.position;
                         if (horde.FindNearest(p.x, p.z, Mathf.Min(u.spec.range, 25f) + 4f, false) < 0) skFree.Add(u);
                     }
@@ -571,7 +571,7 @@ namespace Horde
             SkTruck();
             SkHelis();
             if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice + botReserve && horde.count > 80 && CallNeeds(OrderMode.Airstrike, true) == null
-                && BotCrowd(out Vector3 at)) CallAirstrike(at, Random.value < 0.5f);
+                && BotCrowd(out Vector3 at)) CallAirstrike(at, Rng.Bot.Value() < 0.5f);
             if (gunship == null && gunshipReady <= 0 && supply >= GunshipPrice + botReserve && horde.count > 250 && CallNeeds(OrderMode.Gunship, true) == null
                 && BotCrowd(out Vector3 gat)) CallGunship(gat);
         }

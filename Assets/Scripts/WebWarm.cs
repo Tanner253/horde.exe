@@ -57,7 +57,7 @@ namespace Horde
             var temp = new System.Collections.Generic.List<Unit>();
             for (int t = 0; t < UnitSpec.Count; t++) temp.Add(g.SpawnUnit((UnitType)t, p + new Vector3(-8f + t * 1.8f, 0, 4f)));
             yield return 0;
-            for (int k = 0; k < 40; k++) g.horde.Spawn(p.x + Random.Range(-8f, 8f), p.z + Random.Range(-6f, 6f), 100, 2f);
+            for (int k = 0; k < 40; k++) g.horde.Spawn(p.x + Rng.Sim.Range(-8f, 8f), p.z + Rng.Sim.Range(-6f, 6f), 100, 2f);
             g.horde.Spawn(p.x, p.z, 100, 2f, 1.65f);
             yield return 0;
             // The same crowd right under the camera, so that the nearest bodies are drawn too.

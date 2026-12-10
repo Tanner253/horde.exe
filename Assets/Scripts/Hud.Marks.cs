@@ -80,7 +80,7 @@ namespace Horde
             bool foot = false;
             Vector3 at = Vector3.zero;
             int c = 0, n = 0;
-            foreach (var u in ctrl.selected) if (u != null && u.Infantry && !u.dead && !u.OnRoof) { foot = true; at += u.transform.position; c++; }
+            foreach (var u in ctrl.selected) if (u != null && u.Infantry && !u.dead && !u.OnRoof) { foot = true; at += u.Drawn; c++; }
             if (c > 0) at /= c;
             near.Clear();
             foreach (var b in game.city.buildings)

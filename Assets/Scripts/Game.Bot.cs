@@ -244,7 +244,7 @@ namespace Horde
                 for (int dy = -22; dy <= 22; dy++)
                 for (int dx = -22; dx <= 22; dx++)
                     if (dx * dx + dy * dy <= 22 * 22 && (dx * dx + dy * dy) >= 9) botRing.Add(new Vector2Int(dx, dy));
-                botRing.Sort((a, b) => Score(a).CompareTo(Score(b)));
+                botRing.Sort((a, b) => { int c = Score(a).CompareTo(Score(b)); return c != 0 ? c : a.y != b.y ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x); });
             }
             var band = new RectInt(hx - 17, hy + 6, 35, 10);
             int tries = 0;

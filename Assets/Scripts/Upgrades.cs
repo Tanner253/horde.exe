@@ -30,6 +30,17 @@ namespace Horde
         readonly Dictionary<string, int> taken = new Dictionary<string, int>();
         public readonly List<string> list = new List<string>();
 
+        // The cards' part of the state hash: every number they have changed.
+        public void Hash(ref Fnv f)
+        {
+            for (int i = 0; i < damage.Length; i++) { f.Add(damage[i]); f.Add(reach[i]); }
+            f.Add(reload); f.Add(health); f.Add(speed); f.Add(cost); f.Add(killPay); f.Add(bags); f.Add(blast); f.Add(strikeCd); f.Add(door); f.Add(regen); f.Add(fire);
+            f.Add(pop); f.Add(riflePierce); f.Add(strikes);
+            f.Add((slugs ? 1 : 0) | (tracers ? 2 : 0) | (safe ? 4 : 0) | (chain ? 8 : 0) | (lastMan ? 16 : 0) | (research ? 32 : 0));
+            f.Add(station); f.Add(slug25); f.Add(bofors); f.Add(autoload); f.Add(spectreCost); f.Add(horde); f.Add(income); f.Add(roof); f.Add(guns); f.Add(strikeCost);
+            f.Add(list.Count);
+        }
+
         public Upgrades()
         {
             for (int i = 0; i < damage.Length; i++) damage[i] = reach[i] = 1f;

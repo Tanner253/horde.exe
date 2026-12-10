@@ -13,18 +13,29 @@ namespace Horde
     //   -maxtime S           stop a run after S seconds of game time (default 14400); a run whose wave has not
     //                        changed for 900 s ends as a stall
     //   -towave N            stop a run once wave N is cleared
+    //   -fps N               frames of 1/N s of game time, from which the game counts out its own ticks as it does in
+    //                        live play (a tick every other frame at 60, three a frame at 10); without it, one tick a frame
     //   -twists off|fixed|seeded   no twists, one fixed order for every seed, or from the seed (default)
     //   -plandump [file]     write what decided each run (city loot, twists, push sides, drafts); default out.txt.plan
+    //   -hash file           write "tick hash" every 30 ticks and at the end of each run: the game's state hash
+    //                        (Game.Hash), for checking that the same seed and policy give the same run twice
+    //                        (with -bench: through every trial)
+    //   -hashevery N         with -hash: a line every N ticks instead of every 30, to close in on a difference
+    //   -hashparts           with -hash: also each subsystem's own hash on the line (clock, dice, horde, units,
+    //                        works, waves, shots, city), to see where two runs first part
     //   -curve [file]        print the wave table (sizes, health, pay) with no simulation, then quit if nothing else runs
     //   -policy P            how the autopilot plays: build (default: the NEXT order, every building), post (riflemen
     //                        from the Command Post and depots only, no other production), skilled (a careful human's
     //                        wall game, BALANCE_HARD 2.6) or classic (the old squad rules)
     // Every -auto run also writes one ledger row per wave to out.txt.csv.
     // In the Editor, in Play mode: Bench.Launch("-auto C:/path/out.txt 1 -seed 7 -towave 2").
-    // Time steps are fixed, so the result does not depend on how fast the machine renders.
+    // The game's tick is fixed (1/30 s), so the result does not depend on how fast the machine renders.
     public class Bench : MonoBehaviour
     {
         public static bool On, Blind, Running;
+        // The length of a frame when -fps asks for one (0: every frame is exactly one tick of the game).
+        public static float Frame;
+        public static bool OneTick { get { return Running && Frame <= 0; } }
         public static string TwistMode = "seeded";
 
         struct Trial { public string name; public UnitType[] mix; public int budget, seed; public bool hard; public string call; }
@@ -40,7 +51,14 @@ namespace Horde
         // -auto options
         static int seedArg, toWave;
         static float maxTime = 14400f;
-        static bool plandump, desktop;
+        static bool plandump, desktop, hashParts;
+        static string hashFile;
+        static int hashEvery = 30;
+        readonly System.Text.StringBuilder hashOut = new System.Text.StringBuilder();
+        readonly ulong[] parts = new ulong[8];
+        // What the hashing itself cost, for the run's last line.
+        readonly System.Diagnostics.Stopwatch hashWatch = new System.Diagnostics.Stopwatch();
+        int hashCalls;
         int runNo, lastWave;
         float realStart, lastWaveAt;
 
@@ -88,9 +106,13 @@ namespace Horde
             seedArg = int.TryParse(After(a, "-seed"), out int s) ? s : 0;
             toWave = int.TryParse(After(a, "-towave"), out int w) ? w : 0;
             maxTime = float.TryParse(After(a, "-maxtime"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float mt) ? mt : 14400f;
+            Frame = float.TryParse(After(a, "-fps"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float fps) && fps > 0 ? 1f / fps : 0f;
             TwistMode = After(a, "-twists") ?? "seeded";
             if (TwistMode != "off" && TwistMode != "fixed") TwistMode = "seeded";
             plandump = Has(a, "-plandump");
+            hashFile = After(a, "-hash");
+            hashParts = Has(a, "-hashparts");
+            hashEvery = int.TryParse(After(a, "-hashevery"), out int he) && he > 0 ? he : 30;
             desktop = Has(a, "-desktop");
             string pol = After(a, "-policy");
             Game.botPlan = pol == "classic" ? BotPlan.Classic : pol == "post" ? BotPlan.Post : pol == "skilled" ? BotPlan.Skilled : BotPlan.Build;
@@ -206,6 +228,7 @@ namespace Horde
             {
                 File.WriteAllText(file, "");
                 File.WriteAllText(file + ".csv", Ledger.CsvHeader() + "\n");
+                if (hashFile != null) File.WriteAllText(hashFile, "");
                 if (plandump) File.WriteAllText(planFile, "");
                 return;
             }
@@ -222,12 +245,13 @@ namespace Horde
             for (int seed = 1; seed <= 3; seed++) if (only == 0 || seed == only) trials.Add(new Trial { name = c, mix = new UnitType[0], seed = seed, call = c });
             if (names != null) trials.RemoveAll(x => System.Array.IndexOf(names.Split(','), x.name) < 0);
             File.WriteAllText(file, "trial,hard,seed,spent,units,kills,seconds,kills_per_100_supply,kills_per_unit\n");
+            if (hashFile != null) File.WriteAllText(hashFile, "");
         }
 
         void Update()
         {
             Application.targetFrameRate = -1;
-            Time.captureDeltaTime = 1f / 30f;
+            Time.captureDeltaTime = Frame > 0 ? Frame : Game.TickDt;
             if (game == null) game = FindFirstObjectByType<Game>();
             if (game == null) return;
             if (auto) Auto(); else Run();
@@ -237,10 +261,17 @@ namespace Horde
         {
             if (game.state == GameState.Title)
             {
+                // For effects only: the simulation's dice start from the seed in StartRun.
                 Random.InitState(1000 + runs);
                 game.StartRun();
                 game.autopilot = true;
                 runNo++;
+                if (hashFile != null)
+                {
+                    hashOut.Append("# run ").Append(runNo).Append(" seed ").Append(game.seed).Append(" policy ").Append(Game.botPlan.ToString().ToLowerInvariant()).Append('\n');
+                    HashLine(game);
+                    game.afterTick = g => { if (g.Tick % hashEvery == 0) HashLine(g); };
+                }
                 realStart = Time.realtimeSinceStartup;
                 lastWave = game.wave;
                 lastWaveAt = game.elapsed;
@@ -252,6 +283,14 @@ namespace Horde
                 : game.elapsed - lastWaveAt > 900f ? "stall"
                 : toWave > 0 && game.wave >= toWave && !game.waveActive ? "towave" : null;
             if (why == null) return;
+            if (hashFile != null)
+            {
+                game.afterTick = null;
+                hashOut.Append("end ");
+                HashLine(game);
+                File.AppendAllText(hashFile, hashOut.ToString());
+                hashOut.Length = 0;
+            }
             // Stopped at a wave's end, the next row has only just opened: leave it out.
             if (why != "towave") game.CloseLedger();
             float real = Mathf.Max(0.001f, Time.realtimeSinceStartup - realStart);
@@ -261,11 +300,27 @@ namespace Horde
             if (plandump) File.AppendAllText(planFile, "--- run " + runNo + " seed=" + game.seed + "\n" + string.Join("\n", game.planLog) + "\n");
             File.AppendAllText(file, string.Join("\n", game.runLog) + "\n--- end of run " + runNo + ": seed " + game.seed + ", wave " + game.wave + " at " + (int)game.elapsed + " s, " + why
                 + ", real " + real.ToString("F0") + " s, sim/real " + (game.elapsed / real).ToString("F2")
-                + ", policy " + Game.botPlan.ToString().ToLowerInvariant() + ", ledger rows " + game.ledger.rows.FindAll(r => r.closed).Count + " mismatches " + game.ledger.mismatches + ", supply " + game.supply + " = in " + game.ledger.TotalIn + " - out " + game.ledger.TotalOut + "\n");
+                + ", policy " + Game.botPlan.ToString().ToLowerInvariant() + ", ledger rows " + game.ledger.rows.FindAll(r => r.closed).Count + " mismatches " + game.ledger.mismatches + ", supply " + game.supply + " = in " + game.ledger.TotalIn + " - out " + game.ledger.TotalOut
+                + (hashCalls > 0 ? ", hash " + hashCalls + " x " + (hashWatch.Elapsed.TotalMilliseconds / hashCalls).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " ms" : "") + "\n");
+            hashCalls = 0;
+            hashWatch.Reset();
             if (--runs <= 0) { Quit(); return; }
             game = null;
             if (seedArg != 0) Game.nextSeed = seedArg;
             UnityEngine.SceneManagement.SceneManager.LoadScene(0);
+        }
+
+        // One line of the hash file: the tick, the state hash, and with -hashparts each subsystem's own.
+        void HashLine(Game g)
+        {
+            hashWatch.Start();
+            ulong h = g.Hash(parts);
+            hashWatch.Stop();
+            hashCalls++;
+            hashOut.Append(g.Tick).Append(' ').Append(h.ToString("x16"));
+            if (hashParts) for (int i = 0; i < parts.Length; i++) hashOut.Append(' ').Append(Game.HashNames[i]).Append('=').Append(parts[i].ToString("x16"));
+            hashOut.Append('\n');
+            if (hashOut.Length > 60000) { File.AppendAllText(hashFile, hashOut.ToString()); hashOut.Length = 0; }
         }
 
         void Quit()
@@ -335,9 +390,9 @@ namespace Horde
             while (carry >= 1f)
             {
                 carry -= 1f;
-                float roll = Random.value, hp = 58f;
+                float roll = Rng.Sim.Value(), hp = 58f;
                 int what = ZombieHorde.Plain;
-                float size = 1f, sp = Random.Range(2.2f, 4.6f);
+                float size = 1f, sp = Rng.Sim.Range(2.2f, 4.6f);
                 if (hard)
                 {
                     if (roll < 0.14f) { what = ZombieHorde.Armoured; hp *= 1.6f; }
@@ -346,7 +401,7 @@ namespace Horde
                     else if (roll < 0.215f) { what = ZombieHorde.Thrower; hp *= 2f; }
                     else if (roll < 0.225f) { size = 1.65f; hp *= 16f; sp = 1.7f; }
                 }
-                game.horde.Spawn(h.x + Random.Range(-18f, 18f), h.z + Random.Range(58f, 64f), hp, sp, size, what);
+                game.horde.Spawn(h.x + Rng.Sim.Range(-18f, 18f), h.z + Rng.Sim.Range(58f, 64f), hp, sp, size, what);
             }
         }
 
@@ -361,9 +416,16 @@ namespace Horde
             at++;
             if (game.spectre != null) game.spectre.End();
             foreach (var g in FindObjectsByType<Gunship>(FindObjectsSortMode.None)) Destroy(g.gameObject);
+            if (hashFile != null && hashOut.Length > 0) { File.AppendAllText(hashFile, hashOut.ToString()); hashOut.Length = 0; }
             if (at >= trials.Count) { Quit(); return; }
             var tr = trials[at];
+            if (hashFile != null)
+            {
+                hashOut.Append("# trial ").Append(tr.name).Append(" hard ").Append(tr.hard ? 1 : 0).Append(" seed ").Append(tr.seed).Append('\n');
+                game.afterTick = g => { if (g.Tick % hashEvery == 0) HashLine(g); };
+            }
             Random.InitState(7919 * tr.seed);
+            Rng.Start(7919 * tr.seed);
             foreach (var u in game.units.ToArray()) u.Discharge();
             game.units.Clear();
             game.horde.Wipe();

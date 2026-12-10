@@ -23,6 +23,9 @@ namespace Horde
         public float[] px = new float[Max], pz = new float[Max], hp = new float[Max], spd = new float[Max];
         readonly float[] maxHp = new float[Max], phase = new float[Max], atk = new float[Max], burn = new float[Max], face = new float[Max], size = new float[Max];
         readonly bool[] attacking = new bool[Max], lame = new bool[Max], runner = new bool[Max], fromWave = new bool[Max];
+        // Where each stood, faced and how high it had climbed when the last tick began. Only the drawing reads
+        // these: a frame between two ticks shows each body part-way from there to where the tick left it.
+        readonly float[] wasX = new float[Max], wasZ = new float[Max], wasFace = new float[Max], wasLift = new float[Max];
         // Set by the director around a wave spawn, so kills pay as Kills rather than Strays.
         public bool tagWave;
 
@@ -224,13 +227,13 @@ namespace Horde
         // One of the city's: wanders slowly until it hears or sees something.
         public bool SpawnSleeper(float x, float z, float health)
         {
-            if (!Spawn(x, z, health, Random.Range(2.0f, 3.4f))) return false;
+            if (!Spawn(x, z, health, Rng.Sim.Range(2.0f, 3.4f))) return false;
             int i = count - 1;
             sleep[i] = true;
-            wander[i] = Random.Range(0f, 4f);
-            heading[i] = Random.Range(0f, 360f);
-            face[i] = heading[i];
-            if (lib != null) { walkClip[i] = (short)shambleSet[Random.Range(0, shambleSet.Length)]; clipA[i] = walkClip[i]; }
+            wander[i] = Rng.Sim.Range(0f, 4f);
+            heading[i] = Rng.Sim.Range(0f, 360f);
+            face[i] = wasFace[i] = heading[i];
+            if (lib != null) { walkClip[i] = (short)shambleSet[Rng.Sim.Range(0, shambleSet.Length)]; clipA[i] = walkClip[i]; }
             dormant++;
             return true;
         }
@@ -256,7 +259,7 @@ namespace Horde
         {
             sleep[i] = true;
             fromWave[i] = false;
-            wander[i] = Random.Range(6f, 14f);
+            wander[i] = Rng.Sim.Range(6f, 14f);
             heading[i] = float.NaN;
             rage[i] = 0;
             lone[i] = stuck[i] = 0;
@@ -264,16 +267,7 @@ namespace Horde
             dozed++;
         }
 
-        // Somewhere the player could be looking.
-        bool Seen(float x, float z)
-        {
-            var cam = game.cam;
-            if (cam == null) return false;
-            Vector3 v = cam.WorldToViewportPoint(new Vector3(x, 1f, z));
-            return v.z > 0 && v.x > -0.1f && v.x < 1.1f && v.y > -0.1f && v.y < 1.1f;
-        }
-
-        // Out of sight, a body that has not moved for a while is put a few metres on, on the cell nearest to
+        // Away from the post and the troops (see Game.Watched), a body that has not moved for a while is put a few metres on, on the cell nearest to
         // where it is going. False if there was nowhere better.
         bool Unstick(int i, int cx, int cy, int[] field)
         {
@@ -304,6 +298,28 @@ namespace Horde
         {
             count = kills = corpseCount = corpseHead = 0;
             for (int k = 0; k < bloodCount.Length; k++) bloodCount[k] = 0;
+            // And its counters and lists, so a run starts from the same horde whatever was shown before it.
+            tickNo = awake = dormant = hunters = unstuck = dozed = 0;
+            tagWave = uncounted = stepping = false;
+            pops.Clear();
+            blasts.Clear();
+            for (int i = 0; i < head.Length; i++) head[i] = -1;
+        }
+
+        // The horde's part of the state hash (Game.Hash): every number the next tick is decided from, body by body
+        // in the order they are held. What is only drawn (clip times, tints, corpses, blood) is left out.
+        public void Hash(ref Fnv f)
+        {
+            f.Add(count); f.Add(kills); f.Add(tickNo); f.Add(tagWave); f.Add(uncounted);
+            for (int i = 0; i < count; i++)
+            {
+                f.Add(px[i]); f.Add(pz[i]); f.Add(hp[i]); f.Add(maxHp[i]); f.Add(spd[i]); f.Add(size[i]);
+                f.Add(phase[i]); f.Add(atk[i]); f.Add(burn[i]); f.Add(face[i]); f.Add(rage[i]); f.Add(scream[i]);
+                f.Add(wander[i]); f.Add(heading[i]); f.Add(climb[i]); f.Add(lift[i]); f.Add(lone[i]); f.Add(stuck[i]);
+                f.Add(steer[i]); f.Add(flinch[i]);
+                f.Add(sort[i] | (sleep[i] ? 256 : 0) | (attacking[i] ? 512 : 0) | (lame[i] ? 1024 : 0) | (runner[i] ? 2048 : 0) | (fromWave[i] ? 4096 : 0));
+                f.Add(body[i] | walkClip[i] << 8 | runClip[i] << 20);
+            }
         }
 
         // exact: walk at the speed asked for, not the one the walk cycle suggests (a brute pack keeps its push's pace).
@@ -318,15 +334,16 @@ namespace Horde
             sleep[i] = false;
             climb[i] = lift[i] = 0;
             lone[i] = stuck[i] = 0;
-            scream[i] = Random.Range(3f, 8f);
-            px[i] = x;
-            pz[i] = z;
+            scream[i] = Rng.Sim.Range(3f, 8f);
+            px[i] = wasX[i] = x;
+            pz[i] = wasZ[i] = z;
+            wasLift[i] = 0;
             hp[i] = health;
             maxHp[i] = health;
-            phase[i] = Random.value * 10f;
-            atk[i] = Random.value * 0.5f;
+            phase[i] = Rng.Sim.Value() * 10f;
+            atk[i] = Rng.Sim.Value() * 0.5f;
             burn[i] = 0;
-            face[i] = Random.value * 360f;
+            face[i] = wasFace[i] = Rng.Sim.Value() * 360f;
             seed[i] = (byte)Random.Range(0, 256);
             cadence[i] = Random.Range(0.96f, 1.04f);
             steer[i] = float.NaN;
@@ -340,48 +357,48 @@ namespace Horde
             if (lib == null) return true;
 
             bool brute = bodySize > 1.3f;
-            size[i] = bodySize * Random.Range(0.94f, 1.06f);
+            size[i] = bodySize * Rng.Sim.Range(0.94f, 1.06f);
             atkClip[i] = (short)attackSet[Random.Range(0, attackSet.Length)];
             if (brute)
             {
                 body[i] = (byte)bruteBody;
                 walkClip[i] = runClip[i] = (short)bruteWalk;
                 runner[i] = false;
-                spd[i] = exact ? speed : clips[bruteWalk].pace * size[i] * Random.Range(1.25f, 1.45f);
+                spd[i] = exact ? speed : clips[bruteWalk].pace * size[i] * Rng.Sim.Range(1.25f, 1.45f);
             }
             else
             {
-                body[i] = (byte)zombieBodies[Random.Range(0, zombieBodies.Length)];
+                body[i] = (byte)zombieBodies[Rng.Sim.Range(0, zombieBodies.Length)];
                 // A few are shamblers from the start; the rest run. How hard a runner pushes comes from the
                 // speed asked for, mapped onto its own run cycle so its feet match the ground.
-                runner[i] = speed >= 1.9f && Random.value > 0.1f;
+                runner[i] = speed >= 1.9f && Rng.Sim.Value() > 0.1f;
                 bool sprint = speed > 3.5f;
-                bool human = Random.value < humanRunShare;
+                bool human = Rng.Sim.Value() < humanRunShare;
                 int[] set = sprint ? (human ? humanSprintSet : sprintSet) : (human ? humanRunSet : runSet);
-                runClip[i] = (short)set[Random.Range(0, set.Length)];
+                runClip[i] = (short)set[Rng.Sim.Range(0, set.Length)];
                 if (runner[i])
                 {
-                    walkClip[i] = (short)lameSet[Random.Range(0, lameSet.Length)];
-                    float effort = Mathf.Lerp(0.68f, 1.0f, Mathf.InverseLerp(2f, 5f, speed)) * Random.Range(0.95f, 1.05f);
+                    walkClip[i] = (short)lameSet[Rng.Sim.Range(0, lameSet.Length)];
+                    float effort = Mathf.Lerp(0.68f, 1.0f, Mathf.InverseLerp(2f, 5f, speed)) * Rng.Sim.Range(0.95f, 1.05f);
                     effort *= sprint ? sprintPace : runPace;
                     spd[i] = clips[runClip[i]].pace * size[i] * stride[body[i]] * effort;
                 }
                 else
                 {
-                    walkClip[i] = (short)shambleSet[Random.Range(0, shambleSet.Length)];
-                    spd[i] = clips[walkClip[i]].pace * size[i] * Random.Range(1.3f, 1.65f);
+                    walkClip[i] = (short)shambleSet[Rng.Sim.Range(0, shambleSet.Length)];
+                    spd[i] = clips[walkClip[i]].pace * size[i] * Rng.Sim.Range(1.3f, 1.65f);
                 }
             }
             if (what == Bloater)
             {
                 body[i] = (byte)bruteBody;
-                size[i] = Random.Range(1.12f, 1.2f);
+                size[i] = Rng.Sim.Range(1.12f, 1.2f);
                 runner[i] = false;
-                walkClip[i] = (short)lameSet[Random.Range(0, lameSet.Length)];
+                walkClip[i] = (short)lameSet[Rng.Sim.Range(0, lameSet.Length)];
                 spd[i] = clips[walkClip[i]].pace * size[i] * stride[bruteBody] * 1.8f;
             }
             else if (what == Armoured) { body[i] = (byte)bodyPolice; RunWith(i, clipHeavy); }
-            else if (what == Thrower) { body[i] = (byte)Mathf.Max(0, lib.FindBody("worker")); size[i] = Random.Range(1.15f, 1.22f); RunWith(i, clipThrowRun); }
+            else if (what == Thrower) { body[i] = (byte)Mathf.Max(0, lib.FindBody("worker")); size[i] = Rng.Sim.Range(1.15f, 1.22f); RunWith(i, clipThrowRun); }
             else if (what == Screamer) { body[i] = (byte)bodyPatient; RunWith(i, clipScreamRun); }
             int start = runner[i] ? runClip[i] : walkClip[i];
             clipA[i] = clipB[i] = (short)start;
@@ -409,6 +426,7 @@ namespace Horde
             body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
             clipA[i] = clipA[last]; clipB[i] = clipB[last]; walkClip[i] = walkClip[last]; runClip[i] = runClip[last]; atkClip[i] = atkClip[last];
             timeA[i] = timeA[last]; timeB[i] = timeB[last]; fade[i] = fade[last]; rate[i] = rate[last]; flinch[i] = flinch[last];
+            wasX[i] = wasX[last]; wasZ[i] = wasZ[last]; wasFace[i] = wasFace[last]; wasLift[i] = wasLift[last];
         }
 
         void SetClip(int i, int clip, bool keepPhase)
@@ -447,7 +465,7 @@ namespace Horde
                 cX[k] = x;
                 cZ[k] = z;
                 cFace[k] = facing;
-                cBirth[k] = Time.time;
+                cBirth[k] = game.elapsed;
                 cBody[k] = body[i];
                 cSeed[k] = seed[i];
                 cScale[k] = size[i];
@@ -491,11 +509,11 @@ namespace Horde
             if (hp[i] <= 0) { Kill(i, gore); return; }
             if (lib == null || size[i] > 1.3f) return;
             // A hit that does not kill still shows: the body jerks, and a badly hurt runner goes lame.
-            if (flinch[i] <= 0 && clipHit >= 0 && Random.value < 0.45f) flinch[i] = Random.Range(0.3f, 0.5f);
-            if (!lame[i] && runner[i] && hp[i] < maxHp[i] * 0.55f && Random.value < 0.6f)
+            if (flinch[i] <= 0 && clipHit >= 0 && Rng.Sim.Value() < 0.45f) flinch[i] = Rng.Sim.Range(0.3f, 0.5f);
+            if (!lame[i] && runner[i] && hp[i] < maxHp[i] * 0.55f && Rng.Sim.Value() < 0.6f)
             {
                 lame[i] = true;
-                spd[i] = clips[walkClip[i]].pace * size[i] * Random.Range(1.2f, 1.6f);
+                spd[i] = clips[walkClip[i]].pace * size[i] * Rng.Sim.Range(1.2f, 1.6f);
             }
         }
 
@@ -616,6 +634,21 @@ namespace Horde
         static readonly int[] lineHit = new int[64];
         static readonly float[] lineAt = new float[64];
 
+        // The first n picked bodies put nearest first; two at the same distance keep the lower place in the horde
+        // first, so the order never depends on how a library sort happens to break a tie. No more than 60, so a
+        // plain insertion is quick and makes no garbage.
+        static void NearestFirst(int n)
+        {
+            for (int a = 1; a < n; a++)
+            {
+                float d = lineAt[a];
+                int j = lineHit[a], b = a - 1;
+                while (b >= 0 && (lineAt[b] > d || lineAt[b] == d && lineHit[b] > j)) { lineAt[b + 1] = lineAt[b]; lineHit[b + 1] = lineHit[b]; b--; }
+                lineAt[b + 1] = d;
+                lineHit[b + 1] = j;
+            }
+        }
+
         // A round that goes through the first few bodies along its path. `first` is always among them.
         public void DamageLine(float x, float z, float dx, float dz, float length, float width, float dmg, int bodies, int first, bool heavy = false, float burnFor = 0f, float brute = 1f)
         {
@@ -639,7 +672,7 @@ namespace Horde
                     lineAt[n++] = along;
                 }
             }
-            System.Array.Sort(lineAt, lineHit, 0, n);
+            NearestFirst(n);
             n = Mathf.Min(n, bodies);
             // Highest index first: a kill moves the last body into the hole it leaves.
             System.Array.Sort(lineHit, 0, n);
@@ -662,7 +695,7 @@ namespace Horde
                     lineHit[n] = j;
                     lineAt[n++] = d;
                 }
-            System.Array.Sort(lineAt, lineHit, 0, n);
+            NearestFirst(n);
             n = Mathf.Min(n, most);
             System.Array.Sort(lineHit, 0, n);
             for (int k = n - 1; k >= 0; k--)
@@ -677,13 +710,14 @@ namespace Horde
             }
         }
 
-        readonly List<int> conePick = new List<int>();
-
         // Flame: the nearest few in the cone take it and shield those behind them.
         public void DamageCone(float x, float z, float dirX, float dirZ, float range, float cosHalf, float dmg, float burnTime, int most)
         {
             float r2 = range * range;
-            conePick.Clear();
+            most = Mathf.Min(most, lineHit.Length);
+            // The nearest `most` are kept as they are found, nearest first (of two at the same distance, the one
+            // found first stays): no list of everything in the cone, and no sort.
+            int n = 0;
             for (int i = count - 1; i >= 0; i--)
             {
                 float dx = px[i] - x, dz = pz[i] - z;
@@ -691,17 +725,17 @@ namespace Horde
                 if (d > r2 || d < 0.01f) continue;
                 float inv = 1f / Mathf.Sqrt(d);
                 if ((dx * dirX + dz * dirZ) * inv < cosHalf) continue;
-                conePick.Add(i);
-            }
-            if (conePick.Count > most)
-            {
-                conePick.Sort((p, q) => ((px[p] - x) * (px[p] - x) + (pz[p] - z) * (pz[p] - z)).CompareTo((px[q] - x) * (px[q] - x) + (pz[q] - z) * (pz[q] - z)));
-                conePick.RemoveRange(most, conePick.Count - most);
+                if (n == most && d >= lineAt[n - 1]) continue;
+                int b = n < most ? n++ : n - 1;
+                while (b > 0 && lineAt[b - 1] > d) { lineAt[b] = lineAt[b - 1]; lineHit[b] = lineHit[b - 1]; b--; }
+                lineAt[b] = d;
+                lineHit[b] = i;
             }
             // Highest first: killing one moves the last of the horde into its place.
-            conePick.Sort((p, q) => q.CompareTo(p));
-            foreach (int i in conePick)
+            System.Array.Sort(lineHit, 0, n);
+            for (int k = n - 1; k >= 0; k--)
             {
+                int i = lineHit[k];
                 burn[i] = Mathf.Max(burn[i], burnTime);
                 hp[i] -= dmg;
                 if (hp[i] <= 0) Kill(i, false, CauseFire);
@@ -717,6 +751,10 @@ namespace Horde
         public void Tick(float dt)
         {
             watch.Restart();
+            System.Array.Copy(px, wasX, count);
+            System.Array.Copy(pz, wasZ, count);
+            System.Array.Copy(face, wasFace, count);
+            System.Array.Copy(lift, wasLift, count);
             for (int i = 0; i < head.Length; i++) head[i] = -1;
             System.Array.Clear(grid.crowd, 0, grid.crowd.Length);
             for (int i = 0; i < count; i++)
@@ -790,7 +828,7 @@ namespace Horde
                     if (scream[i] <= 0 && grid.dist[ci] < 500)
                     {
                         // Stops, throws its head back, and everything round it comes on faster.
-                        scream[i] = Random.Range(7f, 10f);
+                        scream[i] = Rng.Sim.Range(7f, 10f);
                         flinch[i] = 1.5f;
                         SetClip(i, clipScream, false);
                         timeA[i] = 12f;
@@ -815,7 +853,7 @@ namespace Horde
                         if (scream[i] < 100f)
                         {
                             game.ThrowRock(new Vector3(x, 1.7f * size[i], z));
-                            scream[i] = Random.Range(4f, 6.5f);
+                            scream[i] = Rng.Sim.Range(4f, 6.5f);
                             // Stands its ground till the next throw.
                             if (game.SpitTarget(x, z, Game.SpitReach + 3f, out _) || game.HighTarget(x, z, 34f) != null) flinch[i] = scream[i];
                         }
@@ -864,8 +902,8 @@ namespace Horde
                     wander[i] -= dt;
                     if (wander[i] <= 0)
                     {
-                        wander[i] = Random.Range(3f, 9f);
-                        heading[i] = Random.value < 0.35f ? float.NaN : Random.Range(0f, 360f);
+                        wander[i] = Rng.Sim.Range(3f, 9f);
+                        heading[i] = Rng.Sim.Value() < 0.35f ? float.NaN : Rng.Sim.Range(0f, 360f);
                     }
                     if (!float.IsNaN(heading[i]))
                     {
@@ -873,7 +911,7 @@ namespace Horde
                         mx = Mathf.Sin(a);
                         mz = Mathf.Cos(a);
                         int ahead = MapGrid.CY(z + mz * 1.5f) * N + MapGrid.CX(x + mx * 1.5f);
-                        if (grid.solid[ahead] != MapGrid.Open) { heading[i] = Random.Range(0f, 360f); mx = mz = 0; }
+                        if (grid.solid[ahead] != MapGrid.Open) { heading[i] = Rng.Sim.Range(0f, 360f); mx = mz = 0; }
                     }
                 }
                 else if (prey != null)
@@ -884,7 +922,7 @@ namespace Horde
                     atk[i] -= dt;
                     if (atk[i] <= 0)
                     {
-                        atk[i] = 0.75f + Random.value * 0.35f;
+                        atk[i] = 0.75f + Rng.Sim.Value() * 0.35f;
                         prey.Damage((size[i] > 1.3f ? 34f : 12f) * (1f + game.wave * 0.04f) * Game.Endless(game.wave));
                         game.sfx.ZombieAttack(new Vector3(x, 0, z));
                     }
@@ -899,7 +937,7 @@ namespace Horde
                     atk[i] -= dt;
                     if (atk[i] <= 0)
                     {
-                        atk[i] = 0.75f + Random.value * 0.35f;
+                        atk[i] = 0.75f + Rng.Sim.Value() * 0.35f;
                         game.DoorBeaten(grid.doorOf[ci], size[i] > 1.3f ? 60f : 9f);
                     }
                 }
@@ -937,14 +975,14 @@ namespace Horde
                             // Walls and sandbags can be climbed; your buildings cannot.
                             var wall = grid.structAt[ni];
                             bool tall = wall != null && wall.works != null && wall.type != StructType.HQ;
-                            if (!tall && d2 < 3.4f && sort[i] != Brute && size[i] < 1.3f && grid.crowd[ci] >= 4 && Random.value < dt * 0.7f) climb[i] = 1.8f;
+                            if (!tall && d2 < 3.4f && sort[i] != Brute && size[i] < 1.3f && grid.crowd[ci] >= 4 && Rng.Sim.Value() < dt * 0.7f) climb[i] = 1.8f;
                             else if (d2 < 3.4f)
                             {
                                 biting = true;
                                 atk[i] -= dt;
                                 if (atk[i] <= 0)
                                 {
-                                    atk[i] = 0.75f + Random.value * 0.35f;
+                                    atk[i] = 0.75f + Rng.Sim.Value() * 0.35f;
                                     var s = grid.structAt[ni];
                                     if (s != null) game.DamageStructure(s, size[i] > 1.3f ? Game.bruteBlow : game.WorksBite);
                                 }
@@ -1038,7 +1076,7 @@ namespace Horde
                     stuck[i] = got < want * 0.15f ? stuck[i] + dt : Mathf.Max(0f, stuck[i] - dt * 2f);
                     if (stuck[i] > 4f)
                     {
-                        if (Seen(x, z)) stuck[i] = 2f;
+                        if (game.Watched(x, z)) stuck[i] = 2f;
                         else if (Unstick(i, cx, cy, field)) { x = px[i]; z = pz[i]; }
                         else stuck[i] = 0f;
                     }
@@ -1069,7 +1107,7 @@ namespace Horde
                 {
                     // Slumped where it stands: one bent frame, held, with a slow breath through it.
                     SetClip(i, clipSlump, false);
-                    timeA[i] = Mathf.Clamp(clips[clipSlump].frames * slumpAt + Mathf.Sin(Time.time * 0.9f + phase[i]) * 0.7f, 0f, clips[clipSlump].frames - 1f);
+                    timeA[i] = Mathf.Clamp(clips[clipSlump].frames * slumpAt + Mathf.Sin(game.elapsed * 0.9f + phase[i]) * 0.7f, 0f, clips[clipSlump].frames - 1f);
                     rate[i] = targetRate = 0f;
                 }
                 else
@@ -1113,7 +1151,8 @@ namespace Horde
             }
             awake = dormant = 0;
             for (int i = 0; i < count; i++) { if (sleep[i]) dormant++; else awake++; }
-            msTick = (float)watch.Elapsed.TotalMilliseconds;
+            // Added up over the frame's ticks (the game clears it each frame).
+            msTick += (float)watch.Elapsed.TotalMilliseconds;
             groanTimer -= dt;
             if (groanTimer <= 0 && count > 0)
             {
@@ -1162,10 +1201,20 @@ namespace Horde
             return new Vector4(v + warm, v, v - warm, burning);
         }
 
+        // Where a clip stood `rows` of playing ago: a loop wraps, a one-shot that has reached its end stays there.
+        static float Earlier(float t, float rows, CrowdClip c)
+        {
+            if (c.loop) { t -= rows * c.rowRate; return t < 0 ? t + c.frames : t; }
+            return t >= c.frames ? t : Mathf.Max(0f, t - rows * c.rowRate);
+        }
+
         void LateUpdate()
         {
             if (game == null || Bench.Blind || hidden) return;
             watch.Restart();
+            // This frame's moment: a of the way through the last tick, so `back` seconds before where the tick left things.
+            float a = game.Alpha, back = (1f - a) * Game.TickDt;
+            bool between = a < 1f;
             float x0 = game.viewMin.x - 4, x1 = game.viewMax.x + 4, z0 = game.viewMin.y - 4, z1 = game.viewMax.y + 4;
             if (lib != null)
             {
@@ -1176,6 +1225,10 @@ namespace Horde
                 for (int i = 0; i < count; i++)
                 {
                     float x = px[i], z = pz[i];
+                    // Further than 3 m in a tick is a body put somewhere else (pulled out of a wall), not a step: no streak.
+                    float mx = x - wasX[i], mz = z - wasZ[i];
+                    bool blend = between && mx * mx + mz * mz < 9f;
+                    if (blend) { x = wasX[i] + mx * a; z = wasZ[i] + mz * a; }
                     if (x < x0 || x > x1 || z < z0 || z > z1) continue;
                     float dx = x - cp.x, dz = z - cp.z;
                     float d2 = dx * dx + dz * dz + cy2;
@@ -1184,11 +1237,24 @@ namespace Horde
                     else if (d2 < r1 && n1 < max1) { lod = 1; n1++; }
                     else { lod = 2; n2++; }
                     float f = fade[i] > 0 ? fade[i] * fade[i] * (3f - 2f * fade[i]) : 0f;
-                    var anim = new Vector4(clips[clipA[i]].start + timeA[i], clips[clipB[i]].start + timeB[i], f, Mathf.Clamp01(1f - hp[i] / maxHp[i]) * 0.9f);
-                    Add(body[i], lod, x, z, face[i], size[i], anim, Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f)), lift[i]);
+                    var ca = clips[clipA[i]];
+                    var cb = clips[clipB[i]];
+                    float ta = timeA[i], tb = timeB[i], yaw = face[i], y = lift[i];
+                    if (blend)
+                    {
+                        // The walk as it was at this moment, so legs move every frame and not thirty times a second.
+                        float rows = back * fps * rate[i];
+                        ta = Earlier(ta, rows, ca);
+                        if (f > 0) tb = Earlier(tb, rows, cb);
+                        yaw = wasFace[i] + Mathf.DeltaAngle(wasFace[i], yaw) * a;
+                        y = wasLift[i] + (y - wasLift[i]) * a;
+                    }
+                    var anim = new Vector4(ca.start + ta, cb.start + tb, f, Mathf.Clamp01(1f - hp[i] / maxHp[i]) * 0.9f);
+                    Add(body[i], lod, x, z, yaw, size[i], anim, Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f)), y);
                 }
 
-                float now = Time.time;
+                // The dead fall and sink on the game's clock, so they hold still with it.
+                float now = game.elapsed - back;
                 for (int k = 0; k < corpseCount; k++)
                 {
                     float x = cX[k], z = cZ[k];
@@ -1197,7 +1263,7 @@ namespace Horde
                     float d2 = dx * dx + dz * dz + cy2;
                     int lod;
                     var c = clips[cClip[k]];
-                    float age = now - cBirth[k];
+                    float age = Mathf.Max(0f, now - cBirth[k]);
                     float sink = age > CorpseKeep ? (age - CorpseKeep) / CorpseSink : 0f;
                     if (sink >= 1f) continue;
                     if (d2 < r0 && n0 < max0) { lod = 0; n0++; }

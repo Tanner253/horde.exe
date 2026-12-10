@@ -123,7 +123,7 @@ namespace Horde
             var spec = StructSpec.Of(t);
             int c = cy * MapGrid.N + cx;
             if (float.IsNaN(yaw)) yaw = IsLike(cx, cy + 1, t) || IsLike(cx, cy - 1, t) ? 90f : 0f;
-            var s = new Structure { type = t, pos = MapGrid.Center(cx, cy), yaw = yaw, level = level, x = cx, y = cy };
+            var s = new Structure { id = ++structIds, type = t, pos = MapGrid.Center(cx, cy), yaw = yaw, level = level, x = cx, y = cy };
             s.cells.Add(c);
             s.maxHp = s.hp = spec.hp * (level > 1 ? spec.upHp : 1f);
             grid.structAt[c] = s;
@@ -314,11 +314,13 @@ namespace Horde
         // What a press of Repair or of the improvement on a run buys with the supply at hand: Repair and Upgrade below
         // go piece by piece and stop at the first they cannot pay for. The price, how many pieces, and out of how many.
         readonly List<Structure> nowRun = new List<Structure>();
+        // The most damaged first; of two equally damaged, the older (so the order never hangs on how the sort breaks a tie).
+        static readonly System.Comparison<Structure> WorstFirst = (a, b) => { int c = (a.hp / a.maxHp).CompareTo(b.hp / b.maxHp); return c != 0 ? c : a.id.CompareTo(b.id); };
         public int RepairNow(List<Structure> run, out int count, out int of)
         {
             nowRun.Clear();
             nowRun.AddRange(run);
-            nowRun.Sort((a, b) => (a.hp / a.maxHp).CompareTo(b.hp / b.maxHp));
+            nowRun.Sort(WorstFirst);
             int cost = 0;
             bool stop = false;
             count = of = 0;
@@ -354,7 +356,7 @@ namespace Horde
         public bool Repair(List<Structure> run)
         {
             int done = 0;
-            run.Sort((a, b) => (a.hp / a.maxHp).CompareTo(b.hp / b.maxHp));
+            run.Sort(WorstFirst);
             foreach (var s in run)
             {
                 int p = s.dead ? 0 : RepairPrice(s);
@@ -425,7 +427,7 @@ namespace Horde
                 Debit(p, Sink.Fortifications);
                 Put(l.type, l.x, l.y, l.yaw, l.level);
             }
-            all.Sort((a, b) => (a.hp / a.maxHp).CompareTo(b.hp / b.maxHp));
+            all.Sort(WorstFirst);
             foreach (var s in all)
             {
                 int p = RepairPrice(s);
@@ -448,10 +450,10 @@ namespace Horde
         // A barrel going up. Public for the horde, which holds back the ones set off inside its own step.
         public void Explode(Vector3 p)
         {
-            fx.Explosion(p + Vector3.up * 0.6f, 5f);
+            Blast(p + Vector3.up * 0.6f, 5f);
             horde.DamageRadius(p.x, p.z, 7.5f, 520f, 4f);
             HurtUnits(p, 5.5f, 60f);
-            fireZones.Add(new FireZone { pos = p, radius = 4.5f, life = Random.Range(5f, 7f) });
+            fireZones.Add(new FireZone { pos = p, radius = 4.5f, life = Rng.Sim.Range(5f, 7f) });
             foreach (var o in structures.ToArray())
                 if (o.type == StructType.Barrel && !o.dead && (o.pos - p).sqrMagnitude < 36f) DamageStructure(o, 1000f);
         }
@@ -481,11 +483,11 @@ namespace Horde
                     s.cooldown -= dt;
                     if (s.cooldown > 0) continue;
                     if (!Thickest(s.pos, 15f, StructSpec.Of(s.type).range, out Vector3 at)) { s.cooldown = 0.4f; continue; }
-                    s.cooldown = (s.level > 1 ? 1.5f : 2.4f) * Random.Range(0.9f, 1.1f);
+                    s.cooldown = (s.level > 1 ? 1.5f : 2.4f) * Rng.Sim.Range(0.9f, 1.1f);
                     Vector3 from = s.pos + Vector3.up * 1.6f;
                     float d = (at - from).magnitude, dur = 1.1f + d * 0.02f;
                     // The further out, the wider the shells fall: a pit is a gun for the crowd at the wall, not a way to empty the street.
-                    Vector2 off = Random.insideUnitCircle * d * mortarSpread;
+                    Vector2 off = Rng.Sim.InCircle() * d * mortarSpread;
                     Lob("w_frag", from, Lead(at, dur) + new Vector3(off.x, 0, off.y), dur, 14f + d * 0.16f, mortarBlast, 230f * up.guns, 3f, true, 1.8f, 2);
                     fx.Muzzle(from, 1.2f, Vector3.up);
                     fx.Dust(s.pos + Vector3.up * 0.4f, 0.7f, 3, 1.2f, 0.7f);

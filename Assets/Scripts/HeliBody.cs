@@ -4,27 +4,32 @@ using UnityEngine.Rendering;
 namespace Horde
 {
     // The light helicopter's airframe: flies to where it is told, leaning to accelerate and to stop, rotors blurred.
+    // It flies and falls in the game's tick (Fly from its unit, Fall from the game once it is shot down); Draw puts
+    // the lean and the rotors on the screen every frame.
     public class HeliBody : MonoBehaviour
     {
         Vector3 vel, acc;
-        float yawRate, pitch, roll, t;
+        float yawRate, pitch, roll, t, pitchWas, rollWas;
         public float yaw;
         Transform disc, tailDisc, frame;
         AudioSource voice;
         Game game;
+        public Unit unit;
 
-        public static HeliBody Create(Game g, Transform unit)
+        // view: the unit's drawn child, which the airframe hangs under.
+        public static HeliBody Create(Game g, Unit unit, Transform view)
         {
             var h = unit.gameObject.AddComponent<HeliBody>();
             h.game = g;
-            h.Build();
+            h.unit = unit;
+            h.Build(view);
             return h;
         }
 
-        void Build()
+        void Build(Transform view)
         {
             frame = new GameObject("Frame").transform;
-            frame.SetParent(transform, false);
+            frame.SetParent(view, false);
             var f = new GameObject("Model").transform;
             f.SetParent(frame, false);
             f.localRotation = Quaternion.Euler(0, 180f, 0);
@@ -140,9 +145,6 @@ namespace Horde
             pitch = Mathf.Lerp(pitch, Mathf.Clamp(la.z * 2.4f + lv.z * 0.5f, -22f, 24f), 1f - Mathf.Exp(-dt * 4f));
             roll = Mathf.Lerp(roll, Mathf.Clamp(-la.x * 3f - lv.x * 0.7f - yawRate * 0.08f, -32f, 32f), 1f - Mathf.Exp(-dt * 4f));
             transform.rotation = h;
-            frame.localRotation = Quaternion.Euler(pitch, 0, roll);
-            if (disc != null) disc.localRotation = Quaternion.Euler(0, t * 1130f, 0);
-            if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, t * 600f, 0);
             if (Random.value < dt * 14f && p.y < 24f)
             {
                 float a = Random.value * 6.283f;
@@ -158,6 +160,27 @@ namespace Horde
 
         public void Kick(float k) { pitch -= k; }
 
+        // The airframe's part of the state hash.
+        public void Hash(ref Fnv f)
+        {
+            f.Add(transform.position); f.Add(vel); f.Add(acc); f.Add(yaw); f.Add(yawRate); f.Add(pitch); f.Add(roll); f.Add(t);
+            f.Add(crashing); f.Add(down); f.Add(vy); f.Add(spinRate);
+        }
+        public bool Down { get { return down; } }
+
+        // The start of a tick: the lean as it stands, to draw from.
+        public void Keep() { pitchWas = pitch; rollWas = roll; }
+
+        // A frame, a of the way through the last tick: the lean, and the rotors turned by the clock of the same moment.
+        public void Draw(float a)
+        {
+            frame.localRotation = Quaternion.Euler(Mathf.Lerp(pitchWas, pitch, a), 0, Mathf.Lerp(rollWas, roll, a));
+            if (down) return;
+            float now = t - (1f - a) * Game.TickDt;
+            if (disc != null) disc.localRotation = Quaternion.Euler(0, now * (crashing ? rotorRate : 1130f), 0);
+            if (tailDisc != null && !crashing) tailDisc.localRotation = Quaternion.Euler(0, now * 600f, 0);
+        }
+
         // ---- brought down ------------------------------------------------------------------------
         // As Zona's falls: the rotor runs down and stops holding it up, the tail goes so it spins round its mast
         // faster and faster, the nose drops, it trails smoke and fire and falls, and it hits whatever is under it.
@@ -168,15 +191,16 @@ namespace Horde
         {
             if (crashing) return;
             crashing = true;
-            spinRate = yawRate + (Random.value < 0.5f ? -60f : 60f);
-            game.fx.Explosion(transform.position + Vector3.up * 0.5f, 2.2f);
+            game.falling.Add(this);
+            spinRate = yawRate + (Rng.Sim.Value() < 0.5f ? -60f : 60f);
+            game.Blast(transform.position + Vector3.up * 0.5f, 2.2f);
             game.sfx.Play(game.sfx.explosion, transform.position, 0.8f, 1.3f);
         }
 
-        void Update()
+        // A tick of the fall and of the wreck, from the game (TickAir): what it lands on is part of the fight.
+        public void Fall(float dt)
         {
-            if (!crashing || game == null || game.state == GameState.Paused) return;
-            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            unit.Keep();
             t += dt;
             if (down)
             {
@@ -205,9 +229,7 @@ namespace Horde
             vel *= Mathf.Exp(-dt * 0.6f);
             p += (vel + Vector3.up * vy) * dt;
             transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0));
-            frame.localRotation = Quaternion.Euler(pitch, 0, roll);
             rotorRate = Mathf.MoveTowards(rotorRate, 90f, 120f * dt);
-            if (disc != null) disc.localRotation = Quaternion.Euler(0, t * rotorRate, 0);
             if (voice != null) { voice.pitch = Mathf.Max(0.35f, voice.pitch - dt * 0.25f); }
             if ((burnT -= dt) <= 0)
             {
@@ -224,9 +246,10 @@ namespace Horde
             down = true;
             p.y = floor + 0.6f;
             transform.position = p;
-            frame.localRotation = Quaternion.Euler(Random.Range(10f, 18f), 0, Random.Range(-70f, 70f));
+            pitch = Rng.Sim.Range(10f, 18f);
+            roll = Rng.Sim.Range(-70f, 70f);
             if (voice != null) voice.Stop();
-            game.fx.Explosion(p + Vector3.up, 5f);
+            game.Blast(p + Vector3.up, 5f);
             game.horde.DamageRadius(p.x, p.z, 7f, 700f);
             game.HurtAt(p, 6f, 60f);
             if (floor < 1f) game.fireZones.Add(new FireZone { pos = new Vector3(p.x, 0, p.z), radius = 5f, life = 12f });

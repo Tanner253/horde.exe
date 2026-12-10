@@ -34,6 +34,8 @@ namespace Horde
 
     public class Structure
     {
+        // Its number in the run, in the order things are built: see Unit.id.
+        public int id;
         public StructType type;
         public float hp, maxHp, cooldown, yaw;
         public int level = 1, x, y;
@@ -364,21 +366,34 @@ namespace Horde
                 grid.solid[y2 * N + x2] = MapGrid.Wall;
                 int pick = rnd.Next(100);
                 string model = pick < 14 ? "covered_car" : pick < 24 ? "uaz_469" : pick < 32 ? "police_car" : pick < 37 ? "zil_wreck" : null;
-                if (model != null && EnvLibrary.Model(model) != null)
+                // The dice are rolled the same way whichever models this build carries (two rolls for a wreck, three
+                // for a parked car), so the streets placed after this one, and the sleepers and loot drawn after the
+                // streets, never depend on which art is there.
+                int which = 0;
+                float carYaw;
+                if (model != null)
                 {
-                    float turn = model == "zil_wreck" ? 90 : 0;
-                    Put(model, root, (MapGrid.Center(x, y) + MapGrid.Center(x2, y2)) * 0.5f, (vertical ? 0 : 90) + turn + (float)rnd.NextDouble() * 10 - 5 + (rnd.Next(2) * 180), model == "police_car" ? 0.9f : 1f);
-                    continue;
+                    carYaw = (vertical ? 0 : 90) + (float)rnd.NextDouble() * 10 - 5 + (rnd.Next(2) * 180);
+                    if (EnvLibrary.Model(model) != null)
+                    {
+                        Put(model, root, (MapGrid.Center(x, y) + MapGrid.Center(x2, y2)) * 0.5f, carYaw + (model == "zil_wreck" ? 90 : 0), model == "police_car" ? 0.9f : 1f);
+                        continue;
+                    }
                 }
-                var carPrefab = carPrefabs.Count > 0 ? carPrefabs[rnd.Next(carPrefabs.Count)] : null;
+                else
+                {
+                    which = rnd.Next(2);
+                    carYaw = (vertical ? 0 : 90) + (float)rnd.NextDouble() * 10 - 5 + (rnd.NextDouble() < 0.5 ? 180 : 0);
+                }
+                var carPrefab = carPrefabs.Count > 0 ? carPrefabs[which % carPrefabs.Count] : null;
                 var go = carPrefab != null ? Object.Instantiate(carPrefab, root) : new GameObject("Car");
                 go.transform.SetParent(root, false);
                 go.transform.position = (MapGrid.Center(x, y) + MapGrid.Center(x2, y2)) * 0.5f;
-                go.transform.rotation = Quaternion.Euler(0, (vertical ? 0 : 90) + (float)rnd.NextDouble() * 10 - 5 + (rnd.NextDouble() < 0.5 ? 180 : 0), 0);
+                go.transform.rotation = Quaternion.Euler(0, carYaw, 0);
                 if (carPrefab == null)
                 {
                     go.AddComponent<MeshFilter>().sharedMesh = carMesh;
-                    go.AddComponent<MeshRenderer>().sharedMaterials = new[] { paints[rnd.Next(paints.Length)], dark };
+                    go.AddComponent<MeshRenderer>().sharedMaterials = new[] { paints[(x * 7 + y * 13) % paints.Length], dark };
                 }
             }
         }

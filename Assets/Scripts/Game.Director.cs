@@ -135,7 +135,10 @@ namespace Horde
             pushes.Clear();
             gates.Clear();
             // Roads just beyond sight, by the side they are on. More sides open as the waves go on.
+            // The sides are kept in the order they are first met, in a list of their own: a dictionary's own order is
+            // nobody's promise.
             var bySide = new Dictionary<string, List<int>>();
+            var sides = new List<string>();
             for (int y = 2; y < MapGrid.N - 2; y++)
             for (int x = 2; x < MapGrid.N - 2; x++)
             {
@@ -147,11 +150,10 @@ namespace Horde
                 string s = SideOf(to);
                 bool open = s == "NORTH" || (s == "EAST" && next >= 2) || (s == "WEST" && next >= 3) || (s == "SOUTH" && next >= southFrom) || nextTwist == Twist.Encircle;
                 if (!open) continue;
-                if (!bySide.TryGetValue(s, out var list)) bySide[s] = list = new List<int>();
+                if (!bySide.TryGetValue(s, out var list)) { bySide[s] = list = new List<int>(); sides.Add(s); }
                 list.Add(c);
             }
-            if (bySide.Count == 0) bySide["NORTH"] = new List<int>(city.spawnNorth);
-            var sides = new List<string>(bySide.Keys);
+            if (bySide.Count == 0) { bySide["NORTH"] = new List<int>(city.spawnNorth); sides.Add("NORTH"); }
             int n = nextTwist == Twist.Encircle ? sides.Count : nextTwist == Twist.Tide ? Mathf.Min(2, sides.Count) : PushesAt(next);
             int total = WaveSizeOf(next);
             if (nextTwist == Twist.Runners) total = Mathf.RoundToInt(total * 0.8f);
@@ -303,18 +305,18 @@ namespace Horde
 
         bool SpawnZombie(Push push)
         {
-            Vector3 p = MapGrid.Center(push.cells[Random.Range(0, push.cells.Count)]) + new Vector3(Random.Range(-0.9f, 0.9f), 0, Random.Range(-0.9f, 0.9f));
-            float speed = push.pace > 0 ? push.pace + Random.Range(-0.12f, 0.12f) : Random.Range(2.0f, 2.5f);
+            Vector3 p = MapGrid.Center(push.cells[Rng.Sim.Range(0, push.cells.Count)]) + new Vector3(Rng.Sim.Range(-0.9f, 0.9f), 0, Rng.Sim.Range(-0.9f, 0.9f));
+            float speed = push.pace > 0 ? push.pace + Rng.Sim.Range(-0.12f, 0.12f) : Rng.Sim.Range(2.0f, 2.5f);
             float runners = twist == Twist.Runners ? 0.65f : RunnerShare(wave);
             if (twist == Twist.Tide) runners = 0f;
-            if (Random.value < runners) speed = Random.Range(3.6f, 4.6f);
-            if (twist == Twist.Tide) speed = Random.Range(1.6f, 2.0f);
+            if (Rng.Sim.Value() < runners) speed = Rng.Sim.Range(3.6f, 4.6f);
+            if (twist == Twist.Tide) speed = Rng.Sim.Range(1.6f, 2.0f);
             float sw = Mathf.Sqrt(waveWeight);
             float health = PlainHealth(wave) * sw * Endless(wave), body = 1f;
             // Brute: huge, soaks fire and tears through barricades. They lead the push at its pace, so the wall meets
             // them first: the pack is spread over the first fifth of the pour.
             float lead = bruteLead > 0 ? push.left - 0.8f * push.count : push.left;
-            bool pack = push.brutes > 0 && Random.value < push.brutes / Mathf.Max(1f, lead);
+            bool pack = push.brutes > 0 && Rng.Sim.Value() < push.brutes / Mathf.Max(1f, lead);
             if (pack)
             {
                 push.brutes--;
@@ -323,7 +325,7 @@ namespace Horde
                 body = 1.65f;
             }
             int what = ZombieHorde.Plain;
-            float roll = Random.value;
+            float roll = Rng.Sim.Value();
             if (body < 1.3f)
             {
                 float bloat = twist == Twist.Bloaters ? 0.12f : wave >= 2 ? 0.018f + wave * 0.002f : 0f;
@@ -342,6 +344,14 @@ namespace Horde
         // Gunfire and blasts carry. Sleeping infected within earshot wake and come.
         public readonly List<Vector4> noise = new List<Vector4>();
 
+        // A blast in the fight: the horde hears it (the simulation's), then it is drawn and sounded (not the
+        // simulation's). How far it is heard can be given; a blast is heard further the bigger it is.
+        public void Blast(Vector3 p, float radius, float heard = -1f)
+        {
+            Noise(p, heard >= 0 ? heard : 55f + radius * 9f);
+            fx.Explosion(p, radius);
+        }
+
         public void Noise(Vector3 p, float radius)
         {
             for (int i = 0; i < noise.Count; i++)
@@ -358,6 +368,23 @@ namespace Horde
             foreach (var s in structures)
                 if (s.works != null && !s.dead && (s.pos - p).sqrMagnitude < r * r) return true;
             return false;
+        }
+
+        // Ground the player is taken to be watching: round the command post and the forward bases, and near his
+        // men in the open. It stands in for "on the screen", which no two screens agree on: a body stuck here is
+        // left to struggle where it can be seen, and one stuck anywhere else is moved on.
+        public bool Watched(float x, float z)
+        {
+            float dx = x - hq.pos.x, dz = z - hq.pos.z;
+            if (dx * dx + dz * dz < 50f * 50f) return true;
+            for (int i = 0; i < structures.Count; i++)
+            {
+                var s = structures[i];
+                if (s.type != StructType.Fob || s.dead) continue;
+                dx = x - s.pos.x; dz = z - s.pos.z;
+                if (dx * dx + dz * dz < 35f * 35f) return true;
+            }
+            return AnyUnitWithin(x, z, 30f);
         }
 
         public bool AnyUnitWithin(float x, float z, float r)
@@ -403,18 +430,19 @@ namespace Horde
         }
 
         // A few sleepers somewhere in the streets, away from your men.
-        // Where they stand comes from r when given (the opening scatter), else from UnityEngine.Random.
+        // Where they stand comes from r when given (the opening scatter), else from the simulation's dice.
         bool Cluster(float near, float far, System.Random r = null)
         {
-            int c = r != null ? r.Range(0, MapGrid.N * MapGrid.N) : Random.Range(0, MapGrid.N * MapGrid.N);
-            if (grid.solid[c] != MapGrid.Open || grid.ground[c] == MapGrid.Park && (r != null ? r.Value() : Random.value) < 0.6f) return false;
+            var d6 = Rng.Sim;
+            int c = r != null ? r.Range(0, MapGrid.N * MapGrid.N) : d6.Range(0, MapGrid.N * MapGrid.N);
+            if (grid.solid[c] != MapGrid.Open || grid.ground[c] == MapGrid.Park && (r != null ? r.Value() : d6.Value()) < 0.6f) return false;
             Vector3 p = MapGrid.Center(c);
             float d = (p - hq.pos).magnitude;
             if (d < near || d > far || AnyUnitWithin(p.x, p.z, 45f) || NearBase(p, 45f)) return false;
-            int n = r != null ? r.Range(3, 12) : Random.Range(3, 12);
+            int n = r != null ? r.Range(3, 12) : d6.Range(3, 12);
             for (int i = 0; i < n; i++)
             {
-                Vector3 q = p + (r != null ? new Vector3(r.Range(-4f, 4f), 0, r.Range(-4f, 4f)) : new Vector3(Random.Range(-4f, 4f), 0, Random.Range(-4f, 4f)));
+                Vector3 q = p + (r != null ? new Vector3(r.Range(-4f, 4f), 0, r.Range(-4f, 4f)) : new Vector3(d6.Range(-4f, 4f), 0, d6.Range(-4f, 4f)));
                 if (grid.solid[MapGrid.CY(q.z) * MapGrid.N + MapGrid.CX(q.x)] != MapGrid.Open) continue;
                 horde.SpawnSleeper(q.x, q.z, 30f + wave * 5f + wave * wave * 0.4f);
             }
@@ -437,7 +465,7 @@ namespace Horde
                     if (AnyUnitWithin(door.x, door.z, 9f))
                     {
                         for (int i = 0; i < b.infested; i++)
-                            horde.Spawn(door.x + Random.Range(-1.5f, 1.5f), door.z + Random.Range(-1.5f, 1.5f), 30f + wave * 5f, Random.Range(3.2f, 4.2f));
+                            horde.Spawn(door.x + Rng.Sim.Range(-1.5f, 1.5f), door.z + Rng.Sim.Range(-1.5f, 1.5f), 30f + wave * 5f, Rng.Sim.Range(3.2f, 4.2f));
                         b.infested = 0;
                         hud.Toast("Infected inside! They are coming out");
                         sfx.Say("inside", 6f);
@@ -487,7 +515,7 @@ namespace Horde
             for (int k = 0; k < 6; k++) Cluster(0f, 1e4f);
             for (int i = 0; i < 18; i++)
             {
-                Vector3 q = door + new Vector3(Random.Range(-14f, 14f), 0, Random.Range(-14f, 14f));
+                Vector3 q = door + new Vector3(Rng.Sim.Range(-14f, 14f), 0, Rng.Sim.Range(-14f, 14f));
                 if ((q - door).magnitude > 6f && grid.solid[MapGrid.CY(q.z) * MapGrid.N + MapGrid.CX(q.x)] == MapGrid.Open) horde.SpawnSleeper(q.x, q.z, 30f + wave * 5f);
             }
             hud.Toast("Survivors signalling from a building. Send men in to bring them back");
@@ -516,8 +544,8 @@ namespace Horde
                 for (int i = 0; i < rescue.people; i++)
                 {
                     if (Population + 1 > PopCap) break;
-                    var u = SpawnUnit(UnitType.Rifle, door + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f)));
-                    u.MoveTo(ArrivalPoint() + new Vector3(Random.Range(-4f, 4f), 0, Random.Range(2f, 6f)));
+                    var u = SpawnUnit(UnitType.Rifle, door + new Vector3(Rng.Sim.Range(-1.5f, 1.5f), 0, Rng.Sim.Range(-1.5f, 1.5f)));
+                    u.MoveTo(ArrivalPoint() + new Vector3(Rng.Sim.Range(-4f, 4f), 0, Rng.Sim.Range(2f, 6f)));
                     joined++;
                 }
                 int paid = (rescue.people - joined) * 60;
@@ -542,7 +570,7 @@ namespace Horde
         void Fallen(Unit u)
         {
             if (!u.Infantry || u.Sheltered) return;
-            if (twist != Twist.Rising && !(wave >= 6 && Random.value < 0.2f)) return;
+            if (twist != Twist.Rising && !(wave >= 6 && Rng.Sim.Value() < 0.2f)) return;
             Vector3 p = u.transform.position;
             risen.Add(new Vector4(p.x, p.z, 4f, 0));
         }
@@ -555,7 +583,7 @@ namespace Horde
                 r.z -= dt;
                 if (r.z > 0) { risen[i] = r; continue; }
                 risen.RemoveAt(i);
-                horde.Spawn(r.x, r.y, (30f + wave * 5f) * 2f, Random.Range(3.4f, 4.2f));
+                horde.Spawn(r.x, r.y, (30f + wave * 5f) * 2f, Rng.Sim.Range(3.4f, 4.2f));
                 hud.Toast("A fallen soldier has risen");
                 sfx.Say("turned", 10f);
                 Raise(new Vector3(r.x, 0, r.y), "RISEN");

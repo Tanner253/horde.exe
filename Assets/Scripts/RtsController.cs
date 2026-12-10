@@ -882,7 +882,7 @@ namespace Horde
             {
                 EdgePush(f.pos);
                 bool show = !overUi && !near && hasGround;
-                ShowArrow(show, downUnit.transform.position, b != null ? b.center : arrowTo);
+                ShowArrow(show, downUnit.Drawn, b != null ? b.center : arrowTo);
                 if (b != null)
                 {
                     tipBad = b.garrison.Count >= Building.MaxGarrison || b.Charged;
@@ -999,7 +999,7 @@ namespace Horde
             foreach (var u in game.units)
             {
                 if (u.dead || u.Sheltered && !u.OnRoof && !u.Air) continue;
-                Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
+                Vector3 sp = game.cam.WorldToScreenPoint(u.Drawn + Vector3.up);
                 float d = ((Vector2)sp - at).magnitude - (u.Infantry ? 0f : Ui.Px(14f));
                 if (sp.z > 0 && d < bd) { bd = d; best = u; }
             }
@@ -1008,7 +1008,7 @@ namespace Horde
 
         bool OnScreen(Unit u)
         {
-            Vector3 vp = game.cam.WorldToViewportPoint(u.transform.position);
+            Vector3 vp = game.cam.WorldToViewportPoint(u.Drawn);
             return vp.z > 0 && vp.x > 0 && vp.x < 1 && vp.y > 0 && vp.y < 1;
         }
 
@@ -1019,7 +1019,7 @@ namespace Horde
             Rect r = Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
             foreach (var u in game.units)
             {
-                Vector3 sp = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up);
+                Vector3 sp = game.cam.WorldToScreenPoint(u.Drawn + Vector3.up);
                 if (sp.z > 0 && r.Contains(sp)) Select(u, true);
             }
             if (selected.Count > 0) game.sfx.Ui(game.sfx.click, 0.35f, 1.3f);
@@ -1064,7 +1064,7 @@ namespace Horde
         List<Unit> Sorted(bool foot)
         {
             var l = selected.FindAll(u => u != null && !u.dead && u.Infantry == foot);
-            l.Sort((x, y) => Rank[(int)x.type] - Rank[(int)y.type]);
+            l.Sort((x, y) => { int c = Rank[(int)x.type] - Rank[(int)y.type]; return c != 0 ? c : x.id - y.id; });
             return l;
         }
 

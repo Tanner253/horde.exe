@@ -5,6 +5,8 @@ namespace Horde
 {
     // A helicopter called in over a point. It flies like one: thrust comes from tilting, so it pitches down to
     // go, rears up to stop, leans into turns, and hangs facing what it is shooting at, drifting round it.
+    // Its flight and its guns run in the game's tick (Tick, from Game.TickAir); the frame only draws it part-way
+    // between ticks, turns the rotors, throws up dust and sets its sound.
     public class Gunship : MonoBehaviour
     {
         const float Scale = 0.62f, Stay = 30f, Height = 27f, Ring = 44f;
@@ -21,6 +23,7 @@ namespace Horde
         int rockets, aimAt = -1;
         Transform body, disc, tailDisc;
         AudioSource voice;
+        Smooth smooth;
 
         public static Gunship Call(Game g, Vector3 at)
         {
@@ -29,6 +32,14 @@ namespace Horde
             s.centre = at;
             s.Build();
             return s;
+        }
+
+        // The gunship's part of the state hash.
+        public void Hash(ref Fnv f)
+        {
+            f.Add((int)phase); f.Add(transform.position); f.Add(centre); f.Add(vel); f.Add(lastVel); f.Add(exit);
+            f.Add(t); f.Add(work); f.Add(side); f.Add(gun); f.Add(burst); f.Add(rocket); f.Add(yaw); f.Add(yawRate); f.Add(pitch); f.Add(roll);
+            f.Add(wash); f.Add(height); f.Add(weave); f.Add(rockets); f.Add(aimAt);
         }
 
         // Off station: the game starts its cooldown. Once, whether it flies off or is removed.
@@ -57,14 +68,15 @@ namespace Horde
             from.y = 0;
             from = from.sqrMagnitude < 1f ? Vector3.back : from.normalized;
             transform.position = centre + from * 210f + Vector3.up * 46f;
-            exit = Quaternion.Euler(0, Random.Range(-40f, 40f), 0) * -from;
+            exit = Quaternion.Euler(0, Rng.Sim.Range(-40f, 40f), 0) * -from;
             vel = -from * 42f;
             yaw = Mathf.Atan2(vel.x, vel.z) * Mathf.Rad2Deg;
             height = transform.position.y;
-            side = Random.value < 0.5f ? -1f : 1f;
+            side = Rng.Sim.Value() < 0.5f ? -1f : 1f;
 
             body = new GameObject("Body").transform;
             body.SetParent(transform, false);
+            smooth = new Smooth(transform, body);
             // The model's nose points along -z and its origin is under the hub.
             var frame = new GameObject("Frame").transform;
             frame.SetParent(body, false);
@@ -86,24 +98,38 @@ namespace Horde
             }
         }
 
-        void Update()
+        // Out of sight on its way home: no more ticks, and the object goes at the end of the frame.
+        public bool gone;
+
+        public void Tick(float dt)
         {
-            if (game == null) return;
-            if (voice != null) voice.pitch = game.state == GameState.Paused ? 0f : 1f + Mathf.Clamp(vel.magnitude * 0.002f, 0f, 0.12f);
-            if (game.state == GameState.Paused) return;
-            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            smooth.Keep();
             t += dt;
             Fly(dt);
-            Spin(dt);
             if (phase == Phase.Work) Fire(dt);
             Wash(dt);
-            if (voice != null)
+            if (phase != Phase.Out || (transform.position - centre).magnitude <= 250f) return;
+            gone = true;
+            Destroy(gameObject);
+        }
+
+        void LateUpdate()
+        {
+            if (game == null) return;
+            if (!Bench.Blind)
             {
-                float d = (transform.position - game.rig.transform.position).magnitude;
-                voice.volume = Sfx.Master * 0.75f * Mathf.Clamp01(1.15f - d / 190f);
-                voice.panStereo = Mathf.Clamp(game.cam.transform.InverseTransformPoint(transform.position).x / 80f, -0.8f, 0.8f);
+                smooth.Draw(game.Alpha);
+                Spin(t - (1f - game.Alpha) * Game.TickDt);
             }
-            if (phase == Phase.Out && (transform.position - centre).magnitude > 250f) Destroy(gameObject);
+            bool playing = game.state == GameState.Playing;
+            if (voice == null) return;
+            voice.pitch = game.state == GameState.Paused ? 0f : 1f + Mathf.Clamp(vel.magnitude * 0.002f, 0f, 0.12f);
+            // The run is over and nothing moves any more: its sound dies away.
+            if (game.state == GameState.Ended) voice.volume = Mathf.MoveTowards(voice.volume, 0f, Time.unscaledDeltaTime);
+            if (!playing) return;
+            float d = (transform.position - game.rig.transform.position).magnitude;
+            voice.volume = Sfx.Master * 0.75f * Mathf.Clamp01(1.15f - d / 190f);
+            voice.panStereo = Mathf.Clamp(game.cam.transform.InverseTransformPoint(transform.position).x / 80f, -0.8f, 0.8f);
         }
 
         void Fly(float dt)
@@ -168,11 +194,12 @@ namespace Horde
             transform.rotation = heading * Quaternion.Euler(pitch + shiver * 0.8f, 0, roll + (Mathf.PerlinNoise(0.7f, t * 8f) - 0.5f) * 0.9f);
         }
 
-        void Spin(float dt)
+        // now: its own clock at the moment being drawn.
+        void Spin(float now)
         {
             // The disc turns slowly backward, the way blurred blades seem to.
-            if (disc != null) disc.localRotation = Quaternion.Euler(0, t * 1010f, 0);
-            if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, t * 600f, 0);
+            if (disc != null) disc.localRotation = Quaternion.Euler(0, now * 1010f, 0);
+            if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, now * 600f, 0);
         }
 
         void Wash(float dt)
@@ -198,13 +225,13 @@ namespace Horde
             Vector3 chin = transform.position + transform.forward * 4.2f - transform.up * 2.4f;
             if (aimAt < 0 || aimAt >= h.count || burst <= -0.5f)
             {
-                Vector2 spread = Random.insideUnitCircle * (Reach - 24f);
+                Vector2 spread = Rng.Sim.InCircle() * (Reach - 24f);
                 aimAt = h.FindNearest(centre.x + spread.x, centre.z + spread.y, 28f, false);
-                burst = Random.Range(0.7f, 1.3f);
+                burst = Rng.Sim.Range(0.7f, 1.3f);
             }
             if (aimAt >= 0 && aimAt < h.count && burst > 0 && gun <= 0)
             {
-                Vector3 at = new Vector3(h.px[aimAt] + Random.Range(-1.6f, 1.6f), 0.5f, h.pz[aimAt] + Random.Range(-1.6f, 1.6f));
+                Vector3 at = new Vector3(h.px[aimAt] + Rng.Sim.Range(-1.6f, 1.6f), 0.5f, h.pz[aimAt] + Rng.Sim.Range(-1.6f, 1.6f));
                 Vector3 dir = (at - chin).normalized;
                 // Only when the nose is on it.
                 if (Vector3.Angle(new Vector3(dir.x, 0, dir.z), new Vector3(transform.forward.x, 0, transform.forward.z)) < 38f)
@@ -222,10 +249,10 @@ namespace Horde
             {
                 // A pair, one from each stub wing.
                 rockets++;
-                rocket = rockets % 2 == 1 ? 0.22f : Random.Range(2.0f, 3.0f);
+                rocket = rockets % 2 == 1 ? 0.22f : Rng.Sim.Range(2.0f, 3.0f);
                 Vector3 wing = transform.position + transform.right * (rockets % 2 == 1 ? 2.4f : -2.4f) - transform.up * 1.4f + transform.forward;
                 game.fx.Muzzle(wing, 1.6f, transform.forward);
-                game.LaunchRocket(wing, spot + new Vector3(Random.Range(-2f, 2f), 0, Random.Range(-2f, 2f)));
+                game.LaunchRocket(wing, spot + new Vector3(Rng.Sim.Range(-2f, 2f), 0, Rng.Sim.Range(-2f, 2f)));
                 pitch -= 1.2f;
             }
         }

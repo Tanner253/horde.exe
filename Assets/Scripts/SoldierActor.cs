@@ -17,7 +17,9 @@ namespace Horde
         int clipA = -1, clipB = -1;
         float timeA, timeB, fade, rate = 1f, kick;
         Color tint = Color.white;
-        public Vector3 Muzzle { get; private set; }
+        // The end of the barrel in the soldier's own space (the unit turns it into the world from where the simulation
+        // has him, not from where he is drawn between ticks).
+        public Vector3 MuzzleLocal { get; private set; }
         public bool Ready { get { return body != null; } }
 
         public static SoldierActor Create(Transform parent, UnitSpec spec)
@@ -200,7 +202,7 @@ namespace Horde
         void LateUpdate()
         {
             // Nothing is drawn on the bench, but the gun still needs a muzzle at the man: a shot's line runs from it.
-            if (Bench.Blind) { Muzzle = transform.position + Vector3.up * 1.4f; return; }
+            if (Bench.Blind) { MuzzleLocal = Vector3.up * 1.4f; return; }
             if (body == null) return;
             float d = Time.deltaTime * lib.fps * rate;
             timeA = Advance(lib.clips[clipA], timeA, d);
@@ -240,7 +242,7 @@ namespace Horde
             weapon.localRotation = settled ? Quaternion.Slerp(weapon.localRotation, want, 1f - Mathf.Exp(-Time.deltaTime * 16f)) : want;
             settled = true;
             weapon.localPosition = right - dir * (0.02f + kick * 0.05f);
-            Muzzle = weapon.position + weapon.forward * spec.muzzle + weapon.up * 0.04f;
+            MuzzleLocal = weapon.localPosition + weapon.localRotation * new Vector3(0, 0.04f, spec.muzzle);
         }
     }
 }

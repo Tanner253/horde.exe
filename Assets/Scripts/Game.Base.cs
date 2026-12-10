@@ -433,7 +433,7 @@ namespace Horde
             }
             if (!Spend(s.cost, Sink.Buildings)) return null;
             SiteRect(s, cx, cy, rot, out int x0, out int y0, out int w, out int h);
-            var st = new Structure { type = t, pos = SiteCentre(x0, y0, w, h), yaw = rot * 90f, x = cx, y = cy, maxHp = s.hp, hp = s.hp * 0.25f };
+            var st = new Structure { id = ++structIds, type = t, pos = SiteCentre(x0, y0, w, h), yaw = rot * 90f, x = cx, y = cy, maxHp = s.hp, hp = s.hp * 0.25f };
             var wk = new Works { spec = s, x0 = x0, y0 = y0, w = w, h = h, rot = rot, built = 0, placed = elapsed, door = SiteDoor(s, x0, y0, rot) };
             st.works = wk;
             for (int j = 0; j < s.d; j++)
@@ -574,10 +574,11 @@ namespace Horde
             if (sq == 0 || n >= spec.squad) { sq = ++squads; n = 0; w.squadOf[(int)t] = sq; }
             Vector3 at = DoorPoint(w);
             Vector3 side = new Vector3(w.Front.z, 0, -w.Front.x) * (pair * 1.2f);
-            var u = SpawnUnit(t, at + side + new Vector3(Random.Range(-0.4f, 0.4f), 0, Random.Range(-0.4f, 0.4f)), sq);
+            var u = SpawnUnit(t, at + side + new Vector3(Rng.Sim.Range(-0.4f, 0.4f), 0, Rng.Sim.Range(-0.4f, 0.4f)), sq);
             // A helicopter lifts off from the middle of its pad.
             if (u.Air) u.transform.position = s.pos + side;
             u.transform.rotation = Quaternion.LookRotation(w.Front);
+            u.Placed();
             if (pair == 0) sfx.Play(sfx.click, at, 0.4f, 0.8f, 0.1f);
             var house = RallyFrom(s).rallyHouse;
             if (house != null && !house.destroyed && u.Infantry && u.Garrison(house)) return;
@@ -650,16 +651,16 @@ namespace Horde
         bool lostAnnex;
         public bool Lost(StructType t) { return lostKind.Contains(t); }
 
-        // Which kinds of building and add-on stand finished, worked out again once a frame or when one comes or goes,
+        // Which kinds of building and add-on stand finished, worked out again once a tick or when one comes or goes,
         // since the deck and the cards ask many times a second.
         readonly bool[] kindDone = new bool[16];
         bool annexDone, bayDone;
-        int kindFrame = -1;
+        int kindTick = -1;
 
         void Kinds()
         {
-            if (kindFrame == Time.frameCount) return;
-            kindFrame = Time.frameCount;
+            if (kindTick == Tick) return;
+            kindTick = Tick;
             System.Array.Clear(kindDone, 0, kindDone.Length);
             annexDone = bayDone = false;
             foreach (var s in structures)
@@ -675,7 +676,7 @@ namespace Horde
         }
 
         // Something was built, lost or swapped: ask again.
-        void KindsChanged() { kindFrame = -1; }
+        void KindsChanged() { kindTick = -1; }
 
         // A finished building of this kind stands.
         public bool Done(StructType t) { Kinds(); return kindDone[(int)t]; }
@@ -986,7 +987,7 @@ namespace Horde
             RemoveSite(s);
             PurgeQueues();
             // Taken down by its own crew: a thump heard close by, not a blast that wakes the blocks round the base.
-            fx.Explosion(s.pos + Vector3.up, 2.5f, 15f);
+            Blast(s.pos + Vector3.up, 2.5f, 15f);
             hud.Toast(s.works.spec.name + " demolished: +" + back);
         }
 
@@ -1016,7 +1017,7 @@ namespace Horde
             if (s.type == StructType.Barracks && s.works.Has(AddOn.Annex) && !Done(AddOn.Annex)) lostAnnex = true;
             PurgeQueues();
             // Heard as far as a collapse, not across the district (a lost Barracks used to wake everything within 100 m).
-            fx.Explosion(s.pos + Vector3.up * 2f, 5f, HeardFrom);
+            Blast(s.pos + Vector3.up * 2f, 5f, HeardFrom);
             fx.Dust(s.pos, 4f, 16, 4f, 2.5f);
             hud.Toast(s.works.spec.name + " destroyed");
             Raise(s.pos, s.works.spec.name.ToUpperInvariant() + " LOST");

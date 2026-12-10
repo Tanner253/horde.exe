@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -15,7 +14,7 @@ namespace Horde
         public float radius, life;
     }
 
-    // Owns the run: builds the district, drives every system in a fixed order each frame, and
+    // Owns the run: builds the district, drives every system in a fixed order each tick, and
     // holds the rules (waves, supply, purchases, airstrikes, demolition, win and lose).
     public partial class Game : MonoBehaviour
     {
@@ -24,6 +23,8 @@ namespace Horde
         public int Bases { get { int n = 0; foreach (var b in structures) if (b.type == StructType.Fob) n++; return n; } }
         public Structure arrival;          // the base reinforcements come in at
         public Spectre spectre;
+        // The opening film while it runs: its events are part of the tick.
+        public Intro film;
         public float spectreReady;
         // Each support call rearms only once it is over: the bombs have fallen, the gunship has gone, the gunner is out.
         public Gunship gunship;
@@ -130,6 +131,7 @@ namespace Horde
             nextSeed = 0;
             Rng.Init(seed);
             supply = StartSupply;
+            // For what is only looked at (scenery, effects): nothing in the simulation draws from UnityEngine.Random.
             Random.InitState(1337);
             meshCube = MeshGen.Cube();
             meshRifle = MeshGen.Soldier(false);
@@ -257,7 +259,7 @@ namespace Horde
 
         void BuildHq()
         {
-            hq = new Structure { type = StructType.HQ, maxHp = 4000, hp = 4000, pos = MapGrid.Center(city.hqX, city.hqY) };
+            hq = new Structure { id = ++structIds, type = StructType.HQ, maxHp = 4000, hp = 4000, pos = MapGrid.Center(city.hqX, city.hqY) };
             for (int dy = -1; dy <= 1; dy++)
             for (int dx = -2; dx <= 2; dx++)
             {
@@ -327,6 +329,8 @@ namespace Horde
         }
 
         int squads;
+        // The last numbers given to a unit and to a structure (Unit.id, Structure.id).
+        int unitIds, structIds;
 
         public Unit SpawnUnit(UnitType t, Vector3 pos, int squad = 0)
         {
@@ -336,6 +340,7 @@ namespace Horde
             go.transform.SetParent(world, false);
             go.transform.position = new Vector3(pos.x, 0, pos.z);
             var u = go.AddComponent<Unit>();
+            u.id = ++unitIds;
             u.Init(this, t);
             u.squad = squad > 0 ? squad : ++squads;
             units.Add(u);
@@ -372,6 +377,7 @@ namespace Horde
             if (state != GameState.Title || WebWarm.Busy) return;
             state = GameState.Playing;
             Back();
+            Canon();
             waveTimer = FirstWave;
             System.Array.Clear(shellsBy, 0, shellsBy.Length);
             System.Array.Clear(shellKills, 0, shellKills.Length);
@@ -388,6 +394,33 @@ namespace Horde
             if (Intro.Wanted && !Bench.Running && !autopilot && Application.isPlaying) { Intro.Play(this); return; }
             sfx.Say("start");
             hud.Banner("HOLD THE CORDON", "Red marks show where they will come from. Dig in.", Palette.Accent, 3.5f);
+        }
+
+        // The canonical start: everything the fight is decided from begins from the seed and from nothing else,
+        // whatever the title screen, the browser's warm-up or an earlier run in the same session did first. The
+        // dice start again, the clock is at zero, the horde is empty, and the men and buildings already on the
+        // field are numbered afresh in the order they stand.
+        void Canon()
+        {
+            Rng.Start(seed);
+            Tick = 0;
+            owed = 0;
+            elapsed = 0;
+            horde.Reset();
+            noise.Clear();
+            bursts.Clear();
+            killPay = strayPay = cardCarry = holdCarry = 0;
+            flowTimer = sinceSpawn = hqAlarm = 0;
+            kindTick = -1;
+            unitIds = squads = 0;
+            for (int i = 0; i < units.Count; i++)
+            {
+                units[i].id = ++unitIds;
+                if (units[i].squad > squads) squads = units[i].squad;
+                units[i].Fresh();
+            }
+            structIds = 0;
+            for (int i = 0; i < structures.Count; i++) structures[i].id = ++structIds;
         }
 
         public void TogglePause()
@@ -637,9 +670,11 @@ namespace Horde
             Pace();
         }
 
-        // The draft holds the fight still while it is open.
+        // The draft holds the fight still while it is open. One that is owed comes due after draftWait seconds of
+        // game time, counted in the tick; it then opens from the frame, once the hand is free (draftHold, real seconds).
         public bool draftOpen;
-        float draftWait;
+        float draftWait, draftHold;
+        bool draftDue;
         public bool Drafting { get { return draftOpen && offers.Count > 0 && state == GameState.Playing && spectre == null && !autopilot && !Bench.Running; } }
 
         // The tech tree screen holds the fight still too: on a phone it covers the whole field.
@@ -659,7 +694,8 @@ namespace Horde
         public void OpenDraft(bool on)
         {
             draftOpen = on && offers.Count > 0;
-            draftWait = 0;
+            draftWait = draftHold = 0;
+            draftDue = false;
             rig.inputEnabled = state == GameState.Playing && !Held && spectre == null;
             if (Drafting) ctrl.Cancel();
             Pace();
@@ -698,6 +734,7 @@ namespace Horde
             owedKeys.Enqueue(new Vector2Int(wave, waveEnd ? 0 : 100 + ++extraDrafts));
             if (offers.Count == 0) offers = DrawOffers(0);
             draftWait = 1.8f;
+            draftDue = false;
             if (autopilot && offers.Count > 0) TakeOffer(BotPick());
         }
 
@@ -756,7 +793,7 @@ namespace Horde
             for (int n = 0; n < 2 && bursts.Count > 0; n++)
             {
                 Vector3 p = bursts.Dequeue();
-                fx.Explosion(p + Vector3.up * 0.6f, 1.5f);
+                Blast(p + Vector3.up * 0.6f, 1.5f);
                 horde.DamageRadius(p.x, p.z, 3.2f, 60f + wave * 6f);
             }
         }
@@ -857,18 +894,14 @@ namespace Horde
             rocks.Add(new Rock { t = go.transform, from = from, to = to, at = u, st = st, dur = 0.7f + (to - from).magnitude * 0.018f });
         }
 
+        // How far along each stone is (k) is the simulation's; where it is drawn comes from k, each frame (DrawShells).
         void TickRocks(float dt)
         {
             for (int i = rocks.Count - 1; i >= 0; i--)
             {
                 var r = rocks[i];
                 r.k += dt / r.dur;
-                if (r.k < 1f)
-                {
-                    r.t.position = Vector3.Lerp(r.from, r.to, r.k) + Vector3.up * (Mathf.Sin(r.k * Mathf.PI) * 4f);
-                    r.t.Rotate(400f * dt, 250f * dt, 0);
-                    continue;
-                }
+                if (r.k < 1f) continue;
                 // A moving helicopter is hard to hit, and a man who moves dodges it: the stone goes where he was.
                 // Men on a roof are behind its parapet: a stone that finds one does 0.4 of what it would in the open.
                 if (r.at != null && !r.at.dead && (r.at.transform.position - r.to).magnitude < (r.at.Air ? 4.5f : 2.2f))
@@ -894,6 +927,7 @@ namespace Horde
             if (why != null) { Refuse(why); return false; }
             if (!Spend(GunshipPrice, Sink.Calls)) return false;
             gunship = Gunship.Call(this, at);
+            flying.Add(gunship);
             hud.Toast("Gunship inbound");
             sfx.Say("gunship", 2f);
             return true;
@@ -933,8 +967,8 @@ namespace Horde
             if (!Spend(CostOf(t), Sink.Units)) return;
             sfx.Ui(sfx.buy, 0.6f);
             Vector3 arrive = ArrivalPoint();
-            Vector3 dest = arrive + new Vector3(Random.Range(-7f, 7f), 0, 6f + Random.Range(0f, 6f));
-            if (hasRally) dest = rally + new Vector3(Random.Range(-3f, 3f), 0, Random.Range(-3f, 3f));
+            Vector3 dest = arrive + new Vector3(Rng.Sim.Range(-7f, 7f), 0, 6f + Rng.Sim.Range(0f, 6f));
+            if (hasRally) dest = rally + new Vector3(Rng.Sim.Range(-3f, 3f), 0, Rng.Sim.Range(-3f, 3f));
             int squad = ++squads;
             for (int i = 0; i < n; i++)
             {
@@ -1030,7 +1064,8 @@ namespace Horde
 
         // ---- grenades ----------------------------------------------------------------------------
 
-        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show; public bool trail; public int src; }
+        // k: how far along its flight, 0 to 1, moved on in the tick. drawn: the k it was last drawn at.
+        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show, drawn; public bool trail; public int src; }
         // For the bench: shells landed and infected they killed, by who threw them (hand grenade, launcher, mortar, rocket).
         public static readonly int[] shellsBy = new int[4], shellKills = new int[4];
         readonly List<Nade> nades = new List<Nade>();
@@ -1080,7 +1115,7 @@ namespace Horde
 
         public void LaunchShell(Vector3 from, Vector3 to, float damage, float radius)
         {
-            to += new Vector3(Random.Range(-1f, 1f), 0, Random.Range(-1f, 1f));
+            to += new Vector3(Rng.Sim.Range(-1f, 1f), 0, Rng.Sim.Range(-1f, 1f));
             float d = (to - from).magnitude;
             Lob("w_frag", from, to, 0.35f + d * 0.026f, 1.5f + d * 0.12f, radius, damage, 2.2f, true, 1.2f, 1);
         }
@@ -1096,20 +1131,37 @@ namespace Horde
             {
                 var n = nades[i];
                 n.k += dt / n.dur;
-                if (n.k < 1f)
-                {
-                    n.t.position = Vector3.Lerp(n.from, n.to, n.k) + Vector3.up * (Mathf.Sin(n.k * Mathf.PI) * n.arc);
-                    if (n.trail) fx.Trail(n.t.position);
-                    n.t.Rotate(700f * dt, 300f * dt, 0);
-                    continue;
-                }
-                fx.Explosion(n.to + Vector3.up * 0.4f, n.show);
+                if (n.k < 1f) continue;
+                Blast(n.to + Vector3.up * 0.4f, n.show);
                 int before = horde.kills;
                 horde.DamageRadius(n.to.x, n.to.z, n.radius, n.damage);
                 shellsBy[n.src]++;
                 shellKills[n.src] += horde.kills - before;
                 Destroy(n.t.gameObject);
                 nades.RemoveAt(i);
+            }
+        }
+
+        // Stones, grenades, shells and rockets in the air, drawn every frame from how far along the tick has them,
+        // taken back by the part of a tick the frame is short of it, so they fly smoothly between ticks. A shell's
+        // smoke trail is laid from here too, only when it has moved (nothing is laid while the game is held).
+        void DrawShells(float a)
+        {
+            float back = (1f - a) * TickDt;
+            for (int i = 0; i < rocks.Count; i++)
+            {
+                var r = rocks[i];
+                float k = Mathf.Clamp01(r.k - back / r.dur), age = k * r.dur;
+                r.t.SetPositionAndRotation(Vector3.Lerp(r.from, r.to, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 4f), Quaternion.Euler(400f * age, 250f * age, 0));
+            }
+            for (int i = 0; i < nades.Count; i++)
+            {
+                var n = nades[i];
+                float k = Mathf.Clamp01(n.k - back / n.dur), age = k * n.dur;
+                Vector3 p = Vector3.Lerp(n.from, n.to, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * n.arc);
+                n.t.SetPositionAndRotation(p, Quaternion.Euler(700f * age, 300f * age, 0));
+                if (n.trail && k > n.drawn) fx.Trail(p);
+                n.drawn = k;
             }
         }
 
@@ -1153,12 +1205,12 @@ namespace Horde
             if (s.type == StructType.Fob)
             {
                 foreach (var b in city.buildings) if (b.fob == s) b.fob = null;
-                fx.Explosion(s.pos + Vector3.up * 2f, 7f);
+                Blast(s.pos + Vector3.up * 2f, 7f);
                 hud.Toast("Forward base overrun");
             }
             if (s == hq)
             {
-                fx.Explosion(s.pos + Vector3.up * 2f, 9f);
+                Blast(s.pos + Vector3.up * 2f, 9f);
                 fx.Dust(s.pos, 5f, 20, 5f, 3f);
                 Structure next = null;
                 foreach (var o in structures) if (o.type == StructType.Fob && o.hp > 0 && o != s) { next = o; break; }
@@ -1208,7 +1260,7 @@ namespace Horde
         public void OnZombieKilled(float x, float z, bool fromWave)
         {
             // The wave's bounty, shared evenly over its bodies, so a bigger wave does not pay more; strays pay little.
-            if (up.chain && bursts.Count < 12 && Random.value < 0.033f) bursts.Enqueue(new Vector3(x, 0, z));
+            if (up.chain && bursts.Count < 12 && Rng.Sim.Value() < 0.033f) bursts.Enqueue(new Vector3(x, 0, z));
             if (payOld > 0)
             {
                 killPay += up.killPay;
@@ -1248,39 +1300,59 @@ namespace Horde
             if (why != null) { Refuse(why); return false; }
             if (!Spend(AirstrikePrice, Sink.Calls)) return false;
             airstrikeBusy = true;
-            StartCoroutine(AirstrikeRoutine(at, axis));
-            return true;
-        }
-
-        IEnumerator AirstrikeRoutine(Vector3 at, Vector3 axis)
-        {
+            bombRuns.Add(new BombRun { at = at, axis = axis, wait = 1.9f });
             hud.Toast("Airstrike inbound");
             sfx.Say("strike", 2f);
             sfx.Ui(sfx.jet, 0.8f);
-            yield return Wait(1.9f);
-            // High Explosive widens every bomb, as it does grenades and shells.
-            float b = up.blast;
-            for (int k = 0; k < up.strikes; k++)
-            {
-                Vector3 p = at + axis * (k - (up.strikes - 1) * 0.5f) * 6.2f + new Vector3(Random.Range(-1.5f, 1.5f), 0, Random.Range(-1.5f, 1.5f));
-                fx.Explosion(p + Vector3.up, 7f * Mathf.Sqrt(b));
-                horde.DamageRadius(p.x, p.z, 9.5f * b, 420f, 4f);
-                HurtUnits(p, 7f * b, 70f);
-                fireZones.Add(new FireZone { pos = p, radius = 6f * b, life = Random.Range(6f, 9f) });
-                yield return Wait(0.08f);
-            }
-            airstrikeBusy = false;
-            airstrikeReady = AirstrikeCooldown * up.strikeCd;
+            return true;
         }
 
-        // Waits in game time, so pausing holds timed effects too.
-        IEnumerator Wait(float seconds)
+        // An airstrike on its way: wait is the game time to its next bomb, k how many have fallen.
+        class BombRun { public Vector3 at, axis; public float wait; public int k; }
+        readonly List<BombRun> bombRuns = new List<BombRun>();
+
+        // The bombs fall along the line 1.9 s after the call and 0.08 s apart, counted in the tick; the call
+        // rearms once the last has fallen.
+        void TickStrikes(float dt)
         {
-            float t = 0;
-            while (t < seconds)
+            for (int i = bombRuns.Count - 1; i >= 0; i--)
             {
-                if (state != GameState.Paused) t += Time.deltaTime;
-                yield return null;
+                var s = bombRuns[i];
+                s.wait -= dt;
+                // High Explosive widens every bomb, as it does grenades and shells.
+                float b = up.blast;
+                for (; s.wait <= 0 && s.k < up.strikes; s.k++, s.wait += 0.08f)
+                {
+                    Vector3 p = s.at + s.axis * (s.k - (up.strikes - 1) * 0.5f) * 6.2f + new Vector3(Rng.Sim.Range(-1.5f, 1.5f), 0, Rng.Sim.Range(-1.5f, 1.5f));
+                    Blast(p + Vector3.up, 7f * Mathf.Sqrt(b));
+                    horde.DamageRadius(p.x, p.z, 9.5f * b, 420f, 4f);
+                    HurtUnits(p, 7f * b, 70f);
+                    fireZones.Add(new FireZone { pos = p, radius = 6f * b, life = Rng.Sim.Range(6f, 9f) });
+                }
+                if (s.k < up.strikes || s.wait > 0) continue;
+                bombRuns.RemoveAt(i);
+                airstrikeBusy = false;
+                airstrikeReady = AirstrikeCooldown * up.strikeCd;
+            }
+        }
+
+        // What is in the air with its own part of the tick, in a fixed order: the called gunship (also on its way
+        // out, when the game no longer counts it as on station), the AC-130, and helicopters shot down and falling.
+        readonly List<Gunship> flying = new List<Gunship>();
+        public readonly List<HeliBody> falling = new List<HeliBody>();
+
+        void TickAir(float dt)
+        {
+            for (int i = flying.Count - 1; i >= 0; i--)
+            {
+                if (flying[i] == null || flying[i].gone) flying.RemoveAt(i);
+                else flying[i].Tick(dt);
+            }
+            if (spectre != null) spectre.Tick(dt);
+            for (int i = falling.Count - 1; i >= 0; i--)
+            {
+                if (falling[i] == null) falling.RemoveAt(i);
+                else falling[i].Fall(dt);
             }
         }
 
@@ -1430,7 +1502,7 @@ namespace Horde
             foreach (var u in units)
             {
                 if (u.dead || u.house != null || u.Moving) continue;
-                int k = (u.GetInstanceID() & 0x7fffffff) % 97;
+                int k = u.id * 37 % 97;
                 // Where this man falls in the shares, and where on his side's arc.
                 float f = (k + 0.5f) / 97f, acc = 0;
                 int side = 0;
@@ -1474,7 +1546,7 @@ namespace Horde
             }
             // Calls need their Comms Tower (and research) under the building rules; money saved for the next building is left alone.
             if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice + botReserve && horde.count > 60 && CallNeeds(OrderMode.Airstrike, true) == null
-                && BotCrowd(out Vector3 at)) CallAirstrike(at, Random.value < 0.5f);
+                && BotCrowd(out Vector3 at)) CallAirstrike(at, Rng.Bot.Value() < 0.5f);
             if (!Classic && gunship == null && gunshipReady <= 0 && supply >= GunshipPrice + botReserve && horde.count > 200 && CallNeeds(OrderMode.Gunship, true) == null
                 && BotCrowd(out Vector3 gat)) CallGunship(gat);
         }
@@ -1486,7 +1558,7 @@ namespace Horde
             at = Vector3.zero;
             for (int n = 0; n < 24 && horde.count > 0; n++)
             {
-                int i = Random.Range(0, horde.count);
+                int i = Rng.Bot.Range(0, horde.count);
                 Vector3 p = new Vector3(horde.px[i], 0, horde.pz[i]);
                 float d = (p - hq.pos).magnitude;
                 if (d < 34f || d > 120f) continue;
@@ -1575,7 +1647,7 @@ namespace Horde
             if (state != GameState.Playing || b == null || !b.rubble || b.fob != null) return false;
             if (!Spend(CostFob, Sink.Fortifications)) return false;
             if (b.go != null) Destroy(b.go);
-            var s = new Structure { type = StructType.Fob, maxHp = 2500, hp = 2500, pos = b.center };
+            var s = new Structure { id = ++structIds, type = StructType.Fob, maxHp = 2500, hp = 2500, pos = b.center };
             arrival = s;
             for (int y = b.y0; y <= b.y1; y++)
             for (int x = b.x0; x <= b.x1; x++)
@@ -1772,40 +1844,199 @@ namespace Horde
             }
         }
 
+        // ---- the clock ------------------------------------------------------------------------
+        // The simulation moves in ticks of one length, the same for everyone: 30 a second. Everything that changes
+        // the fight happens inside a tick (StepInner); frames only draw. Tick counts them since the run began and is
+        // the simulation's only clock: nothing in it reads Unity's time.
+        public const float TickDt = 1f / 30f;
+        // The most ticks one frame may run. A machine that cannot keep up plays slower; it never falls further behind.
+        public const int MaxTicks = 6;
+        public int Tick { get; private set; }
+        // How far this frame is from the last tick to the next, 0 to 1, for drawing what moves in the tick smoothly:
+        // a thing is drawn Alpha of the way from where it was a tick ago to where the last tick put it.
+        public float Alpha { get; private set; } = 1f;
+        // Game time owed to the simulation and not yet run as ticks.
+        float owed;
+
+        // ---- the state hash ---------------------------------------------------------------------
+        // One number for everything the next tick is decided from. Two machines given the same seed and the same
+        // orders have the same one after every tick; if they ever differ, the simulations have parted. Co-op
+        // compares it once a second and a replay is checked against it. It reads the state and changes nothing,
+        // makes no garbage, and costs about as much as a tenth of a tick with a full horde.
+        // Left out on purpose: anything only drawn or heard, the camera, the interface (an open draft, alarms),
+        // the autopilot's own notes and dice (its orders are input), and the bench's counters.
+        public static readonly string[] HashNames = { "clock", "dice", "horde", "units", "works", "waves", "shots", "city" };
+        readonly ulong[] hashParts = new ulong[8];
+
+        public ulong Hash() { return Hash(hashParts); }
+
+        // The same, leaving each part's own hash in parts (eight, named by HashNames): where two runs first differ.
+        public ulong Hash(ulong[] parts)
+        {
+            // The clock, the purse, the counters and timers of the game as a whole, and what the cards have changed.
+            var f = Fnv.New();
+            f.Add(Tick); f.Add(wave); f.Add(waveActive); f.Add(supply); f.Add(toSpawn); f.Add(lost); f.Add(waveTimer); f.Add(waveTotal);
+            f.Add(killPay); f.Add(strayPay); f.Add(cardCarry); f.Add(holdCarry); f.Add(flowTimer); f.Add(sinceSpawn); f.Add(hqAlarm);
+            f.Add(airstrikeReady); f.Add(gunshipReady); f.Add(spectreReady); f.Add(airstrikeBusy);
+            f.Add(offersOwed); f.Add(rerolls); f.Add(extraDrafts); f.Add(squads); f.Add(unitIds); f.Add(structIds); f.Add(rush); f.Add(trapT);
+            for (int i = 0; i < techLevel.Length; i++) f.Add(techLevel[i]);
+            up.Hash(ref f);
+            parts[0] = f.h;
+
+            // The dice rolled inside the tick.
+            f = Fnv.New();
+            f.Add(Rng.Seed); f.Add(Rng.Sim.State); f.Add(Rng.Field.State);
+            parts[1] = f.h;
+
+            f = Fnv.New();
+            horde.Hash(ref f);
+            parts[2] = f.h;
+
+            f = Fnv.New();
+            f.Add(units.Count);
+            for (int i = 0; i < units.Count; i++) units[i].Hash(ref f);
+            parts[3] = f.h;
+
+            // Everything built: walls, guns and buildings, with what the buildings are making.
+            f = Fnv.New();
+            f.Add(structures.Count);
+            for (int i = 0; i < structures.Count; i++)
+            {
+                var s = structures[i];
+                f.Add(s.id); f.Add((int)s.type); f.Add(s.x); f.Add(s.y); f.Add(s.cells.Count > 0 ? s.cells[0] : -1); f.Add(s.cells.Count);
+                f.Add(s.hp); f.Add(s.maxHp); f.Add(s.level); f.Add(s.cooldown); f.Add(s.yaw); f.Add(s.dead);
+                var w = s.works;
+                if (w == null) continue;
+                f.Add(w.built); f.Add(w.train); f.Add(w.hitT); f.Add((int)w.addon); f.Add(w.addonBuilt); f.Add((int)w.research); f.Add(w.researchT); f.Add(w.researchLevel);
+                f.Add(w.repeat); f.Add((int)w.last); f.Add(w.rallied); f.Add(w.rally); f.Add(w.queue.Count);
+                for (int k = 0; k < w.queue.Count; k++) { f.Add((int)w.queue[k]); f.Add(w.queuePaid[k]); f.Add(w.queueN[k]); }
+            }
+            f.Add(arrival != null ? arrival.id : 0);
+            parts[4] = f.h;
+
+            // The waves: what is still to pour in and where, the weather, survivors, the risen, and what was heard.
+            f = Fnv.New();
+            f.Add((int)twist); f.Add((int)nextTwist); f.Add((int)lastTwist); f.Add(waveClock); f.Add(waveWeight); f.Add(nextWeight); f.Add(sight);
+            f.Add(pushes.Count);
+            for (int i = 0; i < pushes.Count; i++)
+            {
+                var p = pushes[i];
+                f.Add(p.at); f.Add(p.cells.Count); f.Add(p.count); f.Add(p.left); f.Add(p.start); f.Add(p.rate); f.Add(p.carry); f.Add(p.pace); f.Add(p.brutes); f.Add(p.told);
+            }
+            f.Add(cityT); f.Add(cityGoal); f.Add(breakerUp); f.Add(breakerT); f.Add(dark); f.Add(mist);
+            f.Add(rescue != null);
+            if (rescue != null) { f.Add(rescue.house.id); f.Add(rescue.life); f.Add(rescue.people); }
+            f.Add(risen.Count);
+            for (int i = 0; i < risen.Count; i++) { f.Add(risen[i].x); f.Add(risen[i].y); f.Add(risen[i].z); f.Add(risen[i].w); }
+            f.Add(noise.Count);
+            for (int i = 0; i < noise.Count; i++) { f.Add(noise[i].x); f.Add(noise[i].y); f.Add(noise[i].z); }
+            f.Add(dropTimer); f.Add(dropPoints.Count);
+            for (int i = 0; i < dropPoints.Count; i++) { f.Add(dropPoints[i]); f.Add(dropLife[i]); }
+            parts[5] = f.h;
+
+            // Everything in the air: shells, stones, bombs still to fall, bursts owed, fire on the ground, the
+            // gunship, the AC-130, and helicopters on their way down.
+            f = Fnv.New();
+            f.Add(nades.Count);
+            for (int i = 0; i < nades.Count; i++) { var n = nades[i]; f.Add(n.from); f.Add(n.to); f.Add(n.k); f.Add(n.dur); f.Add(n.radius); f.Add(n.damage); f.Add(n.src); }
+            f.Add(rocks.Count);
+            for (int i = 0; i < rocks.Count; i++) { var r = rocks[i]; f.Add(r.from); f.Add(r.to); f.Add(r.k); f.Add(r.dur); f.Add(!ReferenceEquals(r.at, null) ? r.at.id : 0); f.Add(r.st != null ? r.st.id : 0); }
+            f.Add(bombRuns.Count);
+            for (int i = 0; i < bombRuns.Count; i++) { var b = bombRuns[i]; f.Add(b.at); f.Add(b.axis); f.Add(b.wait); f.Add(b.k); }
+            f.Add(bursts.Count);
+            foreach (var q in bursts) f.Add(q);
+            f.Add(fireZones.Count);
+            for (int i = 0; i < fireZones.Count; i++) { f.Add(fireZones[i].pos); f.Add(fireZones[i].radius); f.Add(fireZones[i].life); }
+            // A gunship gone and a wreck on the ground change nothing more, and how long they linger is the frame's.
+            for (int i = 0; i < flying.Count; i++) if (!ReferenceEquals(flying[i], null) && !flying[i].gone) flying[i].Hash(ref f);
+            for (int i = 0; i < falling.Count; i++) if (!ReferenceEquals(falling[i], null) && !falling[i].Down) falling[i].Hash(ref f);
+            f.Add(!ReferenceEquals(spectre, null));
+            if (!ReferenceEquals(spectre, null)) spectre.Hash(ref f);
+            parts[6] = f.h;
+
+            // The city: what stands, what is held, what is inside, what is about to come down, and the ground itself.
+            f = Fnv.New();
+            var bs = city.buildings;
+            for (int i = 0; i < bs.Count; i++)
+            {
+                var b = bs[i];
+                f.Add((b.destroyed ? 1 : 0) | (b.secured ? 2 : 0) | (b.rubble ? 4 : 0) | (b.searched ? 8 : 0) | (b.cache ? 16 : 0) | (b.fob != null ? 32 : 0));
+                f.Add(b.loot); f.Add(b.infested); f.Add(b.search); f.Add(b.roofT); f.Add(b.door); f.Add(b.fuse); f.Add(b.garrison.Count);
+            }
+            f.Add(falls.Count);
+            for (int i = 0; i < falls.Count; i++) { f.Add(falls[i].b.id); f.Add(falls[i].t); f.Add(falls[i].struck); }
+            f.Add(grid.solid);
+            parts[7] = f.h;
+
+            f = Fnv.New();
+            for (int i = 0; i < 8; i++) f.Add(parts[i]);
+            return f.h;
+        }
+
+        // For the bench (-hash): called at the end of every tick, so a line is written at the same point of the
+        // same tick whatever the frames did.
+        public System.Action<Game> afterTick;
+
         void Update()
         {
             ComputeView();
             UpdateCutaway();
             Ui.Fight = state == GameState.Playing && !Held && waveActive;
+            msStep = horde.msTick = 0;
+            // Paused, over, or held by a draft or the tech screen: no ticks, and the picture stays where it was.
             if (state != GameState.Playing) return;
-            if (draftWait > 0 && spectre == null)
+            if (draftDue && spectre == null)
             {
-                draftWait -= Time.unscaledDeltaTime;
                 // The draft does not open under a hand that is busy (placing, aiming, drawing an order, a finger or a
                 // button down): it waits for it to be free. Until then UPGRADE in the header opens it.
-                if (!autopilot && !Bench.Running && ctrl.Busy) draftWait = Mathf.Max(draftWait, 0.25f);
-                if (draftWait <= 0) OpenDraft(true);
+                if (!autopilot && !Bench.Running && ctrl.Busy) draftHold = 0.25f;
+                else if ((draftHold -= Time.unscaledDeltaTime) <= 0) OpenDraft(true);
             }
             if (Held) return;
-            // Fixed-size sub-steps keep the simulation stable when time is sped up.
-            int steps = Mathf.Clamp(Mathf.CeilToInt(Time.deltaTime / 0.05f), 1, 6);
-            for (int step = 0; step < steps && state == GameState.Playing; step++) Step(Mathf.Min(Time.deltaTime / steps, 0.05f));
+            // The bench runs exactly one tick a frame, however long the frame took (unless it was asked for frames
+            // of another length, to try the counting below without a screen).
+            int ticks = 1;
+            if (!Bench.OneTick)
+            {
+                // Time.deltaTime already carries the game speed (Time.timeScale is 1, 2 or 3): faster is more ticks.
+                owed += Time.deltaTime;
+                ticks = (int)(owed / TickDt);
+                owed -= ticks * TickDt;
+                // Whole ticks past the most a frame may run are dropped.
+                if (ticks > MaxTicks) ticks = MaxTicks;
+            }
+            for (int i = 0; i < ticks && state == GameState.Playing && !Held; i++) Step();
+            Alpha = Bench.OneTick ? 1f : Mathf.Clamp01(owed / TickDt);
         }
 
+        // After every tick of the frame: what moved in them is drawn part-way to where they put it.
+        void LateUpdate()
+        {
+            if (Bench.Blind) return;
+            for (int i = 0; i < units.Count; i++) units[i].Draw(Alpha);
+            for (int i = 0; i < falling.Count; i++) if (falling[i] != null) falling[i].unit.Draw(Alpha);
+            DrawShells(Alpha);
+        }
+
+        // Milliseconds the frame's ticks took.
         public float msStep;
 
-        void Step(float dt)
+        void Step()
         {
             float started = Time.realtimeSinceStartup;
-            StepInner(dt);
-            msStep = (Time.realtimeSinceStartup - started) * 1000f;
+            StepInner(TickDt);
+            msStep += (Time.realtimeSinceStartup - started) * 1000f;
         }
 
         void StepInner(float dt)
         {
-            elapsed += dt;
+            Tick++;
+            elapsed = Tick * TickDt;
+            // The opening film's own events (its air strikes, the landing, the men getting out) first.
+            if (film != null) film.Tick(dt);
             if (autopilot) Autopilot(dt);
             hqAlarm -= dt;
+            if (draftWait > 0 && spectre == null && (draftWait -= dt) <= 0) draftDue = true;
             // A call coming ready is announced the moment it does.
             if (airstrikeReady > 0 && (airstrikeReady -= dt) <= 0) { airstrikeReady = 0; sfx.Say("strike_ready", 5f); }
             if (gunshipReady > 0 && (gunshipReady -= dt) <= 0) { gunshipReady = 0; sfx.Say("gunship_ready", 5f); }
@@ -1816,6 +2047,8 @@ namespace Horde
             for (int i = 0; i < units.Count; i++)
             {
                 var u = units[i];
+                // Where it stands before this tick moves it, for the frames drawn between ticks.
+                u.Keep();
                 Vector3 p = u.transform.position;
                 int c = MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x);
                 u.nextInCell = unitCell[c];
@@ -1831,6 +2064,7 @@ namespace Horde
             }
 
             TickWaves(dt);
+            TickStrikes(dt);
             TickGrenades(dt);
             TickRocks(dt);
             TickBursts();
@@ -1842,9 +2076,12 @@ namespace Horde
                 if (u.dead) continue;
                 u.Tick(dt);
             }
+            TickAir(dt);
             TickNests(dt);
             TickWorks(dt);
             TickSites(dt);
+            // Buildings already coming down, then the fuses that bring down more (a new fall starts counting next tick).
+            TickFalls(dt);
             TickCharges(dt);
             for (int i = alarms.Count - 1; i >= 0; i--) if ((alarms[i].life -= dt) <= 0) alarms.RemoveAt(i);
             TickEconomy(dt);
@@ -1871,6 +2108,7 @@ namespace Horde
                 if (Random.value < dt * 4f) sfx.Crackle(z.pos);
                 if (Random.value < dt * 5f) fx.Glow(z.pos, Palette.Fire, 30f * heat, 20f, 0.3f);
             }
+            if (afterTick != null) afterTick(this);
         }
 
         // Machine-gun nests fire on their own at anything in sight.
@@ -1976,7 +2214,7 @@ namespace Horde
             // Pack the streets around the cordon shoulder to shoulder.
             while (placed < prefill && tries++ < prefill * 20 && horde.count < HordeCap)
             {
-                int x = Random.Range(2, MapGrid.N - 2), y = Random.Range(2, MapGrid.N - 2);
+                int x = Rng.Sim.Range(2, MapGrid.N - 2), y = Rng.Sim.Range(2, MapGrid.N - 2);
                 int ci = y * MapGrid.N + x;
                 if (grid.solid[ci] != MapGrid.Open || grid.ground[ci] == MapGrid.Lot) continue;
                 Vector3 p = MapGrid.Center(x, y);
@@ -1984,8 +2222,8 @@ namespace Horde
                 if (d < 50f || d > 210f) continue;
                 for (int k = 0; k < 14 && placed < prefill; k++)
                 {
-                    bool brute = Random.value < 0.012f;
-                    if (horde.Spawn(p.x + Random.Range(-0.95f, 0.95f), p.z + Random.Range(-0.95f, 0.95f), brute ? health * 16f : health, brute ? 1.7f : Random.Range(2.0f, 2.5f), brute ? 1.65f : 1f)) placed++;
+                    bool brute = Rng.Sim.Value() < 0.012f;
+                    if (horde.Spawn(p.x + Rng.Sim.Range(-0.95f, 0.95f), p.z + Rng.Sim.Range(-0.95f, 0.95f), brute ? health * 16f : health, brute ? 1.7f : Rng.Sim.Range(2.0f, 2.5f), brute ? 1.65f : 1f)) placed++;
                 }
             }
             hud.Toast("Wave " + target + ": " + horde.count + " hostiles on the map");

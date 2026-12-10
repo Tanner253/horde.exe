@@ -54,9 +54,9 @@ namespace Horde
             Vector3 h = game.hq.pos;
             for (int k = 0; k < want * 6 && made < want; k++)
             {
-                Vector3 p = h + new Vector3(Random.Range(-60f, 60f), 0, Random.Range(26f, 95f));
+                Vector3 p = h + new Vector3(Rng.Sim.Range(-60f, 60f), 0, Rng.Sim.Range(26f, 95f));
                 if (game.grid.solid[MapGrid.CY(p.z) * MapGrid.N + MapGrid.CX(p.x)] != MapGrid.Open) continue;
-                if (game.horde.Spawn(p.x, p.z, 1e5f, Random.Range(2.2f, 4f))) made++;
+                if (game.horde.Spawn(p.x, p.z, 1e5f, Rng.Sim.Range(2.2f, 4f))) made++;
             }
             Say("spawned " + made + ", horde " + game.horde.count);
         }
@@ -65,7 +65,7 @@ namespace Horde
         public void View(string d) { float f = float.Parse(d, CultureInfo.InvariantCulture); game.rig.Focus(game.hq.pos + new Vector3(0, 0, 24f), f); game.rig.distance = f; }
         public void Buy(string t) { game.Buy((UnitType)System.Enum.Parse(typeof(UnitType), t)); Say("units " + game.units.Count); }
         public void Spectre() { game.Earn(5000, Source.Debug); game.spectreReady = 0; Say("ac130 " + game.CallSpectre(game.hq.pos + new Vector3(0, 0, 34f))); }
-        public void Boom() { game.fx.Explosion(game.hq.pos + new Vector3(0, 0.5f, 26f), 6f); }
+        public void Boom() { game.Blast(game.hq.pos + new Vector3(0, 0.5f, 26f), 6f); }
         // Settings by name, so one build can be measured many ways:  cascades=1  distance=120  scale=0.75  msaa=1  post=0
         public void Set(string kv)
         {
@@ -84,14 +84,18 @@ namespace Horde
         }
 
         public void Supply(string n) { game.Earn(int.Parse(n), Source.Debug); }
-        public void Draft() { game.offersOwed++; game.offers = game.up.Draw(3, new System.Random()); game.OpenDraft(true); }
+        public void Draft() { game.offersOwed++; game.offers = game.up.Draw(3, Rng.For(Rng.DraftStream, game.wave, 98 * 64 + game.offersOwed)); game.OpenDraft(true); }
+        // For checking that two browsers (or a browser and the bench) are in the same state: the run seed, the tick
+        // and the state hash. Seed starts the scene again on a given seed.
+        public void Hash() { Say("hash seed " + game.seed + " tick " + game.Tick + " " + game.Hash().ToString("x16")); }
+        public void Seed(string n) { Game.nextSeed = int.Parse(n, CultureInfo.InvariantCulture); game.Restart(); }
         public void Wave() { game.waveTimer = 0.01f; }
         public void Lose() { game.DamageStructure(game.hq, 1e7f); }
         public void Where(string type)
         {
             // Where the first of a kind is on the page, for a test to click.
             foreach (var u in game.units)
-                if (u.type.ToString() == type) { Vector3 p = game.cam.WorldToScreenPoint(u.transform.position + Vector3.up); Say("at " + (int)p.x + "," + (int)(Screen.height - p.y) + " of " + Screen.width + "x" + Screen.height + " scale " + Ui.Scale); return; }
+                if (u.type.ToString() == type) { Vector3 p = game.cam.WorldToScreenPoint(u.Drawn + Vector3.up); Say("at " + (int)p.x + "," + (int)(Screen.height - p.y) + " of " + Screen.width + "x" + Screen.height + " scale " + Ui.Scale); return; }
         }
         public void State() { Say("state " + game.state + " sel " + game.ctrl.selected.Count + " mode " + game.ctrl.mode + " structs " + game.structures.Count + " supply " + game.supply + " house " + (game.ctrl.house != null) + " picked " + game.ctrl.picked.Count + " touch " + Ui.Touch + " compact " + Ui.Compact + " size " + Ui.Size + " draft " + game.Drafting + " garrisoned " + game.units.FindAll(u => u.house != null).Count + " moving " + game.units.FindAll(u => u.Moving).Count + " rig " + game.rig.transform.position + " dist " + game.rig.distance); }
 

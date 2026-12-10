@@ -11,6 +11,9 @@ namespace Horde
 {
     // The AC-130. For a while the player is its gunner: the camera circles high over the target in thermal,
     // the mouse lays the sight, and three guns have their own ammunition, cooling, reticle and lens.
+    // The orbit, the time on station, the guns and their shells run in the game's tick (Tick, from Game.TickAir).
+    // The frame reads the gunner's hands (where the sight is, whether the trigger is held), which the tick samples
+    // once each, and draws the camera and the screen.
     public class Spectre : MonoBehaviour
     {
         class Gun
@@ -55,7 +58,9 @@ namespace Horde
         readonly RectTransform[] ticks = new RectTransform[4], corners = new RectTransform[8], hit = new RectTransform[4];
         TextMeshProUGUI chainText, sightText;
         string voice = "";
-        bool holding;
+        // The trigger as the last frame read it, and whether it was pulled at all since the last tick (a quick tap
+        // between two ticks still fires).
+        bool holding, trigger, pulled;
         readonly Hud.SightState panel = new Hud.SightState();
         readonly RectTransform[] friend = new RectTransform[Friends];
         AudioSource drone;
@@ -271,22 +276,107 @@ namespace Horde
                 return;
             }
             bool run = game.state == GameState.Playing;
-            float dt = Mathf.Min(Time.deltaTime, 0.05f), real = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (!run) Cursor.visible = true;
             else if (Ui.Touch) Cursor.visible = false;
             drone.volume = run ? Sfx.Master * 0.5f * Mathf.Clamp01(t * 0.8f) * Mathf.Clamp01((stay - t) * 0.8f) : 0f;
-            if (run) Work(dt, real);
+            if (run) Hands(real);
             if (ending) return;
             game.fogScale = game.twist == Game.Twist.Fog ? 0.2f : 0.35f;
 
-            Vector3 orbit = look + new Vector3(Mathf.Cos(angle) * Orbit, Altitude, Mathf.Sin(angle) * Orbit);
+            // The aircraft as it is at this frame's moment: part of a tick behind where the last tick has it.
+            float back = (1f - game.Alpha) * Game.TickDt, now = t - back, at = angle - back * Turn;
+            Vector3 orbit = look + new Vector3(Mathf.Cos(at) * Orbit, Altitude, Mathf.Sin(at) * Orbit);
             recoil = Vector3.Lerp(recoil, Vector3.zero, 1f - Mathf.Exp(-real * 6f));
-            Vector3 shake = new Vector3(Mathf.PerlinNoise(t * 3f, 0) - 0.5f, Mathf.PerlinNoise(0, t * 3f) - 0.5f, Mathf.PerlinNoise(t * 0.4f, 7f) * 2f - 1f) * 0.3f + recoil;
+            Vector3 shake = new Vector3(Mathf.PerlinNoise(now * 3f, 0) - 0.5f, Mathf.PerlinNoise(0, now * 3f) - 0.5f, Mathf.PerlinNoise(now * 0.4f, 7f) * 2f - 1f) * 0.3f + recoil;
             fov = Mathf.Lerp(fov, zoom, 1f - Mathf.Exp(-real * 9f));
             game.cam.transform.SetPositionAndRotation(orbit, Quaternion.LookRotation(look - orbit) * Quaternion.Euler(shake));
             game.cam.fieldOfView = fov;
             game.rig.transform.position = look;
-            if (run) Show(real);
+            if (!run) return;
+            // What the gunner gives the simulation: where his sight lies on the picture just drawn. The next ticks
+            // shoot there; they never look through the camera themselves.
+            aimOk = Aim(out aimAt, out aimRoof);
+            Streaks(back);
+            Show(real);
+        }
+
+        // The sortie's part of the state hash: its clock, its guns and the shells in the air. Where the gunner is
+        // looking and aiming is his input, not state.
+        public void Hash(ref Fnv f)
+        {
+            f.Add(t); f.Add(angle); f.Add(stay); f.Add(ending);
+            for (int i = 0; i < guns.Length; i++) { f.Add(guns[i].left); f.Add(guns[i].wait); f.Add(guns[i].loading); }
+            f.Add(rounds.Count);
+            for (int i = 0; i < rounds.Count; i++) { f.Add(rounds[i].to); f.Add(rounds[i].t); f.Add(rounds[i].flight); f.Add(rounds[i].roof); }
+        }
+
+        // The gunner's aim as the last frame left it (with the trigger and the gun in hand, his orders to the tick).
+        bool aimOk, aimRoof;
+        Vector3 aimAt;
+
+        // How fast it circles, radians a second.
+        const float Turn = 0.055f;
+
+        // A tick of the sortie: the orbit, the time on station, the guns cooling and loading, a shot if the trigger
+        // is down and the gun in hand is ready, and the shells in the air landing.
+        public void Tick(float dt)
+        {
+            if (ending) return;
+            t += dt;
+            angle += dt * Turn;
+            if (t > stay) { End(); return; }
+            bool fire = trigger || pulled;
+            pulled = false;
+            if (Bench.On && game.Thickest(look, 0, 45f, out Vector3 aim))
+            {
+                // The trial's gunner: the biggest gun that is ready, on the thickest of it.
+                pick = guns[2].loading <= 0 ? 2 : guns[1].loading <= 0 ? 1 : 0;
+                aimAt = game.Lead(aim, guns[pick].flight);
+                // He sights from the aircraft where the tick has it, so a roof in the way takes the round as it
+                // would for a player.
+                Vector3 eye = look + new Vector3(Mathf.Cos(angle) * Orbit, Altitude, Mathf.Sin(angle) * Orbit);
+                var ray = new Ray(eye, aimAt - eye);
+                var b = game.BuildingUnder(ray);
+                float d = 0;
+                aimRoof = b != null && new Bounds(b.center + Vector3.up * b.height * 0.5f, new Vector3(b.width, b.height, b.depth)).IntersectRay(ray, out d);
+                if (aimRoof) aimAt = ray.GetPoint(d);
+                aimOk = fire = true;
+            }
+            for (int i = 0; i < guns.Length; i++)
+            {
+                var g = guns[i];
+                g.wait -= dt;
+                if (g.loading > 0 && (g.loading -= dt) <= 0)
+                {
+                    g.left = g.clip;
+                    game.sfx.Ui(game.sfx.place, 0.7f, i == 2 ? 0.6f : 1f);
+                    if (i == 2) Say("105 up.");
+                }
+            }
+            var gun = guns[pick];
+            // The aim is the gunner's: where the sight lay on the picture he last saw.
+            if (fire && gun.wait <= 0 && gun.loading <= 0 && aimOk) Shoot(gun, aimAt, aimRoof);
+            for (int i = rounds.Count - 1; i >= 0; i--)
+            {
+                var q = rounds[i];
+                q.t += dt;
+                if (q.t < q.flight) continue;
+                rounds.RemoveAt(i);
+                Land(q);
+            }
+        }
+
+        // A burning streak down the line of fire for each shell in the air, drawn every frame.
+        void Streaks(float back)
+        {
+            if (Bench.On) return;
+            for (int i = 0; i < rounds.Count; i++)
+            {
+                var q = rounds[i];
+                float a = Mathf.Clamp01((q.t - back) / q.flight);
+                game.fx.Tracer(Vector3.Lerp(q.from, q.to, Mathf.Max(0.05f, a - (q.gun == guns[0] ? 0.05f : 0.10f))), Vector3.Lerp(q.from, q.to, a));
+            }
         }
 
         void Swap() { black = !black; flash = 0.4f; game.sfx.Ui(game.sfx.click, 0.5f, 1.3f); }
@@ -312,14 +402,12 @@ namespace Horde
             game.sfx.Ui(game.sfx.click, 0.6f, 0.8f + i * 0.1f);
         }
 
-        void Work(float dt, float real)
+        // The gunner's hands, every frame: which gun, where the sight lies, the zoom, the slew, and the trigger.
+        void Hands(float real)
         {
-            t += dt;
-            angle += dt * 0.055f;
-            if (t > stay) { End(); return; }
             var k = Keyboard.current;
             var m = Mouse.current;
-            bool trigger = false;
+            trigger = false;
             Vector3 move = Vector3.zero;
             Vector3 f = game.cam.transform.forward, r = game.cam.transform.right;
             f.y = 0; r.y = 0;
@@ -361,46 +449,9 @@ namespace Horde
             // It covers the whole city.
             float lim = MapGrid.Half - 20f;
             look = new Vector3(Mathf.Clamp(look.x, -lim, lim), 0, Mathf.Clamp(look.z, -lim, lim));
-
-            if (Bench.On && game.Thickest(look, 0, 45f, out Vector3 aim))
-            {
-                // The trial's gunner: the biggest gun that is ready, on the thickest of it.
-                pick = guns[2].loading <= 0 ? 2 : guns[1].loading <= 0 ? 1 : 0;
-                sight = game.cam.WorldToScreenPoint(game.Lead(aim, guns[pick].flight));
-                trigger = true;
-            }
-            for (int i = 0; i < guns.Length; i++)
-            {
-                var g = guns[i];
-                g.wait -= dt;
-                if (g.loading > 0 && (g.loading -= dt) <= 0)
-                {
-                    g.left = g.clip;
-                    game.sfx.Ui(game.sfx.place, 0.7f, i == 2 ? 0.6f : 1f);
-                    if (i == 2) Say("105 up.");
-                }
-            }
-            var gun = guns[pick];
-            if (trigger && gun.wait <= 0)
-            {
-                if (gun.loading <= 0) { if (Aim(out Vector3 at, out bool roof)) Shoot(gun, at, roof); }
-                else if (m != null && m.leftButton.wasPressedThisFrame) game.sfx.Ui(game.sfx.click, 0.5f, 0.6f);
-            }
-            for (int i = rounds.Count - 1; i >= 0; i--)
-            {
-                var q = rounds[i];
-                q.t += dt;
-                if (q.t < q.flight)
-                {
-                    // A burning streak down the line of fire.
-                    float a = q.t / q.flight;
-                    Vector3 head = Vector3.Lerp(q.from, q.to, a);
-                    if (!Bench.On) game.fx.Tracer(Vector3.Lerp(q.from, q.to, Mathf.Max(0.05f, a - (q.gun == guns[0] ? 0.05f : 0.10f))), head);
-                    continue;
-                }
-                rounds.RemoveAt(i);
-                Land(q);
-            }
+            pulled |= trigger;
+            // A dry click on a gun that is still loading.
+            if (trigger && guns[pick].loading > 0 && guns[pick].wait <= 0 && m != null && m.leftButton.wasPressedThisFrame) game.sfx.Ui(game.sfx.click, 0.5f, 0.6f);
         }
 
         // One thumb drags the ground under the sight, two fingers zoom, and the other thumb holds the trigger.
@@ -457,7 +508,7 @@ namespace Horde
             g.wait = g.rate;
             if (--g.left <= 0) g.loading = g.reload;
             float scatter = g.radius * (g == guns[0] ? 0.9f : 0.35f);
-            at += new Vector3(Random.Range(-scatter, scatter), 0, Random.Range(-scatter, scatter));
+            at += new Vector3(Rng.Sim.Range(-scatter, scatter), 0, Rng.Sim.Range(-scatter, scatter));
             var cam = game.cam.transform;
             Vector3 from = cam.position + cam.right * 7f - cam.up * 5f;
             rounds.Add(new Round { from = from, to = at, flight = g.flight, gun = g, roof = roof });
@@ -489,14 +540,14 @@ namespace Horde
             int before = game.horde.kills;
             if (g == guns[2])
             {
-                game.fx.Explosion(p, g.show);
+                game.Blast(p, g.show);
                 game.fx.Heat(p, g.radius * 1.15f, 9f);
                 game.fx.ShockRing(r.to, g.radius * 1.6f);
                 recoil += Random.insideUnitSphere * 0.9f;
             }
             else if (g == guns[1])
             {
-                game.fx.Explosion(p, g.show);
+                game.Blast(p, g.show);
                 game.fx.Heat(p, g.radius * 0.9f, 5f);
                 recoil += Random.insideUnitSphere * 0.25f;
             }
@@ -595,7 +646,7 @@ namespace Horde
             foreach (var u in game.units)
             {
                 if (u.dead) continue;
-                Vector3 up = u.transform.position, d = up - at;
+                Vector3 up = u.Drawn, d = up - at;
                 d.y = 0;
                 if (valid && !u.Air && !u.OnRoof && d.magnitude < gun.radius * 0.8f + 3f) danger = true;
                 if (n >= Friends) continue;
