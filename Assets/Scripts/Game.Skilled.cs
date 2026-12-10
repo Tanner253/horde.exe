@@ -91,7 +91,7 @@ namespace Horde
                 Vector3 at = MapGrid.Center(x, y);
                 if (waveActive && horde.AwakeIn(at.x - 5f, at.z - 5f, at.x + 5f, at.z + 5f) > 0) { whole = false; continue; }
                 if (supply < PriceOf(StructType.Sandbag) + keep || !CanPlace(StructType.Sandbag, x, y)) { whole = false; continue; }
-                TryPlace(StructType.Sandbag, x, y);
+                OrderPlace(StructType.Sandbag, x, y);
             }
             return whole;
         }
@@ -175,7 +175,7 @@ namespace Horde
             {
                 skRun.Clear();
                 foreach (var st in structures) if (st.type == StructType.Mortar && !st.dead && st.level < 2) { skRun.Add(st); break; }
-                if (skRun.Count > 0) Upgrade(skRun);
+                if (skRun.Count > 0) OrderPieces(Op.Improve, skRun);
             }
             BotSpareResearch();
         }
@@ -240,8 +240,8 @@ namespace Horde
                 if (d < bd) { bd = d; best = b; }
             }
             skTarget = best;
-            if (best != null) OrderGarrison(best, new List<Unit>(skSquad));
-            else foreach (var u in skSquad) if (u.house != null && u.Sheltered) u.MoveTo(hq.pos + new Vector3(0, 0, -6f));
+            if (best != null) SendIn(best, skSquad);
+            else foreach (var u in skSquad) if (u.house != null && u.Sheltered) OrderMove(u, hq.pos + new Vector3(0, 0, -6f));
         }
 
         void SkRoof()
@@ -265,7 +265,7 @@ namespace Horde
                     skFree.Add(u);
                 }
             foreach (var u in skFree) skSide.Remove(u);
-            if (skFree.Count > 0) OrderGarrison(best, new List<Unit>(skFree));
+            if (skFree.Count > 0) SendIn(best, skFree);
         }
 
         int SkRush(int c)
@@ -288,7 +288,7 @@ namespace Horde
                     {
                         float a = k * 137.5f * Mathf.Deg2Rad, r = 3.5f + (k % 3);
                         int x = city.hqX + Mathf.RoundToInt(Mathf.Sin(a) * r), y = city.hqY + Mathf.RoundToInt(Mathf.Cos(a) * r);
-                        if (CanPlace(StructType.Mortar, x, y) && TryPlace(StructType.Mortar, x, y)) { BotLog("placed Mortar pit"); return 0; }
+                        if (CanPlace(StructType.Mortar, x, y) && OrderPlace(StructType.Mortar, x, y)) { BotLog("placed Mortar pit"); return 0; }
                     }
                 }
             }
@@ -311,7 +311,7 @@ namespace Horde
                     var st = grid.structAt[y * MapGrid.N + x];
                     if (st != null && st.type == StructType.Barrel && !st.dead) { have++; continue; }
                     if (supply < PriceOf(StructType.Barrel) + botReserve + 40 || !CanPlace(StructType.Barrel, x, y)) continue;
-                    if (TryPlace(StructType.Barrel, x, y)) have++;
+                    if (OrderPlace(StructType.Barrel, x, y)) have++;
                 }
             }
         }
@@ -342,7 +342,7 @@ namespace Horde
             var s = SiteSpec.Of(t);
             if (SiteNeeds(t, true) != null) return 0;
             if (supply < s.cost || botSiteWait > 0) return s.cost;
-            if ((SkSpot(s, out int cx, out int cy, out int rot) || BotSpot(s, out cx, out cy, out rot)) && PlaceSite(t, cx, cy, rot) != null)
+            if ((SkSpot(s, out int cx, out int cy, out int rot) || BotSpot(s, out cx, out cy, out rot)) && OrderSite(t, cx, cy, rot))
             {
                 BotLog("placed " + s.name);
                 return 0;
@@ -416,7 +416,7 @@ namespace Horde
                 if (Population + UnitSpec.Of(pick).force > PopCap) continue;
                 int price = ManPrice(pick) * OrderSize(s, pick);
                 if (supply - price < (mode == 0 ? 0 : botReserve)) continue;
-                if (TrainAt(s, pick)) have[(int)pick] += OrderSize(s, pick);
+                if (OrderTrain(s, pick)) have[(int)pick] += OrderSize(s, pick);
             }
         }
 
@@ -437,7 +437,7 @@ namespace Horde
                 int x = city.hqX + SkDx[best] * (SkD[best] - 1) + (SkDx[best] == 0 ? along : 0);
                 int y = city.hqY + SkDy[best] * (SkD[best] - 1) + (SkDy[best] == 0 ? along : 0);
                 if (!CanPlace(StructType.Nest, x, y)) continue;
-                TryPlace(StructType.Nest, x, y);
+                OrderPlace(StructType.Nest, x, y);
                 return 0;
             }
             return 0;
@@ -459,7 +459,7 @@ namespace Horde
                 if (skRun.Count == 0) continue;
                 int price = UpgradePrice(skRun);
                 if (supply < price) return price;
-                Upgrade(skRun);
+                OrderPieces(Op.Improve, skRun);
                 return 0;
             }
             return 0;
@@ -477,7 +477,7 @@ namespace Horde
                 var st = grid.structAt[y * MapGrid.N + x];
                 if (st != null && st.type == StructType.Sandbag && !st.dead && st.level < 2) skRun.Add(st);
             }
-            if (skRun.Count > 0 && supply >= UpgradePrice(skRun) + botReserve + 200) Upgrade(skRun);
+            if (skRun.Count > 0 && supply >= UpgradePrice(skRun) + botReserve + 200) OrderPieces(Op.Improve, skRun);
         }
 
         // The army in blocks 3 to 6 m behind the wall, shared over the sides by what comes at each; the truck fetches
@@ -551,7 +551,7 @@ namespace Horde
                     Vector3 slot = hq.pos + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * r;
                     if ((u.transform.position - slot).sqrMagnitude < 16f || u.Moving && skGo.TryGetValue(u, out Vector3 was) && (was - slot).sqrMagnitude < 4f) continue;
                     skGo[u] = slot;
-                    u.MoveTo(slot, a * Mathf.Rad2Deg);
+                    OrderMove(u, slot, a * Mathf.Rad2Deg);
                 }
                 skOrder.Clear();
             }
@@ -566,14 +566,14 @@ namespace Horde
                 if ((p - slot).sqrMagnitude < 9f || u.Moving && skGo.TryGetValue(u, out Vector3 was) && (was - slot).sqrMagnitude < 4f) continue;
                 if (horde.FindNearest(p.x, p.z, Mathf.Min(u.spec.range, 25f) + 4f, false) >= 0) continue;
                 skGo[u] = slot;
-                u.MoveTo(slot, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
+                OrderMove(u, slot, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
             }
             SkTruck();
             SkHelis();
             if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice + botReserve && horde.count > 80 && CallNeeds(OrderMode.Airstrike, true) == null
-                && BotCrowd(out Vector3 at)) CallAirstrike(at, Rng.Bot.Value() < 0.5f);
+                && BotCrowd(out Vector3 at)) OrderStrike(at, Rng.Bot.Value() < 0.5f ? Vector3.forward : Vector3.right);
             if (gunship == null && gunshipReady <= 0 && supply >= GunshipPrice + botReserve && horde.count > 250 && CallNeeds(OrderMode.Gunship, true) == null
-                && BotCrowd(out Vector3 gat)) CallGunship(gat);
+                && BotCrowd(out Vector3 gat)) OrderAt(Op.Gunship, gat);
         }
 
         // One block: the side with the most at its wall in a wave, else the side with the most still to come. True if the
@@ -621,7 +621,7 @@ namespace Horde
                 if (u.dead || u.type != UnitType.Heli) continue;
                 Vector3 to = Thickest(hq.pos, 0f, 55f, out Vector3 at) ? at : hq.pos + new Vector3(0, 0, 8f);
                 if (u.Goal(out Vector3 g) && (g - to).sqrMagnitude < 36f) continue;
-                if ((u.transform.position - to).sqrMagnitude > 36f) u.MoveTo(to);
+                if ((u.transform.position - to).sqrMagnitude > 36f) OrderMove(u, to);
             }
         }
 
@@ -641,14 +641,14 @@ namespace Horde
                     float dd = (d - truck.transform.position).sqrMagnitude;
                     if (dd < bd) { bd = dd; skCrate = i; }
                 }
-                if (skCrate >= 0) truck.MoveTo(dropPoints[skCrate]);
-                else if ((truck.transform.position - hq.pos).sqrMagnitude > 100f && !truck.Moving) truck.MoveTo(hq.pos + new Vector3(6f, 0, -6f));
+                if (skCrate >= 0) OrderMove(truck, dropPoints[skCrate]);
+                else if ((truck.transform.position - hq.pos).sqrMagnitude > 100f && !truck.Moving) OrderMove(truck, hq.pos + new Vector3(6f, 0, -6f));
                 return;
             }
             // The street filled up on the way: come back.
             Vector3 c = dropPoints[skCrate];
-            if (horde.AwakeIn(c.x - 14f, c.z - 14f, c.x + 14f, c.z + 14f) > 12) { skCrate = -1; truck.MoveTo(hq.pos + new Vector3(6f, 0, -6f)); }
-            else if (!truck.Moving) truck.MoveTo(c);
+            if (horde.AwakeIn(c.x - 14f, c.z - 14f, c.x + 14f, c.z + 14f) > 12) { skCrate = -1; OrderMove(truck, hq.pos + new Vector3(6f, 0, -6f)); }
+            else if (!truck.Moving) OrderMove(truck, c);
         }
 
         // Cards by what they are worth to a wall player; Blood Money never.

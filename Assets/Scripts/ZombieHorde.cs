@@ -28,6 +28,12 @@ namespace Horde
         readonly float[] wasX = new float[Max], wasZ = new float[Max], wasFace = new float[Max], wasLift = new float[Max];
         // Set by the director around a wave spawn, so kills pay as Kills rather than Strays.
         public bool tagWave;
+        // Who is doing the hurting now (Game.Src*), set by whatever is about to call Damage; each body keeps the last
+        // one that hurt it, so a kill (by fire too) is put down to a weapon. A brute that has bitten a wall or a door
+        // is marked: one killed before that is a brute stopped short (the score).
+        public int src;
+        readonly byte[] lastSrc = new byte[Max];
+        readonly bool[] touched = new bool[Max];
 
         // Animation state per zombie: the clip it is in, the one it is fading out of, and how fast it plays.
         readonly byte[] body = new byte[Max], seed = new byte[Max];
@@ -254,6 +260,10 @@ namespace Horde
             }
         }
 
+        // Dozers past the city's sleeper goal from the wave the game says (Game.CullDozers): one out of everyone's
+        // sight is taken off the map instead, so sleepers stay near their goal and wave bodies keep their room.
+        public int culled;
+
         // Back to sleep where it stands, slumped: a straggler or stray that found nobody to bite.
         void Doze(int i)
         {
@@ -299,7 +309,7 @@ namespace Horde
             count = kills = corpseCount = corpseHead = 0;
             for (int k = 0; k < bloodCount.Length; k++) bloodCount[k] = 0;
             // And its counters and lists, so a run starts from the same horde whatever was shown before it.
-            tickNo = awake = dormant = hunters = unstuck = dozed = 0;
+            tickNo = awake = dormant = hunters = unstuck = dozed = culled = src = 0;
             tagWave = uncounted = stepping = false;
             pops.Clear();
             blasts.Clear();
@@ -317,7 +327,7 @@ namespace Horde
                 f.Add(phase[i]); f.Add(atk[i]); f.Add(burn[i]); f.Add(face[i]); f.Add(rage[i]); f.Add(scream[i]);
                 f.Add(wander[i]); f.Add(heading[i]); f.Add(climb[i]); f.Add(lift[i]); f.Add(lone[i]); f.Add(stuck[i]);
                 f.Add(steer[i]); f.Add(flinch[i]);
-                f.Add(sort[i] | (sleep[i] ? 256 : 0) | (attacking[i] ? 512 : 0) | (lame[i] ? 1024 : 0) | (runner[i] ? 2048 : 0) | (fromWave[i] ? 4096 : 0));
+                f.Add(sort[i] | (sleep[i] ? 256 : 0) | (attacking[i] ? 512 : 0) | (lame[i] ? 1024 : 0) | (runner[i] ? 2048 : 0) | (fromWave[i] ? 4096 : 0) | lastSrc[i] << 13 | (touched[i] ? 1 << 19 : 0));
                 f.Add(body[i] | walkClip[i] << 8 | runClip[i] << 20);
             }
         }
@@ -330,6 +340,8 @@ namespace Horde
             if (bodySize > 1.3f) what = Brute;
             sort[i] = (byte)what;
             fromWave[i] = tagWave;
+            lastSrc[i] = 0;
+            touched[i] = false;
             rage[i] = 0;
             sleep[i] = false;
             climb[i] = lift[i] = 0;
@@ -423,6 +435,7 @@ namespace Horde
             lone[i] = lone[last]; stuck[i] = stuck[last]; cadence[i] = cadence[last]; steer[i] = steer[last];
             phase[i] = phase[last]; atk[i] = atk[last]; burn[i] = burn[last]; face[i] = face[last]; size[i] = size[last];
             attacking[i] = attacking[last]; lame[i] = lame[last]; runner[i] = runner[last]; fromWave[i] = fromWave[last];
+            lastSrc[i] = lastSrc[last]; touched[i] = touched[last];
             body[i] = body[last]; seed[i] = seed[last]; sort[i] = sort[last]; rage[i] = rage[last]; scream[i] = scream[last];
             clipA[i] = clipA[last]; clipB[i] = clipB[last]; walkClip[i] = walkClip[last]; runClip[i] = runClip[last]; atkClip[i] = atkClip[last];
             timeA[i] = timeA[last]; timeB[i] = timeB[last]; fade[i] = fade[last]; rate[i] = rate[last]; flinch[i] = flinch[last];
@@ -482,7 +495,7 @@ namespace Horde
             if (!uncounted)
             {
                 kills++;
-                game.OnZombieKilled(x, z, fromWave[i]);
+                game.OnZombieKilled(x, z, fromWave[i], sort[i], runner[i], lastSrc[i], touched[i]);
             }
             Remove(i);
         }
@@ -501,6 +514,7 @@ namespace Horde
         public void Damage(int i, float dmg, bool gore = true, bool heavy = false, float burnFor = 0f, float brute = 1f)
         {
             if (i < 0 || i >= count) return;
+            if (src > 0) lastSrc[i] = (byte)src;
             if (sort[i] == Armoured && !heavy) dmg *= 0.35f;
             if (sort[i] == Brute) dmg *= brute;
             if (burnFor > 0) burn[i] = Mathf.Max(burn[i], burnFor);
@@ -582,22 +596,70 @@ namespace Horde
             return bestI;
         }
 
-        public int DamageRadius(float x, float z, float radius, float dmg, float burnTime = 0)
+        // most: hurt no more than that many, the nearest first (0: everyone inside). A shell's splash is bounded so
+        // a denser crowd does not make one shell worth more and more (Game.shellMost).
+        public int DamageRadius(float x, float z, float radius, float dmg, float burnTime = 0, int most = 0)
         {
             int hit = 0;
             float r2 = radius * radius;
+            if (most > 0 && most < capHit.Length && Inside(x, z, r2) > most) return DamageNearest(x, z, r2, dmg, burnTime, most);
             for (int i = count - 1; i >= 0; i--)
             {
                 float dx = px[i] - x, dz = pz[i] - z;
                 float d = dx * dx + dz * dz;
                 if (d > r2) continue;
                 hit++;
-                if (burnTime > 0) burn[i] = Mathf.Max(burn[i], burnTime);
-                hp[i] -= dmg * (1f - 0.5f * d / r2);
-                if (hp[i] <= 0) Kill(i, dmg < 500, CauseBlast, x, z);
-                else if (flinch[i] <= 0) flinch[i] = 0.5f;
+                Blasted(i, d, r2, dmg, burnTime, x, z);
             }
             return hit;
+        }
+
+        void Blasted(int i, float d, float r2, float dmg, float burnTime, float x, float z)
+        {
+            if (src > 0) lastSrc[i] = (byte)src;
+            if (burnTime > 0) burn[i] = Mathf.Max(burn[i], burnTime);
+            hp[i] -= dmg * (1f - 0.5f * d / r2);
+            if (hp[i] <= 0) Kill(i, dmg < 500, CauseBlast, x, z);
+            else if (flinch[i] <= 0) flinch[i] = 0.5f;
+        }
+
+        static readonly int[] capHit = new int[256];
+        static readonly float[] capAt = new float[256];
+
+        int Inside(float x, float z, float r2)
+        {
+            int n = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float dx = px[i] - x, dz = pz[i] - z;
+                if (dx * dx + dz * dz <= r2) n++;
+            }
+            return n;
+        }
+
+        // The `most` nearest inside the circle, kept nearest first as they are found (of two at one distance the lower
+        // place in the horde), then hurt from the highest place down, as a kill moves the last body into its hole.
+        int DamageNearest(float x, float z, float r2, float dmg, float burnTime, int most)
+        {
+            int n = 0;
+            for (int i = 0; i < count; i++)
+            {
+                float dx = px[i] - x, dz = pz[i] - z;
+                float d = dx * dx + dz * dz;
+                if (d > r2 || n == most && d >= capAt[n - 1]) continue;
+                int b = n < most ? n++ : n - 1;
+                while (b > 0 && capAt[b - 1] > d) { capAt[b] = capAt[b - 1]; capHit[b] = capHit[b - 1]; b--; }
+                capAt[b] = d;
+                capHit[b] = i;
+            }
+            System.Array.Sort(capHit, 0, n);
+            for (int k = n - 1; k >= 0; k--)
+            {
+                int i = capHit[k];
+                float dx = px[i] - x, dz = pz[i] - z;
+                Blasted(i, dx * dx + dz * dz, r2, dmg, burnTime, x, z);
+            }
+            return n;
         }
 
         // Everything inside a box on the ground, for a building coming down on top of them.
@@ -609,6 +671,7 @@ namespace Horde
             {
                 if (px[i] < x0 || px[i] > x1 || pz[i] < z0 || pz[i] > z1) continue;
                 hit++;
+                if (src > 0) lastSrc[i] = (byte)src;
                 hp[i] -= dmg;
                 if (hp[i] <= 0) Kill(i, dmg < 500, CauseBlast, cx, cz);
                 else if (flinch[i] <= 0) flinch[i] = 0.5f;
@@ -736,6 +799,7 @@ namespace Horde
             for (int k = n - 1; k >= 0; k--)
             {
                 int i = lineHit[k];
+                if (src > 0) lastSrc[i] = (byte)src;
                 burn[i] = Mathf.Max(burn[i], burnTime);
                 hp[i] -= dmg;
                 if (hp[i] <= 0) Kill(i, false, CauseFire);
@@ -786,7 +850,7 @@ namespace Horde
             float lim = MapGrid.Half - 0.6f;
             bool anim = lib != null;
             float blendStep = dt / 0.22f, rateEase = 1f - Mathf.Exp(-dt * 9f);
-            bool straggle = game.Straggling;
+            bool straggle = game.Straggling, cull = game.CullDozers;
             hunters = 0;
             stepping = true;
             for (int i = count - 1; i >= 0; i--)
@@ -818,7 +882,7 @@ namespace Horde
                 {
                     var fz = zones[k];
                     float fdx = x - fz.pos.x, fdz = z - fz.pos.z;
-                    if (fdx * fdx + fdz * fdz < fz.radius * fz.radius) { burn[i] = 2.5f; break; }
+                    if (fdx * fdx + fdz * fdz < fz.radius * fz.radius) { burn[i] = 2.5f; if (fz.src > 0) lastSrc[i] = (byte)fz.src; break; }
                 }
 
                 if (rage[i] > 0) rage[i] -= dt;
@@ -881,7 +945,7 @@ namespace Horde
                     var ws = grid.structAt[ci];
                     hp[i] -= 5f * dt;
                     if (ws != null) game.DamageStructure(ws, 7f * dt);
-                    if (hp[i] <= 0) { Kill(i, true); continue; }
+                    if (hp[i] <= 0) { lastSrc[i] = Game.SrcWire; Kill(i, true); continue; }
                 }
 
                 float mx = 0, mz = 0;
@@ -891,7 +955,11 @@ namespace Horde
                 // while with nobody to bite they doze off where they stand.
                 bool hunt = !dozing && (straggle || !fromWave[i]);
                 if (!hunt) lone[i] = 0;
-                else if (lone[i] > HuntFor && climb[i] <= 0) { Doze(i); dozing = true; hunt = false; }
+                else if (lone[i] > HuntFor && climb[i] <= 0)
+                {
+                    if (cull && !game.Watched(x, z)) { culled++; Remove(i); continue; }
+                    Doze(i); dozing = true; hunt = false;
+                }
                 if (hunt) hunters++;
                 Unit prey = dozing ? null : game.UnitNear(x, z, 1.25f);
                 if (hunt) lone[i] = prey != null ? 0f : lone[i] + dt;
@@ -924,6 +992,8 @@ namespace Horde
                     {
                         atk[i] = 0.75f + Rng.Sim.Value() * 0.35f;
                         prey.Damage((size[i] > 1.3f ? 34f : 12f) * (1f + game.wave * 0.04f) * Game.Endless(game.wave));
+                        // A brute that got its teeth into a soldier was not stopped short (Game.ScoreKill).
+                        if (sort[i] == Brute) touched[i] = true;
                         game.sfx.ZombieAttack(new Vector3(x, 0, z));
                     }
                 }
@@ -939,6 +1009,7 @@ namespace Horde
                     {
                         atk[i] = 0.75f + Rng.Sim.Value() * 0.35f;
                         game.DoorBeaten(grid.doorOf[ci], size[i] > 1.3f ? 60f : 9f);
+                        if (sort[i] == Brute) touched[i] = true;
                     }
                 }
                 else
@@ -973,8 +1044,9 @@ namespace Horde
                             float d2 = mx * mx + mz * mz;
                             // Packed in behind a wall, the ones at the back climb over the ones at the front.
                             // Walls and sandbags can be climbed; your buildings cannot.
+                            // The Command Post cannot be climbed either (Game.postClimb 1: the old rule, it could).
                             var wall = grid.structAt[ni];
-                            bool tall = wall != null && wall.works != null && wall.type != StructType.HQ;
+                            bool tall = wall != null && wall.works != null && (wall.type != StructType.HQ || Game.postClimb == 0);
                             if (!tall && d2 < 3.4f && sort[i] != Brute && size[i] < 1.3f && grid.crowd[ci] >= 4 && Rng.Sim.Value() < dt * 0.7f) climb[i] = 1.8f;
                             else if (d2 < 3.4f)
                             {
@@ -985,6 +1057,7 @@ namespace Horde
                                     atk[i] = 0.75f + Rng.Sim.Value() * 0.35f;
                                     var s = grid.structAt[ni];
                                     if (s != null) game.DamageStructure(s, size[i] > 1.3f ? Game.bruteBlow : game.WorksBite);
+                                    if (sort[i] == Brute) touched[i] = true;
                                 }
                             }
                         }

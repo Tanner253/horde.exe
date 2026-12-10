@@ -12,7 +12,7 @@ namespace Horde
         public StructType at;
         // Needs the building's Tech Annex (the truck research at a Motor Pool).
         public bool annex;
-        // Weapons and armour go up a level at a time with no top level; the rest are done once.
+        // Weapons and armour go up a level at a time to Game.resTop; the rest are done once.
         public bool levels;
         // Another building that has to stand before it can start (the AC-130: a Helipad).
         public StructType needs = StructType.HQ;
@@ -23,9 +23,9 @@ namespace Horde
         public static readonly TechSpec[] All =
         {
             new TechSpec { id = Tech.Weapons, at = StructType.Armory, levels = true, name = "Infantry Weapons", tag = "WEAPONS", icon = 0, gain = "+dmg",
-                line = "Every soldier on foot does more damage: +12% a level to III, then +8% a level, with no top level." },
+                line = "Every soldier on foot does more damage: +12% a level to III, then +8% a level, up to X. Dearer each level past IV." },
             new TechSpec { id = Tech.Armour, at = StructType.Armory, levels = true, name = "Body Armour", tag = "ARMOUR", icon = 16, gain = "+health",
-                line = "Every soldier on foot has more health: +12% a level to III, then +8% a level, with no top level." },
+                line = "Every soldier on foot has more health: +12% a level to III, then +8% a level, up to X. Dearer each level past IV." },
             new TechSpec { id = Tech.Incendiary, at = StructType.Armory, name = "Incendiary Rounds", tag = "INCENDIARY", cost = 200, time = 50, icon = 6, gain = "burn",
                 line = "Rifle and machine-gun hits set the infected burning for a second." },
             new TechSpec { id = Tech.Piercing, at = StructType.Armory, name = "Armour-Piercing Rounds", tag = "AP ROUNDS", cost = 200, time = 50, icon = 4, gain = "vs armour",
@@ -72,14 +72,23 @@ namespace Horde
 
         static readonly int[] LevelCost = { 100, 175, 250 };
         static readonly float[] LevelTime = { 40, 55, 70 };
+        // Weapons and armour stop at level resTop (0: no top), and from level V each costs resGrow times the one before
+        // (0: the old 100 more a level). With a top every term on the player's side is bounded, so the horde's
+        // compounding health must pass it (RUNS_MUST_END 6.4, item 3). Bots reach III today.
+        public static int resTop = 10;
+        public static float resGrow = 1.35f;
 
         // The price and time of the research that takes this line to a level (1 for the first).
         public int TechCost(Tech t, int level)
         {
             var sp = TechSpec.Of(t);
             if (!sp.levels) return sp.cost;
-            return level <= 3 ? LevelCost[Mathf.Max(0, level - 1)] : 350 + 100 * (level - 4);
+            if (level <= 3) return LevelCost[Mathf.Max(0, level - 1)];
+            if (resGrow <= 0 || level <= 4) return 350 + 100 * (level - 4);
+            return Mathf.RoundToInt(350f * Mathf.Pow(resGrow, level - 4) / 25f) * 25;
         }
+
+        public bool AtTop(Tech t) { return TechSpec.Of(t).levels && resTop > 0 && techLevel[(int)t] >= resTop; }
 
         public float TechTime(Tech t, int level)
         {
@@ -146,6 +155,7 @@ namespace Horde
             if (w == null || s.dead || s.type != sp.at) return brief ? "NO" : "Not researched here";
             if (!w.Done) return brief ? "BUILDING" : w.spec.name + " is still being built";
             if (!sp.levels && Researched(t)) return brief ? "DONE" : sp.name + " is done";
+            if (AtTop(t)) return brief ? "TOP" : sp.name + " is at its top level";
             if (w.research == t) return brief ? Mathf.CeilToInt(ResearchLeft(w)) + " s" : TechName(t, w.researchLevel) + ": " + Mathf.CeilToInt(ResearchLeft(w)) + " s to go";
             var other = ResearchingAt(t);
             if (other != null) return brief ? "ELSEWHERE" : sp.name + " is being researched at your other " + other.works.spec.name;

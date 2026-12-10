@@ -20,12 +20,16 @@ html,body{margin:0;height:100%;background:#0B0C0B;overflow:hidden;overscroll-beh
 #safe{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 @media (orientation:portrait) and (pointer:coarse){#turn{display:flex}}
 </style>
+<link rel="stylesheet" href="overlay.css">
 </head>
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
 <div id="load" role="status"><div id="name">HORDE.EXE</div><div id="bar"><div id="fill"></div></div><div id="note">Loading. The first visit downloads the game; after that it is kept by your browser.</div></div>
 <div id="turn"><i></i>Turn your phone on its side to play.</div>
 <div id="safe"></div>
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="overlay.js"></script>
 <script src="Build/Web.loader.js"></script>
 <script>
 var note = document.querySelector('#note'), load = document.querySelector('#load'), safe = document.querySelector('#safe');
@@ -41,6 +45,11 @@ window.hordeReady = function () {
   running = true;
   load.style.display = 'none';
   canvas.focus();
+  // The replay worker (?replay) waits for this hook; the game answers through its window.hordeReplayResult.
+  if (/[?&]replay=/.test(location.search)) (function hook() {
+    if (!window.game) { setTimeout(hook, 100); return; }
+    window.hordeReplayStart = function (j) { window.game.SendMessage('Game', 'ReplayStart', typeof j === 'string' ? j : JSON.stringify(j)); };
+  })();
 };
 // Tab hidden, or the phone turned on its end behind the card above: the game stops in its own pause menu and goes
 // quiet, and stays paused until the player resumes it. Not for a page driven by a script (?probe, ?nopause).

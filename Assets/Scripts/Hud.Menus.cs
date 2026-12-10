@@ -37,6 +37,7 @@ namespace Horde
         }
 
         Menu titleMenu, pauseMenu, endMenu;
+        Btn endAgain;
         VisualElement titleRoot, pauseRoot, endRoot, draftRoot;
         Label bestText;
         readonly List<Action> shown = new List<Action>();
@@ -74,7 +75,7 @@ namespace Horde
         }
 
         // The ones that throw something away ask once more (in their own words, when there is more to say than SURE?).
-        void Risky(Menu m, string label, Action act, Func<string> ask = null)
+        Btn Risky(Menu m, string label, Action act, Func<string> ask = null)
         {
             float asked = -9f;
             Btn b = null;
@@ -85,6 +86,7 @@ namespace Horde
                 b.label.text = ask != null ? ask() : "SURE?";
                 b.schedule.Execute(() => b.label.text = label).StartingIn(3000);
             });
+            return b;
         }
 
         void OpenPage(Menu m, int k)
@@ -137,7 +139,8 @@ namespace Horde
         {
             var sb = new System.Text.StringBuilder();
             if (cards)
-                sb.Append("<color=#A8A496>Wave</color>  ").Append(game.wave).Append("     <color=#A8A496>Kills</color>  ").Append(game.horde.kills.ToString("N0"))
+                sb.Append("<color=#A8A496>Wave</color>  ").Append(game.wave).Append("     <color=#A8A496>Score</color>  ").Append(game.Score().ToString("N0")).Append(" x").Append(game.mult)
+                  .Append("     <color=#A8A496>Kills</color>  ").Append(game.horde.kills.ToString("N0"))
                   .Append("     <color=#A8A496>Force</color>  ").Append(game.Population).Append(" / ").Append(game.PopCap).Append("\n\n");
             else sb.Append("<color=#F0AC42>RUN STATS</color>   <color=#A8A496>I hides</color>\n");
             int n = 0;
@@ -283,11 +286,21 @@ namespace Horde
             Ui.Text(titleMenu.list, "HORDE.EXE", "logo display");
             Ui.Text(titleMenu.list, "Hold the cordon. They do not stop coming.", "tag dim");
             Item(titleMenu, "PLAY", "go", Deploy);
+            // The page's own screens, where there is a page to show them (the browser build with its scripts).
+            if (Game.HasPage)
+            {
+                // Seven items: on a phone held sideways the column is pressed together to fit (Hud.uss .long).
+                titleMenu.list.AddToClassList("long");
+                Item(titleMenu, "RANKED", "", () => Game.Menu("ranked"));
+                Item(titleMenu, "CO-OP", "", () => Game.Menu("coop"));
+                Item(titleMenu, "LEADERBOARD", "", () => Game.Menu("board"));
+            }
+            int upgrades = titleMenu.items.Count;
             Item(titleMenu, "UPGRADES", "", null, Upgrades());
             Item(titleMenu, "HOW TO PLAY", "", null, HowTo());
             Item(titleMenu, "SETTINGS", "", null, SettingsPage());
             bestText = Ui.Text(titleMenu.list, "", "best dim");
-            OpenPage(titleMenu, PlayerPrefs.GetInt("coached", 0) == 0 && Meta.BestWave == 0 ? 2 : 1);
+            OpenPage(titleMenu, upgrades + (PlayerPrefs.GetInt("coached", 0) == 0 && Meta.BestWave == 0 ? 1 : 0));
             titleMenu.at = 0;
             Light(titleMenu);
         }
@@ -312,7 +325,7 @@ namespace Horde
         List<Upgrades.Offer> draftFor;
 
         // The cards on screen are the ones on offer, and have been up long enough to have been read.
-        public bool DraftReady { get { return Ui.Shown(draftRoot) && draftFor == game.offers && Time.unscaledTime - draftAt >= DraftGuard; } }
+        public bool DraftReady { get { return Ui.Shown(draftRoot) && draftFor == game.offers && (takenFor != game.offers || game.Tick > takenTick + (game.mode == Mode.Coop ? 60 : 0)) && Time.unscaledTime - draftAt >= DraftGuard; } }
 
         // A digit that was down before the cards were ready puts the moment off: keys pressed to train do not pick.
         public void DraftHold(float s) { draftAt = Mathf.Max(draftAt, Time.unscaledTime + s - DraftGuard); }
@@ -336,8 +349,7 @@ namespace Horde
                 c.el = Ui.Button(row, "", "offer", () =>
                 {
                     if (!DraftReady || pressT < draftAt + DraftGuard || slid) return;
-                    game.TakeOffer(k);
-                    AfterDraft();
+                    Take(k);
                 });
                 c.el.RegisterCallback<PointerDownEvent>(e => { pressT = Time.unscaledTime; pressAt = e.position; slid = false; }, TrickleDown.TrickleDown);
                 c.el.RegisterCallback<PointerMoveEvent>(e => { if (((Vector2)e.position - pressAt).sqrMagnitude > 12f * 12f) slid = true; }, TrickleDown.TrickleDown);
@@ -351,9 +363,40 @@ namespace Horde
                 offerCards[i] = c;
             }
             var foot = Ui.Box(draftRoot, "draft-foot");
-            rerollBtn = Ui.Button(foot, " ", "", () => { if (!DraftReady) return; game.Reroll(); ShowDraft(game.Drafting); });
-            Ui.Button(foot, "DECIDE LATER", "", () => { game.OpenDraft(false); AfterDraft(); });
+            rerollBtn = Ui.Button(foot, " ", "", () =>
+            {
+                if (!DraftReady || !Mine()) return;
+                if (game.supply < game.RerollPrice) { game.sfx.Ui(game.sfx.deny, 0.5f); Toast("Not enough supply"); return; }
+                game.Do(Op.Reroll);
+                Sent();
+            });
+            Ui.Button(foot, "DECIDE LATER", "", () => { game.Do(Op.Later); game.OpenDraft(false); AfterDraft(); });
             Ui.Show(draftRoot, false);
+        }
+
+        // A card is taken by an order, which runs at the next tick: until the cards change, no second press counts
+        // (one would take a card from the next draft owed). An order that ran and changed nothing (new cards the
+        // supply no longer covered) lets go once its tick has passed: in co-op, where it comes back through the relay,
+        // two seconds of ticks later.
+        List<Upgrades.Offer> takenFor;
+        int takenTick;
+
+        void Sent() { takenFor = game.offers; takenTick = game.Tick; }
+
+        public void Take(int k)
+        {
+            if (!DraftReady || !Mine() || k >= game.offers.Count) return;
+            game.Do(Op.Take, k);
+            Sent();
+        }
+
+        // In co-op the cards go round the players: someone else's are shown, not taken.
+        bool Mine()
+        {
+            if (game.MayTake) return true;
+            game.sfx.Ui(game.sfx.deny, 0.5f);
+            Toast(game.DraftNote());
+            return false;
         }
 
         void AfterDraft()
@@ -368,8 +411,10 @@ namespace Horde
             if (on && (!Ui.Shown(draftRoot) || draftFor != game.offers)) draftAt = Time.unscaledTime;
             draftFor = on ? game.offers : null;
             Ui.Show(draftRoot, on);
+            // In co-op the fight goes on behind the cards: a lighter shade.
+            draftRoot.EnableInClassList("coop", game.mode == Mode.Coop);
             if (!on) return;
-            draftSub.text = "The fight waits while you choose." + (game.offersOwed > 1 ? "  " + game.offersOwed + " to take." : "");
+            draftSub.text = (game.DraftNote() ?? "The fight waits while you choose.") + (game.offersOwed > 1 ? "  " + game.offersOwed + " to take." : "");
             for (int i = 0; i < 3; i++)
             {
                 var c = offerCards[i];
@@ -401,22 +446,77 @@ namespace Horde
             Sfx.Master = PlayerPrefs.GetFloat("volume", Sfx.Master);
             pauseMenu = NewMenu("pause");
             pauseRoot = pauseMenu.root;
-            Ui.Text(pauseMenu.list, "PAUSED", "menu-title display");
-            Item(pauseMenu, "RESUME", "go", () => game.TogglePause());
+            pausedTitle = Ui.Text(pauseMenu.list, "PAUSED", "menu-title display");
+            pausedNote = Ui.Text(pauseMenu.list, "", "tag dim");
+            Item(pauseMenu, "RESUME", "go", () => game.AskPause());
             Item(pauseMenu, "THIS RUN", "", null, RunPage());
             Item(pauseMenu, "HOW TO PLAY", "", null, HowTo());
             Item(pauseMenu, "SETTINGS", "", null, SettingsPage());
             // Leaving a run keeps what it has earned so far: the second press says how much, and banks it on the way out.
             Func<string> keeps = () => { int n = Meta.Worth(game); return n > 0 ? "SURE? +" + n + " EARNED" : "SURE?"; };
-            Risky(pauseMenu, "START AGAIN", () => { game.Bank(); Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
-            Risky(pauseMenu, "QUIT TO TITLE", () => { game.Bank(); StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
+            againBtn = Risky(pauseMenu, "START AGAIN", () => { game.Bank(); Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
+            // A ranked run ends where it stands (its result goes to the server); co-op leaves the match.
+            Risky(pauseMenu, "QUIT TO TITLE", () => { if (game.LeaveRun()) return; game.Bank(); StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
             OpenPage(pauseMenu, 1);
             pauseMenu.at = 0;
             Light(pauseMenu);
         }
 
-        Label endTitle, endCause, endReach, endBest, taken, ledger;
-        readonly Label[] stat = new Label[4];
+        Label pausedTitle, pausedNote;
+        Btn againBtn;
+
+        // Ranked: the real time the run has stood still, against what the server allows. Co-op and ranked cannot start again.
+        void UpdatePause()
+        {
+            bool ranked = game.mode == Mode.Ranked;
+            Ui.Show(againBtn, game.mode == Mode.Solo);
+            Ui.Show(pausedNote, ranked || game.mode == Mode.Coop);
+            if (ranked)
+            {
+                int t = Mathf.FloorToInt(game.pausedFor);
+                Ui.Set(pausedNote, "RANKED   ·   stood still " + t / 60 + ":" + (t % 60).ToString("00") + " of " + (int)(Game.PauseAllowed / 60) + ":00   ·   QUIT ends the run here");
+            }
+            else if (game.mode == Mode.Coop) Ui.Set(pausedNote, "CO-OP   ·   paused for everyone   ·   QUIT leaves the match");
+        }
+
+        // ---- co-op: who is in the match, and a mark while the others' orders are awaited -----------------
+        Label rosterText, waitText;
+
+        public void Roster(string text)
+        {
+            if (root == null) return;
+            if (rosterText == null)
+            {
+                rosterText = Ui.Text(root, "", "name sh");
+                rosterText.pickingMode = PickingMode.Ignore;
+                rosterText.style.position = Position.Absolute;
+                rosterText.style.left = 14;
+                rosterText.style.top = 96;
+                rosterText.style.fontSize = 13;
+                rosterText.style.color = Bone;
+            }
+            Ui.Set(rosterText, text);
+            Ui.Show(rosterText, !string.IsNullOrEmpty(text));
+        }
+
+        public void Waiting(bool on)
+        {
+            if (root == null || waitText == null && !on) return;
+            if (waitText == null)
+            {
+                waitText = Ui.Text(root, "WAITING FOR THE OTHER PLAYER", "name sh");
+                waitText.pickingMode = PickingMode.Ignore;
+                waitText.style.position = Position.Absolute;
+                waitText.style.right = 14;
+                waitText.style.bottom = 150;
+                waitText.style.fontSize = 14;
+                waitText.style.color = Amber;
+            }
+            Ui.Show(waitText, on);
+        }
+
+        Label endTitle, endCause, endReach, endBest, taken, ledger, scoreParts;
+        readonly Label[] stat = new Label[5];
         // The end screen takes no press and no Enter for its first moment: the click that was meant for the fight as the
         // post fell must not start the next run.
         const float EndWait = 0.8f;
@@ -436,7 +536,7 @@ namespace Horde
             endReach = Ui.Text(reach, "", "end-reach name amber");
             endBest = Ui.Text(reach, "", "end-best name");
             var row = Ui.Box(plate, "stats");
-            string[] names = { "HOSTILES DOWN", "TROOPS LOST", "TIME", "COMMENDATIONS" };
+            string[] names = { "SCORE", "HOSTILES DOWN", "TROOPS LOST", "TIME", "COMMENDATIONS" };
             for (int i = 0; i < stat.Length; i++)
             {
                 var s = Ui.Box(row, "stat");
@@ -448,10 +548,19 @@ namespace Horde
             list.AddToClassList("end-slide");
             plate.Add(list);
             list.inner.style.alignItems = Align.Center;
+            // Where the score came from, part by part.
+            scoreParts = Ui.Text(list.inner, "", "taken");
             taken = Ui.Text(list.inner, "", "taken dim");
             ledger = Ui.Text(list.inner, "", "ledger dim");
             endMenu = new Menu { root = endRoot, list = Ui.Box(endRoot, "end-btns"), body = new Plate() };
-            Item(endMenu, "PLAY AGAIN", "go", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
+            // After a ranked run, again means a new ticket from the page; after co-op, back to the match's room. Only a
+            // solo run starts the next one here.
+            endAgain = Item(endMenu, "PLAY AGAIN", "go", () =>
+            {
+                if (game.mode == Mode.Ranked) Game.Menu("ranked");
+                else if (game.mode == Mode.Coop) Game.Menu("coop");
+                else { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }
+            });
             Item(endMenu, "UPGRADES AND TITLE", "", () => StartCoroutine(FadeThen(() => game.Restart())));
             endMenu.at = 0;
         }
@@ -459,6 +568,7 @@ namespace Horde
         public void ShowEnd(bool won)
         {
             endTitle.text = won ? "CORDON HELD" : "CORDON LOST";
+            endAgain.label.text = game.mode == Mode.Ranked ? "RANKED AGAIN" : game.mode == Mode.Coop ? "CO-OP ROOM" : "PLAY AGAIN";
             endTitle.style.color = won ? Amber : Red;
             Ui.Set(endCause, game.endCause);
             Ui.Show(endCause, game.endCause.Length > 0);
@@ -466,10 +576,12 @@ namespace Horde
             bool best = Meta.BestWave > game.bestBefore;
             endBest.text = best ? "NEW BEST" : game.bestBefore > 0 ? "best: wave " + game.bestBefore : "";
             endBest.style.color = best ? Green : Dim;
-            stat[0].text = game.horde.kills.ToString("N0");
-            stat[1].text = game.lost.ToString();
-            stat[2].text = (int)(game.elapsed / 60) + ":" + ((int)(game.elapsed % 60)).ToString("00");
-            stat[3].text = "+" + game.earned;
+            stat[0].text = game.Score().ToString("N0");
+            stat[1].text = game.horde.kills.ToString("N0");
+            stat[2].text = game.lost.ToString();
+            stat[3].text = (int)(game.elapsed / 60) + ":" + ((int)(game.elapsed % 60)).ToString("00");
+            stat[4].text = "+" + game.earned;
+            scoreParts.text = game.ScoreBreakdown();
             taken.text = game.up.list.Count > 0 ? "UPGRADES TAKEN:   " + string.Join("   ", game.up.list) : "";
             // Where the supply came from and went: in minus out is what is left on the counter.
             ledger.text = game.ledger.Summary() + "\nUNSPENT " + game.supply.ToString("N0") + "      CITY SEED " + game.seed;
@@ -485,7 +597,8 @@ namespace Horde
         {
             var s = game.state;
             var m = s == GameState.Title ? titleMenu : s == GameState.Paused ? pauseMenu : s == GameState.Ended ? endMenu : null;
-            if (m == null || WebWarm.Busy) return;
+            if (s == GameState.Paused) UpdatePause();
+            if (m == null || WebWarm.Busy || Game.Covered) return;
             if (s == GameState.Ended)
             {
                 // Its buttons are dead, and look it, until the screen has been up a moment; Enter waits with them.
@@ -541,7 +654,7 @@ namespace Horde
             Ui.Button(tools, "HOT / COLD", "", () => { if (onSwap != null) onSwap(); });
             // LEAVE asks once (the gunner's own code: the label reads SURE? while it waits for the second press).
             spLeave = Ui.Button(tools, "LEAVE", "", () => { if (onLeave != null) onLeave(); });
-            var spPause = Ui.Button(tools, "", "sp-pause", () => game.TogglePause());
+            var spPause = Ui.Button(tools, "", "sp-pause", () => game.AskPause());
             spPause.Add(new Glyph("pause", 16) { ink = Color.white });
             spData = Ui.Text(sight, "", "sp-data sh");
             // The zoom bar: narrow at the top, wide at the bottom; the mark is the gun in hand's narrowest useful lens.

@@ -64,6 +64,20 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .hq-fill { height: 6px; width: 100%; background-color: rgb(146, 190, 106); }
 .kills { font-size: 22px; margin-right: 16px; white-space: nowrap; }
 .kills-l { font-size: 12px; margin-right: 6px; letter-spacing: 2px; }
+.score { flex-direction: column; margin-right: 16px; align-items: flex-end; }
+.score-row { flex-direction: row; align-items: center; }
+.score-l { font-size: 12px; margin-right: 6px; letter-spacing: 2px; }
+.score-n { font-size: 22px; white-space: nowrap; }
+.score-x { font-size: 16px; margin-left: 6px; min-width: 22px; white-space: nowrap; }
+.score-bar { height: 3px; width: 100%; min-width: 60px; margin-top: 1px; background-color: rgba(255, 255, 255, 0.12); }
+.score-fill { height: 100%; width: 0; background-color: rgb(240, 172, 66); }
+.score-pop { position: absolute; width: 160px; font-size: 20px; -unity-text-align: middle-center; }
+.compact .score { margin-right: 8px; }
+.compact .score-l { display: none; }
+.compact .score-n { font-size: 15px; }
+.compact .score-x { font-size: 12px; margin-left: 4px; min-width: 16px; }
+.compact .score-bar { min-width: 40px; height: 2px; }
+.compact .score-pop { font-size: 15px; }
 .tool { width: 44px; height: 38px; min-height: 38px; padding: 0; margin-left: 6px; }
 .tool .btn-text { font-size: 17px; }
 .tool .icon { width: 18px; height: 18px; }
@@ -119,7 +133,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .mark-bar { position: absolute; left: 5px; bottom: 2px; height: 3px; background-color: rgb(146, 190, 106); }
 .touch .mark { height: 38px; min-height: 38px; }
 /* ---- a window narrower than it might be ---- */
-.narrow.wide .kills, .narrow.wide .kills-l { display: none; }
+.narrow.wide .kills, .narrow.wide .kills-l, .narrow.wide .score-l { display: none; }
 .narrow.wide .hq { width: 110px; margin-right: 6px; }
 .narrow.wide .top-mid { width: 340px; }
 .narrow.wide .income { margin-right: 2px; }
@@ -283,6 +297,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 
 /* ---- the draft ---- */
 .draft { align-items: center; justify-content: center; background-color: rgba(4, 5, 4, 0.80); }
+.draft.coop { background-color: rgba(4, 5, 4, 0.45); }
 .draft-title { font-size: 40px; letter-spacing: 6px; margin-bottom: 4px; }
 .draft-sub { font-size: 16px; margin-bottom: 18px; }
 .offers { flex-direction: row; justify-content: center; }
@@ -448,6 +463,10 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .menu-item { width: 214px; min-height: 46px; margin-bottom: 6px; padding: 0 16px; }
 .compact .menu-item .btn-text { font-size: 19px; }
 .compact .best { font-size: 13px; margin-top: 2px; }
+.compact .long .logo { font-size: 40px; height: 48px; }
+.compact .long .tag { display: none; }
+.compact .long .menu-item { min-height: 38px; margin-bottom: 4px; }
+.compact .long .best { margin-top: 0; }
 .compact .menu-body { margin-left: 12px; padding: 12px 14px; }
 .compact .page-head { height: 30px; margin-bottom: 4px; }
 .compact .page-title { font-size: 22px; }

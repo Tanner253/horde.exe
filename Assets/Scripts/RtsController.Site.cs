@@ -54,7 +54,7 @@ namespace Horde
         {
             var who = UnitAt(screen, 18f);
             var b = who == null ? game.BuildingUnder(game.cam.ScreenPointToRay(screen)) : null;
-            game.SetRally(Trainer, gp, b, who);
+            game.OrderRally(Trainer, gp, b, who);
         }
 
         // ---- the ghost ---------------------------------------------------------------------------
@@ -174,7 +174,12 @@ namespace Horde
         void BuildSite(bool more)
         {
             var t = placing;
-            if (game.PlaceSite(t, siteCell.x, siteCell.y, siteRot) == null) return;
+            // Checked here as the simulation will check it, then sent: the order runs at the next tick.
+            var spec = SiteSpec.Of(t);
+            string why = spec == null ? "" : game.SiteProblem(spec, siteCell.x, siteCell.y, siteRot, null, null, out bool poor);
+            if (why == null && game.supply < spec.cost) why = "Not enough supply";
+            if (why != null) { game.sfx.Ui(game.sfx.deny, 0.5f); if (why.Length > 0) game.hud.Toast(why); return; }
+            game.OrderSite(t, siteCell.x, siteCell.y, siteRot);
             if (more || Ui.Touch && t == StructType.Depot)
             {
                 siteAimed = !Ui.Touch;

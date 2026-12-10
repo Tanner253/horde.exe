@@ -79,8 +79,8 @@ The score is counted inside the simulation, tick by tick, so the server's replay
 | Untouched | The Command Post took no damage: 100 x wave | |
 | Fast clear | Up to 200 x wave, scaled by how far under the wave's par time it was cleared | Rewards killing power over stalling |
 | Early call | 10 for each second of the break skipped, times the wave | Risk taken on purpose |
-| Arsenal | 100 x wave for each kind of weapon beyond the third that made 25 or more kills in the wave | Riflemen alone score less than a mixed force with guns, mortars, calls and roofs in use |
-| Field work | Crate fetched in a wave 150; survivors brought in 100 a man; a building searched 100; a brute killed before it touched a wall 75 | The risky jobs outside the wall |
+| Arsenal | 100 x wave for each kind of weapon beyond the third that made 25 or more kills in the wave (2% of the wave's bodies once that is more) | Riflemen alone score less than a mixed force with guns, mortars, calls and roofs in use |
+| Field work | Crate that came down and was fetched in the same wave 150; survivors brought in 100 a man; a building searched 100; a brute killed before it touched a wall, a door or a soldier 75. Field work fills the meter only during a wave | The risky jobs outside the wall |
 
 **The multiplier.** It starts at x1 and has a meter. The meter fills from the skilled events above (multikills, brutes stopped short, an early call, field work, a clean or sealed wave) and from kills themselves at a slow rate. It drains slowly with time during a wave and sharply on a loss: a man lost, a wall breached, a building lost; damage to the Command Post drops it a whole step. So x5 is held only by a player who is killing fast with every tool and losing nothing, and a passive defence that bleeds men sits at x1 or x2 on the same kills.
 

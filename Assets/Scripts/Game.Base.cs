@@ -423,7 +423,7 @@ namespace Horde
         public Structure PlaceSite(StructType t, int cx, int cy, int rot)
         {
             var s = SiteSpec.Of(t);
-            if (state != GameState.Playing || s == null) return null;
+            if (state != GameState.Playing || s == null || !SiteSpec.Placeable(t)) return null;
             string why = SiteProblem(s, cx, cy, rot, null, null, out bool poor);
             if (why != null)
             {
@@ -970,6 +970,7 @@ namespace Horde
         public void CancelSite(Structure s)
         {
             if (s == null || s.dead || s.works == null || s.works.Done || s == hq) return;
+            Abandoned(s);
             Earn(CancelRefund(s), Source.Refund);
             RemoveSite(s);
             hud.Toast(s.works.spec.name + " cancelled");
@@ -979,6 +980,7 @@ namespace Horde
         public void SellSite(Structure s)
         {
             if (s == null || s.dead || s.works == null || !s.works.Done || s == hq) return;
+            Abandoned(s);
             int back = SellRefund(s);
             if (s.works.AddonRising) back += AddonRefund(s.works);
             if (s.works.Researching) { back += s.works.researchPaid; s.works.research = Tech.None; }

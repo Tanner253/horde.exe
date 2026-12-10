@@ -27,6 +27,8 @@ namespace Horde
             if (game == null) game = FindFirstObjectByType<Game>();
             float dt = Time.unscaledDeltaTime;
             if (game == null) return;
+            // Not in a ranked run or a replay: what it can do (supply, health, waves) is not for those.
+            if (game.mode == Mode.Ranked || game.mode == Mode.Replay) { Say("off: " + game.mode); Destroy(gameObject); return; }
             frames++;
             sum += dt;
             worst = Mathf.Max(worst, dt);

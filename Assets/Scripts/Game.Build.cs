@@ -396,7 +396,7 @@ namespace Horde
         public void Salvage(List<Structure> run)
         {
             Earn(SalvageValue(run), Source.Refund);
-            foreach (var s in run.ToArray()) if (!s.dead && s.type != StructType.HQ && s.type != StructType.Fob && s.works == null) Clear(s);
+            foreach (var s in run.ToArray()) if (!s.dead && s.type != StructType.HQ && s.type != StructType.Fob && s.works == null) { Abandoned(s); Clear(s); }
             sfx.Ui(sfx.buy, 0.6f, 0.7f);
         }
 
@@ -451,9 +451,13 @@ namespace Horde
         public void Explode(Vector3 p)
         {
             Blast(p + Vector3.up * 0.6f, 5f);
+            int was = horde.src, mark = KillMark;
+            horde.src = SrcBarrel;
             horde.DamageRadius(p.x, p.z, 7.5f, 520f, 4f);
+            horde.src = was;
+            Multi(mark, p);
             HurtUnits(p, 5.5f, 60f);
-            fireZones.Add(new FireZone { pos = p, radius = 4.5f, life = Rng.Sim.Range(5f, 7f) });
+            fireZones.Add(new FireZone { pos = p, radius = 4.5f, life = Rng.Sim.Range(5f, 7f), src = SrcBarrel });
             foreach (var o in structures.ToArray())
                 if (o.type == StructType.Barrel && !o.dead && (o.pos - p).sqrMagnitude < 36f) DamageStructure(o, 1000f);
         }

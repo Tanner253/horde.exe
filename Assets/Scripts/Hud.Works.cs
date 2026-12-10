@@ -79,7 +79,7 @@ namespace Horde
             {
                 var q = new QueueSlot();
                 int k = i;
-                q.el = Ui.Button(slots, "", "qslot", () => { if (worksShown != null) { game.CancelQueue(worksShown, k); refresh = 0; } });
+                q.el = Ui.Button(slots, "", "qslot", () => { if (worksShown != null) { game.Do(Op.Unqueue, worksShown.id, k); refresh = 0; } });
                 q.icon = Ui.Icon(q.el, null, "qslot-icon");
                 q.fill = Ui.Box(q.el, "qslot-fill");
                 q.n = Ui.Text(q.el, "", "qslot-n name amber");
@@ -117,7 +117,7 @@ namespace Horde
                 return;
             }
             // Several of one kind picked (a double-click): the least busy of them trains it.
-            game.TrainAt(LeastBusy(trainBtn[i].t), trainBtn[i].t);
+            game.OrderTrain(LeastBusy(trainBtn[i].t), trainBtn[i].t);
             refresh = 0;
         }
 
@@ -132,7 +132,7 @@ namespace Horde
                 Toast(s.works.research == t ? why + ". " + (Ui.Touch ? "CANCEL" : "Cancel") + " below gives all " + s.works.researchPaid + " back" : why);
                 return;
             }
-            game.StartResearch(s, t);
+            game.Do(Op.Research, s.id, (int)t);
             refresh = 0;
         }
 
@@ -184,7 +184,7 @@ namespace Horde
                 trainShown = 0;
                 int back = game.CancelRefund(s);
                 float free = Game.FreeCancel - (game.elapsed - w.placed);
-                Offer("Cancel building", free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => { game.CancelSite(s); ctrl.Unpick(); }, true);
+                Offer("Cancel building", free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => { game.Do(Op.Cancel, s.id); ctrl.Unpick(); }, true);
                 return w.built;
             }
             string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + (w.queueN[0] > 1 ? " x" + w.queueN[0] : "") + "   " + Mathf.CeilToInt(Game.TrainTime(w, w.queue[0]) - w.train) + " s"
@@ -271,16 +271,16 @@ namespace Horde
             if (spec.Pad) AddonOffers(s);
             if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
             int fix = game.RepairPrice(s);
-            if (fix > 0) Offer("Repair   " + fix, "1 supply for 8 health", game.supply > 0, () => game.Repair(new List<Structure> { s }));
+            if (fix > 0) Offer("Repair   " + fix, "1 supply for 8 health", game.supply > 0, () => game.OrderPieces(Op.Repair, new List<Structure> { s }));
             // One research at a time here, and the state line names it, so the button only says what it does. It goes
             // next to Demolish, the two red ones together.
             if (w.Researching)
-                Offer("Cancel research", "all " + w.researchPaid + " back   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left", true, () => game.CancelResearch(s), true);
+                Offer("Cancel research", "all " + w.researchPaid + " back   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left", true, () => game.Do(Op.Unresearch, s.id), true);
             if (s == game.hq)
             {
                 var hs = StructSpec.Of(StructType.HQ);
                 int up = game.UpgradePrice(ctrl.picked);
-                if (up > 0) Offer(hs.upName + "   " + up, hs.upText.Split(',')[0].ToLowerInvariant(), game.supply >= hs.upCost, () => game.Upgrade(ctrl.picked));
+                if (up > 0) Offer(hs.upName + "   " + up, hs.upText.Split(',')[0].ToLowerInvariant(), game.supply >= hs.upCost, () => game.OrderPieces(Op.Improve, ctrl.picked));
             }
             else
             {
@@ -290,7 +290,7 @@ namespace Horde
                 int extra = (w.Researching ? w.researchPaid : 0) + (w.AddonRising ? game.AddonRefund(w) : 0);
                 Offer(sure ? (Ui.Touch ? "TAP AGAIN: DEMOLISH" : "Press again to demolish") : "Demolish", "get " + (game.SellRefund(s) + extra) + " back" + (extra > 0 ? "" : " (half)"), true, () =>
                 {
-                    if (confirmSell == s && Time.unscaledTime - confirmT < 3f) { confirmSell = null; game.SellSite(s); ctrl.Unpick(); }
+                    if (confirmSell == s && Time.unscaledTime - confirmT < 3f) { confirmSell = null; game.Do(Op.Sell, s.id); ctrl.Unpick(); }
                     else { confirmSell = s; confirmT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
                 }, true);
                 Fixed();
@@ -335,7 +335,7 @@ namespace Horde
                 var a = AddOnSpec.Of(w.addon);
                 int back = game.AddonRefund(w);
                 float free = Game.FreeCancel - (game.elapsed - w.addonPlaced);
-                Offer("Cancel " + a.name, free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => game.CancelAddon(s), true);
+                Offer("Cancel " + a.name, free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => game.Do(Op.Unaddon, s.id), true);
                 return;
             }
             foreach (var a in new[] { AddOnSpec.Annex, AddOnSpec.Bay })
@@ -347,7 +347,7 @@ namespace Horde
                 // on the Annex stops with it, all paid back.
                 bool stops = swap && w.Researching && TechSpec.Of(w.research).annex;
                 string sub = why ?? (stops ? "swap: research refunded" : swap ? "swap: the " + AddOnSpec.Of(w.addon).name + " goes" : a.Brief(s.type));
-                Offer(a.name + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.BuildAddon(s, a.kind), false, why);
+                Offer(a.name + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.Do(Op.Addon, s.id, (int)a.kind), false, why);
             }
         }
 
@@ -381,7 +381,7 @@ namespace Horde
             else sub = price == 0 ? "first one free: room to build" : "clears room to build";
             Offer(sure ? (Ui.Touch ? "TAP AGAIN: SET CHARGES" : "Press again: set charges") : "Demolish   " + (price == 0 ? "FREE" : price.ToString()), sub, why == null, () =>
             {
-                if (DemolishArmed == b) { confirmHouse = null; game.Demolish(b); }
+                if (DemolishArmed == b) { confirmHouse = null; game.Do(Op.Charge, b.id); }
                 else { confirmHouse = b; confirmHouseT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
             }, true, why != null ? game.ChargeProblem(b) : null);
             Fixed();

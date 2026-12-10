@@ -361,7 +361,7 @@ namespace Horde
 
         // Numbers as the upgrades taken have made them.
         float Reach { get { return range * game.up.reach[(int)type] * (OnRoof && game.up.roof > 1f ? 1.25f : 1f) * game.sight; } }
-        float Power { get { return spec.damage * game.up.damage[(int)type] * (Infantry ? game.WeaponMult : 1f) * (OnRoof ? game.up.roof : 1f) * (game.up.lastMan && game.units.Count <= 10 ? 2f : 1f); } }
+        float Power { get { return spec.damage * game.up.damage[(int)type] * (Infantry ? game.WeaponMult : 1f) * (OnRoof ? game.up.roof : 1f) * (game.up.lastMan && (Game.lastStandForce > 0 ? game.LastStand : game.units.Count <= 10) ? 2f : 1f); } }
         public float healT, kills;
 
         public void Heal(float amount)

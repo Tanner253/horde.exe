@@ -341,7 +341,11 @@ namespace Horde
         void Strike(Building b)
         {
             var r = BlastRect(b);
+            int was = horde.src, mark = KillMark;
+            horde.src = SrcCharge;
             horde.DamageBox(r.xMin, r.yMin, r.xMax, r.yMax, 9999f);
+            horde.src = was;
+            Multi(mark, b.center);
             // Your own charges: what they break and whom they catch raises no alarm.
             ownHand = true;
             if (!up.safe)

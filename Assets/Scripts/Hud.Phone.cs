@@ -222,10 +222,10 @@ namespace Horde
             if (s == null) return;
             bool on = !s.works.repeat;
             // Every building picked together goes the same way.
-            foreach (var o in ctrl.picked) if (o.works != null && o.type == s.type) o.works.repeat = on;
+            foreach (var o in ctrl.picked) if (o.works != null && o.type == s.type) game.OrderRepeat(o, on, -1);
             var w = s.works;
-            game.sfx.Ui(game.sfx.click, 0.5f, w.repeat ? 1.2f : 0.9f);
-            if (w.repeat) Toast(w.ordered ? "Repeat on: keeps training " + Plural[(int)w.last].ToLowerInvariant() + " here" : "Repeat on: order a troop here and it keeps coming");
+            game.sfx.Ui(game.sfx.click, 0.5f, on ? 1.2f : 0.9f);
+            if (on) Toast(w.ordered ? "Repeat on: keeps training " + Plural[(int)w.last].ToLowerInvariant() + " here" : "Repeat on: order a troop here and it keeps coming");
             refresh = 0;
         }
 
@@ -240,8 +240,7 @@ namespace Horde
             foreach (var o in ctrl.picked)
             {
                 if (o.works == null || o.type != worksShown.type) continue;
-                o.works.repeat = on;
-                if (on) { o.works.last = t; o.works.ordered = true; }
+                game.OrderRepeat(o, on, (int)t);
             }
             game.sfx.Ui(game.sfx.click, 0.5f, on ? 1.2f : 0.9f);
             Toast(on ? "Repeat on: keeps training " + Plural[(int)t].ToLowerInvariant() + " here" : "Repeat off");

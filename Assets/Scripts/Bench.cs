@@ -11,7 +11,9 @@ namespace Horde
     //   -seed S              every run builds the city from seed S (otherwise a fresh seed per run, logged)
     //   -web / -desktop      web limits (live cap 2600, web sleeper goal) are the default; -desktop lifts them
     //   -maxtime S           stop a run after S seconds of game time (default 14400); a run whose wave has not
-    //                        changed for 900 s ends as a stall
+    //                        changed for -stall seconds ends as a stall
+    //   -stall S             the stall rule's seconds (default 2400: the wave clock moves a live run on every 360 s,
+    //                        so only a broken run sits that long)
     //   -towave N            stop a run once wave N is cleared
     //   -fps N               frames of 1/N s of game time, from which the game counts out its own ticks as it does in
     //                        live play (a tick every other frame at 60, three a frame at 10); without it, one tick a frame
@@ -27,7 +29,13 @@ namespace Horde
     //   -policy P            how the autopilot plays: build (default: the NEXT order, every building), post (riflemen
     //                        from the Command Post and depots only, no other production), skilled (a careful human's
     //                        wall game, BALANCE_HARD 2.6) or classic (the old squad rules)
-    // Every -auto run also writes one ledger row per wave to out.txt.csv.
+    //   -record file         write the run's order log ("tick,op,arg,..." a line, Game.Do) to file (run 2 on: file.2 ...)
+    //   -replay file         no autopilot: play that order log back instead (give the same -seed, -policy and limits)
+    //   -lockstep file       no autopilot: feed that log through the co-op driver as turns of 3 ticks, each order two
+    //                        turns after the turn it was given in, and write the log so shifted to file.shifted, whose
+    //                        plain -replay must give the same hashes
+    // Every -auto run also writes one ledger row per wave to out.txt.csv, and one score row per wave to out.txt.score
+    // (Game.ScoreHeader: how the wave ended, the score, the multiplier, what each part of the score gave).
     // In the Editor, in Play mode: Bench.Launch("-auto C:/path/out.txt 1 -seed 7 -towave 2").
     // The game's tick is fixed (1/30 s), so the result does not depend on how fast the machine renders.
     public class Bench : MonoBehaviour
@@ -50,9 +58,12 @@ namespace Horde
         bool auto, called;
         // -auto options
         static int seedArg, toWave;
-        static float maxTime = 14400f;
+        static float maxTime = 14400f, stall = 2400f;
         static bool plandump, desktop, hashParts;
-        static string hashFile;
+        static string hashFile, recordFile, replayFile, lockFile;
+        // -lockstep: each turn's text for CoopTurn, and how many have been fed.
+        readonly List<string> turns = new List<string>();
+        int fed;
         static int hashEvery = 30;
         readonly System.Text.StringBuilder hashOut = new System.Text.StringBuilder();
         readonly ulong[] parts = new ulong[8];
@@ -106,6 +117,7 @@ namespace Horde
             seedArg = int.TryParse(After(a, "-seed"), out int s) ? s : 0;
             toWave = int.TryParse(After(a, "-towave"), out int w) ? w : 0;
             maxTime = float.TryParse(After(a, "-maxtime"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float mt) ? mt : 14400f;
+            stall = float.TryParse(After(a, "-stall"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float st) && st > 0 ? st : 2400f;
             Frame = float.TryParse(After(a, "-fps"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float fps) && fps > 0 ? 1f / fps : 0f;
             TwistMode = After(a, "-twists") ?? "seeded";
             if (TwistMode != "off" && TwistMode != "fixed") TwistMode = "seeded";
@@ -114,6 +126,9 @@ namespace Horde
             hashParts = Has(a, "-hashparts");
             hashEvery = int.TryParse(After(a, "-hashevery"), out int he) && he > 0 ? he : 30;
             desktop = Has(a, "-desktop");
+            recordFile = After(a, "-record");
+            replayFile = After(a, "-replay");
+            lockFile = After(a, "-lockstep");
             string pol = After(a, "-policy");
             Game.botPlan = pol == "classic" ? BotPlan.Classic : pol == "post" ? BotPlan.Post : pol == "skilled" ? BotPlan.Skilled : BotPlan.Build;
             if (seedArg != 0) Game.nextSeed = seedArg;
@@ -228,6 +243,7 @@ namespace Horde
             {
                 File.WriteAllText(file, "");
                 File.WriteAllText(file + ".csv", Ledger.CsvHeader() + "\n");
+                File.WriteAllText(file + ".score", Game.ScoreHeader() + "\n");
                 if (hashFile != null) File.WriteAllText(hashFile, "");
                 if (plandump) File.WriteAllText(planFile, "");
                 return;
@@ -263,8 +279,10 @@ namespace Horde
             {
                 // For effects only: the simulation's dice start from the seed in StartRun.
                 Random.InitState(1000 + runs);
+                if (replayFile != null) game.Replay(File.ReadAllText(replayFile));
+                else if (lockFile != null) { game.Lockstep(); Turns(File.ReadAllLines(lockFile)); }
                 game.StartRun();
-                game.autopilot = true;
+                game.autopilot = replayFile == null && lockFile == null;
                 runNo++;
                 if (hashFile != null)
                 {
@@ -276,11 +294,13 @@ namespace Horde
                 lastWave = game.wave;
                 lastWaveAt = game.elapsed;
             }
-            if (game.state == GameState.Playing && game.offers.Count > 0) game.TakeOffer(game.BotPick());
+            // Turns a little ahead of the game, as a relay with nobody lagging would send them.
+            // Past the log's last order, empty turns.
+            while (lockFile != null && fed * 3 < game.Tick + 9) { string t = fed < turns.Count ? turns[fed] : fed.ToString(); fed++; game.CoopTurn(t); }
             if (game.wave != lastWave) { lastWave = game.wave; lastWaveAt = game.elapsed; }
             string why = game.state == GameState.Ended ? "fell"
                 : game.elapsed >= maxTime ? "time"
-                : game.elapsed - lastWaveAt > 900f ? "stall"
+                : game.elapsed - lastWaveAt > stall ? "stall"
                 : toWave > 0 && game.wave >= toWave && !game.waveActive ? "towave" : null;
             if (why == null) return;
             if (hashFile != null)
@@ -297,17 +317,44 @@ namespace Horde
             var csv = new System.Text.StringBuilder();
             foreach (var r in game.ledger.rows) if (r.closed) csv.Append(Ledger.Csv(game.seed, r)).Append('\n');
             File.AppendAllText(file + ".csv", csv.ToString());
+            game.ScoreClose();
+            string pol = Game.botPlan.ToString().ToLowerInvariant();
+            var sc = new System.Text.StringBuilder();
+            foreach (var r in game.scoreRows) sc.Append(game.seed).Append(',').Append(pol).Append(',').Append(r).Append('\n');
+            File.AppendAllText(file + ".score", sc.ToString());
+            if (recordFile != null) File.WriteAllText(runNo > 1 ? recordFile + "." + runNo : recordFile, game.OrderLog);
             if (plandump) File.AppendAllText(planFile, "--- run " + runNo + " seed=" + game.seed + "\n" + string.Join("\n", game.planLog) + "\n");
             File.AppendAllText(file, string.Join("\n", game.runLog) + "\n--- end of run " + runNo + ": seed " + game.seed + ", wave " + game.wave + " at " + (int)game.elapsed + " s, " + why
                 + ", real " + real.ToString("F0") + " s, sim/real " + (game.elapsed / real).ToString("F2")
                 + ", policy " + Game.botPlan.ToString().ToLowerInvariant() + ", ledger rows " + game.ledger.rows.FindAll(r => r.closed).Count + " mismatches " + game.ledger.mismatches + ", supply " + game.supply + " = in " + game.ledger.TotalIn + " - out " + game.ledger.TotalOut
-                + (hashCalls > 0 ? ", hash " + hashCalls + " x " + (hashWatch.Elapsed.TotalMilliseconds / hashCalls).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " ms" : "") + "\n");
+                + (hashCalls > 0 ? ", hash " + hashCalls + " x " + (hashWatch.Elapsed.TotalMilliseconds / hashCalls).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + " ms" : "")
+                + ", " + game.ScoreLog() + ", clock " + game.overruns + ", culled " + game.horde.culled + "\n");
             hashCalls = 0;
             hashWatch.Reset();
             if (--runs <= 0) { Quit(); return; }
             game = null;
             if (seedArg != 0) Game.nextSeed = seedArg;
             UnityEngine.SceneManagement.SceneManager.LoadScene(0);
+        }
+
+        // A recorded log as co-op turns: an order given in tick t (turn (t-1)/3) comes back in the turn two later and
+        // runs at its first tick. The same log with those ticks is written beside it for a plain replay to compare.
+        void Turns(string[] lines)
+        {
+            turns.Clear();
+            fed = 0;
+            var shifted = new System.Text.StringBuilder();
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string l = lines[i].Trim();
+                int c = l.IndexOf(',');
+                if (c <= 0 || !int.TryParse(l.Substring(0, c), out int tick) || tick < 1) continue;
+                int n = (tick - 1) / 3 + 2;
+                while (turns.Count <= n) turns.Add(turns.Count.ToString());
+                turns[n] += ";0:" + l.Substring(c + 1);
+                shifted.Append(n * 3 + 1).Append(l.Substring(c)).Append('\n');
+            }
+            File.WriteAllText(lockFile + ".shifted", shifted.ToString());
         }
 
         // One line of the hash file: the tick, the state hash, and with -hashparts each subsystem's own.

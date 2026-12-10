@@ -252,7 +252,7 @@ namespace Horde
             game.Blast(p + Vector3.up, 5f);
             game.horde.DamageRadius(p.x, p.z, 7f, 700f);
             game.HurtAt(p, 6f, 60f);
-            if (floor < 1f) game.fireZones.Add(new FireZone { pos = new Vector3(p.x, 0, p.z), radius = 5f, life = 12f });
+            if (floor < 1f) game.fireZones.Add(new FireZone { pos = new Vector3(p.x, 0, p.z), radius = 5f, life = 12f, src = Game.SrcOther });
             var wreck = Mats.Lit(Palette.Scorch, 0.1f);
             foreach (var r in GetComponentsInChildren<MeshRenderer>())
             {

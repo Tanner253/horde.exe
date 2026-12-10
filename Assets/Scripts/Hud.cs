@@ -67,8 +67,12 @@ namespace Horde
 
         // ---- play ------------------------------------------------------------------------------
 
-        Label supplyText, incomeText, forceText, waveText, waveSub, killsText, hqText, bannerTitle, bannerSub, tipLabel, modeText;
-        VisualElement waveFill, hqFill, banner, toasts, coach, modeBar;
+        Label supplyText, incomeText, forceText, waveText, waveSub, scoreText, multText, hqText, bannerTitle, bannerSub, tipLabel, modeText;
+        VisualElement waveFill, hqFill, banner, toasts, coach, modeBar, meterFill;
+        // The multiplier flashes as it steps (green up, red down); the meter under it eases to where it is.
+        float multFlash, shownMeter;
+        bool multUp;
+        int clockTold;
         Btn callBtn, draftBtn, speedBtn, fullBtn, modeOk, modeTurn, modeUndo, modeEnd, depotBtn;
         Plate modeBox;
         readonly List<Label> toast = new List<Label>();
@@ -106,7 +110,7 @@ namespace Horde
             waveFill = Ui.Box(Ui.Box(waveBlock, "wave-bar"), "wave-fill");
             waveSub = Ui.Text(waveBlock, "", "wave-sub sh");
             callRow = Ui.Box(centre, "row call-row");
-            callBtn = Ui.Button(callRow, "CALL WAVE", "call go", () => game.CallNextWave());
+            callBtn = Ui.Button(callRow, "CALL WAVE", "call go", () => { game.didCall = true; game.Do(Op.Wave); });
             callBtn.hold = on =>
             {
                 if (!on) { HideInfo(); return; }
@@ -116,8 +120,13 @@ namespace Horde
             draftBtn = Ui.Button(callRow, "UPGRADE", "call draft-btn", () => game.OpenDraft(true));
 
             var right = Ui.Box(top, "top-side top-right");
-            Ui.Text(right, "KILLS", "kills-l dim sh");
-            killsText = Ui.Text(right, "0", "kills num sh");
+            // The score, its multiplier and the meter to the next step (Game.Score).
+            var sc = Ui.Box(right, "score");
+            var scRow = Ui.Box(sc, "score-row");
+            Ui.Text(scRow, "SCORE", "score-l dim sh");
+            scoreText = Ui.Text(scRow, "0", "score-n num sh");
+            multText = Ui.Text(scRow, "x1", "score-x num amber sh");
+            meterFill = Ui.Box(Ui.Box(sc, "score-bar"), "score-fill");
             var hq = Ui.Box(right, "hq");
             hq.pickingMode = PickingMode.Position;
             hq.RegisterCallback<PointerDownEvent>(e => { game.rig.MoveTo(game.hq.pos); ctrl.Pick(game.hq); e.StopPropagation(); });
@@ -132,7 +141,7 @@ namespace Horde
             Ui.Show(fullBtn, Ui.CanFullscreen);
             var stats = Ui.Button(right, "STATS", "tool desk-only", ToggleStats);
             stats.hold = on => { if (on) ShowInfo("RUN STATS", null, "Shows or hides what this run's upgrades have changed: every number that differs from the start. Key: I.", null); else HideInfo(); };
-            var pause = Ui.Button(right, "", "tool", () => game.TogglePause());
+            var pause = Ui.Button(right, "", "tool", () => game.AskPause());
             pause.Add(new Glyph("pause", 16));
             pause.hold = on => { if (on) ShowInfo("PAUSE", null, "Stops the fight and opens the menu: this run so far, how to play, settings." + (Ui.Touch ? "" : " Keys: P or Esc."), null); else HideInfo(); };
 
@@ -267,7 +276,7 @@ namespace Horde
             tipCost = Ui.Text(head, "", "deck-tip-cost name amber");
             tipText = Ui.Text(deckTip, "", "deck-tip-text dim");
             Ui.Show(deckTip, false);
-            restoreBtn = Ui.Button(deck, " ", "restore go", () => game.Restore());
+            restoreBtn = Ui.Button(deck, " ", "restore go", () => game.Do(Op.Restore));
             restoreBtn.hold = on => { if (on) ShowInfo(restoreBtn.label.text, null, "Puts back every wall and gun the horde knocked down, where it stood, and repairs every damaged one, for the price shown.", null); else HideInfo(); };
             Ui.Show(restoreBtn, false);
 
@@ -299,7 +308,7 @@ namespace Horde
                 var t = (UnitType)i;
                 var s = UnitSpec.All[i];
                 // Trained one man at a time at whichever building that makes them is least busy.
-                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t) * game.DeckOrder(t), () => game.Train(t));
+                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t) * game.DeckOrder(t), () => game.OrderTrainAny(t));
                 c.needs = () => game.Classic ? null : game.Needs(t, true);
                 c.facts = () => game.ManPrice(t) * game.DeckOrder(t) + " supply   ·   " + Mathf.RoundToInt(Game.TrainTime(game.BestTrainer(t)?.works, t)) + " s to train   ·   force " + s.force * game.DeckOrder(t);
                 c.needsLong = () => game.Classic ? null : game.Needs(t, false);
@@ -586,7 +595,7 @@ namespace Horde
                 if (post && game.Classic)
                 {
                     bool here = game.arrival == s || (game.arrival == null && s == game.hq);
-                    if (!here) Offer("Reinforce here", "recruits arrive here", true, () => { game.arrival = s == game.hq ? null : s; game.hasRally = false; Toast("Reinforcements will arrive here"); });
+                    if (!here) Offer("Reinforce here", "recruits arrive here", true, () => game.Do(Op.Arrive, s == game.hq ? 0 : s.id));
                     Offer(game.hasRally ? "Move rally point" : "Set rally point", "where recruits walk to", true, () => ctrl.SetMode(OrderMode.Rally));
                 }
                 int up = game.UpgradePrice(run), fix = game.RepairPrice(run);
@@ -594,8 +603,8 @@ namespace Horde
                 // the button gives the price of what a press will buy and how many pieces, not the price of the lot.
                 int fixNow = game.RepairNow(run, out int fixN, out int fixOf), upNow = game.UpgradeNow(run, out int upN, out int upOf);
                 bool fixPart = fixN > 0 && fixN < fixOf, upPart = upN > 0 && upN < upOf;
-                if (fix > 0) Offer("Repair", fixPart ? fixNow + " supply: " + fixN + " of " + fixOf : fix + " supply", game.supply > 0, () => game.Repair(run));
-                if (up > 0) Offer(spec.upName + "   " + (upPart ? upNow : up), upPart ? upN + " of " + upOf + ": all you can pay for" : spec.upText.Split(',')[0].ToLowerInvariant(), game.supply >= spec.upCost, () => game.Upgrade(run));
+                if (fix > 0) Offer("Repair", fixPart ? fixNow + " supply: " + fixN + " of " + fixOf : fix + " supply", game.supply > 0, () => game.OrderPieces(Op.Repair, run));
+                if (up > 0) Offer(spec.upName + "   " + (upPart ? upNow : up), upPart ? upN + " of " + upOf + ": all you can pay for" : spec.upText.Split(',')[0].ToLowerInvariant(), game.supply >= spec.upCost, () => game.OrderPieces(Op.Improve, run));
                 if (!post)
                 {
                     // A whole run asks twice, as Demolish does; the button keeps its width so the second press lands on it.
@@ -608,7 +617,7 @@ namespace Horde
             {
                 Ui.Set(infoName, Ui.Compact ? "RUBBLE" : "Rubble");
                 Ui.Set(infoSub, "Flat enough to build on");
-                if (game.Classic) Offer("Forward base   " + Game.CostFob, "a second post here", game.supply >= Game.CostFob, () => { if (game.BuildFob(b)) ctrl.Unpick(); });
+                if (game.Classic) Offer("Forward base   " + Game.CostFob, "a second post here", game.supply >= Game.CostFob, () => { game.Do(Op.Fob, b.id); ctrl.Unpick(); });
             }
             else if (b.Charged)
             {
@@ -616,7 +625,7 @@ namespace Horde
                 Ui.Set(infoName, Ui.Compact ? "BUILDING" : "Building");
                 // Short, so it stays on one line beside the name; the red line and the toast say keep clear.
                 Ui.Set(infoSub, "CHARGES SET   " + Mathf.CeilToInt(b.fuse) + " s");
-                Offer("Disarm", b.chargeFree ? "keep the free charge" : "all " + b.chargePaid + " back", true, () => game.Disarm(b));
+                Offer("Disarm", b.chargeFree ? "keep the free charge" : "all " + b.chargePaid + " back", true, () => game.Do(Op.Disarm, b.id));
             }
             else
             {
@@ -625,13 +634,13 @@ namespace Horde
                 Ui.Set(infoSub, b.garrison.Count + " / " + Building.MaxGarrison + " on the roof" + (b.secured ? "   Depot +1.5 / s" : "") + (Ui.Compact && f < 0.98f ? "   DOOR " + Mathf.CeilToInt(f * 100) + "%" : ""));
                 int foot = ctrl.Foot;
                 if (b.garrison.Count < Building.MaxGarrison)
-                    Offer(foot > 0 ? "Send " + foot + " in" : "Send a squad in", foot > 0 ? "fight from the roof" : "the nearest one", true, () => game.OrderGarrison(b, foot > 0 ? ctrl.selected : game.NearestSquad(b.center, true)));
+                    Offer(foot > 0 ? "Send " + foot + " in" : "Send a squad in", foot > 0 ? "fight from the roof" : "the nearest one", true, () => game.SendIn(b, foot > 0 ? ctrl.selected : game.NearestSquad(b.center, true)));
                 if (b.garrison.Count > 0)
                 {
                     Offer("Pick them", "everyone inside", true, () => ctrl.SelectOnly(new List<Unit>(b.garrison)));
-                    Offer("Everyone out", "back to the street", true, () => { foreach (var u in b.garrison.ToArray()) u.MoveTo(u.DoorStep); });
+                    Offer("Everyone out", "back to the street", true, () => game.Do(Op.Empty, b.id));
                 }
-                if (!b.secured && game.Classic) Offer("Make depot   " + Game.CostSecure, "+1.5 supply a second", game.supply >= Game.CostSecure, () => game.Secure(b));
+                if (!b.secured && game.Classic) Offer("Make depot   " + Game.CostSecure, "+1.5 supply a second", game.supply >= Game.CostSecure, () => game.Do(Op.Secure, b.id));
                 DemolishOffer(b);
             }
             infoFill.style.width = Length.Percent(f * 100f);
@@ -857,6 +866,7 @@ namespace Horde
             UpdateTech();
             // Shown when it opens, and drawn again when the three on offer change under it (a card taken by its key).
             if (game.Drafting != Ui.Shown(draftRoot) || game.Drafting && game.offers != draftFor) ShowDraft(game.Drafting);
+            if (game.mode == Mode.Coop && Ui.Shown(draftRoot)) Ui.Set(draftSub, game.DraftNote());
             if (Ui.Shown(draftRoot)) draftRoot.EnableInClassList("wait", !DraftReady);
             if (game.state != GameState.Playing) return;
 
@@ -866,6 +876,16 @@ namespace Horde
             shownHq = Mathf.Lerp(shownHq, hq, 1f - Mathf.Exp(-8f * dt));
             hqFill.style.width = Length.Percent(100f * shownHq);
             hqFill.style.backgroundColor = Color.Lerp(Red, Green, shownHq);
+            shownMeter = Mathf.MoveTowards(shownMeter, game.MeterFill, 2f * dt);
+            meterFill.style.width = Length.Percent(100f * shownMeter);
+            if (multFlash > 0)
+            {
+                multFlash = Mathf.Max(0, multFlash - dt);
+                float k = multFlash / 0.7f;
+                multText.style.scale = new Scale(Vector2.one * (1f + 0.6f * k));
+                multText.style.color = Color.Lerp(Amber, multUp ? Green : Red, k);
+            }
+            UpdatePops(dt);
             for (int i = 0; i < toast.Count; i++)
             {
                 if (toastLife[i] <= -1f) continue;
@@ -874,7 +894,7 @@ namespace Horde
             }
             if (game.spectre != null) return;
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null && kb.iKey.wasPressedThisFrame && !game.Held && !Intro.Running && !kb.ctrlKey.isPressed) ToggleStats();
+            if (kb != null && kb.iKey.wasPressedThisFrame && !game.Held && !Intro.Running && !kb.ctrlKey.isPressed && !Game.Covered) ToggleStats();
             if (statsOn && (statT -= dt) <= 0) { statT = 0.5f; Ui.Set(statText, RunText(false)); }
             // A phone has no room for the run stats: they are on the pause screen, under THIS RUN.
             Ui.Show(statPanel, statsOn && !Ui.Compact);
@@ -918,15 +938,25 @@ namespace Horde
             Ui.Show(depotBtn, tight && ctrl.mode == OrderMode.None && !(Ui.Compact && Ui.Shown(info)));
             if (tight && !wasTight) { game.sfx.Say("force", 45f); Tip("force", "Your force is nearly at its limit: nobody more can be trained past it. Each Depot adds 8. Press BUILD DEPOT."); }
             wasTight = tight;
-            Ui.Set(killsText, game.horde.kills.ToString("N0"));
+            Ui.Set(scoreText, game.Score().ToString("N0"));
+            Ui.Set(multText, "x" + game.mult);
             Ui.Set(incomeText, game.incomeRate > 0 ? "+" + game.incomeRate.ToString("0.#") + "/s" : "");
             Ui.Set(hqText, (Ui.Compact || Ui.Size.x < 1200f ? "POST  " : "COMMAND POST  ") + Mathf.RoundToInt(hq * 100) + "%");
             if (game.waveActive)
             {
                 int left = game.horde.awake + game.toSpawn;
                 Ui.Set(waveText, "WAVE " + game.wave + (game.twist != Game.Twist.None ? "  ·  " + game.TwistLabel : ""));
-                Ui.Set(waveSub, left.ToString("N0") + " hostiles");
-                waveSub.style.color = Red;
+                // The wave clock: under a minute left, the next wave's countdown, and a word once.
+                float cl = game.ClockLeft;
+                bool late = cl < Game.clockWarn;
+                if (late && clockTold != game.wave)
+                {
+                    clockTold = game.wave;
+                    Toast("Next wave in " + Mathf.CeilToInt(cl) + " s, ready or not");
+                    game.sfx.Ui(game.sfx.alert, 0.5f);
+                }
+                Ui.Set(waveSub, late ? left.ToString("N0") + (Ui.Compact ? " left  ·  next in " : " hostiles  ·  next wave in ") + Mathf.CeilToInt(Mathf.Max(0, cl)) + " s" : left.ToString("N0") + " hostiles");
+                waveSub.style.color = late ? Amber : Red;
                 waveFill.style.backgroundColor = Red;
                 waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(left / Mathf.Max(1f, game.WaveTotal)));
             }

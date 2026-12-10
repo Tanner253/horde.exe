@@ -64,7 +64,17 @@ namespace Horde
         // endlessFrom, health, bites and stones grow by `endless` a wave, compounding: the clock that ends every run.
         public static float bodyCap = 3600f, endless = 1.07f;
         public static int endlessFrom = 8;
-        public static float Endless(int w) { return w > endlessFrom ? Mathf.Pow(endless, w - endlessFrom) : 1f; }
+        // Past endlessAccelFrom the step itself grows by endlessAccel a wave (x1.08 at 13, x1.09 at 14 ...), so the
+        // growth beats any fixed rate a card or a level of research could add (RUNS_MUST_END 6.4, item 4).
+        public static int endlessAccelFrom = 12;
+        public static float endlessAccel = 0.01f;
+        public static float Endless(int w)
+        {
+            if (w <= endlessFrom) return 1f;
+            float e = Mathf.Pow(endless, w - endlessFrom);
+            if (endlessAccel > 0) for (int k = Mathf.Max(endlessAccelFrom, endlessFrom) + 1; k <= w; k++) e *= 1f + endlessAccel * (k - endlessAccelFrom) / endless;
+            return e;
+        }
         // This wave's weight and the next one's (1 while the table is under the cap).
         public float waveWeight = 1f, nextWeight = 1f;
         // The health of an ordinary infected in this wave, as the banner gives it.
@@ -100,9 +110,29 @@ namespace Horde
         // Spitters in a wave from the third: spitBase + spitStep a wave, at most 5% once the weight is on.
         public static float spitBase = 0.005f, spitStep = 0.002f;
         public static float SpitShare(int w) { return w >= 3 ? Mathf.Min(0.05f, spitBase + spitStep * w) : 0f; }
+        // The spitters' share after the wave's weight is on: at most this (BALANCE_HARD P1 says 5%; it was not).
+        public static float spitCap = 0.05f;
         public static float RunnerShare(int w) { return w >= 3 ? Mathf.Min(0.42f, 0.06f + w * 0.018f) : 0f; }
         public static float BruteShare(int w) { return w >= 4 ? Mathf.Min(0.07f, 0.008f + w * 0.0045f) : 0f; }
         public int SleeperGoal { get { return web ? SleepersWeb : SleepersDesktop; } }
+        // The streets fill up again to the goal and 25 more a wave, up to wave sleeperWaves (RUNS_MUST_END hole 1).
+        public static int sleeperWaves = 8;
+        int SleepersNow { get { return cityGoal + Mathf.Min(wave, sleeperWaves) * 25; } }
+        // sleepFree 1: past wave sleeperWaves, sleepers over that wave's goal do not count against the live cap, so the
+        // city's sleepers (and stragglers dozing) never take a wave's room or hold its last bodies back for ever.
+        // Earlier waves are left exactly as they were (dozed stragglers can pass the goal there too).
+        public static int sleepFree = 1;
+        int SpareSleepers { get { return sleepFree > 0 && wave > sleeperWaves ? Mathf.Max(0, horde.dormant - (cityGoal + sleeperWaves * 25)) : 0; } }
+        // cullDozers 1: past wave sleeperWaves, with the sleepers at their goal, a straggler that would doze off out of
+        // everyone's sight is taken off the map instead (ZombieHorde), so the bodies on the map stay bounded.
+        public static int cullDozers = 1;
+        public bool CullDozers { get { return cullDozers > 0 && wave > sleeperWaves && horde.dormant >= SleepersNow; } }
+
+        // The wave clock: the next horn sounds at most waveClockMax seconds after the last one, cleared or not; what
+        // has not come in yet joins the next wave. Shown as a countdown from clockWarn seconds. A wave won late gets a
+        // break of at least clockBreakMin. 0: no clock. (RUNS_MUST_END 6.4, item 2: stalling gains nothing.)
+        public static float waveClockMax = 360f, clockWarn = 60f, clockBreakMin = 10f;
+        public float ClockLeft { get { return waveClockMax > 0 && waveActive ? waveClockMax - WaveAge : float.MaxValue; } }
 
         // Twists come from the wave's own dice; the bench can turn them off or use one fixed order for every seed.
         Twist PickTwist(int w, System.Random r)
@@ -226,6 +256,7 @@ namespace Horde
             foreach (var p in pushes) { toSpawn += p.count; p.told = p.start < 1f; p.brutes = Mathf.RoundToInt(p.count * bruteShare); }
             sinceSpawn = 0;
             waveTotal = toSpawn;
+            ScoreHorn();
             sfx.Ui(sfx.horn, 0.7f);
             sfx.Say(twist != Twist.None ? TwistLine[(int)twist] : "incoming", 0f);
             var first = new List<string>();
@@ -235,16 +266,20 @@ namespace Horde
             hud.Banner(title, toSpawn.ToString("N0") + " hostiles, " + Mathf.RoundToInt(WaveHealth) + " health each. " + from + (twist != Twist.None ? "  " + TwistNote[(int)twist] : ""), Palette.Danger, 4.5f);
         }
 
-        void EndWave()
+        void EndWave(bool killed)
         {
+            float age = WaveAge;
+            ScoreWaveWon(killed);
             waveActive = false;
+            waveDone = true;
+            doneWave = wave;
             breakerUp = false;
             int bonus = WaveBonusAt(wave);
             Earn(bonus, Source.WaveBonus);
             CloseLedger();
             ledger.Open(wave + 1, supply, elapsed);
             OweOffer(true);
-            waveTimer = BreakTime;
+            waveTimer = waveClockMax > 0 ? Mathf.Min(BreakTime, Mathf.Max(clockBreakMin, waveClockMax - age)) : BreakTime;
             rush = 1f;
             twist = Twist.None;
             PlanWave();
@@ -291,7 +326,7 @@ namespace Horde
                 }
                 if (waveClock < p.start || p.left <= 0) continue;
                 p.carry = Mathf.Min(p.carry + p.rate * dt, 40f);
-                while (p.carry >= 1f && p.left > 0 && horde.count < HordeCap)
+                while (p.carry >= 1f && p.left > 0 && horde.count < HordeCap + SpareSleepers)
                 {
                     p.carry -= 1f;
                     horde.tagWave = true;
@@ -300,7 +335,48 @@ namespace Horde
                     if (spawned) { p.left--; toSpawn--; sinceSpawn = 0; }
                 }
             }
-            if (toSpawn == 0 && (horde.awake <= Mathf.Max(10, waveTotal / 14) || sinceSpawn > 120f)) EndWave();
+            bool killed = horde.awake <= Mathf.Max(10, waveTotal / 14);
+            if (toSpawn == 0 && (killed || sinceSpawn > 120f)) { EndWave(killed); return; }
+            if (waveClockMax > 0 && WaveAge >= waveClockMax) Overrun();
+        }
+
+        // Waves the clock ended, this run.
+        public int overruns;
+
+        // The wave clock has run out with the wave not over: no bonus, no card, none of its once-a-wave points. The
+        // bodies still to come join the next wave's pushes, shared by their size, and its horn sounds now.
+        void Overrun()
+        {
+            int carry = 0;
+            foreach (var p in pushes) carry += Mathf.Max(0, p.left);
+            ScoreRow("clock", WaveAge);
+            overruns++;
+            runLog.Add("wave " + wave + " out of time t=" + (int)elapsed + "s carry=" + carry + " awake=" + horde.awake + " | score=" + score + " x" + mult);
+            waveActive = false;
+            waveDone = true;
+            doneWave = wave;
+            breakerUp = false;
+            CloseLedger();
+            ledger.Open(wave + 1, supply, elapsed);
+            rush = 1f;
+            twist = Twist.None;
+            PlanWave();
+            int total = 0, given = 0;
+            foreach (var p in pushes) total += p.count;
+            for (int i = 0; i < pushes.Count && carry > 0; i++)
+            {
+                var p = pushes[i];
+                int add = i == pushes.Count - 1 ? carry - given : Mathf.RoundToInt(carry * (p.count / (float)Mathf.Max(1, total)));
+                add = Mathf.Clamp(add, 0, carry - given);
+                given += add;
+                p.count += add;
+                p.left += add;
+                p.rate = p.count / Mathf.Clamp(6f + p.count / 110f, 6f, 26f);
+                if (nextTwist == Twist.Tide) p.rate *= 0.6f;
+            }
+            hud.Toast(carry > 0 ? "Out of time: " + carry.ToString("N0") + " more come with the next wave" : "Out of time: the next wave is here");
+            sfx.Say("incoming", 0f);
+            BeginWave();
         }
 
         bool SpawnZombie(Push push)
@@ -332,7 +408,7 @@ namespace Horde
                 float scream = twist == Twist.Screamers ? 0.035f : wave >= 3 ? 0.006f + wave * 0.0006f : 0f;
                 if (roll < bloat) { what = ZombieHorde.Bloater; health *= 3f; }
                 else if (roll > 1f - scream) { what = ZombieHorde.Screamer; health *= 2.5f; }
-                else if (wave >= 3 && roll > 0.7f && roll < 0.7f + SpitShare(wave) * sw) { what = ZombieHorde.Thrower; health *= 2f; }
+                else if (wave >= 3 && roll > 0.7f && roll < 0.7f + Mathf.Min(spitCap, SpitShare(wave) * sw)) { what = ZombieHorde.Thrower; health *= 2f; }
                 else if (wave >= 4 && roll > 0.3f && roll < 0.3f + Mathf.Min(0.35f, Mathf.Min(0.16f, 0.03f + wave * 0.01f) * sw)) { what = ZombieHorde.Armoured; health *= 1.6f; }
             }
             if (twist == Twist.Night) speed *= 1.1f;
@@ -454,7 +530,7 @@ namespace Horde
             if ((cityT -= dt) > 0) return;
             cityT = 0.25f;
             // The streets fill up again between waves.
-            if (!waveActive && horde.dormant < cityGoal + wave * 25 && horde.count < HordeCap - 200) Cluster(80f, 220f);
+            if (!waveActive && horde.dormant < SleepersNow && horde.count < HordeCap - 200) Cluster(80f, 220f);
             foreach (var b in city.buildings)
             {
                 if (b.destroyed) continue;
@@ -480,6 +556,7 @@ namespace Horde
                 b.search += 0.25f * (0.5f + 0.15f * Mathf.Min(inside, 6)) / 16f;
                 if (b.search < 1f) continue;
                 b.searched = true;
+                ScoreFieldWork(scSearch);
                 Earn(b.loot, Source.Loot);
                 sfx.Ui(sfx.buy, 0.7f, 1.1f);
                 if (b.cache)
@@ -549,6 +626,7 @@ namespace Horde
                     joined++;
                 }
                 int paid = (rescue.people - joined) * 60;
+                ScoreFieldWork(scSurvivor * rescue.people);
                 Earn(paid, Source.Survivors);
                 hud.Toast(joined > 0 ? joined + " survivors join your force" + (paid > 0 ? ", the rest bring +" + paid + " supply" : "") : "Survivors rescued: +" + paid + " supply");
                 sfx.Say("saved", 0f);

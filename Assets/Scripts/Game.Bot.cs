@@ -122,7 +122,7 @@ namespace Horde
             var s = SiteSpec.Of(t);
             if (SiteNeeds(t, true) != null) return 0;
             if (supply < s.cost || botSiteWait > 0) return s.cost;
-            if (BotSpot(s, out int cx, out int cy, out int rot) && PlaceSite(t, cx, cy, rot) != null)
+            if (BotSpot(s, out int cx, out int cy, out int rot) && OrderSite(t, cx, cy, rot))
             {
                 botFails = 0;
                 BotLog("placed " + s.name);
@@ -138,7 +138,7 @@ namespace Horde
             if (s == null || AddonProblem(s, a) != null) return 0;
             int cost = AddOnSpec.Of(a).cost;
             if (supply < cost) return cost;
-            if (BuildAddon(s, a)) BotLog("added " + AddOnSpec.Of(a).name + " to " + s.works.spec.name);
+            if (Do(Op.Addon, s.id, (int)a)) BotLog("added " + AddOnSpec.Of(a).name + " to " + s.works.spec.name);
             return 0;
         }
 
@@ -147,7 +147,7 @@ namespace Horde
             if (s == null || ResearchProblem(s, t, true) != null) return 0;
             int cost = NextCost(t);
             if (supply < cost) return cost;
-            if (StartResearch(s, t)) BotLog("research " + TechName(t, s.works.researchLevel));
+            if (Do(Op.Research, s.id, (int)t)) BotLog("research " + TechName(t, s.works.researchLevel));
             return 0;
         }
 
@@ -170,7 +170,7 @@ namespace Horde
                     if (cost < bestCost) { bestCost = cost; best = t; }
                 }
                 if (best == Tech.None || supply - bestCost < botReserve + 40) continue;
-                if (StartResearch(s, best)) BotLog("research " + TechName(best, w.researchLevel));
+                if (Do(Op.Research, s.id, (int)best)) BotLog("research " + TechName(best, w.researchLevel));
             }
         }
 
@@ -181,7 +181,7 @@ namespace Horde
             botFix.Clear();
             foreach (var s in structures)
                 if (s.works != null && !s.dead && s.works.Done && s.hp < s.maxHp * 0.6f) botFix.Add(s);
-            if (botFix.Count > 0 && supply >= RepairPrice(botFix) + botReserve) Repair(botFix);
+            if (botFix.Count > 0 && supply >= RepairPrice(botFix) + botReserve) OrderPieces(Op.Repair, botFix);
         }
 
         // Keep every queue two deep with the kind most wanted that it can make. The post alone makes riflemen.
@@ -216,7 +216,7 @@ namespace Horde
                 int price = ManPrice(ut) * OrderSize(s, ut);
                 bool must = Population < 14;
                 if (supply - price < (must ? 0 : botReserve)) continue;
-                if (TrainAt(s, ut)) have[pick] += OrderSize(s, ut);
+                if (OrderTrain(s, ut)) have[pick] += OrderSize(s, ut);
             }
         }
 
@@ -278,7 +278,7 @@ namespace Horde
                 float d = (b.center - hq.pos).sqrMagnitude;
                 if (d < bd) { bd = d; best = b; }
             }
-            if (best != null && Demolish(best)) BotLog("demolished a house " + (int)Mathf.Sqrt(bd) + " m out");
+            if (best != null && Do(Op.Charge, best.id)) BotLog("demolished a house " + (int)Mathf.Sqrt(bd) + " m out");
         }
     }
 }

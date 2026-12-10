@@ -12,6 +12,8 @@ namespace Horde
     {
         public Vector3 pos;
         public float radius, life;
+        // Who set it (Game.Src*): a body it sets burning is put down to them.
+        public int src;
     }
 
     // Owns the run: builds the district, drives every system in a fixed order each tick, and
@@ -42,6 +44,12 @@ namespace Horde
         // A mortar shell lands up to this share of its range off the aim: close in it is exact, at 60 m it scatters.
         // And the blast it makes: 5.5 m killed eleven a shell in the crowd at a wall, so two pits did the work of the army.
         public static float mortarSpread = 0.08f, mortarBlast = 3.5f;
+        // A shell (hand grenade, launcher, mortar, rocket) hurts at most shellMost bodies, the nearest, from wave
+        // shellCapFrom: one shell no longer grows in worth with the crowd's density and the research (RUNS_MUST_END
+        // 6.4, item 5). 0: no cap.
+        public static int shellMost = 40, shellCapFrom = 9;
+        // 1: the old rule, the infected could climb onto the Command Post (and then stood on it doing nothing).
+        public static int postClimb = 0;
         // Prices are static so the bench can sweep them (-tune lines like Game.CostFob=350).
         public static int CostNest = 220, CostSpectre = 500;
         public const float SpectreCooldown = 150f;
@@ -106,6 +114,25 @@ namespace Horde
         // Heads for the bench and the autopilot; otherwise the force everyone takes, men still in a queue included.
         public int Population { get { return Classic ? units.Count : ForceUsed; } }
 
+        // The Last Stand card doubles damage with ten force or fewer in the field: men by the force each takes, and
+        // crewed nests and pits; worked out once a tick. lastStandForce 0: the old count of units, whatever they were.
+        public static int lastStandForce = 1;
+        public bool LastStand { get; private set; }
+
+        int FieldForce()
+        {
+            int n = 0;
+            for (int i = 0; i < units.Count; i++) if (!units[i].dead) n += units[i].spec.force;
+            for (int i = 0; i < structures.Count; i++)
+            {
+                var s = structures[i];
+                if (s.dead) continue;
+                if (s.type == StructType.Nest) n += NestForce;
+                else if (s.type == StructType.Mortar) n += MortarForce;
+            }
+            return n;
+        }
+
         void Awake()
         {
             // A browser paces its own frames; asking for sixty there makes them uneven.
@@ -123,7 +150,10 @@ namespace Horde
                 urp.renderScale = 1f;
             }
 
-            if (!Bench.Running) web = Application.platform == RuntimePlatform.WebGLPlayer;
+            // The run's mode was set before this load (ranked, co-op or a replay from the page); one load only.
+            mode = nextMode;
+            nextMode = Mode.Solo;
+            if (!Bench.Running) web = Application.platform == RuntimePlatform.WebGLPlayer || mode != Mode.Solo;
             HordeCap = web ? LiveCapWeb : LiveCapDesktop;
             Mats.Load();
             // A new city on every load unless a seed was asked for (the bench, and later ranked).
@@ -174,6 +204,8 @@ namespace Horde
             RebuildFlow();
             ComputeView();
             WebWarm.Begin(this);
+            if (mode == Mode.Replay) { LoadReplay(); ctrl.enabled = false; AudioListener.volume = 0; horde.hidden = true; }
+            if (mode == Mode.Coop) hud.Roster(RosterText());
             if (Again && !Bench.Running) { Again = false; StartRun(); }
             Again = false;
         }
@@ -384,10 +416,12 @@ namespace Horde
             OpenLedger();
             // Besides the seed, a run begins from the perks bought between runs and from whether the opening film
             // plays (it spawns and moves men and infected). Both are read once here and written on the run line.
-            Meta.Apply(this);
-            freeRerolls = Meta.FreeRerolls;
-            bool film = Intro.Wanted && !Bench.Running && !autopilot && Application.isPlaying;
-            runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=" + bodyCap + " sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode + " perks=" + Meta.Ranks() + " film=" + (film ? 1 : 0));
+            // Ranked, co-op and replays: none of the player's own perks, no film, no free rerolls (and no PlayerPrefs read).
+            if (!Plain) Meta.Apply(this);
+            freeRerolls = Plain ? 0 : Meta.FreeRerolls;
+            bool film = !Plain && Intro.Wanted && !Bench.Running && !autopilot && Application.isPlaying;
+            pending.Clear();
+            runLog.Add("run seed=" + seed + " city=" + CityHash() + " web=" + (web ? 1 : 0) + " livecap=" + HordeCap + " bodycap=" + bodyCap + " sleepergoal=" + SleeperGoal + " twists=" + Bench.TwistMode + " perks=" + (Plain ? "-" : Meta.Ranks()) + " film=" + (film ? 1 : 0) + " mode=" + mode.ToString().ToLowerInvariant());
             rig.drift = false;
             rig.inputEnabled = true;
             // A phone starts closer in, so a soldier is more than a speck, with the post in the clear middle of the screen.
@@ -415,6 +449,7 @@ namespace Horde
             bursts.Clear();
             killPay = strayPay = cardCarry = holdCarry = 0;
             flowTimer = sinceSpawn = hqAlarm = 0;
+            ResetScore();
             kindTick = -1;
             unitIds = squads = 0;
             for (int i = 0; i < units.Count; i++)
@@ -429,6 +464,8 @@ namespace Horde
 
         public void TogglePause()
         {
+            // A replay has nobody to pause it: the server waits on its answer.
+            if (mode == Mode.Replay) return;
             if (state == GameState.Playing) state = GameState.Paused;
             else if (state == GameState.Paused) state = GameState.Playing;
             else return;
@@ -454,8 +491,9 @@ namespace Horde
         {
             get
             {
-                if (Bench.On || Bench.Running || autopilot) return true;
-                if (Application.platform != RuntimePlatform.WebGLPlayer) return false;
+                if (Bench.On || Bench.Running || autopilot || mode == Mode.Coop || mode == Mode.Replay) return true;
+                // A ranked run is paused like any other, whatever the address says: the pause is counted.
+                if (Application.platform != RuntimePlatform.WebGLPlayer || mode == Mode.Ranked) return false;
                 string url = Application.absoluteURL ?? "";
                 return url.Contains("probe") || url.Contains("nopause");
             }
@@ -519,7 +557,7 @@ namespace Horde
             sfx.Ui(won ? sfx.win : sfx.lose, 0.9f);
             CloseLedger();
             runLog.Add("ENDED wave=" + wave + " t=" + (int)elapsed + "s kills=" + horde.kills + " lost=" + lost + " units=" + units.Count + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear);
-            endCause = won ? "" : Cause();
+            endCause = won ? "" : stopWhy ?? (gaveUp ? "Left the run at wave " + wave + "." : Cause());
             Bank();
             hud.ShowEnd(won);
         }
@@ -679,11 +717,12 @@ namespace Horde
         public bool draftOpen;
         float draftWait, draftHold;
         bool draftDue;
-        public bool Drafting { get { return draftOpen && offers.Count > 0 && state == GameState.Playing && spectre == null && !autopilot && !Bench.Running; } }
+        public bool Drafting { get { return draftOpen && offers.Count > 0 && state == GameState.Playing && spectre == null && !autopilot && !Bench.Running && mode != Mode.Replay; } }
 
         // The tech tree screen holds the fight still too: on a phone it covers the whole field.
         public bool techOpen;
-        public bool Held { get { return Drafting || techOpen && state == GameState.Playing && spectre == null; } }
+        // Never in co-op (the relay keeps the clock) or a replay.
+        public bool Held { get { return mode != Mode.Coop && mode != Mode.Replay && (Drafting || techOpen && state == GameState.Playing && spectre == null); } }
 
         public void ShowTech(bool on)
         {
@@ -707,7 +746,8 @@ namespace Horde
 
         public void CycleSpeed()
         {
-            if (state != GameState.Playing) return;
+            // In co-op the relay keeps the time.
+            if (state != GameState.Playing || mode == Mode.Coop) return;
             SetSpeed(speed >= 3f ? 1f : speed + 1f);
             sfx.Ui(sfx.click, 0.5f, 0.8f + speed * 0.2f);
         }
@@ -723,8 +763,8 @@ namespace Horde
             offers.Clear();
             rerolls = 0;
             if (owedKeys.Count > 0) owedKeys.Dequeue();
-            if (--offersOwed > 0) offers = DrawOffers(0);
-            OpenDraft(offersOwed > 0);
+            if (--offersOwed > 0) { offers = DrawOffers(0); offersTick = Tick; }
+            OpenDraft(offersOwed > 0 && (mode != Mode.Coop || MayTake));
         }
 
         // Each draft has its own dice, keyed by the wave it was earned in and what earned it, so a cache found
@@ -736,10 +776,9 @@ namespace Horde
         {
             offersOwed++;
             owedKeys.Enqueue(new Vector2Int(wave, waveEnd ? 0 : 100 + ++extraDrafts));
-            if (offers.Count == 0) offers = DrawOffers(0);
+            if (offers.Count == 0) { offers = DrawOffers(0); offersTick = Tick; }
             draftWait = 1.8f;
             draftDue = false;
-            if (autopilot && offers.Count > 0) TakeOffer(BotPick());
         }
 
         static string KeyName(Vector2Int k) { return "w" + k.x + "/" + k.y; }
@@ -796,11 +835,14 @@ namespace Horde
         readonly Queue<Vector3> bursts = new Queue<Vector3>();
         void TickBursts()
         {
+            horde.src = SrcOther;
             for (int n = 0; n < 2 && bursts.Count > 0; n++)
             {
                 Vector3 p = bursts.Dequeue();
                 Blast(p + Vector3.up * 0.6f, 1.5f);
+                int mark = KillMark;
                 horde.DamageRadius(p.x, p.z, 3.2f, 60f + wave * 6f);
+                Multi(mark, p);
             }
         }
 
@@ -1073,8 +1115,9 @@ namespace Horde
 
         // ---- grenades ----------------------------------------------------------------------------
 
-        // k: how far along its flight, 0 to 1, moved on in the tick. drawn: the k it was last drawn at.
-        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show, drawn; public bool trail; public int src; }
+        // k: how far along its flight, 0 to 1, moved on in the tick. drawn: the k it was last drawn at. who: what
+        // fired it (Game.Src*), for the kills it makes.
+        class Nade { public Transform t; public Vector3 from, to; public float k, dur, arc, radius, damage, show, drawn; public bool trail; public int src, who; }
         // For the bench: shells landed and infected they killed, by who threw them (hand grenade, launcher, mortar, rocket).
         public static readonly int[] shellsBy = new int[4], shellKills = new int[4];
         readonly List<Nade> nades = new List<Nade>();
@@ -1104,7 +1147,7 @@ namespace Horde
             var go = pf != null ? Instantiate(pf, world) : new GameObject("Shell");
             go.transform.localScale = Vector3.one * scale;
             go.transform.position = from;
-            nades.Add(new Nade { t = go.transform, from = from, to = to + Vector3.up * 0.2f, dur = dur, arc = arc, radius = radius * up.blast, damage = damage, show = show * Mathf.Sqrt(up.blast), trail = trail, src = src });
+            nades.Add(new Nade { t = go.transform, from = from, to = to + Vector3.up * 0.2f, dur = dur, arc = arc, radius = radius * up.blast, damage = damage, show = show * Mathf.Sqrt(up.blast), trail = trail, src = src, who = horde.src });
         }
 
         public void ThrowGrenade(Vector3 from, Vector3 to)
@@ -1142,8 +1185,10 @@ namespace Horde
                 n.k += dt / n.dur;
                 if (n.k < 1f) continue;
                 Blast(n.to + Vector3.up * 0.4f, n.show);
-                int before = horde.kills;
-                horde.DamageRadius(n.to.x, n.to.z, n.radius, n.damage);
+                int before = horde.kills, mark = KillMark;
+                horde.src = n.who;
+                horde.DamageRadius(n.to.x, n.to.z, n.radius, n.damage, 0f, wave >= shellCapFrom ? shellMost : 0);
+                Multi(mark, n.to);
                 shellsBy[n.src]++;
                 shellKills[n.src] += horde.kills - before;
                 Destroy(n.t.gameObject);
@@ -1177,6 +1222,8 @@ namespace Horde
         public void DamageStructure(Structure s, float d)
         {
             if (s == null || s.dead) return;
+            if (s == hq) ScorePostHit();
+            else if (waveActive && s.type != StructType.Barrel) worksBitten = true;
             if (s.works != null && s != hq)
             {
                 // Bites do half damage to buildings, so there is time to answer when one is hit.
@@ -1207,6 +1254,8 @@ namespace Horde
             structures.Remove(s);
             flowTimer = 0;
             if (s.works != null) botSitesLost++; else botWorksLost++;
+            // A barrel going up is what it is for, not a loss.
+            if (s != hq && s.type != StructType.Barrel) { worksLostWave++; Drain(s.works != null ? scLossSite : scLossWall); }
             if (s.works != null && s != hq) SiteLost(s);
             Remember(s);
             if (s.works == null && s != hq) WorksLost(s);
@@ -1266,8 +1315,9 @@ namespace Horde
         float killPay, strayPay;
         int waveTotal;
         public int WaveTotal { get { return waveTotal; } }
-        public void OnZombieKilled(float x, float z, bool fromWave)
+        public void OnZombieKilled(float x, float z, bool fromWave, int sort, bool runner, int src, bool touched)
         {
+            if (fromWave) ScoreKill(x, z, sort, runner, src, touched);
             // The wave's bounty, shared evenly over its bodies, so a bigger wave does not pay more; strays pay little.
             if (up.chain && bursts.Count < 12 && Rng.Sim.Value() < 0.033f) bursts.Enqueue(new Vector3(x, 0, z));
             if (payOld > 0)
@@ -1290,6 +1340,7 @@ namespace Horde
         public void OnUnitDied(Unit u)
         {
             lost++;
+            Drain(scLossMan);
             Fallen(u);
             TroopsLost(u);
         }
@@ -1317,7 +1368,7 @@ namespace Horde
         }
 
         // An airstrike on its way: wait is the game time to its next bomb, k how many have fallen.
-        class BombRun { public Vector3 at, axis; public float wait; public int k; }
+        class BombRun { public Vector3 at, axis; public float wait; public int k, kills; }
         readonly List<BombRun> bombRuns = new List<BombRun>();
 
         // The bombs fall along the line 1.9 s after the call and 0.08 s apart, counted in the tick; the call
@@ -1334,11 +1385,16 @@ namespace Horde
                 {
                     Vector3 p = s.at + s.axis * (s.k - (up.strikes - 1) * 0.5f) * 6.2f + new Vector3(Rng.Sim.Range(-1.5f, 1.5f), 0, Rng.Sim.Range(-1.5f, 1.5f));
                     Blast(p + Vector3.up, 7f * Mathf.Sqrt(b));
+                    int mark = KillMark;
+                    horde.src = SrcStrike;
                     horde.DamageRadius(p.x, p.z, 9.5f * b, 420f, 4f);
+                    s.kills += KillMark - mark;
                     HurtUnits(p, 7f * b, 70f);
-                    fireZones.Add(new FireZone { pos = p, radius = 6f * b, life = Rng.Sim.Range(6f, 9f) });
+                    fireZones.Add(new FireZone { pos = p, radius = 6f * b, life = Rng.Sim.Range(6f, 9f), src = SrcStrike });
                 }
                 if (s.k < up.strikes || s.wait > 0) continue;
+                // The whole run is one strike, for the multikill.
+                MultiN(s.kills, s.at);
                 bombRuns.RemoveAt(i);
                 airstrikeBusy = false;
                 airstrikeReady = AirstrikeCooldown * up.strikeCd;
@@ -1355,9 +1411,11 @@ namespace Horde
             for (int i = flying.Count - 1; i >= 0; i--)
             {
                 if (flying[i] == null || flying[i].gone) flying.RemoveAt(i);
-                else flying[i].Tick(dt);
+                else { horde.src = SrcGunship; flying[i].Tick(dt); }
             }
+            horde.src = SrcSpectre;
             if (spectre != null) spectre.Tick(dt);
+            horde.src = SrcOther;
             for (int i = falling.Count - 1; i >= 0; i--)
             {
                 if (falling[i] == null) falling.RemoveAt(i);
@@ -1388,6 +1446,8 @@ namespace Horde
 
         void Autopilot(float dt)
         {
+            // Cards owed are taken at the start of the next tick, as a player's would be.
+            if (offers.Count > 0) Do(new Order(Op.Take, BotPick()));
             if (waveActive != botWasActive)
             {
                 botWasActive = waveActive;
@@ -1397,7 +1457,8 @@ namespace Horde
                     runLog.Add("wave " + wave + " cleared t=" + (int)elapsed + "s kills=" + horde.kills + " units=" + units.Count + " lost=" + lost + " hq=" + (int)hq.hp + " supply=" + supply + " income=" + incomeRate
                         + (Classic ? "" : " force=" + Population + "/" + PopCap + " sites=" + BotSites())
                         + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear
-                        + " shells g" + shellsBy[0] + "/" + shellKills[0] + " l" + shellsBy[1] + "/" + shellKills[1] + " m" + shellsBy[2] + "/" + shellKills[2] + " r" + shellsBy[3] + "/" + shellKills[3]);
+                        + " shells g" + shellsBy[0] + "/" + shellKills[0] + " l" + shellsBy[1] + "/" + shellKills[1] + " m" + shellsBy[2] + "/" + shellKills[2] + " r" + shellsBy[3] + "/" + shellKills[3]
+                        + " | score=" + score + " x" + mult);
                 }
                 if (waveActive) { botLostAt = lost; botWorksAt = botWorksLost; botSitesAt = botSitesLost; botNear = 999f; }
             }
@@ -1443,7 +1504,7 @@ namespace Horde
                     float l = 1f - have[t] / (float)plan[t];
                     if (l > lack) { lack = l; pick = t; }
                 }
-                if (supply >= UnitSpec.All[pick].cost) Buy((UnitType)pick);
+                if (supply >= UnitSpec.All[pick].cost) Do(Op.Buy, pick);
             }
         }
 
@@ -1459,7 +1520,7 @@ namespace Horde
                 {
                     if (u.Moving || u.house != null) { k++; continue; }
                     Vector3 slot = MapGrid.Center(x0 + 2 + (k * 3) % (x1 - x0 - 3), lineY - 2 - (k / 8) % 3);
-                    if ((u.transform.position - slot).sqrMagnitude > 16f) u.MoveTo(slot);
+                    if ((u.transform.position - slot).sqrMagnitude > 16f) OrderMove(u, slot);
                     k++;
                 }
             }
@@ -1473,7 +1534,7 @@ namespace Horde
                 if (u.house != null || u.Moving) continue;
                 Vector3 p = u.transform.position;
                 if (horde.FindNearest(p.x, p.z, 24f, true) >= 0) continue;
-                u.MoveTo(hq.pos + from * (9f + n % 3 * 2f) + across * ((n * 7 % 23) - 11f));
+                OrderMove(u, hq.pos + from * (9f + n % 3 * 2f) + across * ((n * 7 % 23) - 11f));
             }
         }
 
@@ -1523,7 +1584,7 @@ namespace Horde
                 Vector3 p = u.transform.position;
                 // Anything within reach of his gun, or nearly: he stays and shoots, since most cannot fire on the move.
                 if ((p - slot).sqrMagnitude < 36f || horde.FindNearest(p.x, p.z, u.spec.range + 8f, false) >= 0) continue;
-                u.MoveTo(slot);
+                OrderMove(u, slot);
             }
         }
 
@@ -1551,13 +1612,13 @@ namespace Horde
                     float d = (b.center - hq.pos).sqrMagnitude;
                     if (d < bd) { bd = d; near = b; }
                 }
-                if (near != null) u.Garrison(near);
+                if (near != null) OrderEnter(u, near);
             }
             // Calls need their Comms Tower (and research) under the building rules; money saved for the next building is left alone.
             if (airstrikeReady <= 0 && !airstrikeBusy && supply >= AirstrikePrice + botReserve && horde.count > 60 && CallNeeds(OrderMode.Airstrike, true) == null
-                && BotCrowd(out Vector3 at)) CallAirstrike(at, Rng.Bot.Value() < 0.5f);
+                && BotCrowd(out Vector3 at)) OrderStrike(at, Rng.Bot.Value() < 0.5f ? Vector3.forward : Vector3.right);
             if (!Classic && gunship == null && gunshipReady <= 0 && supply >= GunshipPrice + botReserve && horde.count > 200 && CallNeeds(OrderMode.Gunship, true) == null
-                && BotCrowd(out Vector3 gat)) CallGunship(gat);
+                && BotCrowd(out Vector3 gat)) OrderAt(Op.Gunship, gat);
         }
 
         // The thickest crowd that is not on top of our own line.
@@ -1580,7 +1641,7 @@ namespace Horde
         void TryPlaceQuiet(StructType t, int cx, int cy)
         {
             if (!CanPlace(t, cx, cy)) return;
-            TryPlace(t, cx, cy);
+            OrderPlace(t, cx, cy);
         }
 
         public Building BuildingAny(Vector3 p)
@@ -1735,6 +1796,7 @@ namespace Horde
                 if (t < 0) { s.cooldown = 0.3f; continue; }
                 s.cooldown = s.level > 1 ? 0.055f : 0.11f;
                 Vector3 from = s.pos + Vector3.up * 3.6f, at = new Vector3(horde.px[t], 1f, horde.pz[t]);
+                horde.src = SrcBase;
                 horde.Damage(t, 17f * up.guns);
                 fx.Tracer(from, at);
                 fx.Muzzle(from, 0.9f, (at - from).normalized);
@@ -1758,9 +1820,16 @@ namespace Horde
                 if (structures[i].type == StructType.Fob) held += 2f;
             TickBases(dt);
             incomeRate = held + up.income;
+            // A wave held open past idlePay pays no more by the second (holdings, cards) and drops no more crates.
+            if (Idle) return;
             Accrue(ref holdCarry, held * dt, Source.Outposts);
             Accrue(ref cardCarry, up.income * dt, Source.Cards);
         }
+
+        // Time income stops idlePay seconds into a wave (0: never). With the wave clock it is bounded a wave anyway;
+        // this keeps a wave that is held open from paying by the second (RUNS_MUST_END 6.4, item 6).
+        public static float idlePay = 240f;
+        bool Idle { get { return idlePay > 0 && waveActive && WaveAge > idlePay; } }
 
         void Accrue(ref float carry, float add, Source from)
         {
@@ -1888,7 +1957,9 @@ namespace Horde
             f.Add(killPay); f.Add(strayPay); f.Add(cardCarry); f.Add(holdCarry); f.Add(flowTimer); f.Add(sinceSpawn); f.Add(hqAlarm);
             f.Add(airstrikeReady); f.Add(gunshipReady); f.Add(spectreReady); f.Add(airstrikeBusy);
             f.Add(offersOwed); f.Add(rerolls); f.Add(extraDrafts); f.Add(squads); f.Add(unitIds); f.Add(structIds); f.Add(rush); f.Add(trapT);
+            f.Add(LastStand); f.Add(worksLostWave); f.Add(horde.culled);
             for (int i = 0; i < techLevel.Length; i++) f.Add(techLevel[i]);
+            HashScore(ref f);
             up.Hash(ref f);
             parts[0] = f.h;
 
@@ -1940,7 +2011,7 @@ namespace Horde
             f.Add(noise.Count);
             for (int i = 0; i < noise.Count; i++) { f.Add(noise[i].x); f.Add(noise[i].y); f.Add(noise[i].z); }
             f.Add(dropTimer); f.Add(dropPoints.Count);
-            for (int i = 0; i < dropPoints.Count; i++) { f.Add(dropPoints[i]); f.Add(dropLife[i]); }
+            for (int i = 0; i < dropPoints.Count; i++) { f.Add(dropPoints[i]); f.Add(dropLife[i]); f.Add(dropWave[i]); }
             parts[5] = f.h;
 
             // Everything in the air: shells, stones, bombs still to fall, bursts owed, fire on the ground, the
@@ -1992,16 +2063,28 @@ namespace Horde
             UpdateCutaway();
             Ui.Fight = state == GameState.Playing && !Held && waveActive;
             msStep = horde.msTick = 0;
+            inTick = false;
+            // A ranked run counts every real second it stands still.
+            if (mode == Mode.Ranked && (state == GameState.Paused || state == GameState.Playing && Held)) pausedFor += Time.unscaledDeltaTime;
+            if (mode == Mode.Replay) { ReplayFrame(); return; }
             // Paused, over, or held by a draft or the tech screen: no ticks, and the picture stays where it was.
             if (state != GameState.Playing) return;
+            if (mode == Mode.Coop) SendOutbox();
             if (draftDue && spectre == null)
             {
                 // The draft does not open under a hand that is busy (placing, aiming, drawing an order, a finger or a
                 // button down): it waits for it to be free. Until then UPGRADE in the header opens it.
                 if (!autopilot && !Bench.Running && ctrl.Busy) draftHold = 0.25f;
-                else if ((draftHold -= Time.unscaledDeltaTime) <= 0) OpenDraft(true);
+                else if ((draftHold -= Time.unscaledDeltaTime) <= 0)
+                {
+                    // In co-op the cards come up by themselves only for whoever picks this time; the others are told
+                    // who does and keep fighting (UPGRADE in the header shows them the cards).
+                    if (mode == Mode.Coop && !MayTake) { draftDue = false; hud.Toast(DraftNote()); }
+                    else OpenDraft(true);
+                }
             }
-            if (Held) return;
+            // An order given while held (a card taken, new cards) runs on one tick of its own.
+            if (Held) { if (pending.Count > 0) Step(); return; }
             // The bench runs exactly one tick a frame, however long the frame took (unless it was asked for frames
             // of another length, to try the counting below without a screen).
             int ticks = 1;
@@ -2010,18 +2093,34 @@ namespace Horde
                 // Time.deltaTime already carries the game speed (Time.timeScale is 1, 2 or 3): faster is more ticks.
                 owed += Time.deltaTime;
                 ticks = (int)(owed / TickDt);
-                owed -= ticks * TickDt;
-                // Whole ticks past the most a frame may run are dropped.
-                if (ticks > MaxTicks) ticks = MaxTicks;
+                if (mode != Mode.Coop)
+                {
+                    owed -= ticks * TickDt;
+                    // Whole ticks past the most a frame may run are dropped.
+                    if (ticks > MaxTicks) ticks = MaxTicks;
+                }
             }
-            for (int i = 0; i < ticks && state == GameState.Playing && !Held; i++) Step();
+            if (mode == Mode.Coop)
+            {
+                // In co-op a tick runs only once its turn has come: the clock's time is paid out only for the ticks
+                // that ran, and at most a turn of it is kept while waiting, so the picture holds on the last tick
+                // (Alpha 1) instead of jumping back, and nothing is owed in a lump afterwards.
+                ticks = CoopTicks(ticks);
+                if (!Bench.OneTick) owed = Mathf.Clamp(owed - ticks * TickDt, 0f, coopTpt * TickDt);
+            }
+            for (int i = 0; i < ticks && state == GameState.Playing && !Held; i++)
+            {
+                // The AC-130's trigger is read between the ticks of a frame too (Spectre.Ask).
+                if (i > 0 && spectre != null) spectre.Ask();
+                Step();
+            }
             Alpha = Bench.OneTick ? 1f : Mathf.Clamp01(owed / TickDt);
         }
 
         // After every tick of the frame: what moved in them is drawn part-way to where they put it.
         void LateUpdate()
         {
-            if (Bench.Blind) return;
+            if (Bench.Blind || mode == Mode.Replay) return;
             for (int i = 0; i < units.Count; i++) units[i].Draw(Alpha);
             for (int i = 0; i < falling.Count; i++) if (falling[i] != null) falling[i].unit.Draw(Alpha);
             DrawShells(Alpha);
@@ -2043,6 +2142,10 @@ namespace Horde
             elapsed = Tick * TickDt;
             // The opening film's own events (its air strikes, the landing, the men getting out) first.
             if (film != null) film.Tick(dt);
+            // Then the orders due now (the player's, the relay's or the log's), then the autopilot's, which run as given.
+            inTick = true;
+            horde.src = SrcNone;
+            RunOrders();
             if (autopilot) Autopilot(dt);
             hqAlarm -= dt;
             if (draftWait > 0 && spectre == null && (draftWait -= dt) <= 0) draftDue = true;
@@ -2072,26 +2175,36 @@ namespace Horde
                 RebuildFlow();
             }
 
+            // Who does the hurting is set before each part that can (ZombieHorde.src); the score puts kills down to it.
+            horde.src = SrcNone;
             TickWaves(dt);
             TickStrikes(dt);
             TickGrenades(dt);
             TickRocks(dt);
             TickBursts();
+            horde.src = SrcNone;
             horde.Tick(dt);
             if (ledger.current != null && horde.count > ledger.current.livePeak) ledger.current.livePeak = horde.count;
+            if (up.lastMan) LastStand = FieldForce() <= 10;
             for (int i = 0; i < units.Count; i++)
             {
                 var u = units[i];
                 if (u.dead) continue;
+                horde.src = SrcUnit + (int)u.type;
                 u.Tick(dt);
             }
             TickAir(dt);
             TickNests(dt);
+            horde.src = SrcMortar;
             TickWorks(dt);
+            horde.src = SrcNone;
             TickSites(dt);
             // Buildings already coming down, then the fuses that bring down more (a new fall starts counting next tick).
+            horde.src = SrcCharge;
             TickFalls(dt);
             TickCharges(dt);
+            horde.src = SrcNone;
+            if (waveActive && state == GameState.Playing) Drain(scDrain);
             for (int i = alarms.Count - 1; i >= 0; i--) if ((alarms[i].life -= dt) <= 0) alarms.RemoveAt(i);
             TickEconomy(dt);
             TickDrops(dt);
@@ -2117,6 +2230,10 @@ namespace Horde
                 if (Random.value < dt * 4f) sfx.Crackle(z.pos);
                 if (Random.value < dt * 5f) fx.Glow(z.pos, Palette.Fire, 30f * heat, 20f, 0.3f);
             }
+            inTick = false;
+            if (waveDone) { waveDone = false; WaveDone(); }
+            if (state == GameState.Ended) RunDone();
+            if (mode == Mode.Coop && Tick % 30 == 0) HordeCoopHash(Tick, Hash().ToString("x16"));
             if (afterTick != null) afterTick(this);
         }
 
@@ -2132,6 +2249,7 @@ namespace Horde
                 int t = horde.FindNearest(s.pos.x, s.pos.z, 30f, true);
                 if (t < 0) { s.cooldown = 0.25f; continue; }
                 s.cooldown = s.level > 1 ? 0.05f : 0.1f;
+                horde.src = SrcNest;
                 Vector3 target = new Vector3(horde.px[t], 1.1f, horde.pz[t]);
                 float aim = Mathf.Atan2(target.x - s.pos.x, target.z - s.pos.z) * Mathf.Rad2Deg;
                 var gun = s.go != null ? s.go.transform.Find("Gun") : null;
@@ -2148,6 +2266,8 @@ namespace Horde
         public readonly List<Vector3> dropPoints = new List<Vector3>();
         readonly List<GameObject> dropObjects = new List<GameObject>();
         readonly List<float> dropLife = new List<float>();
+        // The wave each crate came down in (0: in a break). Only a crate of the wave on now scores as field work.
+        readonly List<int> dropWave = new List<int>();
         float dropTimer = 55f;
         // A supply drop's worth and how long between drops.
         public static int CratePay = 200;
@@ -2157,7 +2277,7 @@ namespace Horde
         void TickDrops(float dt)
         {
             dropTimer -= dt;
-            if (dropTimer <= 0 && wave >= 1)
+            if (dropTimer <= 0 && wave >= 1 && !Idle)
             {
                 dropTimer = Rng.Field.Range(crateMin, crateMax);
                 for (int tries = 0; tries < 60; tries++)
@@ -2181,6 +2301,7 @@ namespace Horde
                     dropPoints.Add(p);
                     dropObjects.Add(go);
                     dropLife.Add(80f);
+                    dropWave.Add(waveActive ? wave : 0);
                     fx.Dust(p, 2f, 8, 2.5f, 1.5f);
                     sfx.Ui(sfx.buy, 0.7f, 1.3f);
                     hud.Toast("Supply drop on the streets. Reach it for +" + CratePay);
@@ -2198,6 +2319,7 @@ namespace Horde
                 }
                 if (taken)
                 {
+                    if (waveActive && dropWave[i] == wave && cratesWave < scCrateWave) { cratesWave++; ScoreFieldWork(scCrate); }
                     Earn(CratePay, Source.Crates);
                     sfx.Ui(sfx.buy, 0.8f);
                     hud.Toast("Supply drop recovered: +" + CratePay);
@@ -2207,6 +2329,7 @@ namespace Horde
                 dropPoints.RemoveAt(i);
                 dropObjects.RemoveAt(i);
                 dropLife.RemoveAt(i);
+                dropWave.RemoveAt(i);
             }
         }
 
@@ -2245,6 +2368,8 @@ namespace Horde
             {
                 // What the button says: a supply for every second saved, at most 60 (the film's seconds do not count).
                 Earn(Mathf.RoundToInt(Mathf.Min(waveTimer, 60f)), Source.EarlyCall);
+                // Points for the seconds of the break given up (no more than a break has), times the wave called.
+                ScoreEarly(Mathf.RoundToInt(Mathf.Min(waveTimer, wave == 0 ? FirstWave : BreakTime)), wave + 1);
                 waveTimer = 0.01f;
             }
         }

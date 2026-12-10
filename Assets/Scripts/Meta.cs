@@ -65,7 +65,8 @@ namespace Horde
 
         public static int Award(Game g)
         {
-            if (Bench.Running || g.autopilot) return 0;
+            // A replay is the server's check of someone else's run: nothing of it is kept here.
+            if (Bench.Running || g.autopilot || g.mode == Mode.Replay) return 0;
             int n = Worth(g);
             Purse += n;
             if (g.wave > BestWave) PlayerPrefs.SetInt("bestWave", g.wave);

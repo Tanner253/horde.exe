@@ -21,9 +21,10 @@ namespace Horde
             tex = new Texture2D(S, S, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             style.backgroundImage = tex;
             schedule.Execute(Redraw).Every(60);
-            RegisterCallback<PointerDownEvent>(e => { down = true; this.CapturePointer(e.pointerId); Jump(e.localPosition); e.StopPropagation(); });
+            RegisterCallback<PointerDownEvent>(e => { down = true; downAt = Time.unscaledTime; downPos = e.localPosition; this.CapturePointer(e.pointerId); Jump(e.localPosition); e.StopPropagation(); });
             RegisterCallback<PointerMoveEvent>(e => { if (down) Jump(e.localPosition); });
-            RegisterCallback<PointerUpEvent>(e => { down = false; this.ReleasePointer(e.pointerId); });
+            // Held still on the map: a mark there for everyone (a ping).
+            RegisterCallback<PointerUpEvent>(e => { if (down && Time.unscaledTime - downAt > 0.6f && ((Vector2)e.localPosition - downPos).sqrMagnitude < 100f) Ping(e.localPosition); down = false; this.ReleasePointer(e.pointerId); });
             RegisterCallback<PointerCancelEvent>(e => down = false);
             basePx = new Color32[S * S];
             px = new Color32[S * S];
@@ -110,6 +111,16 @@ namespace Horde
             for (int y = y0; y <= y1; y++) { px[y * S + x0] = white; px[y * S + x1] = white; }
             tex.SetPixels32(px);
             tex.Apply(false);
+        }
+
+        float downAt;
+        Vector2 downPos;
+
+        void Ping(Vector2 p)
+        {
+            if (game.state != GameState.Playing || layout.width < 1) return;
+            float nx = Mathf.Clamp01(p.x / layout.width), ny = 1f - Mathf.Clamp01(p.y / layout.height);
+            game.OrderAt(Op.Ping, new Vector3(-MapGrid.Half + nx * MapGrid.Half * 2f, 0, -MapGrid.Half + ny * MapGrid.Half * 2f));
         }
 
         void Jump(Vector2 p)

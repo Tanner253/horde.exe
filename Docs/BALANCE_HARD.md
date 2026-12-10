@@ -652,3 +652,170 @@ Medians are the wave of death. Mean seconds per wave (1-4) are 2-5 s shorter now
 
 - **No balance change.** Over 32 seeds the skilled policy dies in exactly the same waves as before the merge, and its first loss falls by wave 3 as often. The dip on seeds 1-16 (10 of 16) was noise, and putting the old pace back did not move it.
 - **Kept as bench knobs:** `ZombieHorde.runPace` and `sprintPace` (1 = the gait bake's pace) and the `Horde.` tune prefix. They are 1 in the game.
+
+## 5. Every run ends: the proof (2026-12-09)
+
+Ranked pays for a high score, so a run must not be able to go on for ever. `Docs/audits/RUNS_MUST_END.md` found two holes and proposed six guarantees. All six are built now, each behind a `-tune` name, and none of them moves waves 1-8 for the bench. Values are K, web limits, seeded twists, perks off.
+
+### 5.1 What was built
+
+| Guarantee | Tune name (default) | What it does |
+|---|---|---|
+| Sleepers stop eating the live cap (hole 1) | `Game.sleeperWaves` (8), `sleepFree` (1), `cullDozers` (1) | The sleeper goal stops rising at wave 8 (`cityGoal + min(wave, 8) x 25`). From wave 9, sleepers over that goal do not count against the live cap. From wave 9, with sleepers at the goal, a straggler that would doze off out of sight is taken off the map. |
+| Wave clock (hole 2) | `waveClockMax` (360 s), `clockWarn` (60), `clockBreakMin` (10) | The next horn sounds at most 360 s after the last one. If the wave is not over, it pays none of its once-a-wave points and no card, and the bodies still to come join the next wave's pushes. A wave won late gets a shorter break (at least 10 s). The top bar counts down from 60 s left, with one toast. |
+| Research top and price | `resTop` (10), `resGrow` (1.35) | Weapons and Armour stop at level X. From level V each level costs 1.35 times the last. Level V costs 475 (was 450), IX 1,575 (was 850) and X 2,125 (was 950). |
+| Endless step accelerates | `endlessAccelFrom` (12), `endlessAccel` (0.01) | x1.07 a wave to wave 12, then x1.08 at 13, x1.09 at 14 and so on. Waves 1-12 are identical. |
+| Bodies hurt per shell | `shellMost` (40), `shellCapFrom` (9) | From wave 9, a grenade, launcher round, mortar or rocket hurts at most the 40 nearest bodies in its circle. |
+| Time income | `idlePay` (240 s) | After 240 s of a wave, holdings and cards pay nothing by the second and no new crate drops. |
+| Bench stall rule | `-stall S` (2400, was 900) | A run whose wave has not changed for S s of game time ends as a stall. |
+
+Side findings fixed, each with a tune name that restores the old rule:
+
+- **Spitter share.** It is now capped at 5% after the wave's weight (`spitCap`). This changes nothing in waves 1-8.
+- **Last Stand** counts force in the field: men by their force, plus crewed nests and pits (`lastStandForce` 1; 0 is the old head count).
+- **The Command Post** can no longer be climbed (`postClimb` 0; 1 is the old rule). I confirmed by reading that it was excluded. `ZombieHorde.cs` treated every works cell as tall except the HQ. Bodies that climbed onto it stood still, because the flow field is 0 on the post's own cells, so they neither moved nor bit.
+
+The rest of the side findings are left as listed: the flat brute blow, the dead `TotalWaves`, and the post repair label.
+
+### 5.2 Waves 1-8 did not move
+
+Wave of death, skilled and build, seeds 1-16, to wave 30 or 3000 s:
+
+| Set | skilled | build |
+|---|---|---|
+| `base/` (before the order layer) | 4 4 6 4 4 5 4 5 4 4 4 4 4 4 4 4 | 5 3 8 6 5 8 5 6 5 8 4 5 5 4 4 5 |
+| `now/` (just before this change; the reference) | 4 5 4 4 4 5 4 5 4 7 6 4 4 4 4 4 | 4 4 8 6 5 9 4 5 5 10 4 5 4 4 4 5 |
+| This build, with `postClimb=1 lastStandForce=0` | 4 5 4 4 4 5 4 5 4 7 6 4 4 4 4 4 | 4 4 8 6 5 9 4 5 5 10 4 5 4 4 4 5 |
+| This build, as shipped | 4 5 4 4 4 5 4 5 4 7 6 4 4 4 4 4 | 4 4 8 6 5 9 **3 4** 5 10 4 5 4 4 4 5 |
+
+- **With the two side fixes set back,** all 30 runs that ended by wave 8 give exactly the same "wave W at T s" line as `now/`. The two that went further (build 6 and 10) have the same eight wave lines as `now/`, field for field. They part in wave 9, where the shell cap and the dozer cull start.
+- **The predecessor's report after the dice change** (seeds 1-8: skilled 4,5,4,4,4,5,4,5; build 4,4,9,5,5,9,3,5) is the build of `now/`. It matches the table above on skilled. On build it differs only where `now/` already did.
+- **The two side fixes move 2 of 32 runs, one wave each:**
+  - build 7 falls in wave 3, not 4. The post is no longer climbed, so the crowd at the post bites it instead of standing on it.
+  - build 8 falls in wave 4, not 5. The bot takes Last Stand, and with its nests counted it is no longer under ten.
+  - Both are the bug fixes doing what they should. Set the tune names back to undo them.
+- `sleepFree` first applied in every wave and moved skilled 6 by one second in wave 5: dozed stragglers can pass the goal early. It is now gated to wave 9 on.
+
+Repeatability, from the shipped build:
+
+- `determinism.sh` (seeds 1-2, skilled and build, six ways): PASS.
+- `replay.sh` (record, replay, lockstep; seeds 1-2): PASS.
+- The wave clock, forced on with `waveClockMax=70 idlePay=40` (build seed 3; five waves ran out of time): two runs and a replay of the recorded log gave identical hash files.
+
+### 5.3 The god runs
+
+Seeds 1-8, `-towave 60 -maxtime 40000`, with a million supply and the head starts of RUNS_MUST_END 6.2. Each cell is the wave of death and the game time it came at.
+
+| Set | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Max wave | Max time |
+|---|---|---|---|---|---|---|---|---|---|---|
+| skilled, `StartSupply=1000000`, normal start | 17 (2386) | 17 (2186) | 17 (2293) | 16 (2115) | 16 (1980) | 16 (2106) | 14 (1848) | 16 (2135) | 17 | 2386 s |
+| build, `StartSupply=1000000` | 7 (834) | 11 (1345) | 13 (1643) | 6 (665) | 9 (1025) | 13 (1536) | 13 (1619) | 12 (1413) | 13 | 1643 s |
+| skilled, god head start (`skHead=12 skHeadBudget=60000 skHeadBreak=1800`) | 15 (2334) | 14 (2175) | 15 (2247) | 17 (2661) | 15 (2298) | 14 (2171) | 14 (2219) | 17 (2692) | 17 | 2692 s |
+| the same with `skGren=1` (all grenadiers) | 16 (2568) | 16 (2459) | 17 (2649) | 19 (2842) | 18 (2675) | 16 (2457) | 17 (2640) | 17 (2675) | **19** | **2842 s** |
+| head start at 16 | 16 (1894) | 16 (1894) | 16 (1889) | 16 (1882) | 17 (1951) | 16 (1863) | 16 (1896) | 16 (1891) | 17 | 1951 s |
+| head start at 20 | 20 (1847) | 20 (1851) | 20 (1858) | 20 (1849) | 20 (1839) | 20 (1845) | 20 (1865) | 20 (1870) | 20 | 1870 s |
+| head start at 12, every guarantee off (before) | 16 (2543) | 15 (2345) | 15 (2372) | 16 (2496) | 14 (2205) | 14 (2195) | 14 (2219) | 18 (2854) | 18 | 2854 s |
+
+- **Every god run ended by falling.** None reached the wave target, the time limit or the stall rule. The highest wave was 19 (grenadiers, seed 4) and the longest run 2,842 s of game time. No wave ran out of time: the clock never fired in a god run.
+- **The dozer cull ran** in every head-start run, taking 400-1,600 stragglers off the map.
+- **The guarantees were not what ended these runs.** With every one off, the same head start falls at 14-18. The bench policies die before the holes open: they do not hoard sleepers, stall waves or push research past III. What the god runs prove is that money is not the limit. A million supply, a 1,800 s build-up and a full grenadier army still fall by wave 20, and a head start at 16 or 20 falls in its first wave.
+- **What bounds a run that does exploit the holes** is the guarantees, by construction rather than by bench:
+  - The clock makes wave w sound by `45 + (w - 1) x 370` s at the latest, so time cannot be bought by stalling.
+  - Spare sleepers stop taking wave slots, so no wave can be choked to a trickle.
+  - Research stops at X, so the player's damage per second has a ceiling.
+  - The endless step itself grows, so the horde's health outruns any fixed rate.
+  - At wave 30 a brute has about 4.5 times its old health.
+
+Not done: the fortress fixture and the sleeper-hoard test of RUNS_MUST_END 6.3. A hand-played run that stalls on purpose was not tried either.
+
+### 5.4 The score
+
+The score is now counted in the simulation (`Game.Score.cs`), as integers, in the state hash, and recounted exactly by a replay (5.2). Every number is at the top of that file and can be set with `-tune Game.sc...`.
+
+**Points:**
+- **Kill points** for the wave's own bodies: plain 1, runner 2, armoured 3, spitter 5, bloater 5, screamer 8, brute 25, all times the multiplier.
+- **Wave cleared:** 300 x wave.
+- **Clean wave** (no men lost): 150 x wave.
+- **Sealed:** 150 x wave, when walls or guns were bitten but none was lost.
+- **Post untouched:** 100 x wave.
+- **Fast clear:** up to 200 x wave.
+- **Arsenal:** 100 x wave for each weapon kind past the third with 25 or more kills in the wave, or 2% of the wave's bodies once that is more.
+- **Multikill:** 5 a body for 10 or more of the wave's bodies killed by one shell, bomb run, AC-130 round, barrel or demolition.
+- **Early call:** 10 a second of break skipped, times the wave called.
+- **Field work:**
+  - a crate that came down and was fetched in the same wave, 150, at most two a wave;
+  - survivors brought in, 100 a man;
+  - a building searched, 100;
+  - a brute killed before it touched a wall, a door or a soldier, 75.
+
+**Fast-clear par.**
+- The floor is the moment the wave's last push has fully poured in (`start + count / rate`, from the wave plan), plus 40 s for walking to the wall, scaled by that push's pace.
+- Par is the floor plus 30 s for every 1,000 bodies in the wave.
+- Clearing at or before the floor pays the full 200 x wave, and clearing at par or later pays nothing, with a straight line between.
+- A wave that ends on the 120 s straggler timeout pays nothing.
+- Example: skilled seed 1, wave 3 has a floor of 73 s and a par of 111 s. It was cleared in 88 s and paid 374.
+
+**Multiplier, x1 to x5.**
+- A step is 6,000 of meter.
+- **Fills:**
+  - a wave kill, 2;
+  - a multikill, 3,000;
+  - a brute stopped, 100;
+  - a second of break called early, 60;
+  - each piece of field work done while a wave is on, 6,000 (in a break it scores its points and fills nothing);
+  - a clean wave, 3,000;
+  - a sealed wave, 6,000.
+- **Drains:**
+  - 1 a tick while a wave is on, which is a step every 200 s;
+  - a man lost, 1,350;
+  - a wall or gun lost, 900;
+  - a building lost, 3,600;
+  - the same for a wall, gun or building removed, sold or cancelled by the player while a wave has it hurt.
+- A hit on the post drops a whole step, at most once every 10 s.
+- Breaks freeze the meter. Points are never taken away.
+
+**What cannot be farmed:**
+- **Sleepers, strays, the infested, the risen and dozed stragglers** score nothing and fill nothing. The city refills sleepers every break.
+- **Every bonus is once a wave or finite.** Crates are capped a wave, and buildings and survivors run out.
+- **A wave the clock ends** pays none of its once-a-wave points.
+- **Holding a wave open** drains the meter and stops time income (`idlePay`).
+- **Barrels going up** are not losses and do not count as works bitten.
+- **A helicopter crash** is not a multikill.
+- **Pause, the draft and the tech tree** run no ticks.
+
+Skilled against the passive policy (`post`: riflemen from the post only), the shipped numbers, seeds 1-16. The per-wave rows use the seeds where both policies won the wave. The multiplier is the one at the wave's end.
+
+| Wave | post: points (mult) | skilled: points (mult) | skilled / post |
+|---|---|---|---|
+| 1 | 1,271 (x1.0) | 1,462 (x2.1) | 1.15 |
+| 2 | 2,545 (x1.2) | 4,909 (x3.4) | 1.93 |
+| 3 | 4,322 (x1.3) | 8,588 (x3.5) | 1.99 |
+| 4 (3 seeds) | 10,066 (x1.0) | 21,792 (x3.3) | 2.16 |
+| Run total, mean of 16 | 13,600 | 31,600 | 2.3 |
+
+- **Wave 1 cannot reach 2x.** Every policy plays it at x1 and clears it clean and untouched. The gap opens from wave 2, at about 2x.
+- **Where skilled falls a wave earlier it still outscores:** seed 3, skilled fell in wave 4 with 28,470, post in wave 5 with 26,860. Skilled wins or draws on every other seed. Seed 12 is the closest: 21,713 against 21,395.
+- **Tuning:** six meter settings (A-F) were tried on these 32 runs. The table is F, now the default. The `.score` files of each try are in the scratchpad.
+
+The bench writes the score:
+- each "wave N cleared" line ends `| score=S xM`;
+- the end line carries the total and each part, plus `clock` (waves the clock ended) and `culled`;
+- one row per wave goes to `out.txt.score`, with header `seed,policy,wave,end,score,wave_score,mult,meter,seconds,par_floor,par,kills,waves,multi,brutes,clean,sealed,untouched,fast,arsenal,early,field,kinds_25,kills_by_kind`.
+
+### 5.5 Commands
+
+The scripts are in the session scratchpad `bench/` folder. Every run is
+
+    HORDE.exe -batchmode -nographics -auto OUT.txt 1 -seed S -policy P -towave 30 -maxtime 3000 -twists seeded [-tune FILE]
+
+- **Identity:** `OUT=id-old2 TUNE=tunes/old.txt sh batch.sh; sh ident.sh id-old2`, where `old.txt` is `Game.postClimb=1` and `Game.lastStandForce=0`.
+- **Shipped:** `OUT=after2 POLICIES="skilled build post" sh batch.sh`.
+- **Score table:** `python scsum.py after2 post,skilled`.
+- **God:** `sh god.sh; sh god2.sh`. These are the same runs with `-towave 60 -maxtime 40000` and these tune files:
+  - `god.txt`: `Game.StartSupply=1000000`;
+  - `god-head12.txt`: adds `Game.skHead=12`, `Game.skHeadBudget=60000` and `Game.skHeadBreak=1800`;
+  - `god-gren.txt`: adds `Game.skGren=1`;
+  - `god-head16.txt` and `god-head20.txt`: `skHead` 16 and 20;
+  - `god-head12-off.txt`: adds `Game.waveClockMax=0`, `resTop=0`, `resGrow=0`, `endlessAccel=0`, `shellMost=0`, `idlePay=0`, `sleepFree=0`, `cullDozers=0`, `sleeperWaves=1000`, `postClimb=1` and `lastStandForce=0`.
+- **Repeatability:** `SEEDS="1 2" sh determinism.sh` and `SEEDS="1 2" sh replay.sh`.
+- **Wave clock, forced on:** `-seed 3 -policy build -towave 12 -tune tunes/clk.txt` with `Game.waveClockMax=70` and `Game.idlePay=40`. Run it twice with `-hash`, once with `-record`, then `-replay` that log, and `cmp` the hash files.

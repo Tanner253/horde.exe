@@ -146,7 +146,7 @@ namespace Horde
                 driftAngle += dt * 0.05f;
                 transform.position = driftCenter + new Vector3(Mathf.Cos(driftAngle) * 26f, 0, Mathf.Sin(driftAngle) * 18f);
             }
-            else if (inputEnabled)
+            else if (inputEnabled && !Game.Covered)
             {
                 var k = Keyboard.current;
                 var m = Mouse.current;

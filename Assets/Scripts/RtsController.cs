@@ -249,14 +249,14 @@ namespace Horde
                 game.sfx.Ui(game.sfx.click, 0.5f, 0.7f);
                 return;
             }
-            game.Salvage(picked);
+            game.OrderPieces(Op.Remove, picked);
             Unpick();
         }
 
         // Z, or UNDO on the placing strip. It says so when there is nothing to take back.
         public void UndoLast()
         {
-            if (game.Undo() > 0) return;
+            if (game.CanUndo) { game.Do(Op.Undo); return; }
             game.sfx.Ui(game.sfx.deny, 0.4f);
             game.hud.Toast("Nothing to undo");
         }
@@ -396,12 +396,13 @@ namespace Horde
 
         void Call()
         {
-            bool ok = false;
+            // Asked for here, sent as an order: the simulation says no (with its reason) if it cannot be.
             var m = mode;
-            if (m == OrderMode.Airstrike) ok = game.CallAirstrike(aim, Quaternion.Euler(0, aimYaw, 0) * Vector3.right);
-            else if (m == OrderMode.Gunship) ok = game.CallGunship(aim);
-            else if (m == OrderMode.Spectre) ok = game.CallSpectre(aim, game.rig.yaw);
-            if (ok) Cancel();
+            bool ok = !tipBad && game.CallNeeds(m, false) == null;
+            if (ok && m == OrderMode.Airstrike) game.OrderStrike(aim, Quaternion.Euler(0, aimYaw, 0) * Vector3.right);
+            else if (ok && m == OrderMode.Gunship) game.OrderAt(Op.Gunship, aim);
+            else if (ok && m == OrderMode.Spectre) game.OrderSpectre(aim, game.rig.yaw);
+            if (ok) { game.didCall = true; Cancel(); }
             else game.sfx.Ui(game.sfx.deny, 0.4f);
         }
 
@@ -411,7 +412,8 @@ namespace Horde
         {
             if (game == null) return;
             var k = Keyboard.current;
-            if (game.state == GameState.Title || game.spectre != null) { Stale(); return; }
+            // The page's own screen over the game (Overlay "1"): its keys and clicks are not ours.
+            if (game.state == GameState.Title || game.spectre != null || Game.Covered) { Stale(); return; }
             tip = null;
             tipBad = false;
             if (k != null) Keys(k);
@@ -470,13 +472,13 @@ namespace Horde
             bool ctrlKey = k.ctrlKey.isPressed, pause = k.pKey.wasPressedThisFrame && !ctrlKey;
             if (k.escapeKey.wasPressedThisFrame || pause)
             {
-                if (game.state != GameState.Playing || pause) game.TogglePause();
-                else if (game.Drafting) game.OpenDraft(false);
+                if (game.state != GameState.Playing || pause) game.AskPause();
+                else if (game.Drafting) { game.Do(Op.Later); game.OpenDraft(false); }
                 else if (game.techOpen) game.hud.OpenTech(false);
                 else if (mode != OrderMode.None) Cancel();
-                else if (Trainer != null && Trainer.works.queue.Count > 0) game.CancelQueue(Trainer, Trainer.works.queue.Count - 1);
+                else if (Trainer != null && Trainer.works.queue.Count > 0) game.Do(Op.Unqueue, Trainer.id, Trainer.works.queue.Count - 1);
                 else if (picked.Count > 0 || house != null) Unpick();
-                else game.TogglePause();
+                else game.AskPause();
             }
             if (game.state != GameState.Playing) return;
             // No game keys during the opening film: Space held is how it is skipped, and Space calls the wave.
@@ -491,14 +493,20 @@ namespace Horde
             {
                 // The same digits train troops and take deck cards, and the draft opens by itself: its keys wait until
                 // the cards have been up a moment, and a digit down before then (held, or still being tapped) puts
-                // that moment off, so every digit has been let go since the cards went up.
+                // that moment off, so every digit has been let go since the cards went up. In co-op the fight goes
+                // on under the cards, so the other keys still work there.
+                bool coop = game.mode == Mode.Coop;
                 if (!game.hud.DraftReady)
                 {
-                    for (int i = 0; i < 3; i++) if (digits[i].isPressed) game.hud.DraftHold(0.4f);
-                    return;
+                    bool down = false;
+                    for (int i = 0; i < 3; i++) if (digits[i].isPressed) { game.hud.DraftHold(0.4f); down = true; }
+                    if (!coop || down) return;
                 }
-                for (int i = 0; i < 3; i++) if (digits[i].wasPressedThisFrame) { game.TakeOffer(i); return; }
-                return;
+                else
+                {
+                    for (int i = 0; i < 3; i++) if (digits[i].wasPressedThisFrame) { game.hud.Take(i); return; }
+                    if (!coop) return;
+                }
             }
             // Y: the tech tree, open or shut (T stays the cutaway key).
             if (k.yKey.wasPressedThisFrame) { game.hud.OpenTech(!game.techOpen); return; }
@@ -509,7 +517,9 @@ namespace Horde
             if (k.lKey.wasPressedThisFrame) game.CycleSpeed();
             if (k.tabKey.wasPressedThisFrame) game.rig.ToggleStreet();
             if (k.tKey.wasPressedThisFrame) game.cutawayAll = !game.cutawayAll;
-            if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
+            if (k.spaceKey.wasPressedThisFrame) { game.didCall = true; game.Do(Op.Wave); }
+            // M: a mark on the ground under the pointer, for the other players (and the player himself).
+            if (k.mKey.wasPressedThisFrame && game.GroundPoint(pointer, out Vector3 mark)) game.OrderAt(Op.Ping, mark);
             if (k.xKey.wasPressedThisFrame) StopAll();
             if (k.gKey.wasPressedThisFrame) FallBack();
             if (k.zKey.wasPressedThisFrame) UndoLast();
@@ -520,7 +530,7 @@ namespace Horde
             if (k.backquoteKey.wasPressedThisFrame) game.hud.NextIdleSite();
             if (k.deleteKey.wasPressedThisFrame) RemovePicked();
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
-            if (Application.platform != RuntimePlatform.WebGLPlayer)
+            if (Application.platform != RuntimePlatform.WebGLPlayer && game.mode == Mode.Solo)
             {
                 if (k.f10Key.wasPressedThisFrame) { game.autopilot = !game.autopilot; game.hud.Toast(game.autopilot ? "Autopilot on" : "Autopilot off"); }
                 if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 13000);
@@ -630,7 +640,7 @@ namespace Horde
             rightDown = false;
             ShowSlots(false);
             if (line) OrderLine();
-            else if (foot && under != null) { game.OrderGarrison(under, selected); didMove = true; }
+            else if (foot && under != null) { game.SendIn(under, selected); didMove = true; }
             else Send(lineFrom, shift);
         }
 
@@ -895,7 +905,7 @@ namespace Horde
             ShowArrow(false, Vector3.zero, Vector3.zero);
             gesture = Gesture.Dead;
             if (overUi || near || !hasGround) return;
-            if (b != null) { game.OrderGarrison(b, selected); didMove = true; }
+            if (b != null) { game.SendIn(b, selected); didMove = true; }
             else Send(arrowTo, false);
         }
 
@@ -945,7 +955,7 @@ namespace Horde
             {
                 // Your own building, wall or gun opens its card and the troops stay picked; a city building takes them in.
                 if (s != null && s.type != StructType.Wire && b == null) { PickSite(s); game.sfx.Ui(game.sfx.click, 0.35f, 1.1f); return; }
-                if (b != null && Foot > 0) { Unpick(); game.OrderGarrison(b, selected); didMove = true; return; }
+                if (b != null && Foot > 0) { Unpick(); game.SendIn(b, selected); didMove = true; return; }
                 if (hasGround) { Unpick(); Send(gp, false); }
                 return;
             }
@@ -1068,31 +1078,11 @@ namespace Horde
             return l;
         }
 
+        // The formation itself is worked out in the simulation (Game.SendCrew), from the group sent with the order.
         void Send(Vector3 dest, bool after)
         {
             if (selected.Count == 0) return;
-            Vector3 c = Vector3.zero;
-            foreach (var u in selected) c += u.transform.position;
-            c /= selected.Count;
-            Vector3 fwd = dest - c;
-            fwd.y = 0;
-            fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
-            Vector3 right = new Vector3(fwd.z, 0, -fwd.x);
-            float back = 0;
-            foreach (bool foot in new[] { true, false })
-            {
-                var l = Sorted(foot);
-                int cols = foot ? Mathf.CeilToInt(Mathf.Sqrt(l.Count)) : Mathf.Max(1, Mathf.Min(4, l.Count));
-                float gap = foot ? 1.7f : 5f;
-                if (!foot && back > 0) back += 2.5f;
-                for (int i = 0; i < l.Count; i++)
-                {
-                    int col = i % cols, row = i / cols, inRow = Mathf.Min(cols, l.Count - row * cols);
-                    Vector3 slot = dest + right * ((col - (inRow - 1) * 0.5f) * gap) - fwd * (back + row * gap);
-                    if (after) l[i].Follow(slot); else l[i].MoveTo(slot);
-                }
-                if (l.Count > 0) back += Mathf.CeilToInt(l.Count / (float)cols) * gap;
-            }
+            game.OrderMove(selected, dest, after);
             didMove = true;
             game.fx.Ping(dest);
             game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
@@ -1108,32 +1098,19 @@ namespace Horde
             game.hud.Toast("On the way to the supply drop");
         }
 
-        public void StopAll() { foreach (var u in selected) if (u != null) u.Stop(); }
+        public void StopAll() { if (selected.Count > 0) game.OrderGroup(selected, Op.Stop); }
 
-        public void ComeOut()
-        {
-            foreach (var u in new List<Unit>(selected)) if (u != null && u.house != null) u.MoveTo(u.DoorStep);
-        }
+        public void ComeOut() { if (selected.Count > 0) game.OrderGroup(selected, Op.Out); }
 
         public void FallBack()
         {
             if (selected.Count == 0) return;
-            Vector3 c = Vector3.zero;
-            foreach (var u in selected) c += u.transform.position;
-            Vector3 at = game.NearestBase(c / selected.Count);
-            Send(at + (c / selected.Count - at).normalized * 9f, false);
+            game.OrderGroup(selected, Op.Back);
+            game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
+            game.sfx.Ack();
         }
 
-        public void OccupyNearest()
-        {
-            var foot = selected.FindAll(u => u != null && u.Infantry && !u.dead && !u.Sheltered && u.house == null);
-            if (foot.Count == 0) return;
-            Vector3 c = Vector3.zero;
-            foreach (var u in foot) c += u.transform.position;
-            var b = game.NearestBuilding(c / foot.Count, Mathf.Min(foot.Count, Building.MaxGarrison)) ?? game.NearestBuilding(c / foot.Count, 1);
-            if (b != null) game.OrderGarrison(b, foot);
-            else game.sfx.Ui(game.sfx.deny, 0.5f);
-        }
+        public void OccupyNearest() { if (selected.Count > 0) game.OrderGroup(selected, Op.Occupy); }
 
         // ---- a line of men -----------------------------------------------------------------------
 
@@ -1141,58 +1118,24 @@ namespace Horde
         readonly List<Slot> slots = new List<Slot>();
         float lineYaw;
 
+        // The preview of a line comes from the same planner the order runs (Game.PlanLine).
+        readonly List<Vector3> slotAt = new List<Vector3>();
+        readonly List<Unit> slotMen = new List<Unit>();
+        Vector3 lineA, lineB;
+
         void PlanLine(Vector3 a, Vector3 b)
         {
+            lineA = a;
+            lineB = b;
+            lineYaw = game.PlanLine(selected, a, b, slotAt, slotMen);
             slots.Clear();
-            a.y = b.y = 0;
-            Vector3 dir = b - a;
-            float len = Mathf.Max(0.5f, dir.magnitude);
-            dir /= len;
-            Vector3 fwd = new Vector3(-dir.z, 0, dir.x);
-            // A line faces away from the base it stands in front of. Men falling back still face the enemy.
-            Vector3 mid = (a + b) * 0.5f;
-            if (Vector3.Dot(fwd, mid - game.NearestBase(mid)) < 0) fwd = -fwd;
-            lineYaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-            float back = 0;
-            foreach (bool foot in new[] { true, false })
-            {
-                var l = Sorted(foot);
-                if (l.Count == 0) continue;
-                float tight = foot ? 1.15f : 5f;
-                int perRow = Mathf.Max(1, Mathf.Min(l.Count, Mathf.FloorToInt(len / tight) + 1));
-                if (!foot && back > 0) back += 2.5f;
-                for (int i = 0; i < l.Count; i++)
-                {
-                    int row = i / perRow, col = i % perRow, inRow = Mathf.Min(perRow, l.Count - row * perRow);
-                    float t = inRow == 1 ? 0.5f : col / (float)(inRow - 1);
-                    slots.Add(new Slot { p = a + dir * (len * t) - fwd * (back + row * (tight + 0.4f)), u = l[i] });
-                }
-                // Within a rank each place goes to the nearest man, so nobody crosses the line.
-                for (int r = 0; r < l.Count; r += perRow)
-                {
-                    int end = Mathf.Min(l.Count, r + perRow), first = slots.Count - l.Count;
-                    var men = l.GetRange(r, end - r);
-                    for (int i = r; i < end; i++)
-                    {
-                        Unit best = null;
-                        float bd = float.MaxValue;
-                        foreach (var u in men)
-                        {
-                            float d = (u.transform.position - slots[first + i].p).sqrMagnitude;
-                            if (d < bd) { bd = d; best = u; }
-                        }
-                        men.Remove(best);
-                        slots[first + i].u = best;
-                    }
-                }
-                back += Mathf.CeilToInt(l.Count / (float)perRow) * (tight + 0.4f);
-            }
+            for (int i = 0; i < slotAt.Count; i++) slots.Add(new Slot { p = slotAt[i], u = slotMen[i] });
         }
 
         void OrderLine()
         {
             game.didLine = didMove = true;
-            foreach (var s in slots) if (s.u != null) s.u.MoveTo(s.p, lineYaw);
+            game.OrderLine(selected, lineA, lineB);
             game.sfx.Ui(game.sfx.click, 0.4f, 0.8f);
             game.sfx.Ack();
         }
@@ -1216,15 +1159,9 @@ namespace Horde
                     if (rallyFor != null && !rallyFor.dead)
                     {
                         var who = UnitAt(pointer, Ui.Touch ? 26f : 18f);
-                        game.SetRally(rallyFor, aim, who == null ? game.BuildingUnder(game.cam.ScreenPointToRay(pointer)) : null, who);
+                        game.OrderRally(rallyFor, aim, who == null ? game.BuildingUnder(game.cam.ScreenPointToRay(pointer)) : null, who);
                     }
-                    else
-                    {
-                        game.rally = aim;
-                        game.hasRally = true;
-                        game.hud.Toast("New troops will go here");
-                        game.sfx.Ui(game.sfx.click, 0.6f);
-                    }
+                    else game.OrderRally(null, aim, null, null);
                     Cancel();
                 }
                 return;
@@ -1292,7 +1229,7 @@ namespace Horde
                 if (laying && !held)
                 {
                     laying = false;
-                    if (can && game.BuildFobAt(gp)) Cancel();
+                    if (can && game.supply >= price) { game.OrderAt(Op.FobAt, gp); Cancel(); }
                     else game.sfx.Ui(game.sfx.deny, 0.4f);
                 }
                 return;
@@ -1320,7 +1257,7 @@ namespace Horde
             if (laying && !held)
             {
                 laying = false;
-                game.PlaceRun(placing, cells, yaws);
+                game.OrderLay(placing, cells, yaws);
             }
         }
 

@@ -53,7 +53,7 @@ namespace Horde
             if (m.house.Charged) { ctrl.Pick(m.house); return; }
             var send = new List<Unit>();
             foreach (var u in ctrl.selected) if (u != null && u.Infantry && u.house != m.house && !u.Sheltered) send.Add(u);
-            if (send.Count > 0 && m.house.garrison.Count < Building.MaxGarrison) game.OrderGarrison(m.house, send);
+            if (send.Count > 0 && m.house.garrison.Count < Building.MaxGarrison) game.SendIn(m.house, send);
             else if (m.house.garrison.Count > 0) ctrl.SelectOnly(new List<Unit>(m.house.garrison));
             else ctrl.Pick(m.house);
         }
@@ -168,6 +168,45 @@ namespace Horde
         }
 
         Vector2 Local(Vector3 screen) { return Ui.ToPanel(screen) - new Vector2(Ui.Safe.x, Ui.Safe.z); }
+
+        // "+N" where a big score was made (a multikill, a clean wave, a brute stopped short): it rises and fades.
+        class ScorePop { public Label el; public Vector3 at; public float life; }
+        readonly List<ScorePop> pops = new List<ScorePop>();
+        const float PopLife = 1.3f;
+
+        public void Pop(Vector3 at, string pts, string what)
+        {
+            ScorePop p = null;
+            foreach (var q in pops) if (q.life <= 0) { p = q; break; }
+            if (p == null)
+            {
+                if (pops.Count >= 8) { p = pops[0]; foreach (var q in pops) if (q.life < p.life) p = q; }
+                else { p = new ScorePop { el = Ui.Text(markLayer, "", "score-pop num amber sh") }; pops.Add(p); }
+            }
+            p.at = at;
+            p.life = PopLife;
+            Ui.Set(p.el, pts + "  <size=70%>" + what + "</size>");
+            Ui.Show(p.el, true);
+        }
+
+        void UpdatePops(float dt)
+        {
+            for (int i = 0; i < pops.Count; i++)
+            {
+                var p = pops[i];
+                if (p.life <= 0) continue;
+                p.life -= dt;
+                Vector3 sp = game.cam.WorldToScreenPoint(p.at);
+                if (p.life <= 0 || sp.z < 0) { p.life = 0; Ui.Show(p.el, false); continue; }
+                float k = 1f - p.life / PopLife;
+                Vector2 l = Local(sp);
+                p.el.style.left = l.x - 80f;
+                p.el.style.top = l.y - 30f - 40f * k;
+                p.el.style.opacity = k < 0.7f ? 1f : (1f - k) / 0.3f;
+            }
+        }
+
+        public void MultChanged(bool up) { multUp = up; multFlash = 0.7f; }
 
         int PinAt(int k, Vector3 world, string text, Color ink, int kind, Vector3 target, Structure site = null)
         {
