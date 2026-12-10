@@ -284,7 +284,11 @@ export async function replay(port, job, buildUrl, { budgetMs = BUDGET_MS, loadTi
     // The game is called from a timer task, so this evaluate returns at once whether hordeReplayStart
     // works through the whole log before it returns or only starts it. The answer, or what the call
     // threw, comes back through the binding.
-    const payload = JSON.stringify({ seed: job.seed, rules: job.rules, log: job.log });
+    // until: the tick the player claims the run ended at. The game stops the replay one tick past it with a failure
+    // (a run still going there cannot be the one claimed), so a short claim cannot keep the worker busy for the
+    // half hour of game a log may run on for. A build older than this field ignores it, and the budget still holds.
+    const until = Number.isSafeInteger(job.claimed?.tick) && job.claimed.tick > 0 ? job.claimed.tick : 0;
+    const payload = JSON.stringify({ seed: job.seed, rules: job.rules, log: job.log, until });
     await run(page.evaluate(`window.hordeReplayResult = function (s) { window.__hordeDone('R' + String(s)); };
       setTimeout(function () { try { window.hordeReplayStart(${JSON.stringify(payload)}); } catch (e) { window.__hordeDone('E' + String(e && e.stack || e)); } }, 0); true`));
     const raw = String(await run(done));

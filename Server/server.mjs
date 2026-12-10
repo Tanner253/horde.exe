@@ -28,6 +28,17 @@ function secret(env, name, log) {
   return made;
 }
 
+// The hourly ticket limits per network from the environment (ranked.mjs LIMITS has the defaults). A host where
+// many new players share one address (a campus, a carrier's shared addresses) may want a wider 'fresh' count.
+function envLimits(env) {
+  const out = {};
+  for (const [name, k] of [['HORDE_LIMIT_FRESH', 'fresh'], ['HORDE_LIMIT_KNOWN', 'known']]) {
+    const v = Number.parseInt(env[name], 10);
+    if (Number.isSafeInteger(v) && v > 0) out[k] = v;
+  }
+  return out;
+}
+
 // Start the server. Options override the environment (tests pass them); returns { server, port, url, store, close }.
 export async function start(opts = {}) {
   const env = opts.env || process.env;
@@ -45,7 +56,7 @@ export async function start(opts = {}) {
     store, key, adminToken, verifyToken, now, origins, trustProxy, log,
     builds: opts.builds || list(env.HORDE_BUILDS),
     boardSize: opts.boardSize ?? (env.HORDE_BOARD_SIZE ? Number(env.HORDE_BOARD_SIZE) : undefined),
-    rate: opts.rate, limits: opts.limits,
+    rate: opts.rate, limits: opts.limits ?? envLimits(env),
   });
   const webDir = opts.web !== undefined ? opts.web : env.HORDE_WEB;
   const web = webDir ? await createStatic(webDir) : null;

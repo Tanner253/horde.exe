@@ -27,9 +27,13 @@ export const REPLAY_BASE_MS = 60 * 1000;
 export const REPLAY_MIN_TPS = 150;
 export const replayBudgetMs = tick => REPLAY_BASE_MS + Math.ceil(tick / REPLAY_MIN_TPS * 1000);
 
-export const LOG_MAX_LINES = 200000;
+// The game's own rules for a log (Game.Orders.cs: Order.Parse, LoadReplay, Game.PerTick, Game.LogCap). A log the
+// game would refuse is refused here, before it costs the verifier a page load and a replay.
+export const LOG_MAX_LINES = 200000;    // Game.LogCap
 export const LOG_MAX_BYTES = 3 * 1024 * 1024;
-export const LOG_MAX_FIELDS = 32;       // tick, op and up to 30 arguments on a line
+export const LOG_MAX_FIELDS = 10;       // tick, op and up to 8 arguments (Order.Max)
+export const LOG_OP_MAX = 49;           // ops 1 to 49 (Op.Count is 50; 0 is no order)
+export const LOG_PER_TICK = 64;         // orders on one tick (Game.PerTick)
 export const INT_MAX = 2147483647;
 export const WAVE_MAX = 100000;
 export const SCORE_MAX = 1e12;
@@ -140,12 +144,13 @@ export function checkWave(t, w, now) {
 // ---- the order log ----
 
 // Lines of "tick,op,arg,..." separated by '\n': integers only (a minus sign is allowed on an
-// argument, not on the tick), ticks never decreasing. Returns { lines, lastTick } or { reason }.
+// argument, not on the tick or the op), ticks from 1 and never decreasing, ops 1 to LOG_OP_MAX, at most
+// LOG_MAX_FIELDS fields on a line and LOG_PER_TICK lines on one tick. Returns { lines, lastTick } or { reason }.
 export function checkLog(log) {
   if (typeof log !== 'string') return { reason: 'bad_log' };
   if (log.length > LOG_MAX_BYTES) return { reason: 'log_too_long' };
   const n = log.length;
-  let lines = 0, lastTick = 0, i = 0;
+  let lines = 0, lastTick = 0, onTick = 0, i = 0;
   while (i < n) {
     let field = 0, digits = 0, val = 0, neg = false, tick = 0;
     for (; ; i++) {
@@ -154,11 +159,12 @@ export function checkLog(log) {
         if (++digits > 10) return { reason: 'bad_log' };
         val = val * 10 + (c - 48);
       } else if (c === 45) {
-        if (digits > 0 || neg || field === 0) return { reason: 'bad_log' };
+        if (digits > 0 || neg || field < 2) return { reason: 'bad_log' };
         neg = true;
       } else if (c === 44 || c === 10) {
         if (digits === 0 || val > INT_MAX) return { reason: 'bad_log' };
         if (field === 0) tick = val;
+        if (field === 1 && (val < 1 || val > LOG_OP_MAX)) return { reason: 'bad_log' };
         if (++field > LOG_MAX_FIELDS) return { reason: 'bad_log' };
         digits = 0; val = 0; neg = false;
         if (c === 10) break;
@@ -166,7 +172,9 @@ export function checkLog(log) {
     }
     i++;
     if (field < 2) return { reason: 'bad_log' };       // a tick alone is not an order
-    if (tick < lastTick) return { reason: 'bad_log' };
+    if (tick < 1 || tick < lastTick) return { reason: 'bad_log' };
+    onTick = tick === lastTick ? onTick + 1 : 1;
+    if (onTick > LOG_PER_TICK) return { reason: 'bad_log' };
     lastTick = tick;
     if (++lines > LOG_MAX_LINES) return { reason: 'log_too_long' };
   }

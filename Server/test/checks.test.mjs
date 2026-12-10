@@ -29,13 +29,24 @@ test('order log: well-formed logs pass and report their last tick', () => {
   assert.deepEqual(checkLog(''), { lines: 0, lastTick: 0 });
   assert.deepEqual(checkLog('5,1'), { lines: 1, lastTick: 5 });
   assert.deepEqual(checkLog('5,1\n'), { lines: 1, lastTick: 5 });
-  assert.deepEqual(checkLog('0,3,0\n7,1,-4,12\n7,2,5\n2147483647,9'), { lines: 4, lastTick: 2147483647 });
+  assert.deepEqual(checkLog('1,3,0\n7,1,-4,12\n7,2,5\n2147483647,49'), { lines: 4, lastTick: 2147483647 });
   assert.deepEqual(checkLog('5,1,2147483648'), { reason: 'bad_log' });
   assert.deepEqual(checkLog(7), { reason: 'bad_log' });
-  const many = Array.from({ length: LOG_MAX_LINES }, (_, i) => `${i},1`).join('\n');
+  const many = Array.from({ length: LOG_MAX_LINES }, (_, i) => `${i + 1},1`).join('\n');
   assert.equal(checkLog(many).lines, LOG_MAX_LINES);
   assert.deepEqual(checkLog(many + '\n999999,1'), { reason: 'log_too_long' });
   assert.deepEqual(checkLog('1,1,'.padEnd(3 * 1024 * 1024 + 1, '1')), { reason: 'log_too_long' });
+});
+
+test('order log: what the game itself would refuse is refused', () => {
+  // The game's rules (Game.Orders.cs): ticks from 1, ops 1 to 49, at most 8 arguments, at most 64 orders a tick.
+  for (const log of ['0,1', '0,3,0\n7,1', '5,0', '5,50', '5,99', '5,-1', '5,-3,1', '5,1,1,2,3,4,5,6,7,8,9']) assert.deepEqual(checkLog(log), { reason: 'bad_log' }, log);
+  assert.deepEqual(checkLog('5,1,1,2,3,4,5,6,7,8'), { lines: 1, lastTick: 5 });
+  const tick = (t, n) => Array.from({ length: n }, () => `${t},41`);
+  assert.deepEqual(checkLog([...tick(5, 64), ...tick(6, 64)].join('\n')), { lines: 128, lastTick: 6 });
+  assert.deepEqual(checkLog([...tick(5, 65)].join('\n')), { reason: 'bad_log' });
+  assert.deepEqual(checkLog([...tick(4, 1), ...tick(5, 65)].join('\n')), { reason: 'bad_log' });
+  assert.deepEqual(checkLog(tick(9, 5000).join('\n')), { reason: 'bad_log' });
 });
 
 test('server clock: 90 ticks a second, 5% slack, 300 ticks flat', () => {

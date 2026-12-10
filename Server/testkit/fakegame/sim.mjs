@@ -76,7 +76,8 @@ export function resultOf(s) {
 }
 
 // Replay an order log ("tick,op,arg" lines). An order stamped T runs at the start of tick T.
-export function simulate(seed, log) {
+// until (as the real game): the claimed last tick; a run still going past it stops there as failed.
+export function simulate(seed, log, until = 0) {
   const orders = String(log || '').split('\n').filter(Boolean).map(l => l.split(',').map(Number));
   const s = create(seed);
   let i = 0;
@@ -84,6 +85,7 @@ export function simulate(seed, log) {
     const t = s.tick + 1;
     while (i < orders.length && orders[i][0] <= t) { apply(s, orders[i][1], orders[i][2] || 0); i++; }
     step(s);
+    if (until > 0 && !s.dead && s.tick > until) return { ok: false, error: 'the run went on past the claimed tick ' + until };
   }
   return resultOf(s);
 }

@@ -157,8 +157,10 @@ namespace Horde
             // The footer's button stays above the home bar.
             techRoot.style.paddingBottom = (Ui.Compact ? 6 : 16) + Ui.Safe.w;
             techT = 0;
-            Ui.Set(techSub, Ui.Touch ? "What each building needs and unlocks. Tap one to see what it does. Paused."
-                : "What each building needs and unlocks. Click one you can build to place it. The fight waits while this is open.");
+            // In co-op nothing holds the fight for one player (Game.Held).
+            bool coop = game.mode == Mode.Coop;
+            Ui.Set(techSub, Ui.Touch ? "What each building needs and unlocks. Tap one to see what it does. " + (coop ? "The fight goes on." : "Paused.")
+                : "What each building needs and unlocks. Click one you can build to place it. " + (coop ? "The fight goes on while this is open." : "The fight waits while this is open."));
             if (on)
             {
                 // Opened from a locked card: the node it was opened for starts picked.

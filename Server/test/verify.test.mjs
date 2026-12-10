@@ -7,6 +7,7 @@ import { readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { startServer, newPlayer, call, FAKEGAME, BUILD } from '../testkit/helpers.mjs';
 import { createVerifier, findChrome, parseBuildUrls, parseResult, firstWaveMismatch } from '../verify.mjs';
+import { play } from '../testkit/fakegame/sim.mjs';
 
 const chrome = findChrome();
 const skip = chrome ? false : 'no Chrome binary found (set HORDE_CHROME): the verifier API is covered with a simulated worker in ranked.test.mjs';
@@ -61,13 +62,33 @@ test('verifier in headless Chrome: honest run verified, edited score and edited 
   const id3 = (await editor.submit({ ...run3.claim, log: lines.join('\n') })).json.run;
   assert.equal(await verifier.step(), 'rejected', logs.join('\n'));
   const firstBad = Math.floor(Number(cut.split(',')[0]) / 150) + 1;
-  assert.match(srv.store.run(id3).detail, new RegExp(`^wave ${firstBad}: hash reported [0-9a-f]{8}, replay [0-9a-f]{8}$`));
+  // Either the replay ends where the claim does and the first wave after the edit differs, or the edited run outlives
+  // the claim and the game stops it one tick past the claimed tick.
+  assert.match(srv.store.run(id3).detail, new RegExp(`^(wave ${firstBad}: hash reported [0-9a-f]{8}, replay [0-9a-f]{8}|the game reported the replay as failed: the run went on past the claimed tick ${run3.claim.tick})$`));
 
   // Only the honest run is on the board.
   const after = (await call(srv, 'GET', '/api/leaderboard')).json;
   assert.equal(after.entries.length, 1);
   assert.equal(after.entries[0].run, id);
   assert.equal(await verifier.step(), 'idle');
+});
+
+test('verifier: a claim that ends before the run does is stopped at the claimed tick and rejected', { skip, timeout: 120000 }, async t => {
+  const { srv, verifier, logs } = await setup(t);
+  // The orders of an honest run up to tick 80, claimed as a run that ended there: the post still stands at
+  // tick 80, and without the claimed tick the replay would play on to the end of the game.
+  const p = newPlayer(srv);
+  const tk = (await p.ticket()).json;
+  const { log: full, result } = play(tk.seed, 2);
+  assert.ok(result.tick > 200);
+  const log = full.split('\n').filter(l => Number(l.split(',')[0]) <= 80).join('\n');
+  srv.clock.advance(80 / 30 * 1000 + 1000);
+  const r = await p.submit({ ticket: tk.ticket, wave: 1, tick: 80, score: 0, hash: 'abcd', log });
+  assert.equal(r.json.status, 'pending', JSON.stringify(r.json));
+  assert.equal(await verifier.step(), 'rejected', logs.join('\n'));
+  const row = srv.store.run(r.json.run);
+  assert.equal(row.status, 'rejected');
+  assert.equal(row.detail, 'the game reported the replay as failed: the run went on past the claimed tick 80');
 });
 
 test('verifier: a build it has no URL for is not judged; the attempt is counted and the reason kept', { skip, timeout: 60000 }, async t => {
@@ -97,15 +118,15 @@ test('verifier: a page that never offers the replay entry is the verifier\'s fau
 test('verifier: a replay that throws or fails is rejected, whatever shape the failure comes in', { skip, timeout: 120000 }, async t => {
   const { srv, verifier, logs, submit } = await setup(t, '/broken');
 
-  const thrown = await submit('1,91');                     // the game throws on the log
+  const thrown = await submit('1,41');                     // the game throws on the log
   assert.equal(await verifier.step(), 'rejected', logs.join('\n'));
-  assert.match(srv.store.run(thrown).detail, /^the game refused the log: Error: order 91 is not a thing/);
+  assert.match(srv.store.run(thrown).detail, /^the game refused the log: Error: order 41 is not a thing/);
 
   const failed = await submit('1,1');                      // the game says the replay failed
   assert.equal(await verifier.step(), 'rejected', logs.join('\n'));
   assert.equal(srv.store.run(failed).detail, 'the game reported the replay as failed');
 
-  const bare = await submit('1,95');                       // { ok: false, error } and nothing else
+  const bare = await submit('1,45');                       // { ok: false, error } and nothing else
   assert.equal(await verifier.step(), 'rejected', logs.join('\n'));
   assert.equal(srv.store.run(bare).detail, 'the game reported the replay as failed: bad log line 1');
 });
@@ -122,13 +143,13 @@ test('verifier: no answer, a blocked page, a dialog or a nonsense answer is "not
   };
   // Each of these is taken before the ones already tried, so one step deals with the one just submitted.
   const t0 = Date.now();
-  await unjudged('1,90', /^no result within the budget of 2 s$/);              // the game never answers
+  await unjudged('1,40', /^no result within the budget of 2 s$/);              // the game never answers
   assert.ok(Date.now() - t0 >= 1500);
-  await unjudged('1,93', /^no result within the budget of 2 s$/);              // hordeReplayStart never returns
-  await unjudged('1,94', /^no result within the budget of 2 s$/);              // it answers after 4 s of work inside the call: the budget covers the call itself
-  await unjudged('1,96', /^the page opened a dialog: something went wrong$/);
-  await unjudged('1,92', /not in the agreed shape/);                           // not a result at all
-  await unjudged('1,97', /not in the agreed shape/);                           // a score outside what the server takes
+  await unjudged('1,43', /^no result within the budget of 2 s$/);              // hordeReplayStart never returns
+  await unjudged('1,44', /^no result within the budget of 2 s$/);              // it answers after 4 s of work inside the call: the budget covers the call itself
+  await unjudged('1,46', /^the page opened a dialog: something went wrong$/);
+  await unjudged('1,42', /not in the agreed shape/);                           // not a result at all
+  await unjudged('1,47', /not in the agreed shape/);                           // a score outside what the server takes
   assert.deepEqual(await flags(), []);                                         // nobody got a strike
 
   // The worker is still good for the next run.
@@ -148,7 +169,7 @@ test('verifier: a page that opens a dialog or never stops working while loading 
 
 test('verifier: three attempts without a verdict park the run for the admin', { skip, timeout: 120000 }, async t => {
   const { srv, verifier, logs, submit, flags } = await setup(t, '/broken', { budgetMs: 300 });
-  const id = await submit('1,90');
+  const id = await submit('1,40');
   const steps = [];
   for (let i = 0; i < 4; i++) steps.push(await verifier.step());
   assert.deepEqual(steps, ['unjudged', 'unjudged', 'stuck', 'idle'], logs.join('\n'));

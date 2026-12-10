@@ -57,6 +57,8 @@ namespace Horde
         public readonly Upgrades up = new Upgrades();
         public List<Upgrades.Offer> offers = new List<Upgrades.Offer>();
         public int offersOwed;
+        // Counts every new set of cards (drawn, drawn again, rerolled): a co-op Take or Reroll names the set it was for.
+        public int offersDrawn;
         public float speed = 1f, gunshipReady;
         public static int CostGunship = 350;
         public const float GunshipCooldown = 75f;
@@ -204,7 +206,10 @@ namespace Horde
             RebuildFlow();
             ComputeView();
             WebWarm.Begin(this);
-            if (mode == Mode.Replay) { LoadReplay(); ctrl.enabled = false; AudioListener.volume = 0; horde.hidden = true; }
+            // A replay draws nothing: the camera is off. In software WebGL (SwiftShader, the verifier's fallback on a
+            // machine without a GPU) one drawn frame took longer than the ticks run in it, and a replay crawled at a few
+            // ticks a second, far under the server's budget. Nothing in the fight reads what the camera drew.
+            if (mode == Mode.Replay) { LoadReplay(); ctrl.enabled = false; AudioListener.volume = 0; horde.hidden = true; if (cam != null) cam.enabled = false; }
             if (mode == Mode.Coop) hud.Roster(RosterText());
             if (Again && !Bench.Running) { Again = false; StartRun(); }
             Again = false;
@@ -763,7 +768,7 @@ namespace Horde
             offers.Clear();
             rerolls = 0;
             if (owedKeys.Count > 0) owedKeys.Dequeue();
-            if (--offersOwed > 0) { offers = DrawOffers(0); offersTick = Tick; }
+            if (--offersOwed > 0) { offers = DrawOffers(0); offersTick = Tick; offersDrawn++; }
             OpenDraft(offersOwed > 0 && (mode != Mode.Coop || MayTake));
         }
 
@@ -776,7 +781,7 @@ namespace Horde
         {
             offersOwed++;
             owedKeys.Enqueue(new Vector2Int(wave, waveEnd ? 0 : 100 + ++extraDrafts));
-            if (offers.Count == 0) { offers = DrawOffers(0); offersTick = Tick; }
+            if (offers.Count == 0) { offers = DrawOffers(0); offersTick = Tick; offersDrawn++; }
             draftWait = 1.8f;
             draftDue = false;
         }
@@ -828,6 +833,7 @@ namespace Horde
             if (offers.Count == 0 || !Spend(RerollPrice, Sink.Rerolls)) return;
             rerolls++;
             offers = DrawOffers(rerolls);
+            offersDrawn++;
             sfx.Ui(sfx.click, 0.8f, 0.8f);
         }
 
@@ -2122,6 +2128,8 @@ namespace Horde
             }
             for (int i = 0; i < ticks && state == GameState.Playing && !Held; i++)
             {
+                // A co-op client catching up stops when the frame's time for it is spent (Game.CoopTicks).
+                if (i >= MaxTicks && mode == Mode.Coop && Time.realtimeSinceStartup > catchUpUntil) break;
                 // The AC-130's trigger is read between the ticks of a frame too (Spectre.Ask).
                 if (i > 0 && spectre != null) spectre.Ask();
                 Step();
@@ -2288,7 +2296,9 @@ namespace Horde
             inTick = false;
             if (waveDone) { waveDone = false; WaveDone(); }
             if (state == GameState.Ended) RunDone();
-            if (mode == Mode.Coop && Tick % 30 == 0) HordeCoopHash(Tick, Hash().ToString("x16"));
+            // Not for ticks far behind the turns in hand (a reload catching up): the relay keeps only the last 20 rows
+            // and has long compared or forgotten those, and a fast catch-up would send more than its 100 frames a second.
+            if (mode == Mode.Coop && Tick % 30 == 0 && turnsIn * coopTpt - Tick <= 600) HordeCoopHash(Tick, Hash().ToString("x16"));
             if (afterTick != null) afterTick(this);
         }
 

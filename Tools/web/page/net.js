@@ -423,6 +423,7 @@
     set: null,                // { seed, ticksPerTurn, delay } of the match
     next: 0, held: {}, heldN: 0, heldTimer: 0, endAt: null,
     over: false,              // the game said the run ended: no more turns go to it
+    stop: null,               // why the relay stopped the match: { why: 'desync', tick } or { why: 'time' | 'log' }
     paused: false,
     out: [],                  // orders given while the socket was down
     asks: [],                 // pause or rematch asked for while the socket was down, sent once the seat is back
@@ -569,7 +570,7 @@
     game('CoopEnd', '');
   }
   function startMatch(seed, ticksPerTurn, delay) {
-    C.phase = 'match'; C.over = false; C.paused = false; C.next = 0; C.held = {}; C.heldN = 0; C.out = []; C.endAt = null;
+    C.phase = 'match'; C.over = false; C.paused = false; C.next = 0; C.held = {}; C.heldN = 0; C.out = []; C.endAt = null; C.stop = null;
     C.set = { seed: seed >>> 0, ticksPerTurn: isInt(ticksPerTurn) && ticksPerTurn > 0 ? ticksPerTurn : 3, delay: isInt(delay) && delay >= 0 ? delay : 2 };
     saveSeat();
     coopEvents.emit('start');                           // the screens close first
@@ -585,7 +586,7 @@
       case 'room': {
         var was = C.phase;
         C.room = { code: String(m.code), you: m.you | 0, host: m.host | 0, players: cleanPlayers(m.players), open: !!m.open, max: isInt(m.max) ? m.max : 4, key: String(m.key) };
-        C.phase = 'lobby'; C.next = 0; C.held = {}; C.heldN = 0; C.out = []; C.asks = []; C.endAt = null; C.over = false;
+        C.phase = 'lobby'; C.next = 0; C.held = {}; C.heldN = 0; C.out = []; C.asks = []; C.endAt = null; C.over = false; C.stop = null;
         saveSeat();
         if (was === 'match') game('CoopEnd', '');        // a rematch called while the match still ran
         coopEvents.emit('room', { rematch: was === 'match' || was === 'ended' });
@@ -613,11 +614,14 @@
         coopEvents.emit('paused', { on: C.paused, by: m.by | 0 });
         break;
       case 'desync':
-        game('CoopDesync', String(isInt(m.tick) ? m.tick : 0));
-        coopEvents.emit('desync');
+        // Kept before the game hears of it: the game ends the run at once and the result card reads this.
+        C.stop = { why: 'desync', tick: isInt(m.tick) ? m.tick : 0 };
+        game('CoopDesync', String(C.stop.tick));
+        coopEvents.emit('desync', { tick: C.stop.tick });
         break;
       case 'end':
         // The clock stopped at 'turns'. A catch-up still on its way ends the match with its last turn.
+        if (!C.stop) C.stop = { why: String(m.reason || '') };
         C.endAt = isInt(m.turns) ? m.turns : C.next;
         if (C.next >= C.endAt) relayEnded();
         coopEvents.emit('end', { reason: String(m.reason || '') });
@@ -695,7 +699,7 @@
 
   var coop = {
     on: coopEvents.add,
-    state: function () { var s = linkState(); s.room = C.room; return s; },
+    state: function () { var s = linkState(); s.room = C.room; s.stop = C.stop; return s; },
     cleanName: cleanName,
     // The co-op screen is open and wants a line (for the list of open matches), or no longer does.
     link: function (want) {

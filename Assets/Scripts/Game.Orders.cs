@@ -495,12 +495,14 @@ namespace Horde
                     if ((b = BuildingById(o.a0)) == null || !b.Charged) return false;
                     Disarm(b);
                     return true;
+                // In co-op the cards seen are named too (offersDrawn when the press was made): of two players pressing
+                // at once only the first counts, and nobody takes a card from a draw he never saw.
                 case Op.Take:
-                    if (o.a0 < 0 || o.a0 >= offers.Count || !MayPick(p)) return false;
+                    if (o.a0 < 0 || o.a0 >= offers.Count || !MayPick(p) || o.n > 1 && o.a1 != offersDrawn) return false;
                     TakeOffer(o.a0);
                     return true;
                 case Op.Reroll:
-                    if (offers.Count == 0 || !MayPick(p)) return false;
+                    if (offers.Count == 0 || !MayPick(p) || o.n > 0 && o.a0 != offersDrawn) return false;
                     Reroll();
                     return true;
                 case Op.Later:
@@ -780,10 +782,11 @@ namespace Horde
 
         // ---- ranked ------------------------------------------------------------------------------------
         [System.Serializable] class RankedSetup { public long seed; public string ticket; }
-        [System.Serializable] class ReplaySetup { public long seed; public int rules; public string log; }
+        // until: the tick the player claims the run ended at (0: none). The replay stops one tick past it.
+        [System.Serializable] class ReplaySetup { public long seed; public int rules; public string log; public int until; }
         // The verifier sends the rules as {version, boardSize}; a plain number is taken too.
         [System.Serializable] class Rules { public int version; }
-        [System.Serializable] class ReplaySetupFull { public long seed; public Rules rules; public string log; }
+        [System.Serializable] class ReplaySetupFull { public long seed; public Rules rules; public string log; public int until; }
         [System.Serializable] public class Player { public int id; public string name; public bool here = true; }
         [System.Serializable] class CoopSetup { public long seed; public int you; public Player[] players; public int ticksPerTurn = 3, delay = 2; }
         [System.Serializable] class Roster { public Player[] players; }
@@ -809,8 +812,11 @@ namespace Horde
 
         // ---- replay ------------------------------------------------------------------------------------
         static string replayText;
+        static int replayUntilNext;
         readonly List<Order> replay = new List<Order>();
-        int replayAt, replayEnd;
+        // replayUntil: the claimed last tick (0: none). A run still going past it cannot be the run claimed, so the
+        // replay stops there with a verdict instead of playing on (up to half an hour of game) until the budget runs out.
+        int replayAt, replayEnd, replayUntil;
         string replayBad;
         readonly StringBuilder replayWaves = new StringBuilder();
 
@@ -825,7 +831,7 @@ namespace Horde
                 if (k > 0 && k < text.Length && text[k] == '{')
                 {
                     var f = JsonUtility.FromJson<ReplaySetupFull>(text);
-                    if (f != null) r = new ReplaySetup { seed = f.seed, rules = f.rules == null ? 0 : f.rules.version, log = f.log };
+                    if (f != null) r = new ReplaySetup { seed = f.seed, rules = f.rules == null ? 0 : f.rules.version, log = f.log, until = f.until };
                 }
                 else r = JsonUtility.FromJson<ReplaySetup>(text);
             }
@@ -835,6 +841,7 @@ namespace Horde
             nextSeed = SeedOf(r.seed);
             nextMode = Mode.Replay;
             replayText = r.log ?? "";
+            replayUntilNext = Mathf.Max(0, r.until);
             Again = true;
             Restart();
         }
@@ -846,6 +853,8 @@ namespace Horde
         {
             replay.Clear();
             replayAt = replayEnd = 0;
+            replayUntil = replayUntilNext;
+            replayUntilNext = 0;
             replayBad = null;
             string s = replayText ?? "";
             replayText = null;
@@ -880,6 +889,7 @@ namespace Horde
             do
             {
                 Step();
+                if (state == GameState.Playing && replayUntil > 0 && Tick > replayUntil) { ReplayResult("the run went on past the claimed tick " + replayUntil); return; }
                 // The log ran out and the post still stands half an hour later: it cannot be the run it claims.
                 if (state == GameState.Playing && replayAt >= replay.Count && Tick > replayEnd + 54000) { ReplayResult("the log ended and the post still stood"); return; }
             }
@@ -909,6 +919,9 @@ namespace Horde
         // What co-op would have sent, for the bench.
         public readonly List<string> coopOut = new List<string>();
         float coopWait;
+        // Catching up: the frame runs ticks until this real time (0: not catching up), at most CatchUpBudget seconds.
+        float catchUpUntil;
+        const float CatchUpBudget = 0.02f;
 
         static void CoopReset(int me, Player[] who, int tpt)
         {
@@ -977,7 +990,11 @@ namespace Horde
             coopWait = 0;
             hud.Waiting(false);
             if (Bench.Running) return 1;
-            if (ready > 3 * coopTpt) return Mathf.Min(ready, MaxTicks);
+            // Far behind (a reload replays the match from turn 0): all of it, and Update stops once the frame's
+            // catch-up time is spent, never before MaxTicks. Six ticks a frame made a reload ten minutes into a match
+            // take most of a minute to come back.
+            if (ready > 3 * coopTpt) { catchUpUntil = Time.realtimeSinceStartup + CatchUpBudget; return ready; }
+            catchUpUntil = 0f;
             return Mathf.Min(ready, ready > coopTpt ? Mathf.Min(clock + 1, MaxTicks) : clock);
         }
 
@@ -1035,8 +1052,18 @@ namespace Horde
         string stopWhy;
 
         // The draft in co-op goes round the players by wave; after 20 s (in ticks, so every machine agrees) anyone may.
+        // By the wave the cards were earned in, not the one running now: cards left untaken when the next wave
+        // sounded stay with the player whose turn they were.
         int offersTick;
-        public int Picker { get { if (players.Length == 0) return you; int c = players.Length, k = ((wave - 1) % c + c) % c; return players[k].id; } }
+        public int Picker
+        {
+            get
+            {
+                if (players.Length == 0) return you;
+                int c = players.Length, w = owedKeys.Count > 0 ? owedKeys.Peek().x : wave, k = ((w - 1) % c + c) % c;
+                return players[k].id;
+            }
+        }
         bool MayPick(int p) { return mode != Mode.Coop || p == Picker || Tick - offersTick >= 600; }
         public bool MayTake { get { return MayPick(you); } }
         public string DraftNote()

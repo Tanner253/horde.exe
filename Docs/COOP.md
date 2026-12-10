@@ -1,6 +1,6 @@
 # HORDE.EXE - Co-op and the quick loop
 
-Status: design, 2026-12-09. The owner asked for a co-op mode "where players can play together" and named Yet Another Zombie Defense HD as the game that "nails this quick loop". Research and sources: `Docs/audits/COOP_RESEARCH.md`. Co-op is its own game mode: a player hosts a match and friends join, as in the reference game. **It never counts for ranked. Ranked is solo and rigid; co-op is for playing together.** It is built on the same deterministic simulation and command layer as ranked (`Docs/RANKED.md` section 7), so it comes after those.
+Status: design 2026-12-09; built, and tested with two real game clients on this machine on 2026-12-10 (section 7). Hosting the relay still needs the owner's yes (section 4). The owner asked for a co-op mode "where players can play together" and named Yet Another Zombie Defense HD as the game that "nails this quick loop". Research and sources: `Docs/audits/COOP_RESEARCH.md`. Co-op is its own game mode: a player hosts a match and friends join, as in the reference game. **It never counts for ranked. Ranked is solo and rigid; co-op is for playing together.** It is built on the same deterministic simulation and command layer as ranked (`Docs/RANKED.md` section 7), so it comes after those.
 
 ## 1. What the quick loop is, and where HORDE.EXE stands
 
@@ -75,3 +75,33 @@ To put co-op online the relay needs a host. Options today:
 2. Catch-up speed in a browser at 2,600 bodies is not measured. If a phone cannot run faster than real time it cannot recover from a stall and would have to be dropped from the room.
 3. The first load is about 70 MB between the invite link and the lobby. The lobby should open on a light page while the game loads behind it.
 4. Shared supply with strangers is the main complaint about the reference game. Rooms are invite only unless the host opens them.
+
+## 7. What the two-browser test showed (2026-12-10)
+
+Two headless Chromes on this machine, A hosting and B joining, each running the real web build against the relay on 127.0.0.1. A small monitor on each logged every bridge call and every state hash; the hashes were compared tick by tick. The run was done twice: once on the build of the day, and again on a rebuild with the fixes below. Screenshots of both clients side by side are in the workflow's scratch folder (`e2e/coop/shots`).
+
+**What worked, on both runs**
+
+| Check | What was seen |
+|---|---|
+| Lobby | HOST gave a 4-letter code; B joined with it and pressed READY; A pressed START |
+| Start | Both games got the same seed, with seat 0 for A and 1 for B |
+| Playing at once | A trained men and built a barracks, a comms tower and sandbags while B moved troops, formed a line and called waves; an airstrike from one side landed the same on both |
+| Same state | The two clients never went out of step on their own: every hash the relay compared matched |
+| Shared pause | B paused, A saw it, and either could lift it |
+| A player drops and comes back | While B was offline its screen said RECONNECTING and A played on; back, B caught up and matched again |
+| A reload in the middle of a match | B reloaded, replayed the match from the start and came back in step |
+| Both ordering on the same spot, on a slow line | The two stayed in step, also with network emulation slowing B's line (B's screen showed the 345 ms delay) |
+| Draft | Picks went round the players by wave ("You pick" on the right screen); two presses at once are fix 1 below |
+| Rematch | REMATCH took both back to the same room and a second match started |
+| A player leaves | B left; A was told and played on alone |
+| A forced desync | The relay stopped the match at once and both screens said "The games went out of step at tick 660, so the match was stopped", with REMATCH for the host |
+
+**What was found and fixed** (in the working tree, not committed yet)
+
+1. **Two players pressing a card at once.** Both presses went to the relay; the second could take a card from a set its player never saw (after the first pick or a reroll had changed the cards). Now a co-op Take or Reroll names the set of cards it was pressed on (`offersDrawn`), and only the first press for a set counts. The pick also stays with the player whose wave earned the cards, when a new wave sounds before they are taken. (`Game.cs`, `Game.Orders.cs`, `Hud.Menus.cs`.)
+2. **A reload ten minutes into a match took most of a minute to catch up**, at six ticks a frame. Now a client far behind runs as many ticks as fit in 20 ms a frame, and does not send the relay hashes for ticks far behind (the relay keeps only the last 20 and has long since compared them). (`Game.Orders.cs`, `Game.cs`.)
+3. **The result card did not know why the relay stopped the match.** The page now keeps the reason (the desync and its tick, or time or log limits) before the game hears of it, so the card can say it. (`net.js`, `overlay.js`.)
+4. Smaller: the tech tree said "Paused" in co-op, where nothing holds the fight for one player. It now says the fight goes on.
+
+**Not tested yet:** more than two players, a phone in the room, two different browsers (Chrome against Firefox or Safari: co-op needs any two to agree, risk 1 above), and a match long enough to reach the relay's time and log limits.

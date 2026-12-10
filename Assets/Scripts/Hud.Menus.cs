@@ -367,7 +367,7 @@ namespace Horde
             {
                 if (!DraftReady || !Mine()) return;
                 if (game.supply < game.RerollPrice) { game.sfx.Ui(game.sfx.deny, 0.5f); Toast("Not enough supply"); return; }
-                game.Do(Op.Reroll);
+                game.Do(game.mode == Mode.Coop ? new Order(Op.Reroll, game.offersDrawn) : new Order(Op.Reroll));
                 Sent();
             });
             Ui.Button(foot, "DECIDE LATER", "", () => { game.Do(Op.Later); game.OpenDraft(false); AfterDraft(); });
@@ -386,7 +386,8 @@ namespace Horde
         public void Take(int k)
         {
             if (!DraftReady || !Mine() || k >= game.offers.Count) return;
-            game.Do(Op.Take, k);
+            // In co-op the press names the cards it saw (Game.Apply): another player's take or reroll may land first.
+            game.Do(game.mode == Mode.Coop ? new Order(Op.Take, k, game.offersDrawn) : new Order(Op.Take, k));
             Sent();
         }
 

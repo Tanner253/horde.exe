@@ -5,14 +5,14 @@
 <pre id="out">fake game: waiting for hordeReplayStart</pre>
 <script type="module">
 // Honours the replay contract of the real build:
-//   window.hordeReplayStart(JSON.stringify({ seed, rules, log }))
+//   window.hordeReplayStart(JSON.stringify({ seed, rules, log, until }))
 //   -> later calls window.hordeReplayResult(JSON.stringify({ ok, wave, tick, score, hash, waves }))
 import { simulate } from './sim.mjs';
 const out = document.getElementById('out');
 window.hordeReplayStart = function (json) {
   const job = JSON.parse(json);
   setTimeout(() => {
-    const result = JSON.stringify(simulate(job.seed, job.log));
+    const result = JSON.stringify(simulate(job.seed, job.log, job.until | 0));
     out.textContent = result;
     window.hordeReplayResult(result);
   }, 0);

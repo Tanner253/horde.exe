@@ -1,6 +1,6 @@
 # HORDE.EXE - Ranked mode, leaderboard and anticheat
 
-Status: **approved by the owner on 2026-12-09 ("build everything"), with two changes already folded in: identity is a typed Solana address with nothing to sign, and no legal section.** The build and local end-to-end test go ahead. Hosted accounts (section 10, items 4 to 6) are still asked for one by one when the local flow works. Ranked is solo only. Co-op play, asked for the same day, is a separate mode that never counts for ranked; it is designed in `Docs/COOP.md` and reuses the deterministic simulation and the command layer described here.
+Status: **approved by the owner on 2026-12-09 ("build everything"), with two changes already folded in: identity is a typed Solana address with nothing to sign, and no legal section.** The build and local end-to-end test go ahead. **2026-12-10: built and tested end to end on this machine, then red-teamed. Sections 12 to 14 say what was built where it differs from this design, what the anticheat catches and what it cannot, and what the owner must check by hand before paying.** Hosted accounts (section 10, items 4 to 6) are still asked for one by one when the local flow works. Ranked is solo only. Co-op play, asked for the same day, is a separate mode that never counts for ranked; it is designed in `Docs/COOP.md` and reuses the deterministic simulation and the command layer described here.
 
 Background reading, all in `Docs/audits/`:
 - `DETERMINISM.md`: how repeatable the simulation is today (it is not), with the evidence.
@@ -131,7 +131,7 @@ From `DETERMINISM.md` section 4.2. Each step keeps the game playable and is chec
 
 The replay runs **the same WebAssembly file the player ran**, in headless Chrome. WebAssembly arithmetic is specified exactly, and this build keeps its maths inside the wasm file, so the same file should give the same result in every browser on every processor. That is argued from the specification and still has to be tested across Chrome, Firefox and Safari. A native server build would be faster but uses different maths code and should be assumed not to match; it stays the tool for the balance bench.
 
-Measured today on the native bench: a run is simulated at about 8 to 12 times real time on one core, so a 10-minute run takes about a minute to replay. The speed inside headless Chrome is not measured yet; it is the first thing to measure once step 8 exists.
+Measured today on the native bench: a run is simulated at about 8 to 12 times real time on one core, so a 10-minute run takes about a minute to replay. Measured in headless Chrome (2026-12-10, nothing drawn in a replay): about 650 ticks a second with a GPU, so one verifier judges a run of 6,000 to 12,000 ticks in 25 to 45 s including 10 to 20 s of page load, about 100 runs an hour; about 130 ticks a second without one. See section 12.
 
 Steps 1 to 5 are worth doing whether or not ranked ships, and are scheduled inside Track A. Steps 6 to 9 are ranked-only and wait for the yes.
 
@@ -186,3 +186,82 @@ With a yes on 1 to 3, the whole flow (address entry, ticket, submission, replay 
 4. Game and page: RANKED on the title, the address field, the board, the end screen's submit and status.
 5. Red team: a workflow of agents that try memory edits, a modified build, forged logs, replayed logs, clock tricks, ticket abuse and multi-address farming against the local stack. Written results in this file.
 6. Put it online (needs items 4 to 6 above).
+
+## 12. The contract as built (2026-12-10)
+
+What exists, where it differs from sections 6 to 8. The server's own reference is `Server/README.md`; the game side is the header of `Assets/Scripts/Game.Orders.cs`.
+
+**Where the build differs from the design**
+
+| Design said | Built |
+|---|---|
+| Vercel functions, Postgres on Neon, Redis, npm packages (`pg`, `puppeteer-core`) | One Node process (`Server/server.mjs`) with the built-in `node:sqlite`. No npm packages at all: the verifier drives Chrome over its DevTools socket itself. The same process can serve the build (`HORDE_WEB`) and the co-op relay (`/relay`). Nothing is hosted yet |
+| A state hash every 150 ticks, the replay compared every 5 s of game time | The game reports a hash at the end of each wave (`/api/ranked/wave`) and at the end of the run. The replay is compared wave by wave and at the end; the first wave that differs is named in the run's detail |
+| An admin page | An admin API behind a bearer token (`curl`): export, flags, ban, review, freeze, seasons, builds. Every call is in `admin_log` |
+| Seasons open, frozen, paid | Open and frozen. "Paid" is not stored: note the payment yourself |
+| Order-rate statistics | Not built. The game caps every player at 64 orders a tick and a budget of path searches; the server refuses a log over those caps |
+| The ranked build without the probe and debug keys | One build serves every mode, and the measuring probe (`?probe`) is in it. `Probe.Changed` marks a run the probe has touched, but nothing reads it yet. Nothing depends on it: whatever the probe changes is outside the order log, so the replay disagrees |
+
+**Modes** (`Game.Orders.cs`): Solo (the player's own: perks, film, nothing sent), Ranked (the server's seed, no perks, no film, no free reroll, web limits, the order log sent at the end), Coop (the same rules, in step with other players through the relay, never ranked), Replay (an order log played back as fast as it will go, with nothing drawn and nobody at the keys).
+
+**Endpoints**
+
+| Endpoint | Sends | Answers |
+|---|---|---|
+| `GET /api/season` | | the current season, its dates and state |
+| `POST /api/ranked/ticket` | `{ address, device, build }` | `{ ticket, seed, season, rules, issuedAt, expiresAt, build, address }`, or a reason (`build_not_active`, `network_limit`, `device_limit`, `session_limit`, `pending_limit`, ...) |
+| `POST /api/ranked/wave` | `{ ticket, wave, tick, hash, score }` at the end of each wave | `{ ok: true }` or a reason (`wave_order`, `too_fast`, `too_slow`, `score_too_high`, ...) |
+| `POST /api/ranked/submit` | `{ ticket, wave, tick, score, hash, log }` | `{ status: 'pending', run }`, `{ status: 'below', cutoff }` (also `reason: 'own_best'`), or `{ status: 'rejected', reason }` |
+| `GET /api/leaderboard?season=ID` | | the verified board (rank, short address, score, wave, run id) and, apart, the runs still waiting |
+| `GET /api/runs/ID` (`?log=1` for the order log) | | a verified run with its replay result |
+| `POST /api/verify/next`, `POST /api/verify/result` | verifier token | the replay queue (see `Server/README.md`) |
+| `GET /api/admin/export`, `GET /api/admin/flags`, `POST /api/admin/ban`, `/review`, `/season`, `/season/freeze`, `/build` | admin token | see section 14 |
+
+**The order log.** One line per order: `tick,op,arg,...`, whole numbers only, separated by `\n`. Ticks start at 1 and never go back; ops are 1 to 49 (`Op` in `Game.Orders.cs`; the numbers are written in logs, so they are never renumbered); at most 8 arguments; at most 64 orders on one tick; at most 200,000 lines and 3 MB. The server refuses anything else at submit (`bad_log`), with the same rules the game uses, so a log the game would refuse never reaches the verifier.
+
+**The bridge** (`Assets/Plugins/WebGL/Horde.jslib`, `Tools/web/page/net.js`). Game to page: `hordeMenu(what)`, `hordeWave(json)` at each wave's end, `hordeRunEnd(json)` (`{ mode, wave, tick, score, hash }`, plus `log` in a ranked run), `hordeCoopSend(order)`, `hordeCoopHash(tick, hash)`, `hordeCoopAsk(what)`, `hordeReplayResult(json)`. Page to game, by `game.SendMessage('Game', ...)`: `RankedStart { seed, ticket, expiresAt }`, `ReplayStart { seed, rules, log, until }`, `CoopStart`, `CoopTurn`, `CoopPaused`, `CoopPlayers`, `CoopDesync`, `CoopEnd`, `Overlay`. The ranked end-to-end test found no name, field or meaning the page and the game disagree on.
+
+**Tested end to end after the fixes** (2026-12-10, the rebuilt web build as build `e2e2`): a ranked run played through the page in headless Chrome (ticket, wave 1 report answered `ok`, a card, wave 2 called, quit) was submitted as pending, verified by the worker in 34.5 s with the result equal to the claim (wave 2, tick 4,709, score 2,686, hash `e721ea4574100b6f`), and the result card turned to "VERIFIED, RANK 2" by itself.
+
+**The replay.** The verifier opens `index.html?replay=1&nopause=1` in a clean browser context, calls `hordeReplayStart({ seed, rules, log, until })` and compares what comes back with the player's wave reports and claim. `until` is the claimed last tick: the game stops one tick past it and answers that the run went on past the claim, so a short claim on a long log costs its own length of replay and a strike, not a timeout (added 2026-12-10, see section 13). In a replay the camera is off, so nothing is drawn.
+
+**Replay speed** (one 12,466-tick run, the camera off in replays since 2026-12-10). With a GPU (hardware WebGL, RTX 3070 Ti laptop): 19 s, about 650 ticks a second (about 400 while the replay still drew). Without a GPU (SwiftShader, what the verifier falls back to): 93 s, about 130 ticks a second, where it was 49 minutes (4 ticks a second) while the replay drew. Both ended on the same hash as the run played (`caa44353bf12fb01`), so turning the camera off changed nothing in the fight. Page load adds 10 to 20 s. The server gives a replay 60 s plus the claimed ticks at 150 a second. **Run the verifier on a machine with a GPU** and set `HORDE_GL=hardware` so it never falls back by surprise.
+
+## 13. What the anticheat catches and what it cannot
+
+From the red team of 2026-12-10 (about 25 attacks against the local stack, logs in the workflow's scratch folder) and the fixes made after it. "At submit" costs nothing; "at replay" costs the verifier one replay and gives the session, device and network a strike (three in a season raise a flag for the admin).
+
+| Attack | Caught? | How |
+|---|---|---|
+| A made-up or raised score | Yes, at replay | The replay computes the score itself. Tested: an empty log with true wave hashes and the score raised by 500 was rejected in 24.5 s |
+| A false wave hash | Yes, at replay | Accepted when reported (the server cannot know), then the replay names the wave: "wave 1: hash reported 43b9..., replay 7c10..." |
+| One ticket's log replayed on another seed, or the same log twice | Yes | The verifier takes the seed from the stored ticket, and a ticket takes one submit, ever |
+| A malformed log (ticks going back, negative or 11-digit numbers, numbers past 32 bits, CRLF, blank lines, letters) | Yes, at submit | `bad_log` |
+| A log the game would refuse (65 or 5,000 orders on one tick, 9 arguments, op 99, tick 0) | Yes, at submit | Fixed 2026-12-10: `checkLog` in `Server/checks.mjs` now applies the game's rules (tested live: tick 0, op 99, 9 arguments and 65 orders on one tick each got `bad_log`). Before, each cost about 10 s of replay |
+| Hostile orders inside one run (sell the post, a second post, huge coordinates, unknown kinds, aircraft that are not there, 64 calls of the wave in one tick) | Nothing to catch | None of them does anything a player's hand cannot. The red team's run with 33 of them verified at its true score, 2,580 |
+| A short claim on a log that keeps the post standing | Yes, at replay | Fixed 2026-12-10: the game stops the replay one tick past the claimed tick and the run is rejected with a strike. Tested live: an empty log claimed as ending at tick 300 was rejected in 21.7 s, "the run went on past the claimed tick 300". Before, the replay ran past its time limit three times and was parked for the admin with no strike |
+| A spent ticket, another session's ticket, a made-up or edited ticket, a retired build | Yes, at once | `already_submitted`, `wrong_session` (the ticket stays usable by its owner), `bad_signature`, `build_not_active` |
+| Playing faster than 3x | Yes, at once | `too_fast` above about 3.15x on the server's clock |
+| Pausing or holding a ticket too long | Yes, at once | `too_slow` past 10 minutes of pause plus 60 s of start grace (so about 11 minutes before wave 1) |
+| Memory edits, extra `SendMessage` calls, a page script that changes the seed or score, a speed hack | Yes, at replay | Anything that changes the fight outside the order log makes the replay disagree. Covered by the made-up score and other-seed tests; a modified ranked run was not played |
+| The API without the token, from another site, with SQL-like text, a 4 MB body, bad JSON, a read flood | Yes | 401, 403, 400, 413, 400, 429 (242 of 300 quick reads answered) |
+| Many new tickets from one network | Bounded | 6 an hour for new players per network (the 7th gets `network_limit`) |
+| **Seed fishing**: throw away bad seeds, or run several tickets side by side from fresh cookies | **No** | The seed comes with the ticket and seeds differ a lot (idle scores from 2,341 to 4,557 on four seeds). Bounded only by the ticket limits. Since 2026-12-10 the export counts each address's, device's and network's tickets issued against tickets submitted, so it shows (section 14) |
+| **A bot, or a plan searched offline on the known seed, submitted at a human pace** | **No, and no replay can** | The log is a legal game, so it verifies. A red-team agent did this and verified 14,252, above the best honest run of 12,684. The rules must forbid it and the confirmation run is the check |
+| One person using up the 6 new-player tickets an hour on a shared network (a campus, a carrier's shared addresses) | No | Players known there for a day are not affected. `HORDE_LIMIT_FRESH` raises the number for a host where this matters, at the price of more seeds an hour for a fisher there |
+| Pause hidden inside a wave by playing it at 2x or 3x | No | The server sees only the real time between wave reports. Closing it needs the speed changes in the log |
+| A hired player, or several addresses for one person | No | The export's overlap report and the confirmation run |
+
+What would close more of seed fishing and bots: give out each wave's spawn seed only in the answer to the previous wave's report, so planning offline reaches only the end of the current wave. It is a change to the game's dice and to the replay, not built.
+
+## 14. Paying out: what the owner checks by hand
+
+The automatic checks decide who is on the board. They cannot decide who is paid.
+
+1. **Pay only from a final export.** `GET /api/admin/export?format=json` (or `csv`) with the admin token. `final` must be true: the season has ended or is frozen and no run is waiting or stuck. Until then a replay can still change who is first.
+2. **The overlap report.** Each entry lists the other entries and waiting runs that share its device hash or its network. Two top entries on one device and one network are most likely one person with two addresses. A device hash alone is weak (identical phones collide, and the page computes it); the network alone is weak on campuses and carriers.
+3. **The fishing report.** Each entry's `tickets` gives the season's tickets for its address, device hash and network: `issued` and `submitted`. A player who plays honestly submits most tickets he takes. The counts start with the server version of 2026-12-10; tickets issued before it are not in them. Many more issued than submitted (say 30 issued, 3 submitted) is seeds thrown away, or runs played side by side and only the best one sent.
+4. **Flags.** `GET /api/admin/flags`: three rejected runs in a season from one session, device or network. A rejected run is a claim the replay did not agree with; honest players almost never have one.
+5. **A legal bot run is not something a replay can catch.** It verifies like any other. Read the top runs' order logs (`GET /api/runs/ID?log=1`) for what no hand does: hundreds of orders a minute for the whole run, orders at perfectly even ticks, no wasted orders. Then the deciding check: the winner plays one **confirmation run** on a fresh seed, live and screen-shared, at an agreed time, and must play at the level of the run on the board. The season's rules must say this before the season starts, and that a bot or tool-assisted run is not paid.
+6. **Nothing in the code sends money.** The export gives the full address; the owner sends the prize from his own wallet and keeps the transaction signature with his notes.
+7. **Before a new season** remove test runs from the board (`POST /api/admin/review { run, verdict: 'remove' }`); the local database of this test holds the red team's scripted run at rank 2 (run `d8af690ac1508038ecad43f0`).

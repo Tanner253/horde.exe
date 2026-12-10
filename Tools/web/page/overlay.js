@@ -834,12 +834,15 @@
       var s = N.coop.state(), r = s.room;
       if (!r) { rematch.hidden = true; leave.hidden = true; scr.say('', '', 'You are no longer in the match.'); return; }
       var host = r.host === r.you, names = r.players.map(function (p) { return p.name + (p.here ? '' : ' (away)'); }).join(', ');
+      // A match the relay stopped did not end at the post: say so, or it reads as an ordinary loss.
+      var stop = s.stop, why = !stop ? '' : stop.why === 'desync' ? 'The games went out of step' + (stop.tick ? ' at tick ' + stop.tick : '') + ', so the match was stopped. '
+        : stop.why === 'time' ? 'The match reached its three-hour limit. ' : stop.why === 'log' ? 'The match ran out of room for orders. ' : '';
       rematch.hidden = !host;
-      scr.say(host ? 'Go again?' : 'Waiting for the host', host ? '' : 'warn', extra || (host ? 'REMATCH takes everyone still here back to the lobby. Team: ' + names + '.' : 'The host can call a rematch. Team: ' + names + '.'));
+      scr.say(host ? 'Go again?' : 'Waiting for the host', host ? '' : 'warn', extra || why + (host ? 'REMATCH takes everyone still here back to the lobby. Team: ' + names + '.' : 'The host can call a rematch. Team: ' + names + '.'));
     }
     scr.first = function () { return rematch.hidden ? leave : rematch; };
     scr.coop = function (type, data) {
-      if (type === 'players' || type === 'link') render();
+      if (type === 'players' || type === 'link' || type === 'desync' || type === 'end') render();
       else if (type === 'error') { rematch.disabled = false; extra = coopSentence(data.code); render(); }
     };
     render();

@@ -63,6 +63,8 @@ test('admin export: the verified top with full addresses, and who shares a devic
   }
   const runE = await e.playRun(1);
   ids.e = (await e.submit({ ...runE.claim, score: 123456 })).json.run;          // not replayed yet
+  // D fishes for seeds: three more tickets, none played.
+  for (let i = 0; i < 3; i++) assert.equal((await d.ticket()).status, 200);
 
   const r = await call(srv, 'GET', '/api/admin/export?season=2026-12&format=json', undefined, srv.admin);
   assert.equal(r.status, 200);
@@ -89,12 +91,16 @@ test('admin export: the verified top with full addresses, and who shares a devic
   assert.deepEqual(overlap(D), [`${e.address}:network:pending`]);
   assert.equal(A.overlaps.find(o => o.address === b.address).run, ids.b);
 
+  // The fishing report: the season's tickets issued and spent on a submit, by address, device hash and network.
+  assert.deepEqual(A.tickets, { address: { issued: 1, submitted: 1 }, device: { issued: 3, submitted: 3 }, network: { issued: 2, submitted: 2 } });
+  assert.deepEqual(D.tickets, { address: { issued: 4, submitted: 1 }, device: { issued: 4, submitted: 1 }, network: { issued: 5, submitted: 2 } });
+
   // The same as CSV.
   const csv = await call(srv, 'GET', '/api/admin/export?season=2026-12&format=csv', undefined, srv.admin);
   assert.equal(csv.status, 200);
   assert.match(csv.headers.get('content-type'), /^text\/csv/);
   const lines = csv.text.trim().split('\r\n');
-  assert.equal(lines[0], 'rank,address,score,wave,run,submitted_at,verified_at,review,device,network,overlaps');
+  assert.equal(lines[0], 'rank,address,score,wave,run,submitted_at,verified_at,review,device,network,overlaps,tickets_address,tickets_device,tickets_network');
   assert.equal(lines.length, 5);
   const first = lines[1].split(',');
   assert.deepEqual(first.slice(0, 5), ['1', byRun[rows[0].run].address, String(rows[0].score), String(rows[0].wave), rows[0].run]);
@@ -102,6 +108,7 @@ test('admin export: the verified top with full addresses, and who shares a devic
   const lineA = lines.find(l => l.includes(a.address + ','));
   assert.ok(lineA.includes(`${b.address} run ${ids.b} verified ${scores.b} (device)`));
   assert.ok(lineA.includes(`${c.address} run ${ids.c} verified ${scores.c} (network)`));
+  assert.ok(lines.find(l => l.includes(d.address + ',')).endsWith(',4 issued / 1 submitted,4 issued / 1 submitted,5 issued / 2 submitted'));
 
   // The default season is the current one; unknown seasons and formats are refused.
   assert.equal((await call(srv, 'GET', '/api/admin/export', undefined, srv.admin)).json.entries.length, 4);

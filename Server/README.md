@@ -48,6 +48,7 @@ node Server/verify.mjs
 | `HORDE_ORIGINS` | Comma list of page origins allowed to call the API | the page's own origin and `http://localhost:*` |
 | `HORDE_TRUST_PROXY` | `1`: one proxy in front, the caller's address is the last `X-Forwarded-For` entry. A larger number: that many proxies, counted from the right | off: the socket's address |
 | `HORDE_BOARD_SIZE` | Board size of seasons made on demand | 100 |
+| `HORDE_LIMIT_FRESH`, `HORDE_LIMIT_KNOWN` | Tickets an hour per network for new and for known sessions (see Ticket limits). One person can use up the `fresh` count for everybody new on a shared network (a campus, a carrier's shared addresses); raise it there, at the price of more seeds per hour for a seed fisher on that network | 6, 60 |
 | `HORDE_WEB` | A game build directory to serve at `/` | unset: nothing served |
 | Worker: `HORDE_SERVER` | The API's URL | `http://127.0.0.1:8787` |
 | Worker: `HORDE_BUILD_URLS` | `id=url,id=url`: where each build's files are | none: a run on an unlisted build is not judged, and is parked for the admin after three tries |
@@ -82,7 +83,7 @@ JSON in, JSON out. Errors are `{ ok: false, reason }` with a 4xx status; `429` c
 
 `hash` is a string of up to 128 characters from `A-Z a-z 0-9 + / = _ -`, or an integer. `wave`, `tick` and `score` are integers. `wave` in the submit is the wave the run ended in, so the last reported wave is `wave` or `wave - 1`.
 
-The order log: lines `tick,op,arg,...` separated by `\n`; decimal integers only (a minus sign is allowed on an argument); up to 32 numbers a line, each up to 2147483647; ticks never decreasing; at most 200,000 lines and 3 MB.
+The order log: lines `tick,op,arg,...` separated by `\n`; decimal integers only (a minus sign is allowed on an argument), each up to 2147483647 either way; ticks from 1 and never decreasing; ops 1 to 49; at most 8 arguments a line; at most 64 lines on one tick; at most 200,000 lines and 3 MB. These are the game's own rules (`Order.Parse` and `LoadReplay` in `Game.Orders.cs`), so a log the game would refuse is refused here instead of costing the verifier a replay.
 
 ### Ticket limits
 
@@ -149,7 +150,7 @@ Header `Authorization: Bearer <HORDE_VERIFY_TOKEN>`.
 
 ### The replay contract with the game
 
-The worker opens `BUILD_URL/index.html?replay=1&nopause=1` in a tab that has a browser context of its own, waits up to 180 s for `window.hordeReplayStart` to be a function, defines `window.hordeReplayResult = function (jsonString) {...}` and calls `window.hordeReplayStart(JSON.stringify({ seed, rules, log }))`. The game replays as fast as it can and calls `window.hordeReplayResult(JSON.stringify({ ok, wave, tick, score, hash, waves: [{ wave, tick, hash, score }] }))`.
+The worker opens `BUILD_URL/index.html?replay=1&nopause=1` in a tab that has a browser context of its own, waits up to 180 s for `window.hordeReplayStart` to be a function, defines `window.hordeReplayResult = function (jsonString) {...}` and calls `window.hordeReplayStart(JSON.stringify({ seed, rules, log, until }))`. `until` is the claimed final tick: the game stops the replay one tick past it and answers `{ ok: false, error: 'the run went on past the claimed tick N' }`, so a claim that ends early is rejected after its own length of replay instead of the half hour of game a log can run on for (the game ends a replay by itself 54,000 ticks after the log's last order). A build older than the field ignores it; the budget still bounds it. The game replays as fast as it can and calls `window.hordeReplayResult(JSON.stringify({ ok, wave, tick, score, hash, waves: [{ wave, tick, hash, score }] }))`.
 
 - `hordeReplayStart` may return at once and answer later, or work through the whole log before it returns: it is called from a timer task and the budget covers both.
 - A replay the game cannot do is `{ ok: false }`, with an `error` text if it has one and nothing else needed. That, and a throw from `hordeReplayStart`, are a failed replay: the run is **rejected**.
@@ -167,7 +168,7 @@ Header `Authorization: Bearer <HORDE_ADMIN_TOKEN>`; a token in the query string 
 
 | Endpoint | What it does |
 |---|---|
-| `GET /api/admin/export?season=ID&format=csv\|json` | JSON: `{ season, final, unsettled: { pending: [run ids], stuck: [run ids] }, entries }`. `entries` is the verified top N: rank, full address, score, wave, run id, submitted and verified times, review, device and network hashes, and `overlaps`: the other entries and waiting runs that share its device hash or its network, each with `shared: ['device', 'network']` saying which (a device hash alone is weak evidence). **`final` is true only when the season is closed (ended or frozen) and no run is waiting or stuck; until then a replay can still change who is first. Do not pay from a list that is not final.** CSV: the entries, with `X-Horde-Final` and `X-Horde-Unsettled` (a count) as response headers |
+| `GET /api/admin/export?season=ID&format=csv\|json` | JSON: `{ season, final, unsettled: { pending: [run ids], stuck: [run ids] }, entries }`. `entries` is the verified top N: rank, full address, score, wave, run id, submitted and verified times, review, device and network hashes, `overlaps`: the other entries and waiting runs that share its device hash or its network, each with `shared: ['device', 'network']` saying which (a device hash alone is weak evidence), and `tickets`: `{ address, device, network }`, each `{ issued, submitted }`, the season's tickets for that address, device hash and network and how many were spent on a submit (the fishing report: many more issued than submitted is seeds thrown away or runs played side by side; on a shared network the network's numbers are everybody's). CSV: three more columns, `tickets_address`, `tickets_device`, `tickets_network`, as `N issued / M submitted`. **`final` is true only when the season is closed (ended or frozen) and no run is waiting or stuck; until then a replay can still change who is first. Do not pay from a list that is not final.** CSV: the entries, with `X-Horde-Final` and `X-Horde-Unsettled` (a count) as response headers |
 | `POST /api/admin/ban { run, reason }` | Bans that run's device and network and takes its entry off the board |
 | `POST /api/admin/ban { kind: 'device'\|'network'\|'address', value, reason }` | `value` is an address, or a device or network hash as the export and the flags show it |
 | `POST /api/admin/review { run, verdict: 'ok'\|'remove'\|'retry', note }` | `ok` records the verdict; `remove` takes the run off the board or out of the queue; `retry` puts a stuck run back in the queue with its attempts at zero (`409 not_stuck` for any other run) |
@@ -181,6 +182,7 @@ Example: `curl -H "Authorization: Bearer %HORDE_ADMIN_TOKEN%" "http://127.0.0.1:
 ## Known limits
 
 - A player at 2x or 3x can pause for as long as the speed saved inside the same wave, unseen by the server's clock. Closing that needs the speed changes in the order log and a check in the replay.
-- The replay speed in headless Chrome is not measured yet. `REPLAY_MIN_TPS` (150 ticks a second) in `checks.mjs` is a guess at the slowest worth waiting for; a replay slower than that ends as "not judged" and, after three tries, stuck. Measure and set it before the first season.
-- New sessions from one network share 6 tickets an hour. A network that is one carrier's whole address pool can still be kept at that limit by somebody on it; players known there for a day are not affected.
+- Replay speed in headless Chrome (2026-12-10, the camera off in replays): about 650 ticks a second with a GPU, about 130 with SwiftShader. `REPLAY_MIN_TPS` (150 ticks a second) in `checks.mjs` sets the budget, so a SwiftShader worker is just under it on long runs and may time out: run the worker with a GPU and `HORDE_GL=hardware`.
+- New sessions from one network share 6 tickets an hour (`HORDE_LIMIT_FRESH`). A network that is one carrier's whole address pool can still be kept at that limit by somebody on it; players known there for a day are not affected.
+- The seed comes with the ticket. A player can throw bad seeds away, run several tickets at once from fresh cookies, or plan a seed offline with a bot and submit a legal log at a human pace. The replay cannot tell such a run from a played one; the export's `tickets` counts and `overlaps` are what show it.
 - The order log of a verified or removed run is kept for good, and up to 3 MB each; only rejected runs lose theirs.

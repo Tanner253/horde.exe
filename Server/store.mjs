@@ -34,6 +34,8 @@ CREATE INDEX IF NOT EXISTS runs_board ON runs (season, status, score);
 CREATE INDEX IF NOT EXISTS runs_session ON runs (session, status);
 CREATE INDEX IF NOT EXISTS runs_network ON runs (network, status);
 CREATE TABLE IF NOT EXISTS run_logs (run TEXT PRIMARY KEY, log TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS ticket_counts (season TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL,
+  issued INTEGER NOT NULL DEFAULT 0, submitted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (season, kind, key));
 CREATE TABLE IF NOT EXISTS counters (kind TEXT NOT NULL, key TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (kind, key, day));
 CREATE TABLE IF NOT EXISTS strikes (season TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (season, kind, key));
 CREATE TABLE IF NOT EXISTS flags (id INTEGER PRIMARY KEY AUTOINCREMENT, season TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, run TEXT, reason TEXT NOT NULL, at INTEGER NOT NULL);
@@ -122,6 +124,15 @@ export function openStore(file = ':memory:') {
     },
     wave: (ticket, wave) => get('SELECT wave, tick, hash, score, at FROM wave_reports WHERE ticket = ? AND wave = ?', ticket, wave),
     waves: ticket => all('SELECT wave, tick, hash, score, at FROM wave_reports WHERE ticket = ? ORDER BY wave', ticket),
+
+    // ---- tickets per season: issued, and spent on a submit (whatever its answer), per address, device hash and
+    // network. Kept for the season (no sweep): many tickets and few runs is seed fishing or runs played side by side.
+    ticketIssued: (season, kind, key) => run(`INSERT INTO ticket_counts (season, kind, key, issued) VALUES (?, ?, ?, 1)
+      ON CONFLICT (season, kind, key) DO UPDATE SET issued = issued + 1`, season, kind, key),
+    ticketSpent: (season, kind, key) => run(`INSERT INTO ticket_counts (season, kind, key, submitted) VALUES (?, ?, ?, 1)
+      ON CONFLICT (season, kind, key) DO UPDATE SET submitted = submitted + 1`, season, kind, key),
+    ticketCounts: (season, kind, key) => get('SELECT issued, submitted FROM ticket_counts WHERE season = ? AND kind = ? AND key = ?', season, kind, key)
+      ?? { issued: 0, submitted: 0 },
 
     // ---- counters (per UTC day; kinds that start with 'h:' per hour) ----
     count: (kind, key, day) => get('SELECT n FROM counters WHERE kind = ? AND key = ? AND day = ?', kind, key, day)?.n ?? 0,

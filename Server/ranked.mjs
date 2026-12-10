@@ -237,6 +237,7 @@ export function createRanked(cfg) {
       store.bump('ticket:s', ctx.session, d);
       store.bump('ticket:dn', deviceHere, d);
       store.bump(netKind, ctx.network, h);
+      for (const [kind, k] of [['address', b.address], ['device', device], ['network', ctx.network]]) store.ticketIssued(season.id, kind, k);
     });
     send(ctx.res, 200, { ...out, rules: rulesOut(season), sig: signTicket(key, out) }, cookie ? { 'Set-Cookie': cookie } : {});
   }
@@ -296,6 +297,7 @@ export function createRanked(cfg) {
     if (why) {
       store.tx(() => {
         store.setTicket(t.id, 'rejected', why, null);
+        spent(t);
         store.bump('rejected:s', t.session, d); store.bump('rejected:d', t.device, d); store.bump('rejected:n', t.network, d);
       });
       return rejected(why);
@@ -310,6 +312,7 @@ export function createRanked(cfg) {
     if (belowBoard || belowOwn) {
       store.tx(() => {
         store.dropTicket(t.id);
+        spent(t);
         store.sessionRan(t.session);
         store.bump('below:s', t.session, d); store.bump('below:d', t.device, d); store.bump('below:n', t.network, d);
       });
@@ -319,7 +322,7 @@ export function createRanked(cfg) {
     // The queue takes only so many unjudged runs from one session and from one network.
     const waiting = store.waitingOf(t.session, t.network);
     if (waiting.session >= lim.pendingSession || waiting.network >= lim.pendingNetwork) {
-      store.tx(() => store.setTicket(t.id, 'rejected', 'pending_limit', null));
+      store.tx(() => { store.setTicket(t.id, 'rejected', 'pending_limit', null); spent(t); });
       return rejected('pending_limit');
     }
 
@@ -329,10 +332,16 @@ export function createRanked(cfg) {
         build: t.build, seed: t.seed, rules: t.rules, wave: b.wave, tick: b.tick, score: b.score, hash, submitted_at: tnow, issued_at: t.issued_at },
         b.log, createHash('sha256').update(b.log).digest('hex'));
       store.setTicket(t.id, 'submitted', null, run);
+      spent(t);
       store.sessionRan(t.session);
     });
     boardVersion++;
     send(ctx.res, 200, { status: 'pending', run, cutoff: brd.cutoff });
+  }
+
+  // A ticket used up by a submit, for the season's ticket counts (the export's fishing report).
+  function spent(t) {
+    for (const [kind, k] of [['address', t.address], ['device', t.device], ['network', t.network]]) store.ticketSpent(t.season, kind, k);
   }
 
   function getLeaderboard(ctx) {
@@ -484,13 +493,18 @@ export function createRanked(cfg) {
         address: o.address, run: o.id, score: o.score, status: o.status,
         shared: [o.device === r.device ? 'device' : null, o.network === r.network ? 'network' : null].filter(Boolean),
       })),
+      // The fishing report: this season's tickets for the address, the device hash and the network, and how many of
+      // them were spent on a submit. Many more issued than submitted is seeds thrown away or runs played side by side.
+      tickets: Object.fromEntries(['address', 'device', 'network'].map(kind => [kind, store.ticketCounts(season.id, kind, r[kind])])),
     }));
     audit(ctx, 'export', { season: season.id, format, entries: entries.length, final });
     if (format === 'json') return send(ctx.res, 200, { season: seasonOut(season), final, unsettled, entries });
-    const head = ['rank', 'address', 'score', 'wave', 'run', 'submitted_at', 'verified_at', 'review', 'device', 'network', 'overlaps'];
+    const head = ['rank', 'address', 'score', 'wave', 'run', 'submitted_at', 'verified_at', 'review', 'device', 'network', 'overlaps',
+      'tickets_address', 'tickets_device', 'tickets_network'];
     const lines = [head.join(',')].concat(entries.map(e => [
       e.rank, e.address, e.score, e.wave, e.run, new Date(e.submittedAt).toISOString(), new Date(e.verifiedAt).toISOString(), e.review, e.device, e.network,
       e.overlaps.map(o => `${o.address} run ${o.run} ${o.status} ${o.score} (${o.shared.join('+')})`).join(' | '),
+      ...['address', 'device', 'network'].map(k => `${e.tickets[k].issued} issued / ${e.tickets[k].submitted} submitted`),
     ].map(cell).join(',')));
     const text = lines.join('\r\n') + '\r\n';
     ctx.res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Length': Buffer.byteLength(text), 'Cache-Control': 'no-store',
