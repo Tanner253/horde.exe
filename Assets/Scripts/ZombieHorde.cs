@@ -18,6 +18,8 @@ namespace Horde
 
         public int count;
         public int kills;
+        // Set by the opening film: what its air strikes kill is not the player's doing, so it is not counted and pays nothing.
+        public bool uncounted;
         public float[] px = new float[Max], pz = new float[Max], hp = new float[Max], spd = new float[Max];
         readonly float[] maxHp = new float[Max], phase = new float[Max], atk = new float[Max], burn = new float[Max], face = new float[Max], size = new float[Max];
         readonly bool[] attacking = new bool[Max], lame = new bool[Max], runner = new bool[Max], fromWave = new bool[Max];
@@ -202,6 +204,11 @@ namespace Horde
         public int unstuck, dozed;
         int tickNo;
         readonly List<Vector3> pops = new List<Vector3>();
+        // Barrels set off while Tick is walking the bodies (a bite, a burst): a blast there would move bodies about
+        // under the loop, so it waits for the end of the step, beside the bloaters.
+        readonly List<Vector3> blasts = new List<Vector3>();
+        bool stepping;
+        public bool Defer(Vector3 blast) { if (stepping) blasts.Add(blast); return stepping; }
         int bodyPolice, bodyPatient, clipScream;
 
         public float Facing(int i) { return face[i]; }
@@ -454,8 +461,11 @@ namespace Horde
             if (gore) AddBlood(x + Random.Range(-0.5f, 0.5f), z + Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.7f));
             if (gore) game.fx.Blood(new Vector3(x, 1.1f, z));
             game.sfx.ZombieDie(new Vector3(x, 0, z));
-            kills++;
-            game.OnZombieKilled(x, z, fromWave[i]);
+            if (!uncounted)
+            {
+                kills++;
+                game.OnZombieKilled(x, z, fromWave[i]);
+            }
             Remove(i);
         }
 
@@ -740,6 +750,7 @@ namespace Horde
             float blendStep = dt / 0.22f, rateEase = 1f - Mathf.Exp(-dt * 9f);
             bool straggle = game.Straggling;
             hunters = 0;
+            stepping = true;
             for (int i = count - 1; i >= 0; i--)
             {
                 float x = px[i], z = pz[i];
@@ -1014,9 +1025,12 @@ namespace Horde
                     climb[i] -= dt;
                     if (grid.solid[ci] == MapGrid.Built) climb[i] = Mathf.Max(climb[i], 0.15f);
                 }
-                if (Passable(MapGrid.CY(nz) * N + MapGrid.CX(nx), over)) { x = nx; z = nz; }
-                else if (Passable(cy * N + MapGrid.CX(nx), over)) x = nx;
-                else if (Passable(MapGrid.CY(nz) * N + cx, over)) z = nz;
+                // A step that changes both row and column needs one of the two cells beside it open: no squeezing
+                // through the corner where two pieces of a slanted wall meet.
+                int ncx = MapGrid.CX(nx), ncy = MapGrid.CY(nz);
+                if (Passable(ncy * N + ncx, over) && (ncx == cx || ncy == cy || Passable(cy * N + ncx, over) || Passable(ncy * N + cx, over))) { x = nx; z = nz; }
+                else if (Passable(cy * N + ncx, over)) x = nx;
+                else if (Passable(ncy * N + cx, over)) z = nz;
                 // Trying to go somewhere and getting nowhere: after a few seconds, and only out of sight, it is moved on.
                 if (!dozing && !biting && !over && flinch[i] <= 0 && want > 0.4f)
                 {
@@ -1081,9 +1095,17 @@ namespace Horde
                 }
             }
 
-            // Bloaters that died this step burst now, when nothing is walking the arrays.
-            for (int guard = 0; pops.Count > 0 && guard < 40; guard++)
+            stepping = false;
+            // Bloaters that died this step burst now, and barrels bitten open go up, when nothing is walking the arrays.
+            for (int guard = 0; (pops.Count > 0 || blasts.Count > 0) && guard < 60; guard++)
             {
+                if (blasts.Count > 0)
+                {
+                    Vector3 b = blasts[blasts.Count - 1];
+                    blasts.RemoveAt(blasts.Count - 1);
+                    game.Explode(b);
+                    continue;
+                }
                 Vector3 q = pops[pops.Count - 1];
                 pops.RemoveAt(pops.Count - 1);
                 game.Burst(q);

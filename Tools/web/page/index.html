@@ -42,6 +42,15 @@ window.hordeReady = function () {
   load.style.display = 'none';
   canvas.focus();
 };
+// Tab hidden, or the phone turned on its end behind the card above: the game stops in its own pause menu and goes
+// quiet, and stays paused until the player resumes it. Not for a page driven by a script (?probe, ?nopause).
+var turned = matchMedia('(orientation: portrait) and (pointer: coarse)');
+function away() {
+  if (!window.game || /probe|nopause/.test(location.search)) return;
+  try { window.game.SendMessage('Game', 'Away', document.hidden || turned.matches ? '1' : '0'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', away);
+if (turned.addEventListener) turned.addEventListener('change', away); else if (turned.addListener) turned.addListener(away);
 window.hordeInset = function (side) {
   var s = getComputedStyle(safe);
   return parseFloat([s.paddingLeft, s.paddingRight, s.paddingTop, s.paddingBottom][side]) || 0;

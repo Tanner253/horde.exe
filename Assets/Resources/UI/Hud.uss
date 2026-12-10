@@ -287,6 +287,8 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .draft-sub { font-size: 16px; margin-bottom: 18px; }
 .offers { flex-direction: row; justify-content: center; }
 .offer { width: 330px; height: 290px; margin: 0 9px; padding: 18px; flex-direction: column; justify-content: flex-start; align-items: center; --cut: 16; --fill: rgba(16, 17, 15, 0.96); }
+/* The cards wait a moment after they go up before they can be taken. */
+.draft.wait .offer { opacity: 0.55; }
 .offer-edge { position: absolute; left: 2px; right: 18px; top: 0; height: 4px; }
 .offer-icon { width: 140px; height: 78px; margin-bottom: 6px; }
 .offer-rank { font-size: 13px; letter-spacing: 3px; }
@@ -428,6 +430,14 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .stat-l { font-size: 15px; letter-spacing: 2px; }
 .taken { font-size: 15px; max-width: 900px; -unity-text-align: middle-center; margin-bottom: 22px; }
 .ledger { font-size: 14px; max-width: 1000px; -unity-text-align: middle-center; margin-top: -10px; margin-bottom: 22px; white-space: normal; }
+/* The end screen's words sit on one dark plate: readable whatever is burning behind it. */
+.end-plate { align-items: center; flex-shrink: 1; min-height: 0; max-width: 1120px; padding: 20px 40px 0 40px; margin-bottom: 18px; --fill: rgba(8, 9, 8, 0.93); --edge: rgba(222, 214, 194, 0.20); --cut: 18; }
+.end-plate .menu-title { flex-shrink: 0; margin-bottom: 4px; }
+.end-cause { flex-shrink: 0; font-size: 19px; max-width: 900px; white-space: normal; -unity-text-align: middle-center; margin-bottom: 12px; color: rgb(222, 214, 194); }
+.end-reach-row { flex-shrink: 0; flex-direction: row; align-items: center; justify-content: center; margin-bottom: 16px; }
+.end-reach { font-size: 28px; letter-spacing: 3px; }
+.end-best { font-size: 17px; letter-spacing: 2px; margin-left: 20px; }
+.end-plate .stats { flex-shrink: 0; }
 .end-btns { flex-direction: row; }
 .end-btns .menu-item { width: auto; margin: 0 8px; padding: 0 34px; justify-content: center; }
 .compact .menu-frame { width: 96%; }
@@ -496,6 +506,8 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .touch .sp-zoom-t { display: none; }
 .sp-tools { position: absolute; right: 52px; top: 118px; flex-direction: row; }
 .sp-tools .btn { margin-left: 6px; min-height: 44px; --fill: rgba(0, 0, 0, 0.45); }
+.sp-tools .sp-pause { width: 48px; padding: 0; }
+.sp-post { position: absolute; left: 0; right: 0; top: 84px; font-size: 22px; letter-spacing: 2px; -unity-text-align: middle-center; }
 .sp-fire { position: absolute; right: 40px; bottom: 34px; width: 132px; height: 132px; border-radius: 66px; border-width: 3px; border-color: rgb(255, 255, 255); background-color: rgba(0, 0, 0, 0.4); align-items: center; justify-content: center; }
 .sp-fire.down { background-color: rgba(255, 255, 255, 0.35); }
 .sp-fire-t { font-size: 28px; -unity-font-definition: url("/Assets/Fonts/Oswald-Bold.ttf"); }
@@ -517,6 +529,7 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .sp-help { display: none; }
 .compact .sp-data { right: 20px; bottom: 16px; font-size: 12px; }
 .compact .sp-danger { font-size: 22px; }
+.compact .sp-post { top: 44px; font-size: 15px; letter-spacing: 1px; }
 
 /* ==== the phone layout (Docs/MOBILE_UX.md): rules here come last and win over the older .compact ones ==== */
 .touch .key, .touch .card-key, .touch .train-key { display: none; }
@@ -608,6 +621,9 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .sel-text { font-size: 13px; height: 17px; margin-right: 0; }
 .sel-bar { width: 60px; height: 4px; background-color: rgba(0, 0, 0, 0.6); margin-top: 2px; }
 .sel-fill { height: 4px; }
+/* With a mouse the picked troops' health is a wider bar under the count. */
+.wide .sel-bar { width: 180px; height: 6px; margin: 0 0 8px 0; }
+.wide .sel-fill { height: 6px; }
 .compact .orders .acts { flex-wrap: nowrap; }
 .compact .orders .act { width: auto; height: 44px; min-height: 44px; margin: 0 0 0 4px; padding: 0 10px; align-items: center; }
 .compact .orders .act-name { font-size: 12px; height: 16px; }
@@ -718,6 +734,12 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 /* 7.4: menus and the end screen on a phone */
 .end-slide { flex-shrink: 1; min-height: 0; }
 .compact .end-slide { max-height: 110px; margin-bottom: 8px; }
+.compact .end-plate { max-width: 760px; padding: 6px 18px 0 18px; margin-bottom: 8px; --cut: 12; }
+.compact .end-cause { font-size: 12px; max-width: 660px; margin-bottom: 4px; }
+.compact .end-reach-row { margin-bottom: 4px; }
+.compact .end-reach { font-size: 17px; letter-spacing: 2px; }
+.compact .end-best { font-size: 12px; letter-spacing: 1px; margin-left: 12px; }
+.compact .end-plate .stats { margin-bottom: 6px; }
 .compact .menu-title { font-size: 28px; height: 34px; margin-bottom: 4px; }
 .compact .end .menu-title { font-size: 30px; height: 38px; }
 .compact .menu-item { width: 200px; min-height: 44px; height: 44px; margin-bottom: 6px; }

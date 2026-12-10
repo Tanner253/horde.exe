@@ -98,6 +98,8 @@ namespace Horde
         // Stragglers pick up the pace once a wave has stopped arriving, so waves end cleanly.
         public float rush = 1f;
         float flowTimer, sinceSpawn, hqAlarm;
+        // The Command Post was hit in the last few seconds: the gunner's screen, where the field's alarms do not show, says so.
+        public bool PostHit { get { return hqAlarm > 0; } }
         Material sandbagMat, wireMat;
 
         // Heads for the bench and the autopilot; otherwise the force everyone takes, men still in a queue included.
@@ -369,6 +371,7 @@ namespace Horde
         {
             if (state != GameState.Title || WebWarm.Busy) return;
             state = GameState.Playing;
+            Back();
             waveTimer = FirstWave;
             System.Array.Clear(shellsBy, 0, shellsBy.Length);
             System.Array.Clear(shellKills, 0, shellKills.Length);
@@ -392,11 +395,71 @@ namespace Horde
             if (state == GameState.Playing) state = GameState.Paused;
             else if (state == GameState.Paused) state = GameState.Playing;
             else return;
+            // Resumed by hand: whoever did that is at the window, whatever the browser last said.
+            if (state == GameState.Playing) Back();
             Pace();
             sfx.Ui(sfx.click);
-            rig.inputEnabled = state == GameState.Playing && !Held && spectre == null;
+            // The opening film keeps the camera until it is over, also when it was paused and resumed part-way.
+            rig.inputEnabled = state == GameState.Playing && !Held && spectre == null && !Intro.Running;
             if (spectre != null) Cursor.visible = state != GameState.Playing;
             hud.OnStateChanged();
+        }
+
+        // ---- the player has gone --------------------------------------------------------------------
+        // The tab is hidden, the window has lost focus, or the phone is on its end behind the page's "turn your phone"
+        // card: the run stops in the game's own pause and waits there for the player to resume it, and the sound goes
+        // quiet until they are back. Runs with nobody at the window are never stopped: the bench, the autopilot, and a
+        // browser driven by a script (?probe or ?nopause in the address). Not in the Editor either, where the Game
+        // view loses focus every time another panel is clicked.
+        bool awayTab, awayFocus, awaySleep;
+
+        bool Unattended
+        {
+            get
+            {
+                if (Bench.On || Bench.Running || autopilot) return true;
+                if (Application.platform != RuntimePlatform.WebGLPlayer) return false;
+                string url = Application.absoluteURL ?? "";
+                return url.Contains("probe") || url.Contains("nopause");
+            }
+        }
+
+        public void PauseIfPlaying()
+        {
+            if (Unattended) return;
+            // A draft or the tech tree already holds the fight still; the AC-130 has its own pause.
+            if (state == GameState.Playing && !Held) TogglePause();
+        }
+
+        void Gone()
+        {
+            if (Unattended) return;
+            bool away = awayTab || awayFocus || awaySleep;
+            AudioListener.volume = away ? 0f : 1f;
+            if (away) PauseIfPlaying();
+        }
+
+        void Back()
+        {
+            awayTab = awayFocus = awaySleep = false;
+            if (!Bench.On && !Bench.Running) AudioListener.volume = 1f;
+        }
+
+        // From the page (Tools/web/page/index.html): "1" when the tab is hidden or the phone is turned on its end, "0" when back.
+        public void Away(string on) { awayTab = on == "1"; Gone(); }
+
+        void OnApplicationFocus(bool has)
+        {
+            if (Application.isEditor || !has && Time.unscaledTime - Ui.FullAt < 1.5f) return;
+            awayFocus = !has;
+            Gone();
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (Application.isEditor) return;
+            awaySleep = paused;
+            Gone();
         }
 
         // Straight back into another run once the city is rebuilt.
@@ -419,8 +482,76 @@ namespace Horde
             sfx.Ui(won ? sfx.win : sfx.lose, 0.9f);
             CloseLedger();
             runLog.Add("ENDED wave=" + wave + " t=" + (int)elapsed + "s kills=" + horde.kills + " lost=" + lost + " units=" + units.Count + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear);
-            earned = Meta.Award(this);
+            endCause = won ? "" : Cause();
+            Bank();
             hud.ShowEnd(won);
+        }
+
+        // The run's commendations and its best wave, banked once: when the post falls, or when the run is left from
+        // the pause menu. bestBefore is the best wave as it stood before this run counted.
+        bool banked;
+        public int bestBefore;
+        public string endCause = "";
+
+        public void Bank()
+        {
+            if (banked) return;
+            banked = true;
+            bestBefore = Meta.BestWave;
+            earned = Meta.Award(this);
+        }
+
+        // Where the counts stood when the wave began (BeginWave), for what it has cost.
+        int waveLostAt, waveWorksAt, waveSitesAt;
+
+        static string Count(int n, string one, string many) { return n + " " + (n == 1 ? one : many); }
+
+        // Why the post fell, in a line or two, from what is known at that moment: the side most of the infected round
+        // the post are on, what the wave has cost, and supply that was never spent.
+        string Cause()
+        {
+            string[] side = { "NORTH", "EAST", "SOUTH", "WEST" };
+            int[] by = new int[4];
+            int near = 0;
+            for (int i = 0; i < horde.count; i++)
+            {
+                if (horde.Asleep(i)) continue;
+                var to = new Vector3(horde.px[i] - hq.pos.x, 0, horde.pz[i] - hq.pos.z);
+                if (to.sqrMagnitude > 900f) continue;
+                near++;
+                by[System.Array.IndexOf(side, SideOf(to))]++;
+            }
+            int a = 0, b = -1;
+            for (int i = 1; i < 4; i++) if (by[i] > by[a]) a = i;
+            for (int i = 0; i < 4; i++) if (i != a && (b < 0 || by[i] > by[b])) b = i;
+            var sb = new System.Text.StringBuilder();
+            if (near == 0) sb.Append("The command post fell.");
+            else
+            {
+                sb.Append("Overrun from ");
+                if (by[a] >= near * 0.55f) sb.Append("the ").Append(side[a]);
+                else if (by[a] + by[b] >= near * 0.8f) sb.Append("the ").Append(side[a]).Append(" and ").Append(side[b]);
+                else sb.Append("every side");
+                sb.Append(": ").Append(near).Append(" infected at the post.");
+            }
+            if (wave > 0)
+            {
+                // The post itself has just been counted with the buildings (or, a forward base standing in for it, with the works).
+                int men = lost - waveLostAt, works = botWorksLost - waveWorksAt - (hq.works == null ? 1 : 0), sites = botSitesLost - waveSitesAt - (hq.works != null ? 1 : 0);
+                var parts = new List<string>();
+                if (men > 0) parts.Add(Count(men, "soldier", "troops"));
+                if (works > 0) parts.Add(Count(works, "wall or gun", "walls and guns"));
+                if (sites > 0) parts.Add(Count(sites, "building", "buildings"));
+                if (parts.Count == 0) sb.Append("  Nothing else was lost in wave ").Append(wave).Append('.');
+                else
+                {
+                    sb.Append(waveActive ? "  Wave " + wave + " cost you " : "  Since wave " + wave + " began you lost ");
+                    for (int i = 0; i < parts.Count; i++) sb.Append(i == 0 ? "" : i == parts.Count - 1 ? " and " : ", ").Append(parts[i]);
+                    sb.Append('.');
+                }
+            }
+            if (supply >= StartSupply / 2) sb.Append("  ").Append(supply.ToString("N0")).Append(" supply was never spent.");
+            return sb.ToString();
         }
 
         // ---- the ledger: every supply in and out, by source and by sink ----------------------
@@ -632,7 +763,9 @@ namespace Horde
 
         public bool CallSpectre(Vector3 at)
         {
-            if (state != GameState.Playing || spectre != null || spectreReady > 0) return false;
+            if (state != GameState.Playing || spectre != null) return false;
+            // Rearming: it says when, not only a beep (the caller makes the beep). Not for the bots.
+            if (spectreReady > 0) { if (!autopilot && !Bench.Running) hud.Toast("AC-130 ready in " + Mathf.CeilToInt(spectreReady) + " s"); return false; }
             string why = CallNeeds(OrderMode.Spectre, false);
             if (why != null) { Refuse(why); return false; }
             if (!Spend(SpectrePrice, Sink.Calls)) return false;
@@ -750,7 +883,8 @@ namespace Horde
 
         public bool CallGunship(Vector3 at)
         {
-            if (state != GameState.Playing || gunshipReady > 0) return false;
+            if (state != GameState.Playing) return false;
+            if (gunshipReady > 0) { if (!autopilot && !Bench.Running) hud.Toast("Gunship ready in " + Mathf.CeilToInt(gunshipReady) + " s"); return false; }
             if (gunship != null)
             {
                 hud.Toast("The gunship is still on station");
@@ -1014,7 +1148,8 @@ namespace Horde
             if (s.works != null) botSitesLost++; else botWorksLost++;
             if (s.works != null && s != hq) SiteLost(s);
             Remember(s);
-            if (s.type == StructType.Barrel) Explode(s.pos);
+            if (s.works == null && s != hq) WorksLost(s);
+            if (s.type == StructType.Barrel && !horde.Defer(s.pos)) Explode(s.pos);
             if (s.type == StructType.Fob)
             {
                 foreach (var b in city.buildings) if (b.fob == s) b.fob = null;
@@ -1095,6 +1230,7 @@ namespace Horde
         {
             lost++;
             Fallen(u);
+            TroopsLost(u);
         }
 
         public bool CallAirstrike(Vector3 at, bool alongZ) { return CallAirstrike(at, alongZ ? Vector3.forward : Vector3.right); }
@@ -1640,8 +1776,16 @@ namespace Horde
         {
             ComputeView();
             UpdateCutaway();
+            Ui.Fight = state == GameState.Playing && !Held && waveActive;
             if (state != GameState.Playing) return;
-            if (draftWait > 0 && spectre == null && (draftWait -= Time.unscaledDeltaTime) <= 0) OpenDraft(true);
+            if (draftWait > 0 && spectre == null)
+            {
+                draftWait -= Time.unscaledDeltaTime;
+                // The draft does not open under a hand that is busy (placing, aiming, drawing an order, a finger or a
+                // button down): it waits for it to be free. Until then UPGRADE in the header opens it.
+                if (!autopilot && !Bench.Running && ctrl.Busy) draftWait = Mathf.Max(draftWait, 0.25f);
+                if (draftWait <= 0) OpenDraft(true);
+            }
             if (Held) return;
             // Fixed-size sub-steps keep the simulation stable when time is sped up.
             int steps = Mathf.Clamp(Mathf.CeilToInt(Time.deltaTime / 0.05f), 1, 6);

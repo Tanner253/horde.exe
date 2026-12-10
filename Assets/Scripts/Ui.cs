@@ -47,7 +47,9 @@ namespace Horde
 #endif
 
         public static bool CanFullscreen { get { return HordeCanFull() != 0; } }
-        public static void Fullscreen() { HordeFull(); }
+        // When full screen was last asked for: a window that blinks out of focus while it changes is not the player leaving.
+        public static float FullAt = -9f;
+        public static void Fullscreen() { FullAt = Time.unscaledTime; HordeFull(); }
 
         PanelSettings settings;
         UIDocument doc;
@@ -59,6 +61,10 @@ namespace Horde
         float sum, steady;
         int step;            // 0 everything; each one up gives something away, resolution last of all
         int frames;
+        // The game sets this each frame a wave is being fought (not on a menu, in the draft or in a break). Auto gives
+        // detail back only on two seconds that were all fight, so quick frames on a still screen do not raise it.
+        public static bool Fight;
+        bool still;
         public static int Graphics { get; private set; }     // 0 auto, 1 high, 2 medium, 3 low
         public static int SizeChoice { get; private set; } = 1;
         static readonly float[] SizeBy = { 0.86f, 1f, 1.18f };
@@ -135,12 +141,16 @@ namespace Horde
 
         int set = -1;
 
-        // Where Auto begins: a phone well down, a very large window one step down, anything else with everything.
+        // Where Auto begins: a phone two steps down (or where it settled last time), a very large window one step
+        // down, anything else with everything. A phone that keeps its frame rate climbs from there to Best.
         int First()
         {
-            if (Touch) return 4;
+            if (Touch) return Mathf.Clamp(PlayerPrefs.GetInt("autostep", 2), 1, 5);
             return Screen.width * (float)Screen.height > 5.5e6f ? 1 : 0;
         }
+
+        // The most Auto will ever give: on a phone the full picture at step 1's shadows.
+        int Best() { return Touch ? 1 : First(); }
 
         // Full resolution and full detail unless the machine cannot keep up, or is a phone. On Auto what goes first
         // is what is hardest to see: shadow passes, the modelling of distant bodies, smoothing of edges.
@@ -152,7 +162,7 @@ namespace Horde
             int s = Graphics == 1 ? 0 : Graphics == 2 ? 2 : Graphics == 3 ? 5 : step;
             float px = Mathf.Max(1f, Screen.width * (float)Screen.height);
             float part = s <= 1 ? 1f : s == 2 ? 0.9f : s == 3 ? 0.8f : s == 4 ? 0.66f : 0.5f;
-            float v = Mathf.Min(part, Mathf.Sqrt((Touch ? 1.3e6f : 9e6f) / px));
+            float v = Mathf.Min(part, Mathf.Sqrt((Touch ? 2.4e6f : 9e6f) / px));
             v = Mathf.Clamp(Mathf.Round(v * 20f) / 20f, 0.3f, 1f);
             if (Mathf.Abs(urp.renderScale - v) > 0.01f) urp.renderScale = v;
             if (set == s) return;
@@ -160,7 +170,7 @@ namespace Horde
             urp.msaaSampleCount = s == 0 ? 4 : s < 5 ? 2 : 1;
             urp.shadowCascadeCount = s == 0 ? 4 : s < 4 ? 2 : 1;
             urp.shadowDistance = s == 0 ? 300f : s < 4 ? 220f : 130f;
-            urp.mainLightShadowmapResolution = s < 2 ? 4096 : 2048;
+            urp.mainLightShadowmapResolution = s < 2 && !Touch ? 4096 : 2048;
             QualitySettings.anisotropicFiltering = s == 5 ? AnisotropicFiltering.Disable : AnisotropicFiltering.ForceEnable;
             QualitySettings.lodBias = s < 2 ? 2.5f : s < 4 ? 1.5f : 0.8f;
             // A phone has no hardware for these textures: it unpacks them, so it takes them at half the size.
@@ -173,6 +183,7 @@ namespace Horde
         {
             Graphics = v;
             PlayerPrefs.SetInt("graphics", v);
+            PlayerPrefs.Save();
             I.step = v == 0 ? I.First() : 0;
             I.set = -1;
             I.Resolution();
@@ -182,6 +193,7 @@ namespace Horde
         {
             SizeChoice = v;
             PlayerPrefs.SetInt("uisize", v);
+            PlayerPrefs.Save();
             I.Fit();
         }
 
@@ -210,15 +222,30 @@ namespace Horde
             }
             // Judged on two seconds at a time, so one hitch changes nothing.
             float dt = Time.unscaledDeltaTime;
-            if (Application.platform != RuntimePlatform.WebGLPlayer || Graphics != 0 || dt > 0.25f || WebWarm.Busy) { sum = frames = 0; return; }
+            // Read and put down, so a game that has gone (a restart) does not leave it standing.
+            bool fight = Fight;
+            Fight = false;
+            if (Application.platform != RuntimePlatform.WebGLPlayer || Graphics != 0 || dt > 0.25f || WebWarm.Busy) { sum = frames = 0; still = false; return; }
             sum += dt;
             frames++;
+            still |= !fight;
             if (sum < 2f) return;
             float mean = sum / frames;
+            bool fought = !still;
             sum = 0;
             frames = 0;
-            if (step < 5 && (mean > 1f / 40f && step < 3 || mean > 1f / 28f)) { step++; steady = 0; Resolution(); }
-            else if (mean < 1f / 57f && step > First() && ++steady >= 5) { step--; steady = 0; Resolution(); }
+            still = false;
+            // Under 40 frames a second gives a step away, down to the third on a desktop and the fourth on a phone
+            // (where a phone always used to start); the steps after that go only under 28.
+            if (step < 5 && (mean > 1f / 40f && step < (Touch ? 4 : 3) || mean > 1f / 28f)) { step++; steady = 0; Settled(); }
+            else if (fought && mean < 1f / 57f && step > Best() && ++steady >= 5) { step--; steady = 0; Settled(); }
+        }
+
+        // A phone starts its next visit where this one's fight settled, not from the top again.
+        void Settled()
+        {
+            if (Touch) { PlayerPrefs.SetInt("autostep", step); PlayerPrefs.Save(); }
+            Resolution();
         }
 
         float lastTouch;
@@ -346,6 +373,8 @@ namespace Horde
 
     // A button. It acts when the press ends on it, for a mouse or any finger, and never takes the keyboard.
     // A finger held on it for a moment (hold) does not press it: it shows what it is, or adds to a selection.
+    // A mouse cannot hold, so a mouse resting on it for a moment gets the same words, until it leaves or presses:
+    // unless the button has a hover of its own, or its hold does something instead of saying something (holdActs).
     public class Btn : Plate
     {
         public readonly Label label;
@@ -355,11 +384,16 @@ namespace Horde
         public Action<bool> hover;
         // A long press by a finger: true when it starts, false when the finger lifts or slides off.
         public Action<bool> hold;
-        public const float HoldTime = 0.45f;
+        public const float HoldTime = 0.45f, RestTime = 0.4f;
+        // The hold acts (adds a kind to the selection, stores a group): a resting mouse must not set it off.
+        public bool holdActs;
+        // The button whose words a resting mouse is being shown, while its hold is being called: whoever draws the
+        // words can put them beside it.
+        public static Btn Resting;
         int held = -1;
         float lastT;
-        bool holding;
-        IVisualElementScheduledItem holdCheck;
+        bool holding, resting;
+        IVisualElementScheduledItem holdCheck, restCheck;
 
         public Btn(string text, Action onClick)
         {
@@ -372,6 +406,7 @@ namespace Horde
             {
                 if (e.pointerType == UnityEngine.UIElements.PointerType.mouse && e.button == 1 && alt != null) { alt(); e.StopPropagation(); return; }
                 if (e.pointerType == UnityEngine.UIElements.PointerType.mouse && e.button != 0) return;
+                Unrest();
                 held = e.pointerId;
                 holding = false;
                 this.CapturePointer(e.pointerId);
@@ -398,8 +433,43 @@ namespace Horde
             });
             RegisterCallback<PointerCancelEvent>(e => Drop());
             RegisterCallback<PointerCaptureOutEvent>(e => Drop());
-            RegisterCallback<PointerEnterEvent>(e => { if (hover != null) hover(true); });
-            RegisterCallback<PointerLeaveEvent>(e => { if (hover != null) hover(false); });
+            RegisterCallback<PointerEnterEvent>(e =>
+            {
+                if (hover != null) { hover(true); return; }
+                if (hold == null || holdActs || Ui.Touch || e.pointerType != UnityEngine.UIElements.PointerType.mouse) return;
+                Unrest();
+                restCheck = schedule.Execute(RestNow).StartingIn((long)(RestTime * 1000f));
+            });
+            RegisterCallback<PointerLeaveEvent>(e => { if (hover != null) hover(false); Unrest(); });
+            RegisterCallback<DetachFromPanelEvent>(e => Unrest());
+        }
+
+        // The mouse has stayed on it: its words go up, and a look every quarter second takes them down again if the
+        // button has gone from under the pointer without a leave (hidden, or moved by a new layout).
+        void RestNow()
+        {
+            if (resting)
+            {
+                var m = Mouse.current;
+                var e = m == null ? null : Ui.Under(m.position.ReadValue());
+                while (e != null && e != this) e = e.parent;
+                if (e == null) Unrest();
+                return;
+            }
+            if (hold == null || held >= 0 || Ui.Touch) { Unrest(); return; }
+            resting = true;
+            Resting = this;
+            hold(true);
+            Resting = null;
+            restCheck = schedule.Execute(RestNow).Every(250);
+        }
+
+        void Unrest()
+        {
+            if (restCheck != null) { restCheck.Pause(); restCheck = null; }
+            if (!resting) return;
+            resting = false;
+            if (hold != null) hold(false);
         }
 
         int heldId = -1;
@@ -425,7 +495,9 @@ namespace Horde
     }
 
     // A row or column that can be pushed along with a finger, the wheel or a drag, for when there is more than fits.
-    // Presses go through to what is inside it unless they turn into a drag.
+    // Presses go through to what is inside it unless they turn into a drag. A solid one also takes presses on its own
+    // text and gaps, so a page of plain words can be dragged and wheeled; that is for pages on a screen that already
+    // stops every press (a menu, the tech tree). The others let a press on a gap through to the ground behind.
     public class Slide : VisualElement
     {
         public readonly VisualElement inner;
@@ -436,7 +508,7 @@ namespace Horde
         int id = -1;
         bool moved;
 
-        public Slide(bool horizontal)
+        public Slide(bool horizontal, bool solid = false)
         {
             across = horizontal;
             AddToClassList("slide");
@@ -447,8 +519,14 @@ namespace Horde
             // A shade at a cut edge says there is more that way.
             fadeA = Fade(false);
             fadeB = Fade(true);
-            pickingMode = PickingMode.Ignore;
-            RegisterCallback<PointerDownEvent>(e => { id = e.pointerId; moved = false; start = across ? e.position.x : e.position.y; from = at; }, TrickleDown.TrickleDown);
+            pickingMode = solid ? PickingMode.Position : PickingMode.Ignore;
+            RegisterCallback<PointerDownEvent>(e =>
+            {
+                id = e.pointerId; moved = false; start = across ? e.position.x : e.position.y; from = at;
+                // A press on the slide itself (a solid one's text or gap) has nothing inside to keep the pointer, so
+                // the slide keeps it: the drag is followed off its edge and its end is always seen.
+                if (e.target == this) this.CapturePointer(e.pointerId);
+            }, TrickleDown.TrickleDown);
             RegisterCallback<PointerMoveEvent>(e =>
             {
                 if (id != e.pointerId) return;
@@ -460,8 +538,8 @@ namespace Horde
                 }
                 if (moved) Move(from + d);
             }, TrickleDown.TrickleDown);
-            RegisterCallback<PointerUpEvent>(e => { if (id == e.pointerId) { id = -1; if (moved) this.ReleasePointer(e.pointerId); } }, TrickleDown.TrickleDown);
-            RegisterCallback<PointerCancelEvent>(e => id = -1);
+            RegisterCallback<PointerUpEvent>(e => { if (id == e.pointerId) { id = -1; if (this.HasPointerCapture(e.pointerId)) this.ReleasePointer(e.pointerId); } }, TrickleDown.TrickleDown);
+            RegisterCallback<PointerCancelEvent>(e => { id = -1; if (this.HasPointerCapture(e.pointerId)) this.ReleasePointer(e.pointerId); });
             RegisterCallback<WheelEvent>(e => { Move(at - e.delta.y * 14f); e.StopPropagation(); });
             RegisterCallback<GeometryChangedEvent>(e => Move(at));
             inner.RegisterCallback<GeometryChangedEvent>(e => Move(at));

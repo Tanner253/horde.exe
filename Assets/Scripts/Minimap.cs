@@ -61,6 +61,12 @@ namespace Horde
             }
         }
 
+        // A hollow square, r cells out from its middle.
+        void Frame(int cx, int cy, int r, Color32 c)
+        {
+            for (int k = -r; k <= r; k++) { Plot(cx + k, cy - r, c, 1); Plot(cx + k, cy + r, c, 1); Plot(cx - r, cy + k, c, 1); Plot(cx + r, cy + k, c, 1); }
+        }
+
         void Redraw()
         {
             if (game == null || game.state == GameState.Title) return;
@@ -88,6 +94,16 @@ namespace Horde
                 Vector3 p = u.transform.position;
                 Plot(MapGrid.CX(p.x) - 1, MapGrid.CY(p.z) - 1, green, 3);
             }
+            // Alarms: a flashing box round the place something of yours is being lost, in white and red so it is not
+            // taken for the horde or for the solid red blocks of the next wave.
+            if (Time.unscaledTime % 0.8f < 0.5f)
+                foreach (var a in game.alarms)
+                {
+                    int ax = MapGrid.CX(a.pos.x), ay = MapGrid.CY(a.pos.z);
+                    Frame(ax, ay, 6, white);
+                    Frame(ax, ay, 5, red);
+                    Frame(ax, ay, 4, white);
+                }
             // Camera footprint.
             int x0 = MapGrid.CX(game.viewMin.x), x1 = MapGrid.CX(game.viewMax.x), y0 = MapGrid.CY(game.viewMin.y), y1 = MapGrid.CY(game.viewMax.y);
             for (int x = x0; x <= x1; x++) { px[y0 * S + x] = white; px[y1 * S + x] = white; }

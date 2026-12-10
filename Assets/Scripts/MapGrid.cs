@@ -100,7 +100,9 @@ namespace Horde
                 int ni = ny * N + nx;
                 int d = dist[ni];
                 if (d >= best) continue;
-                if (k >= 4 && (solid[y * N + nx] == Wall || solid[ny * N + x] == Wall)) continue;
+                // No diagonal step between two blocked cells, whoever built them: the same rule the field is made with,
+                // so a slanted line of sandbags is as solid as it looks.
+                if (k >= 4 && (solid[y * N + nx] != Open || solid[ny * N + x] != Open)) continue;
                 best = d;
                 bestI = ni;
             }
@@ -133,7 +135,7 @@ namespace Horde
                     int ni = ny * N + nx;
                     int d = dist[ni];
                     if (d >= self || d > best + 9) continue;
-                    if (k >= 4 && (solid[y * N + nx] == Wall || solid[ny * N + x] == Wall)) continue;
+                    if (k >= 4 && (solid[y * N + nx] != Open || solid[ny * N + x] != Open)) continue;
                     if (pass == 0) count++;
                     else if (seen++ == want) return ni;
                 }

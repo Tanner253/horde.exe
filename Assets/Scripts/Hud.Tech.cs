@@ -86,7 +86,7 @@ namespace Horde
             Ui.Text(close, "Y", "key name dim");
             techPath = Ui.Text(techRoot, "", "tech-path amber");
             // The tree slides up and down where it does not fit, as on a phone.
-            techSlide = new Slide(false);
+            techSlide = new Slide(false, true);
             techSlide.AddToClassList("tech-slide");
             techRoot.Add(techSlide);
             techBoard = Ui.Box(techSlide.inner, "tech-board");

@@ -313,11 +313,14 @@ namespace Horde
         {
             var r = BlastRect(b);
             horde.DamageBox(r.xMin, r.yMin, r.xMax, r.yMax, 9999f);
+            // Your own charges: what they break and whom they catch raises no alarm.
+            ownHand = true;
             if (!up.safe)
                 foreach (var u in units)
                     if (!u.dead && !u.Air && Inside(r, u.transform.position)) u.Damage(160f);
             foreach (var s in structures.ToArray())
                 if (s != hq && s.works == null && !s.dead && Inside(r, s.pos)) DamageStructure(s, 9999f);
+            ownHand = false;
             // Whatever was waiting inside is under it now.
             b.infested = 0;
             // Half of what nobody searched for is dug out of the rubble.

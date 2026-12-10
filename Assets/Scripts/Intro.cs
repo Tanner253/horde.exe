@@ -70,7 +70,9 @@ namespace Horde
             // The men are on the transport, not on the ground yet.
             foreach (var u in game.units.ToArray()) u.Discharge();
             game.units.RemoveAll(u => u.dead);
-            // The last of a horde in the park.
+            // The last of a horde in the park. The film kills them, not the player: the run starts with no kills and
+            // the supply it was given (Finish turns the counting back on).
+            game.horde.uncounted = true;
             for (int k = 0; k < 160; k++)
             {
                 Vector3 p = h + new Vector3(Random.Range(-45f, 45f), 0, Random.Range(8f, 70f));
@@ -458,12 +460,13 @@ namespace Horde
             game.rig.inputEnabled = game.state == GameState.Playing;
             game.hud.ShowHud(true);
             game.hq.hp = game.hq.maxHp;
+            game.horde.uncounted = false;
             Running = false;
             // Skipped: no more talking.
             if (skipped) { if (voice != null) voice.Stop(); Talking = false; Destroy(gameObject); }
         }
 
-        void OnDestroy() { Running = false; Talking = false; }
+        void OnDestroy() { Running = false; Talking = false; if (game != null && game.horde != null) game.horde.uncounted = false; }
     }
 
     // A burnt-out airframe: smoke for a while, then it sinks away.

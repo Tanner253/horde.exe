@@ -51,10 +51,12 @@ namespace Horde
         }
 
         // Two for every wave reached and one for every five hundred killed.
+        public static int Worth(Game g) { return Bench.Running || g.autopilot ? 0 : g.wave * 2 + g.horde.kills / 500; }
+
         public static int Award(Game g)
         {
             if (Bench.Running || g.autopilot) return 0;
-            int n = g.wave * 2 + g.horde.kills / 500;
+            int n = Worth(g);
             Purse += n;
             if (g.wave > BestWave) PlayerPrefs.SetInt("bestWave", g.wave);
             PlayerPrefs.Save();

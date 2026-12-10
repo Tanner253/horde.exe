@@ -33,7 +33,8 @@ namespace Horde
         float lastClickT, lastGroupT;
         Unit lastClicked;
         int lastGroup = -1;
-        readonly List<Unit>[] groups = new List<Unit>[9];
+        public const int Groups = 9;
+        readonly List<Unit>[] groups = new List<Unit>[Groups];
 
         public void Init(Game g)
         {
@@ -167,6 +168,14 @@ namespace Horde
             return g;
         }
 
+        // A man has just died: the words for it if he was the last of a numbered group or of the picked troops, or null.
+        public string LastOf(Unit u)
+        {
+            for (int i = 0; i < groups.Length; i++)
+                if (groups[i] != null && groups[i].Contains(u) && !groups[i].Exists(o => o != null && !o.dead)) return "Group " + (i + 1) + " lost";
+            return selected.Contains(u) && !selected.Exists(o => o != null && !o.dead) ? "Squad lost" : null;
+        }
+
         public void SetGroup(int i) { groups[i] = new List<Unit>(selected); }
         public void ClearGroup(int i) { groups[i] = null; }
 
@@ -223,6 +232,33 @@ namespace Horde
         {
             picked.Clear();
             house = null;
+            removeAsked = -9f;
+        }
+
+        // Removing a run of more than one wall or gun asks once: the first press (Remove on the card, or Delete) arms
+        // it for three seconds and the second removes. One piece still goes at once.
+        float removeAsked = -9f;
+        public bool RemoveArmed { get { return picked.Count > 1 && Time.unscaledTime - removeAsked < 3f; } }
+
+        public void RemovePicked()
+        {
+            if (picked.Count == 0 || picked[0].type == StructType.HQ || picked[0].type == StructType.Fob || picked[0].works != null) return;
+            if (picked.Count > 1 && !RemoveArmed)
+            {
+                removeAsked = Time.unscaledTime;
+                game.sfx.Ui(game.sfx.click, 0.5f, 0.7f);
+                return;
+            }
+            game.Salvage(picked);
+            Unpick();
+        }
+
+        // Z, or UNDO on the placing strip. It says so when there is nothing to take back.
+        public void UndoLast()
+        {
+            if (game.Undo() > 0) return;
+            game.sfx.Ui(game.sfx.deny, 0.4f);
+            game.hud.Toast("Nothing to undo");
         }
 
         // ---- modes -------------------------------------------------------------------------------
@@ -243,6 +279,22 @@ namespace Horde
             game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
             HideGhosts();
             ShowSlots(false);
+        }
+
+        // Something is in hand: a thing being placed or aimed, an order being drawn, a finger down or a mouse button
+        // held. The draft does not open under it.
+        public bool Busy
+        {
+            get
+            {
+                if (mode != OrderMode.None || boxing || rightDown || laying) return true;
+                if (UseTestFingers) return TestFingers.Count > 0;
+                var m = Mouse.current;
+                if (m != null && (m.leftButton.isPressed || m.rightButton.isPressed)) return true;
+                var ts = Touchscreen.current;
+                if (ts != null) foreach (var t in ts.touches) if (t.press.isPressed) return true;
+                return false;
+            }
         }
 
         public void SetTool(TouchTool t)
@@ -292,10 +344,25 @@ namespace Horde
             game.sfx.Ui(game.sfx.click, 0.4f, 1.2f);
         }
 
+        // A call being aimed (airstrike, gunship, AC-130), whether a spot has been touched for it, what it costs and
+        // whether it could go now: the phone's strip keeps CONFIRM in place for all of the aim and shows these on it.
+        public bool IsCall { get { return mode == OrderMode.Airstrike || mode == OrderMode.Gunship || mode == OrderMode.Spectre; } }
+        public bool Aimed { get { return aimed; } }
+        public int CallPrice { get { return mode == OrderMode.Airstrike ? game.AirstrikePrice : mode == OrderMode.Gunship ? game.GunshipPrice : game.SpectrePrice; } }
+        public bool CallReady
+        {
+            get
+            {
+                float wait = mode == OrderMode.Airstrike ? game.airstrikeReady : mode == OrderMode.Gunship ? game.gunshipReady : game.spectreReady;
+                bool busy = mode == OrderMode.Airstrike ? game.airstrikeBusy : mode == OrderMode.Gunship ? game.gunship != null : game.spectre != null;
+                return wait <= 0 && !busy && game.supply >= CallPrice;
+            }
+        }
+
         public void Confirm()
         {
             if (Siting) { if (siteAimed) BuildSite(false); return; }
-            if (!aimed) return;
+            if (!aimed) { if (IsCall) game.sfx.Ui(game.sfx.deny, 0.4f); return; }
             Call();
         }
 
@@ -313,9 +380,12 @@ namespace Horde
                         string each = StructSpec.Of(placing).name + "  " + Game.PriceOf(placing) + (StructSpec.Of(placing).wall ? " a piece.  " : ".  ");
                         if (StructSpec.Of(placing).wall) return each + (t ? "Drag to draw a line. Two fingers move the view." : "Click, or drag to draw a line.");
                         return each + (placing == StructType.Fob ? (t ? "Touch open ground or rubble." : "Click open ground or rubble.") : t ? "Touch where it should go." : "Click where it should go.");
-                    case OrderMode.Airstrike: return t ? "Touch where the bombs should fall." : "Click to call it. Hold and drag to turn the line.";
-                    case OrderMode.Gunship: return t ? "Touch where it should hunt." : "Click where it should hunt.";
-                    case OrderMode.Spectre: return t ? "Touch where to begin." : "Click where to begin. You can fly anywhere from there.";
+                    // Once a spot is touched the strip says what each button will do: CONFIRM is the one that spends.
+                    case OrderMode.Airstrike:
+                        if (t && aimed) return "Drag to move, TURN to swing, CONFIRM to call." + (game.up.safe ? "" : " Hurts your own men in the line.");
+                        return t ? "Touch where the bombs should fall." : "Click to call it. Hold and drag to turn the line.";
+                    case OrderMode.Gunship: return t && aimed ? "Drag to move, CONFIRM to call." : t ? "Touch where it should hunt." : "Click where it should hunt.";
+                    case OrderMode.Spectre: return t && aimed ? "Drag to move, CONFIRM to take the guns." : t ? "Touch where to begin." : "Click where to begin. You can fly anywhere from there.";
                     case OrderMode.Rally:
                         if (rallyFor != null) return (t ? "Tap" : "Click") + " where new men from the " + rallyFor.works.spec.name + " should go. On a building they go in; on a soldier they join him.";
                         return t ? "Touch where new troops should go." : "Click where new troops should go.";
@@ -355,6 +425,12 @@ namespace Horde
                 Stale();
                 return;
             }
+            // A call that locked again while it was being aimed (its tower sold or lost) is put away, with the reason.
+            if (IsCall)
+            {
+                string why = game.CallNeeds(mode, false);
+                if (why != null) { Cancel(); game.sfx.Ui(game.sfx.deny, 0.5f); game.hud.Toast(why); }
+            }
             for (int i = picked.Count - 1; i >= 0; i--) if (picked[i].dead) picked.RemoveAt(i);
             if (house != null && house.destroyed && !house.rubble) house = null;
             for (int i = selected.Count - 1; i >= 0; i--) if (selected[i] == null || selected[i].dead) selected.RemoveAt(i);
@@ -378,13 +454,23 @@ namespace Horde
             }
         }
 
+        // C: the idle troops, and the view to them. With none it says so and leaves whoever is picked alone.
+        void PickIdle()
+        {
+            foreach (var u in game.units) if (u.Idle) { SelectIdle(true); return; }
+            game.hud.Toast("No idle troops");
+        }
+
         KeyControl[] digits;
 
         void Keys(Keyboard k)
         {
-            if (k.escapeKey.wasPressedThisFrame || k.pKey.wasPressedThisFrame)
+            // Ctrl belongs to the browser (Ctrl+P prints, Ctrl+R reloads, Ctrl+F finds, Ctrl+L, Ctrl+1 changes tab):
+            // with it held no game key acts, but Ctrl and a number, which stores a group as it does in other games.
+            bool ctrlKey = k.ctrlKey.isPressed, pause = k.pKey.wasPressedThisFrame && !ctrlKey;
+            if (k.escapeKey.wasPressedThisFrame || pause)
             {
-                if (game.state != GameState.Playing || k.pKey.wasPressedThisFrame) game.TogglePause();
+                if (game.state != GameState.Playing || pause) game.TogglePause();
                 else if (game.Drafting) game.OpenDraft(false);
                 else if (game.techOpen) game.hud.OpenTech(false);
                 else if (mode != OrderMode.None) Cancel();
@@ -393,17 +479,31 @@ namespace Horde
                 else game.TogglePause();
             }
             if (game.state != GameState.Playing) return;
+            // No game keys during the opening film: Space held is how it is skipped, and Space calls the wave.
+            if (Intro.Running) return;
             if (digits == null) digits = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key, k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key, k.digit0Key, k.minusKey, k.equalsKey };
+            if (ctrlKey)
+            {
+                if (!game.Held) for (int i = 0; i < 9; i++) if (digits[i].wasPressedThisFrame) StoreGroup(i);
+                return;
+            }
             if (game.Drafting)
             {
+                // The same digits train troops and take deck cards, and the draft opens by itself: its keys wait until
+                // the cards have been up a moment, and a digit down before then (held, or still being tapped) puts
+                // that moment off, so every digit has been let go since the cards went up.
+                if (!game.hud.DraftReady)
+                {
+                    for (int i = 0; i < 3; i++) if (digits[i].isPressed) game.hud.DraftHold(0.4f);
+                    return;
+                }
                 for (int i = 0; i < 3; i++) if (digits[i].wasPressedThisFrame) { game.TakeOffer(i); return; }
                 return;
             }
             // Y: the tech tree, open or shut (T stays the cutaway key).
             if (k.yKey.wasPressedThisFrame) { game.hud.OpenTech(!game.techOpen); return; }
             if (game.techOpen) return;
-            bool ctrlKey = k.ctrlKey.isPressed;
-            if (k.rKey.wasPressedThisFrame && !ctrlKey) { if (CanTurn) Turn(); else game.hud.OpenDeck(0, true); }
+            if (k.rKey.wasPressedThisFrame) { if (CanTurn) Turn(); else game.hud.OpenDeck(0, true); }
             if (k.bKey.wasPressedThisFrame) game.hud.OpenDeck(1, true);
             if (k.vKey.wasPressedThisFrame) game.hud.OpenDeck(2, true);
             if (k.lKey.wasPressedThisFrame) game.CycleSpeed();
@@ -412,12 +512,13 @@ namespace Horde
             if (k.spaceKey.wasPressedThisFrame) game.CallNextWave();
             if (k.xKey.wasPressedThisFrame) StopAll();
             if (k.gKey.wasPressedThisFrame) FallBack();
-            if (k.zKey.wasPressedThisFrame) game.Undo();
+            if (k.zKey.wasPressedThisFrame) UndoLast();
             if (k.fKey.wasPressedThisFrame) SelectAll();
+            if (k.cKey.wasPressedThisFrame) PickIdle();
             if (k.hKey.wasPressedThisFrame) game.rig.Focus(game.hq.pos + new Vector3(0, 0, 4f), 118f);
             // ` (left of 1): the next building with nothing to train.
             if (k.backquoteKey.wasPressedThisFrame) game.hud.NextIdleSite();
-            if (k.deleteKey.wasPressedThisFrame && picked.Count > 0 && picked[0].type != StructType.HQ && picked[0].type != StructType.Fob && picked[0].works == null) { game.Salvage(picked); Unpick(); }
+            if (k.deleteKey.wasPressedThisFrame) RemovePicked();
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
             if (Application.platform != RuntimePlatform.WebGLPlayer)
             {
@@ -429,14 +530,18 @@ namespace Horde
             {
                 if (!digits[i].wasPressedThisFrame) continue;
                 // Numbers take cards. Shift stores a group, Alt recalls it: in a browser Ctrl with a number changes tab.
-                if (i < 9 && (ctrlKey || k.shiftKey.isPressed))
-                {
-                    groups[i] = new List<Unit>(selected);
-                    game.hud.Toast("Group " + (i + 1) + " set. Alt+" + (i + 1) + " picks it again");
-                }
+                if (i < 9 && k.shiftKey.isPressed) StoreGroup(i);
                 else if (k.altKey.isPressed) { if (i < 9) Recall(i); }
                 else game.hud.DeckKey(i);
             }
+        }
+
+        // Shift (or Ctrl) and a number. With nobody picked it stores nothing: it used to wipe the group.
+        void StoreGroup(int i)
+        {
+            if (selected.Count == 0) { game.hud.Toast("Pick troops first: Shift+" + (i + 1) + " keeps them as group " + (i + 1)); return; }
+            groups[i] = new List<Unit>(selected);
+            game.hud.Toast("Group " + (i + 1) + " set. Alt+" + (i + 1) + " picks it again");
         }
 
         public void Recall(int i)
@@ -1211,12 +1316,25 @@ namespace Horde
             if (spec.range > 0 && cells.Count > 0) Circle(0, MapGrid.Center(cells[0].x, cells[0].y), spec.range);
             int buy = Mathf.Min(ok, paid);
             tipBad = buy < cells.Count;
-            tip = ok == 0 ? "Blocked" : paid == 0 ? price + "   not enough supply" : buy > 1 ? buy + "  x  " + price + "  =  " + buy * price : price.ToString();
+            tip = ok == 0 ? (cells.Count > 0 ? BlockedBy(cells[cells.Count - 1]) : "Blocked") : paid == 0 ? price + "   not enough supply" : buy > 1 ? buy + "  x  " + price + "  =  " + buy * price : price.ToString();
             if (laying && !held)
             {
                 laying = false;
                 game.PlaceRun(placing, cells, yaws);
             }
+        }
+
+        // Why a wall or gun cannot go on this cell (the tests are CanPlace's), for the tip beside the pointer.
+        string BlockedBy(Vector2Int cell)
+        {
+            int cx = cell.x, cy = cell.y;
+            if (!MapGrid.In(cx, cy) || cy > MapGrid.N - 8 || cx < 2 || cy < 2) return "Blocked: the edge of the map";
+            int c = cy * MapGrid.N + cx;
+            var s = game.grid.structAt[c];
+            if (s != null) return "Blocked by your " + (s.works != null ? s.works.spec.name : StructSpec.Of(s.type).name);
+            if (game.grid.buildingAt[c] >= 0) return "Blocked by a building";
+            if (game.grid.solid[c] == MapGrid.Wall) return "Blocked by something in the street";
+            return "Blocked";
         }
 
         // The cells from one towards another, along whichever of the eight directions is nearest, so that pieces meet.

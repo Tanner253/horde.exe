@@ -102,8 +102,8 @@ namespace Horde
 
         public bool CanUndo { get { return lastBuilt.Count > 0; } }
 
-        // Take back the last thing placed, at full price, as long as nothing has touched it.
-        public void Undo()
+        // Take back the last thing placed, at full price, as long as nothing has touched it. Returns how many pieces went.
+        public int Undo()
         {
             int n = 0;
             foreach (var s in lastBuilt)
@@ -115,6 +115,7 @@ namespace Horde
             }
             lastBuilt.Clear();
             if (n > 0) sfx.Ui(sfx.place, 0.6f, 0.7f);
+            return n;
         }
 
         Structure Put(StructType t, int cx, int cy, float yaw, int level, float delay = 0)
@@ -310,6 +311,46 @@ namespace Horde
             return Mathf.FloorToInt(n);
         }
 
+        // What a press of Repair or of the improvement on a run buys with the supply at hand: Repair and Upgrade below
+        // go piece by piece and stop at the first they cannot pay for. The price, how many pieces, and out of how many.
+        readonly List<Structure> nowRun = new List<Structure>();
+        public int RepairNow(List<Structure> run, out int count, out int of)
+        {
+            nowRun.Clear();
+            nowRun.AddRange(run);
+            nowRun.Sort((a, b) => (a.hp / a.maxHp).CompareTo(b.hp / b.maxHp));
+            int cost = 0;
+            bool stop = false;
+            count = of = 0;
+            foreach (var s in nowRun)
+            {
+                int p = s.dead ? 0 : RepairPrice(s);
+                if (p == 0) continue;
+                of++;
+                if (stop || supply - cost < p) { stop = true; continue; }
+                cost += p;
+                count++;
+            }
+            return cost;
+        }
+
+        public int UpgradeNow(List<Structure> run, out int count, out int of)
+        {
+            int cost = 0;
+            bool stop = false;
+            count = of = 0;
+            foreach (var s in run)
+            {
+                int c = StructSpec.Of(s.type).upCost;
+                if (s.dead || s.level > 1 || c <= 0) continue;
+                of++;
+                if (stop || supply - cost < c) { stop = true; continue; }
+                cost += c;
+                count++;
+            }
+            return cost;
+        }
+
         public bool Repair(List<Structure> run)
         {
             int done = 0;
@@ -404,7 +445,8 @@ namespace Horde
 
         // ---- the ones that act -----------------------------------------------------------------
 
-        void Explode(Vector3 p)
+        // A barrel going up. Public for the horde, which holds back the ones set off inside its own step.
+        public void Explode(Vector3 p)
         {
             fx.Explosion(p + Vector3.up * 0.6f, 5f);
             horde.DamageRadius(p.x, p.z, 7.5f, 520f, 4f);
@@ -455,14 +497,67 @@ namespace Horde
         // ---- where trouble is, for the marks at the edge of the screen --------------------------
 
         // A pin at the edge of the screen; one about a building of yours opens its card when pressed.
-        public class Alarm { public Vector3 pos; public float life; public string text; public Structure site; }
+        // A minor one (a wall, a gun or men lost) gives up its place when the four are taken and something else calls.
+        public class Alarm { public Vector3 pos; public float life; public string text; public Structure site; public bool minor; }
         public readonly List<Alarm> alarms = new List<Alarm>();
 
-        public void Raise(Vector3 p, string text, Structure site = null)
+        public void Raise(Vector3 p, string text, Structure site = null) { Raise(p, text, site, false); }
+
+        void Raise(Vector3 p, string text, Structure site, bool minor)
         {
             foreach (var a in alarms)
-                if ((a.pos - p).sqrMagnitude < 400f) { a.life = 6f; a.text = text; a.site = site; return; }
-            if (alarms.Count < 4) alarms.Add(new Alarm { pos = p, life = 6f, text = text, site = site });
+                if ((a.pos - p).sqrMagnitude < 400f) { a.life = 6f; a.text = text; a.site = site; a.minor = minor; return; }
+            if (alarms.Count >= 4)
+            {
+                // Four at most. The post, a building or a door is never left without its pin for a broken sandbag:
+                // the minor pin with least time left goes.
+                int old = -1;
+                for (int i = 0; i < alarms.Count && !minor; i++)
+                    if (alarms[i].minor && (old < 0 || alarms[i].life < alarms[old].life)) old = i;
+                if (old < 0) return;
+                alarms.RemoveAt(old);
+            }
+            alarms.Add(new Alarm { pos = p, life = 6f, text = text, site = site, minor = minor });
+        }
+
+        // A wall or a gun broken, or men dying, where the player may not be looking: a red pin there each time (it shows
+        // on the minimap too), and a line and the alert sound at most once in ten seconds for each kind. A pin already
+        // standing there keeps its own words. Nothing when the player's own charges did it, and nothing in the bench.
+        float wallAlarmAt = -99f, gunAlarmAt = -99f, troopAlarmAt = -99f;
+        bool ownHand;
+        bool AlarmsOff { get { return Bench.Running || autopilot || ownHand || state != GameState.Playing; } }
+
+        void RaiseBeside(Vector3 p, string text)
+        {
+            foreach (var a in alarms)
+                if ((a.pos - p).sqrMagnitude < 400f) { if (a.text == text) a.life = 6f; return; }
+            Raise(p, text, null, true);
+        }
+
+        void WorksLost(Structure s)
+        {
+            if (AlarmsOff) return;
+            bool gun = s.type == StructType.Nest || s.type == StructType.Mortar;
+            // Wire wears out and barrels are there to go up: neither is news.
+            if (!gun && s.type != StructType.Sandbag && s.type != StructType.Barrier) return;
+            RaiseBeside(s.pos, gun ? "GUN LOST" : "WALL BREACHED");
+            if (elapsed < (gun ? gunAlarmAt : wallAlarmAt)) return;
+            if (gun) gunAlarmAt = elapsed + 10f; else wallAlarmAt = elapsed + 10f;
+            hud.Toast((gun ? StructSpec.Of(s.type).name + " lost" : "Wall breached") + ": the red pin shows where");
+            sfx.Ui(sfx.alert, 0.6f, 0.8f);
+        }
+
+        void TroopsLost(Unit u)
+        {
+            if (AlarmsOff) return;
+            string set = ctrl.LastOf(u);
+            // A helicopter going down raises its own pin and says so itself.
+            if (!u.Air) RaiseBeside(u.transform.position, "TROOPS UNDER ATTACK");
+            else if (set == null) return;
+            if (set == null && elapsed < troopAlarmAt) return;
+            troopAlarmAt = elapsed + 10f;
+            hud.Toast(set ?? "Troops under attack: the red pin shows where");
+            sfx.Ui(sfx.alert, 0.6f, set != null ? 0.7f : 0.8f);
         }
 
         // One of your buildings bitten: a red pin over it for as long as it is being hit (pressing it goes there and

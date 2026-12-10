@@ -5,9 +5,10 @@ using UnityEngine.UIElements;
 
 namespace Horde
 {
-    // What a finger needs that a mouse does not: ALL, IDLE and group chips beside the kinds of troop, a plate that
-    // says what a thing is while a finger is held on it, a compass to turn the view back to north, the clear part of
-    // the screen that marks may use, and the view sliding so the building a card is about stays in sight.
+    // What a finger needs that a mouse does not: ALL and + GROUP beside the kinds of troop (IDLE and the group chips
+    // are there for a mouse too), a plate that says what a thing is while a finger is held on it, a compass to turn
+    // the view back to north, the clear part of the screen that marks may use, and the view sliding so the building a
+    // card is about stays in sight.
     public partial class Hud
     {
         static readonly string[] Plural = { "RIFLEMEN", "ASSAULT", "BREACHERS", "GUNNERS", "SNIPERS", "GRENADIERS", "FLAMERS", "MEDICS", "GUN TRUCKS", "HELICOPTERS" };
@@ -17,7 +18,8 @@ namespace Horde
         class GroupChip { public Btn el; public Label num, n; }
         Btn allChip, idleChip, addGroup;
         Label allN, idleN;
-        readonly GroupChip[] groupChip = new GroupChip[RtsController.PhoneGroups];
+        // One for each group the keys can store; + GROUP, for a finger, fills the first three.
+        readonly GroupChip[] groupChip = new GroupChip[RtsController.Groups];
         int idleWas;
         float idlePulse;
 
@@ -27,8 +29,9 @@ namespace Horde
             allChip.dbl = () => { ctrl.SelectAll(); ctrl.CentreOn(ctrl.selected); };
             Ui.Text(allChip, "ALL", "chip-word name");
             allN = Ui.Text(allChip, "", "chip-n name");
-            idleChip = Ui.Button(army, "", "chip word-chip touch-only", () => ctrl.SelectIdle(false));
+            idleChip = Ui.Button(army, "", "chip word-chip", () => ctrl.SelectIdle(false));
             idleChip.dbl = () => ctrl.SelectIdle(true);
+            idleChip.hold = on => { if (on) ShowInfo("IDLE", "", "Troops standing about with nothing to do. " + (Ui.Touch ? "Tap to pick them, tap twice to go to them as well." : "Click to pick them, twice to go to them as well. Key: C."), null); else HideInfo(); };
             Ui.Text(idleChip, "IDLE", "chip-word name");
             idleN = Ui.Text(idleChip, "", "chip-n name");
             // Buildings with nothing to train, beside the idle troops.
@@ -41,7 +44,7 @@ namespace Horde
             {
                 int k = i;
                 var g = new GroupChip();
-                g.el = Ui.Button(army, "", "chip group-chip touch-only", () => ctrl.Recall(k));
+                g.el = Ui.Button(army, "", "chip group-chip", () => ctrl.Recall(k));
                 g.el.dbl = () => { ctrl.Recall(k); ctrl.CentreOn(ctrl.selected); };
                 // Held: what is picked now becomes this group; with nothing picked, the group is let go.
                 g.el.hold = on =>
@@ -52,6 +55,9 @@ namespace Horde
                     game.sfx.Ui(game.sfx.click, 0.5f, 1.4f);
                     refresh = 0;
                 };
+                g.el.holdActs = true;
+                // A mouse cannot hold: over the chip it is told the keys instead.
+                g.el.hover = on => { if (Ui.Touch) return; if (on) ShowInfo("GROUP " + (k + 1), "", "Click to pick this group, twice to go to it. Alt+" + (k + 1) + " does the same; Shift+" + (k + 1) + " puts whoever is picked in its place.", null); else HideInfo(); };
                 g.num = Ui.Text(g.el, (i + 1).ToString(), "group-num name");
                 g.n = Ui.Text(g.el, "", "group-n name dim");
                 Ui.Show(g.el, false);
@@ -82,12 +88,13 @@ namespace Horde
         {
             int all = 0;
             foreach (var u in game.units) if (!u.dead) all++;
-            // Touch only: a mouse has F, the keys and the box, and its bar stays as it was.
+            // ALL and + GROUP are for a finger: a mouse has F, the box and Shift with a number. IDLE and the groups
+            // that are set show for both.
             bool t = Ui.Touch;
             Ui.Show(allChip, t && all > 0);
             Ui.Set(allN, picked > 0 && picked == all ? all + "/" + all : all.ToString());
             allChip.EnableInClassList("on", picked > 0 && picked == all);
-            Ui.Show(idleChip, t && idle > 0);
+            Ui.Show(idleChip, idle > 0);
             Ui.Set(idleN, idle.ToString());
             // It flashes once when more men stand about with nothing to do.
             if (idle > idleWas) idlePulse = Time.unscaledTime + 0.6f;
@@ -98,8 +105,8 @@ namespace Horde
                 var list = ctrl.Group(i);
                 var g = groupChip[i];
                 bool set = list != null && list.Count > 0;
-                Ui.Show(g.el, t && set);
-                if (!t || !set) continue;
+                Ui.Show(g.el, set);
+                if (!set) continue;
                 Ui.Set(g.n, list.Count.ToString());
                 bool lit = picked == list.Count;
                 if (lit) foreach (var u in list) if (!u.selected) { lit = false; break; }
@@ -141,6 +148,20 @@ namespace Horde
 
         public void ShowInfo(string name, string line, string text, string locked)
         {
+            // For a mouse resting on a button the plate goes beside that button: under it in the top half of the
+            // screen, over it in the bottom half. For a finger, and for the buttons with a hover of their own, it is
+            // where the style sheet puts it.
+            var by = Ui.Touch ? null : Btn.Resting;
+            if (by != null)
+            {
+                Rect r = by.worldBound, p = play.worldBound;
+                bool under = r.center.y < p.center.y;
+                sheetWrap.style.top = under ? r.yMax - p.yMin + 8f : StyleKeyword.Auto;
+                sheetWrap.style.bottom = under ? StyleKeyword.Auto : p.yMax - r.yMin + 8f;
+                sheetWrap.style.left = Mathf.Clamp(r.center.x - p.xMin - 160f, 6f, Mathf.Max(6f, p.width - 326f));
+                sheetWrap.style.right = StyleKeyword.Auto;
+            }
+            else sheetWrap.style.top = sheetWrap.style.bottom = sheetWrap.style.left = sheetWrap.style.right = StyleKeyword.Null;
             Ui.Set(sheetName, name);
             Ui.Set(sheetLine, line ?? "");
             Ui.Show(sheetLine, !string.IsNullOrEmpty(line));

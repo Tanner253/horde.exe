@@ -14,26 +14,45 @@ namespace Horde
         Label nextTag, nextText, nextCost;
         int nextAt = -1;
         Action nextAct;
-        // Tips waiting their turn, the one up now and when it goes (real seconds: the card refreshes faster while
-        // something is being placed, so counting refreshes cut a tip short there). Keys already shown, so a tip asked
-        // for on every refresh does not read the saved settings each time.
-        readonly List<string> tipQueue = new List<string>();
+        // Tips waiting their turn, the one up now and how long it has left (real seconds: the card refreshes faster
+        // while something is being placed, so counting refreshes cut a tip short there). Keys already shown, so a tip
+        // asked for on every refresh does not read the saved settings each time.
+        readonly List<string> tipQueue = new List<string>(), tipKeys = new List<string>();
         readonly HashSet<string> tipSeen = new HashSet<string>();
-        string tipNow;
-        float tipUntil;
+        string tipNow, tipKey;
+        float tipLeft;
+        // Whether the tip up now has been on screen yet (it is saved as seen then, not when it was asked for), whether
+        // the line was on screen at the last look, and when that was: a tip's seconds run only while it can be read.
+        bool tipDrawn, coachUp;
+        float nextT;
+        // What the line last said and when that changed. A press that lands just after belongs to what was there
+        // before: OK on a tip that ran out under the pointer is not HIDE, and not "start the next step" either.
+        string lineFor;
+        float lineAt = -9f, hideAsked = -9f;
+        const float LineGuard = 0.6f;
 
         static bool NextOn { get { return PlayerPrefs.GetInt("nextline", 1) != 0; } }
 
         void BuildNext()
         {
-            nextBtn = Ui.Button(coach, "", "coach-box next-box", () => { if (tipNow != null) { tipUntil = 0; return; } if (nextAct != null) { game.sfx.Ui(game.sfx.click, 0.5f); nextAct(); refresh = 0; } });
+            nextBtn = Ui.Button(coach, "", "coach-box next-box", () =>
+            {
+                if (Time.unscaledTime - lineAt < LineGuard) return;
+                if (tipNow != null) { tipLeft = 0; refresh = 0; return; }
+                if (nextAct != null) { game.sfx.Ui(game.sfx.click, 0.5f); nextAct(); refresh = 0; }
+            });
             nextTag = Ui.Text(nextBtn, "NEXT", "next-tag name amber");
             nextText = Ui.Text(nextBtn, "", "coach-text");
             nextCost = Ui.Text(nextBtn, "", "next-cost name amber");
             nextHide = Ui.Button(nextBtn, "HIDE", "coach-x", () =>
             {
-                if (tipNow != null) { tipUntil = 0; return; }
+                if (Time.unscaledTime - lineAt < LineGuard) return;
+                if (tipNow != null) { tipLeft = 0; refresh = 0; return; }
+                // Turning the whole line off asks once more: SURE? for three seconds.
+                if (Time.unscaledTime - hideAsked > 3f) { hideAsked = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f); refresh = 0; return; }
+                hideAsked = -9f;
                 PlayerPrefs.SetInt("nextline", 0);
+                PlayerPrefs.Save();
                 Toast("Goals and tips off: SETTINGS turns them back on");
             });
             nextBtn.hold = on => { if (on) ShowInfo(tipNow != null ? "TIP" : "NEXT", null, tipNow ?? "What to do next, and what it gets you. Press it to start: it opens the building's card or starts placing the building. It moves on by itself when the step is done. HIDE turns it off; SETTINGS turns it back on.", null); else HideInfo(); };
@@ -44,11 +63,18 @@ namespace Horde
         {
             if (tipSeen.Contains(key) || game == null || game.autopilot || Bench.Running || !NextOn) return;
             tipSeen.Add(key);
-            string k = "tip_" + key;
-            if (PlayerPrefs.GetInt(k, 0) != 0) return;
-            PlayerPrefs.SetInt(k, 1);
-            if (tipNow == null) { tipNow = text; tipUntil = Time.unscaledTime + TipFor; }
-            else if (tipQueue.Count < 3) tipQueue.Add(text);
+            if (PlayerPrefs.GetInt("tip_" + key, 0) != 0) return;
+            // Saved as seen when it is first drawn (UpdateNext): one that never reached the screen comes again.
+            if (tipNow == null) TipUp(key, text);
+            else { tipKeys.Add(key); tipQueue.Add(text); }
+        }
+
+        void TipUp(string key, string text)
+        {
+            tipNow = text;
+            tipKey = key;
+            tipDrawn = false;
+            tipLeft = TipFor;
         }
 
         const float TipFor = 10f;
@@ -220,15 +246,21 @@ namespace Horde
         // Ten times a second: the tip up now, else the first step not yet done.
         void UpdateNext()
         {
-            if (tipNow != null && Time.unscaledTime >= tipUntil)
+            // A tip's ten seconds run only while it can be read: not with the line hidden under a banner, the draft, the
+            // tree or a phone's card, and not with the whole HUD away (the pause menu, the gunner's screen), when this
+            // is not called at all and the gap since the last look is long.
+            float since = Time.unscaledTime - nextT;
+            nextT = Time.unscaledTime;
+            if (tipNow != null && coachUp && since < 0.5f) tipLeft -= since;
+            if (tipNow != null && tipLeft <= 0)
             {
                 tipNow = null;
-                if (tipQueue.Count > 0) { tipNow = tipQueue[0]; tipQueue.RemoveAt(0); tipUntil = Time.unscaledTime + TipFor; }
+                if (tipQueue.Count > 0) { TipUp(tipKeys[0], tipQueue[0]); tipKeys.RemoveAt(0); tipQueue.RemoveAt(0); }
             }
             string text = null;
             int cost = 0;
             nextAt = -1;
-            if (game.Classic || !NextOn) { tipNow = null; tipQueue.Clear(); }
+            if (game.Classic || !NextOn) { tipNow = null; tipQueue.Clear(); tipKeys.Clear(); }
             else if (tipNow == null)
                 for (int i = 0; i < NextKey.Length; i++)
                     if (NextStep(i, out text, out cost)) { nextAt = i; break; }
@@ -237,9 +269,13 @@ namespace Horde
             // a tip does not (one of them is about placing). From wave 2 a step also waits while the main body of a wave
             // is coming in: the line sits over the top of the field, where pushes arrive, and the fight is what matters then.
             bool fighting = game.waveActive && game.wave >= 2 && !game.Straggling;
-            bool show = any && !game.autopilot && !Ui.Shown(banner) && !game.Held && !(Ui.Compact && Ui.Shown(info)) && (tipNow != null || ctrl.mode == OrderMode.None && !fighting);
+            bool show = any && !game.autopilot && !Intro.Running && !Ui.Shown(banner) && !game.Held && !(Ui.Compact && Ui.Shown(info)) && (tipNow != null || ctrl.mode == OrderMode.None && !fighting);
             Ui.Show(coach, show);
+            coachUp = show;
             if (!show) return;
+            if (tipNow != null && !tipDrawn) { tipDrawn = true; PlayerPrefs.SetInt("tip_" + tipKey, 1); PlayerPrefs.Save(); }
+            string line = tipNow ?? NextKey[nextAt];
+            if (line != lineFor) { lineFor = line; lineAt = Time.unscaledTime; hideAsked = -9f; }
             Ui.Set(nextTag, tipNow != null ? "TIP" : "NEXT");
             Ui.Set(nextText, tipNow ?? text);
             nextText.EnableInClassList("next-tip", tipNow != null);
@@ -251,7 +287,7 @@ namespace Horde
                 Ui.Set(nextCost, cost.ToString());
                 nextCost.style.color = game.supply >= cost ? Amber : Red;
             }
-            Ui.Set(nextHide.label, tipNow != null ? "OK" : "HIDE");
+            Ui.Set(nextHide.label, tipNow != null ? "OK" : Time.unscaledTime - hideAsked < 3f ? "SURE?" : "HIDE");
         }
 
         // ---- idle production ------------------------------------------------------------------------

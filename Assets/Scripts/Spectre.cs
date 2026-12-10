@@ -93,7 +93,7 @@ namespace Horde
             game.hud.ShowHud(false);
             game.hud.onGun = Choose;
             game.hud.onSwap = Swap;
-            game.hud.onLeave = End;
+            game.hud.onLeave = Leave;
             brain = game.cam.GetComponent<CinemachineBrain>();
             if (brain != null) brain.enabled = false;
             oldFov = game.cam.fieldOfView;
@@ -263,6 +263,13 @@ namespace Horde
         {
             if (game == null || ending) return;
             if (game.state == GameState.Ended) { End(); return; }
+            // The controller's keys are off while the gunner flies, so P pauses and resumes from here, and Esc resumes.
+            var kb = Keyboard.current;
+            if (kb != null && (kb.pKey.wasPressedThisFrame && !kb.ctrlKey.isPressed || game.state == GameState.Paused && kb.escapeKey.wasPressedThisFrame))
+            {
+                game.TogglePause();
+                return;
+            }
             bool run = game.state == GameState.Playing;
             float dt = Mathf.Min(Time.deltaTime, 0.05f), real = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (!run) Cursor.visible = true;
@@ -283,6 +290,18 @@ namespace Horde
         }
 
         void Swap() { black = !black; flash = 0.4f; game.sfx.Ui(game.sfx.click, 0.5f, 1.3f); }
+
+        // Esc and LEAVE ask once: the seconds left on station were paid for and do not come back. A second press
+        // within three seconds goes.
+        float leaveAsked = -9f;
+
+        void Leave()
+        {
+            if (Time.unscaledTime - leaveAsked < 3f) { End(); return; }
+            leaveAsked = Time.unscaledTime;
+            game.sfx.Ui(game.sfx.click, 0.5f, 0.7f);
+            Say("Leave station? " + (Ui.Touch ? "Press LEAVE again." : "Esc again.") + " The time left is lost.");
+        }
 
         // A new gun keeps the zoom; its lens is only shown as a mark on the zoom bar.
         void Choose(int i)
@@ -313,7 +332,7 @@ namespace Horde
                 if (k.eKey.wasPressedThisFrame) Choose((pick + 1) % 3);
                 if (k.qKey.wasPressedThisFrame) Choose((pick + 2) % 3);
                 if (k.tKey.wasPressedThisFrame) Swap();
-                if (k.escapeKey.wasPressedThisFrame) { End(); return; }
+                if (k.escapeKey.wasPressedThisFrame) { Leave(); if (ending) return; }
                 if (k.wKey.isPressed) move += f;
                 if (k.sKey.isPressed) move -= f;
                 if (k.dKey.isPressed) move += r;
@@ -524,6 +543,8 @@ namespace Horde
             panel.voiceA = Mathf.Clamp01(shout * 2f);
             panel.pick = pick;
             panel.firing = holding;
+            panel.leaving = Time.unscaledTime - leaveAsked < 3f;
+            panel.post = game.PostHit;
             for (int i = 0; i < 3; i++)
             {
                 var g = guns[i];

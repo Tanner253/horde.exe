@@ -70,6 +70,7 @@ namespace Horde
         Label supplyText, incomeText, forceText, waveText, waveSub, killsText, hqText, bannerTitle, bannerSub, tipLabel, modeText;
         VisualElement waveFill, hqFill, banner, toasts, coach, modeBar;
         Btn callBtn, draftBtn, speedBtn, fullBtn, modeOk, modeTurn, modeUndo, modeEnd, depotBtn;
+        Plate modeBox;
         readonly List<Label> toast = new List<Label>();
         readonly List<float> toastLife = new List<float>();
         Coroutine bannerCo;
@@ -106,6 +107,12 @@ namespace Horde
             waveSub = Ui.Text(waveBlock, "", "wave-sub sh");
             callRow = Ui.Box(centre, "row call-row");
             callBtn = Ui.Button(callRow, "CALL WAVE", "call go", () => game.CallNextWave());
+            callBtn.hold = on =>
+            {
+                if (!on) { HideInfo(); return; }
+                int n = Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f));
+                ShowInfo(Ui.Compact ? "CALL NOW" : "CALL WAVE", "+" + n + " supply", "Starts the next wave now. +" + n + " supply for the seconds skipped: one for each, 60 at most." + (Ui.Touch ? "" : " Key: Space."), null);
+            };
             draftBtn = Ui.Button(callRow, "UPGRADE", "call draft-btn", () => game.OpenDraft(true));
 
             var right = Ui.Box(top, "top-side top-right");
@@ -118,12 +125,16 @@ namespace Horde
             hqText = Ui.Text(hqRow, "", "hq-text dim sh");
             hqFill = Ui.Box(Ui.Box(hq, "hq-bar"), "hq-fill");
             speedBtn = Ui.Button(right, "1x", "tool", () => game.CycleSpeed());
+            speedBtn.hold = on => { if (on) ShowInfo("GAME SPEED", game.speed.ToString("0") + "x", "How fast the fight runs: 1x, 2x or 3x. Each press goes to the next." + (Ui.Touch ? "" : " Key: L."), null); else HideInfo(); };
             fullBtn = Ui.Button(right, "", "tool desk-only", Ui.Fullscreen);
             fullBtn.Add(new Glyph("full", 18));
+            fullBtn.hold = on => { if (on) ShowInfo("FULL SCREEN", null, "Fills the screen with the game, or goes back to a window.", null); else HideInfo(); };
             Ui.Show(fullBtn, Ui.CanFullscreen);
-            Ui.Button(right, "STATS", "tool desk-only", ToggleStats);
+            var stats = Ui.Button(right, "STATS", "tool desk-only", ToggleStats);
+            stats.hold = on => { if (on) ShowInfo("RUN STATS", null, "Shows or hides what this run's upgrades have changed: every number that differs from the start. Key: I.", null); else HideInfo(); };
             var pause = Ui.Button(right, "", "tool", () => game.TogglePause());
             pause.Add(new Glyph("pause", 16));
+            pause.hold = on => { if (on) ShowInfo("PAUSE", null, "Stops the fight and opens the menu: this run so far, how to play, settings." + (Ui.Touch ? "" : " Keys: P or Esc."), null); else HideInfo(); };
 
             toasts = Ui.Box(play, "toasts");
             for (int i = 0; i < 4; i++)
@@ -159,10 +170,10 @@ namespace Horde
             baseRow = Ui.Box(bottom, "base-row");
 
             modeBar = Ui.Box(play, "modebar");
-            var mb = Ui.Plate(modeBar, "mode-box");
+            var mb = modeBox = Ui.Plate(modeBar, "mode-box");
             modeText = Ui.Text(mb, "", "mode-text");
             modeTurn = Ui.Button(mb, "TURN", "mode-btn", () => ctrl.Turn());
-            modeUndo = Ui.Button(mb, "UNDO", "mode-btn", () => game.Undo());
+            modeUndo = Ui.Button(mb, "UNDO", "mode-btn", () => ctrl.UndoLast());
             modeOk = Ui.Button(mb, "CONFIRM", "mode-btn go", () => ctrl.Confirm());
             modeEnd = Ui.Button(mb, "DONE", "mode-btn", () => ctrl.Cancel());
             Ui.Show(modeBar, false);
@@ -189,6 +200,7 @@ namespace Horde
         {
             statsOn = !statsOn;
             PlayerPrefs.SetInt("stats", statsOn ? 1 : 0);
+            PlayerPrefs.Save();
             Ui.Show(statPanel, statsOn);
             statT = 0;
             game.sfx.Ui(game.sfx.click, 0.5f);
@@ -448,7 +460,7 @@ namespace Horde
             orders = Ui.Box(mid, "orders");
             selBox = Ui.Box(orders, "sel-box");
             selText = Ui.Text(selBox, "", "info-name name sel-text");
-            selFill = Ui.Box(Ui.Box(selBox, "sel-bar phone-only"), "sel-fill");
+            selFill = Ui.Box(Ui.Box(selBox, "sel-bar"), "sel-fill");
             var row = Ui.Box(orders, "acts");
             // Fingers have no right button: LINE UP arms the next drag to draw a line of men, DESELECT lets go.
             oLine = NewAct(row, "Line up", "then drag a line", () => { ctrl.SetTool(TouchTool.Line); refresh = 0; });
@@ -474,6 +486,7 @@ namespace Horde
                 c.el = Ui.Button(army, "", "chip", () => KindChip(t));
                 c.el.dbl = () => { ctrl.SelectType(t); ctrl.JumpTo(t); };
                 c.el.hold = on => { if (on) ctrl.ToggleType(t); };
+                c.el.holdActs = true;
                 Ui.Icon(c.el, icons[UnitIcon[i]], "chip-icon");
                 c.n = Ui.Text(c.el, "", "chip-n name");
                 c.hp = Ui.Box(c.el, "chip-hp");
@@ -577,9 +590,19 @@ namespace Horde
                     Offer(game.hasRally ? "Move rally point" : "Set rally point", "where recruits walk to", true, () => ctrl.SetMode(OrderMode.Rally));
                 }
                 int up = game.UpgradePrice(run), fix = game.RepairPrice(run);
-                if (fix > 0) Offer("Repair", fix + " supply", game.supply > 0, () => game.Repair(run));
-                if (up > 0) Offer(spec.upName + "   " + up, spec.upText.Split(',')[0].ToLowerInvariant(), game.supply >= spec.upCost, () => game.Upgrade(run));
-                if (!post) Offer("Remove", "get " + game.SalvageValue(run) + " back", true, () => { game.Salvage(run); ctrl.Unpick(); });
+                // A run is mended (worst first) or improved as far as the supply goes: when that is not all of it,
+                // the button gives the price of what a press will buy and how many pieces, not the price of the lot.
+                int fixNow = game.RepairNow(run, out int fixN, out int fixOf), upNow = game.UpgradeNow(run, out int upN, out int upOf);
+                bool fixPart = fixN > 0 && fixN < fixOf, upPart = upN > 0 && upN < upOf;
+                if (fix > 0) Offer("Repair", fixPart ? fixNow + " supply: " + fixN + " of " + fixOf : fix + " supply", game.supply > 0, () => game.Repair(run));
+                if (up > 0) Offer(spec.upName + "   " + (upPart ? upNow : up), upPart ? upN + " of " + upOf + ": all you can pay for" : spec.upText.Split(',')[0].ToLowerInvariant(), game.supply >= spec.upCost, () => game.Upgrade(run));
+                if (!post)
+                {
+                    // A whole run asks twice, as Demolish does; the button keeps its width so the second press lands on it.
+                    bool sure = ctrl.RemoveArmed;
+                    Offer(sure ? (Ui.Touch ? "TAP AGAIN: REMOVE " + run.Count : "Press again: remove " + run.Count) : "Remove", "get " + game.SalvageValue(run) + " back", true, () => ctrl.RemovePicked(), sure);
+                    if (run.Count > 1) Fixed();
+                }
             }
             else if (b.rubble)
             {
@@ -614,10 +637,11 @@ namespace Horde
             infoFill.style.width = Length.Percent(f * 100f);
             infoFill.style.backgroundColor = works && !run[0].works.Done ? Amber : run.Count == 0 && b.Charged ? Red : Color.Lerp(Red, Green, f);
             // On a phone the red buttons (cancel, demolish) keep together at the right end: only the first pushes.
+            // One that asks twice (fixed) is there before it turns red, or it would jump from under the second tap.
             bool pushed = false;
             for (int i = 0; i < infoN; i++)
             {
-                bool bad = infoBtn[i].el.ClassListContains("bad");
+                bool bad = infoBtn[i].el.ClassListContains("bad") || infoBtn[i].el.ClassListContains("fixed");
                 infoBtn[i].el.EnableInClassList("push", bad && !pushed);
                 pushed |= bad;
             }
@@ -631,7 +655,7 @@ namespace Horde
         void UpdateCoach()
         {
             // A player who has seen wave 2 has been taught: the title opens on the menu, not How to play.
-            if (!coached && game.wave >= 2 && !game.autopilot) { PlayerPrefs.SetInt("coached", 1); coached = true; }
+            if (!coached && game.wave >= 2 && !game.autopilot) { PlayerPrefs.SetInt("coached", 1); PlayerPrefs.Save(); coached = true; }
             UpdateNext();
             UpdateIdleSite();
         }
@@ -659,6 +683,11 @@ namespace Horde
             // On a phone the middle panel is see-through and as wide as the screen: only its buttons take a finger,
             // or the ground beside the order row could not be tapped.
             mid.pickingMode = Ui.Compact ? PickingMode.Ignore : PickingMode.Position;
+            // On a desktop the placing prompt floats over the middle of the field, above the base: only its buttons
+            // take the mouse, so a thing can be placed on the ground under its words. On a phone it is the bottom
+            // row, under the thumbs, and stays solid: a press that misses a button there must not place anything.
+            // The same for a finger on a wide screen (a tablet): its CONFIRM, UNDO and DONE are on this strip.
+            modeBox.pickingMode = Ui.Compact || Ui.Touch ? PickingMode.Position : PickingMode.Ignore;
             if (Ui.Compact)
             {
                 // The map sits apart, up under the bar.
@@ -826,7 +855,9 @@ namespace Horde
             float dt = Time.unscaledDeltaTime;
             UpdateMenus();
             UpdateTech();
-            if (game.Drafting != Ui.Shown(draftRoot)) ShowDraft(game.Drafting);
+            // Shown when it opens, and drawn again when the three on offer change under it (a card taken by its key).
+            if (game.Drafting != Ui.Shown(draftRoot) || game.Drafting && game.offers != draftFor) ShowDraft(game.Drafting);
+            if (Ui.Shown(draftRoot)) draftRoot.EnableInClassList("wait", !DraftReady);
             if (game.state != GameState.Playing) return;
 
             shownSupply = Mathf.MoveTowards(shownSupply, game.supply, Mathf.Max(60f, Mathf.Abs(game.supply - shownSupply) * 6f) * dt);
@@ -843,7 +874,7 @@ namespace Horde
             }
             if (game.spectre != null) return;
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (kb != null && kb.iKey.wasPressedThisFrame && !game.Held) ToggleStats();
+            if (kb != null && kb.iKey.wasPressedThisFrame && !game.Held && !Intro.Running && !kb.ctrlKey.isPressed) ToggleStats();
             if (statsOn && (statT -= dt) <= 0) { statT = 0.5f; Ui.Set(statText, RunText(false)); }
             // A phone has no room for the run stats: they are on the pause screen, under THIS RUN.
             Ui.Show(statPanel, statsOn && !Ui.Compact);
@@ -913,7 +944,9 @@ namespace Horde
             Ui.Set(callBtn.label, (Ui.Compact ? "CALL NOW  +" : "CALL WAVE  +") + Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f)));
             Ui.Show(draftBtn, game.offers.Count > 0 && !game.draftOpen && !game.autopilot);
             Ui.Set(speedBtn.label, game.speed.ToString("0") + "x");
-            speedBtn.EnableInClassList("on", game.speed > 1f);
+            // Amber while time runs fast in a break, red when a wave is being fought at that speed.
+            speedBtn.EnableInClassList("on", game.speed > 1f && !game.waveActive);
+            speedBtn.EnableInClassList("bad", game.speed > 1f && game.waveActive);
 
             // The army.
             Array.Clear(have, 0, have.Length);
@@ -1033,10 +1066,13 @@ namespace Horde
                 modeText.style.color = refused ? Red : Bone;
                 Ui.Show(modeTurn, ctrl.CanTurn);
                 Ui.Show(modeUndo, ctrl.mode == OrderMode.Build && game.CanUndo);
-                Ui.Show(modeOk, ctrl.NeedsConfirm);
-                Ui.Set(modeOk.label, ctrl.Siting ? "BUILD" : "CONFIRM");
+                // For a call on a touch screen CONFIRM is in the row from the start, dimmed until a spot is touched: it
+                // used to appear where TURN had been the moment one was, under a thumb going for TURN. It carries the price.
+                bool call = ctrl.IsCall;
+                Ui.Show(modeOk, ctrl.NeedsConfirm || call && Ui.Touch);
+                Ui.Set(modeOk.label, ctrl.Siting ? "BUILD" : call ? "CONFIRM   " + ctrl.CallPrice : "CONFIRM");
                 // Dimmed while the spot is refused or cannot be paid for; pressing it still says why.
-                modeOk.EnableInClassList("off", ctrl.Siting && ctrl.siteShown && ctrl.siteBad);
+                modeOk.EnableInClassList("off", ctrl.Siting ? ctrl.siteShown && ctrl.siteBad : call && !(ctrl.Aimed && ctrl.CallReady));
                 Ui.Set(modeTurn.label, ctrl.Siting ? "ROTATE" : "TURN");
                 Ui.Set(modeEnd.label, ctrl.Siting ? (Ui.Touch && ctrl.placing == StructType.Depot ? "DONE" : "CANCEL") : ctrl.mode == OrderMode.Build ? "DONE" : "CANCEL");
                 if (!Ui.Compact) modeBar.style.bottom = 266;

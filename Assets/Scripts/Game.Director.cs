@@ -217,6 +217,7 @@ namespace Horde
             lastTwist = twist;
             waveActive = true;
             waveClock = 0;
+            waveLostAt = lost; waveWorksAt = botWorksLost; waveSitesAt = botSitesLost;
             if (ledger.current != null) ledger.current.waveStart = elapsed;
             toSpawn = 0;
             float bruteShare = twist == Twist.Brutes ? 0.09f : Mathf.Min(0.12f, BruteShare(wave) * Mathf.Sqrt(waveWeight));
@@ -247,7 +248,9 @@ namespace Horde
             PlanWave();
             sfx.Say("cleared", 0f);
             string next = nextTwist != Twist.None ? "  Next: " + TwistName[(int)nextTwist] + "." : "";
-            hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. Choose an upgrade." + next, Palette.Good, 3.2f);
+            // A wave is called off with some still on their feet: the line counts them, so REPELLED is not read as all clear.
+            string left = horde.awake > 10 ? horde.awake + " stragglers still inside the cordon." : "Choose an upgrade.";
+            hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. " + left + next, Palette.Good, 3.2f);
             TellNext();
             if (wave >= 1 && rescue == null && Rng.Field.Value() < 0.8f) StartRescue();
         }

@@ -11,11 +11,12 @@ namespace Horde
     {
         static readonly string[] Ranks = { "STANDARD", "RARE", "ELITE", "BARGAIN" };
         static readonly Color[] RankInk = { new Color(0.66f, 0.66f, 0.62f), new Color(0.48f, 0.71f, 0.97f), new Color(1f, 0.74f, 0.32f), new Color(0.95f, 0.40f, 0.32f) };
+        // Every key RtsController.Keys handles is here (but the two test keys, F9 and F10), and I, which the HUD reads.
         static readonly string[][] MouseKeys =
         {
-            new[] { "TROOPS", "Click", "pick a squad", "Drag", "pick everyone in the box", "Right-click", "send them there", "Right-click building", "put them on its roof", "Right-drag", "form a line", "F", "pick everyone", "X   G", "stop   fall back" },
-            new[] { "BUY AND BUILD", "R   B   V", "recruit, build, support", "1 to 0   -   =", "take a card", "Right-click   Esc", "put it away", "Z", "undo what you built", "Click a wall or gun", "repair, improve, remove", "Click your building", "its card: train, research, add-on", "Y", "tech tree: what each building unlocks" },
-            new[] { "VIEW AND TIME", "W A S D", "move the view", "Wheel", "zoom", "Q   E", "turn", "H", "back to the post", "Space", "call the next wave", "L", "game speed", "Tab   T", "street view   see through" }
+            new[] { "TROOPS", "Click", "pick a squad", "Drag", "pick everyone in the box", "Right-click", "send them there", "Right-click building", "put them on its roof", "Right-drag", "form a line", "F", "pick everyone", "C", "pick idle troops and go to them", "X   G", "stop   fall back", "Shift+1 to 9", "keep those picked as a group", "Alt+1 to 9", "pick that group (twice: go to it)" },
+            new[] { "BUY AND BUILD", "R   B   V", "recruit, build, support", "1 to 0   -   =", "take a card (1 2 3 in a draft)", "Right-click   Esc", "put it away", "Z", "undo what you built", "Click a wall or gun", "repair, improve, remove", "Delete", "remove the picked wall or gun", "Click your building", "its card: train, research, add-on", "Right-click a troop's button", "keep training that troop", "`  (left of 1)", "next building with nothing to train", "Y", "tech tree: what each building unlocks" },
+            new[] { "VIEW AND TIME", "W A S D", "move the view", "Middle-drag", "pull the ground along", "Wheel", "zoom", "Q   E", "turn", "H", "back to the post", "Space", "call the next wave", "L", "game speed", "P", "pause (Esc too, with nothing open)", "Tab   T", "street view   see through", "I", "this run's stats" }
         };
         static readonly string[][] TouchKeys =
         {
@@ -72,8 +73,8 @@ namespace Horde
             return b;
         }
 
-        // The ones that throw something away ask once more.
-        void Risky(Menu m, string label, Action act)
+        // The ones that throw something away ask once more (in their own words, when there is more to say than SURE?).
+        void Risky(Menu m, string label, Action act, Func<string> ask = null)
         {
             float asked = -9f;
             Btn b = null;
@@ -81,7 +82,7 @@ namespace Horde
             {
                 if (Time.unscaledTime - asked < 3f) { act(); return; }
                 asked = Time.unscaledTime;
-                b.label.text = "SURE?";
+                b.label.text = ask != null ? ask() : "SURE?";
                 b.schedule.Execute(() => b.label.text = label).StartingIn(3000);
             });
         }
@@ -118,7 +119,7 @@ namespace Horde
         VisualElement RunPage()
         {
             var p = Page("THIS RUN", out Label side);
-            var sl = new Slide(false);
+            var sl = new Slide(false, true);
             sl.AddToClassList("page-slide");
             p.Add(sl);
             var body = Ui.Text(sl.inner, "", "run-stats");
@@ -160,13 +161,16 @@ namespace Horde
         VisualElement HowTo()
         {
             var p = Page("HOW TO PLAY", out _);
-            var s = new Slide(false);
+            var s = new Slide(false, true);
             s.AddToClassList("page-slide");
             p.Add(s);
             // The goal before the keys, scrolling with them: what ends the run and where the threat comes from.
             Ui.Text(s.inner, "Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings.", "page-note dim");
             var box = Ui.Box(s.inner, "keys");
             keyLists.Add(box);
+            // Filled at the next Refill: the title's page and the pause menu's each have a list (the second one was
+            // made after the first fill and stayed empty).
+            keysDone = false;
             return p;
         }
 
@@ -174,7 +178,7 @@ namespace Horde
         {
             var p = Page("UPGRADES", out Label purse);
             Ui.Text(p, "Bought with commendations, which every run earns. Kept for good.", "page-note dim");
-            var s = new Slide(false);
+            var s = new Slide(false, true);
             s.AddToClassList("page-slide");
             p.Add(s);
             var grid = Ui.Box(s.inner, "perk-grid");
@@ -214,7 +218,8 @@ namespace Horde
             for (int i = 0; i < options.Length; i++)
             {
                 int k = i;
-                b[i] = Ui.Button(box, options[i], "set-option", () => { game.sfx.Ui(game.sfx.click, 0.6f); set(k); Refill(); });
+                // Written out at once: a browser tab closed or reloaded straight after would otherwise lose the choice.
+                b[i] = Ui.Button(box, options[i], "set-option", () => { game.sfx.Ui(game.sfx.click, 0.6f); set(k); PlayerPrefs.Save(); Refill(); });
             }
             shown.Add(() => { int n = now(); for (int i = 0; i < b.Length; i++) b[i].EnableInClassList("on", i == n); });
             return row;
@@ -300,9 +305,17 @@ namespace Horde
         readonly OfferCard[] offerCards = new OfferCard[3];
         Btn rerollBtn;
         Label draftSub;
-        // The draft opens by itself after a wave, often under a finger about to tap the ground: its cards wait a moment.
+        // The draft opens by itself after a wave, often under a finger about to tap the ground or a digit on its way
+        // down to train a man: its cards and keys wait a moment, from when these three cards went up.
         float draftAt = -10f;
-        const float DraftGuard = 0.5f;
+        const float DraftGuard = 0.8f;
+        List<Upgrades.Offer> draftFor;
+
+        // The cards on screen are the ones on offer, and have been up long enough to have been read.
+        public bool DraftReady { get { return Ui.Shown(draftRoot) && draftFor == game.offers && Time.unscaledTime - draftAt >= DraftGuard; } }
+
+        // A digit that was down before the cards were ready puts the moment off: keys pressed to train do not pick.
+        public void DraftHold(float s) { draftAt = Mathf.Max(draftAt, Time.unscaledTime + s - DraftGuard); }
 
         void BuildDraft()
         {
@@ -315,7 +328,19 @@ namespace Horde
             {
                 int k = i;
                 var c = new OfferCard();
-                c.el = Ui.Button(row, "", "offer", () => { if (Time.unscaledTime - draftAt < DraftGuard) return; game.TakeOffer(k); AfterDraft(); });
+                // A card is taken only by a press that began on it after the wait and stayed put: not by a finger that
+                // was already coming down when the draft opened, nor by a drag that happens to end where it began.
+                float pressT = -10f;
+                Vector2 pressAt = Vector2.zero;
+                bool slid = false;
+                c.el = Ui.Button(row, "", "offer", () =>
+                {
+                    if (!DraftReady || pressT < draftAt + DraftGuard || slid) return;
+                    game.TakeOffer(k);
+                    AfterDraft();
+                });
+                c.el.RegisterCallback<PointerDownEvent>(e => { pressT = Time.unscaledTime; pressAt = e.position; slid = false; }, TrickleDown.TrickleDown);
+                c.el.RegisterCallback<PointerMoveEvent>(e => { if (((Vector2)e.position - pressAt).sqrMagnitude > 12f * 12f) slid = true; }, TrickleDown.TrickleDown);
                 c.edge = Ui.Box(c.el, "offer-edge");
                 Ui.Text(c.el, (i + 1).ToString(), "offer-key name dim");
                 c.icon = Ui.Icon(c.el, null, "offer-icon");
@@ -326,7 +351,7 @@ namespace Horde
                 offerCards[i] = c;
             }
             var foot = Ui.Box(draftRoot, "draft-foot");
-            rerollBtn = Ui.Button(foot, " ", "", () => { game.Reroll(); ShowDraft(game.Drafting); });
+            rerollBtn = Ui.Button(foot, " ", "", () => { if (!DraftReady) return; game.Reroll(); ShowDraft(game.Drafting); });
             Ui.Button(foot, "DECIDE LATER", "", () => { game.OpenDraft(false); AfterDraft(); });
             Ui.Show(draftRoot, false);
         }
@@ -339,7 +364,9 @@ namespace Horde
 
         void ShowDraft(bool on)
         {
-            if (on && !Ui.Shown(draftRoot)) draftAt = Time.unscaledTime;
+            // The wait starts again for every new set of three: the next draft owed, or new cards bought.
+            if (on && (!Ui.Shown(draftRoot) || draftFor != game.offers)) draftAt = Time.unscaledTime;
+            draftFor = on ? game.offers : null;
             Ui.Show(draftRoot, on);
             if (!on) return;
             draftSub.text = "The fight waits while you choose." + (game.offersOwed > 1 ? "  " + game.offersOwed + " to take." : "");
@@ -379,33 +406,47 @@ namespace Horde
             Item(pauseMenu, "THIS RUN", "", null, RunPage());
             Item(pauseMenu, "HOW TO PLAY", "", null, HowTo());
             Item(pauseMenu, "SETTINGS", "", null, SettingsPage());
-            Risky(pauseMenu, "START AGAIN", () => { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); });
-            Risky(pauseMenu, "QUIT TO TITLE", () => StartCoroutine(FadeThen(() => game.Restart())));
+            // Leaving a run keeps what it has earned so far: the second press says how much, and banks it on the way out.
+            Func<string> keeps = () => { int n = Meta.Worth(game); return n > 0 ? "SURE? +" + n + " EARNED" : "SURE?"; };
+            Risky(pauseMenu, "START AGAIN", () => { game.Bank(); Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
+            Risky(pauseMenu, "QUIT TO TITLE", () => { game.Bank(); StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
             OpenPage(pauseMenu, 1);
             pauseMenu.at = 0;
             Light(pauseMenu);
         }
 
-        Label endTitle, taken, ledger;
-        readonly Label[] stat = new Label[5];
+        Label endTitle, endCause, endReach, endBest, taken, ledger;
+        readonly Label[] stat = new Label[4];
+        // The end screen takes no press and no Enter for its first moment: the click that was meant for the fight as the
+        // post fell must not start the next run.
+        const float EndWait = 0.8f;
+        float endShown = -9f;
+        bool endWaiting;
 
         void BuildEnd()
         {
             endRoot = Ui.Box(root, "fill menu end");
             endRoot.pickingMode = PickingMode.Position;
-            endTitle = Ui.Text(endRoot, "", "menu-title display");
-            var row = Ui.Box(endRoot, "stats");
-            string[] names = { "WAVES SURVIVED", "HOSTILES DOWN", "TROOPS LOST", "TIME", "COMMENDATIONS" };
-            for (int i = 0; i < 5; i++)
+            // Everything to read sits on one dark plate, so it is legible whatever the scene behind is doing.
+            var plate = Ui.Plate(endRoot, "end-plate");
+            endTitle = Ui.Text(plate, "", "menu-title display");
+            // Why it ended, then how far it got against the best: the same wave number the title screen keeps.
+            endCause = Ui.Text(plate, "", "end-cause");
+            var reach = Ui.Box(plate, "end-reach-row");
+            endReach = Ui.Text(reach, "", "end-reach name amber");
+            endBest = Ui.Text(reach, "", "end-best name");
+            var row = Ui.Box(plate, "stats");
+            string[] names = { "HOSTILES DOWN", "TROOPS LOST", "TIME", "COMMENDATIONS" };
+            for (int i = 0; i < stat.Length; i++)
             {
                 var s = Ui.Box(row, "stat");
                 stat[i] = Ui.Text(s, "", "stat-n name amber");
                 Ui.Text(s, names[i], "stat-l dim");
             }
             // The cards taken and the ledger slide when they are long, so the buttons stay on the screen.
-            var list = new Slide(false);
+            var list = new Slide(false, true);
             list.AddToClassList("end-slide");
-            endRoot.Add(list);
+            plate.Add(list);
             list.inner.style.alignItems = Align.Center;
             taken = Ui.Text(list.inner, "", "taken dim");
             ledger = Ui.Text(list.inner, "", "ledger dim");
@@ -419,14 +460,22 @@ namespace Horde
         {
             endTitle.text = won ? "CORDON HELD" : "CORDON LOST";
             endTitle.style.color = won ? Amber : Red;
-            stat[0].text = Mathf.Max(0, game.wave - 1).ToString();
-            stat[1].text = game.horde.kills.ToString("N0");
-            stat[2].text = game.lost.ToString();
-            stat[3].text = (int)(game.elapsed / 60) + ":" + ((int)(game.elapsed % 60)).ToString("00");
-            stat[4].text = "+" + game.earned;
-            taken.text = game.up.list.Count > 0 ? string.Join("   ", game.up.list) : "";
+            Ui.Set(endCause, game.endCause);
+            Ui.Show(endCause, game.endCause.Length > 0);
+            endReach.text = game.wave > 0 ? "REACHED WAVE " + game.wave : "FELL BEFORE WAVE 1";
+            bool best = Meta.BestWave > game.bestBefore;
+            endBest.text = best ? "NEW BEST" : game.bestBefore > 0 ? "best: wave " + game.bestBefore : "";
+            endBest.style.color = best ? Green : Dim;
+            stat[0].text = game.horde.kills.ToString("N0");
+            stat[1].text = game.lost.ToString();
+            stat[2].text = (int)(game.elapsed / 60) + ":" + ((int)(game.elapsed % 60)).ToString("00");
+            stat[3].text = "+" + game.earned;
+            taken.text = game.up.list.Count > 0 ? "UPGRADES TAKEN:   " + string.Join("   ", game.up.list) : "";
             // Where the supply came from and went: in minus out is what is left on the counter.
-            ledger.text = game.ledger.Summary() + "\nBANKED " + game.supply.ToString("N0") + "      CITY SEED " + game.seed;
+            ledger.text = game.ledger.Summary() + "\nUNSPENT " + game.supply.ToString("N0") + "      CITY SEED " + game.seed;
+            endShown = Time.unscaledTime;
+            endMenu.at = 0;
+            Light(endMenu);
             OnStateChanged();
             StartCoroutine(Pulse(flash, won ? Amber : Red, 0.55f, 0.3f));
             StartCoroutine(Ease.Tween(0.4f, k => endTitle.style.scale = new Scale(Vector2.one * Mathf.Max(0.01f, k)), Ease.OutBack));
@@ -437,6 +486,13 @@ namespace Horde
             var s = game.state;
             var m = s == GameState.Title ? titleMenu : s == GameState.Paused ? pauseMenu : s == GameState.Ended ? endMenu : null;
             if (m == null || WebWarm.Busy) return;
+            if (s == GameState.Ended)
+            {
+                // Its buttons are dead, and look it, until the screen has been up a moment; Enter waits with them.
+                bool wait = Time.unscaledTime - endShown < EndWait;
+                if (wait != endWaiting) { endWaiting = wait; foreach (var b in endMenu.items) b.SetEnabled(!wait); }
+                if (wait) return;
+            }
             if (keysTouch != Ui.Touch) { Refill(); Light(m); }
             var k = UnityEngine.InputSystem.Keyboard.current;
             if (k == null) return;
@@ -455,7 +511,8 @@ namespace Horde
         // ---- the gunner's screen -------------------------------------------------------------
 
         VisualElement sight, spTape, spFire, spZoomNow, spZoomLens;
-        Label spMode, spTime, spKills, spData, spVoice, spDanger, spHelp;
+        Label spMode, spTime, spKills, spData, spVoice, spDanger, spHelp, spPost;
+        Btn spLeave;
         readonly Label[] spTapeT = new Label[9];
         readonly Btn[] spGun = new Btn[3];
         readonly Label[] spGunName = new Label[3], spGunLeft = new Label[3];
@@ -482,7 +539,10 @@ namespace Horde
             spKills = Ui.Text(right, "", "sp-kills sh");
             var tools = Ui.Box(sight, "sp-tools");
             Ui.Button(tools, "HOT / COLD", "", () => { if (onSwap != null) onSwap(); });
-            Ui.Button(tools, "LEAVE", "", () => { if (onLeave != null) onLeave(); });
+            // LEAVE asks once (the gunner's own code: the label reads SURE? while it waits for the second press).
+            spLeave = Ui.Button(tools, "LEAVE", "", () => { if (onLeave != null) onLeave(); });
+            var spPause = Ui.Button(tools, "", "sp-pause", () => game.TogglePause());
+            spPause.Add(new Glyph("pause", 16) { ink = Color.white });
             spData = Ui.Text(sight, "", "sp-data sh");
             // The zoom bar: narrow at the top, wide at the bottom; the mark is the gun in hand's narrowest useful lens.
             var zoom = Ui.Box(sight, "sp-zoom");
@@ -501,8 +561,10 @@ namespace Horde
                 spGunBar[i] = Ui.Box(Ui.Box(spGun[i], "sp-gun-back"), "sp-gun-bar");
             }
             spVoice = Ui.Text(sight, "", "sp-voice sh");
-            spHelp = Ui.Text(sight, "Hold left mouse: fire     1 2 3: gun     Wheel: zoom     W A S D or screen edge: move     T: hot / cold     Esc: leave", "sp-help sh");
+            spHelp = Ui.Text(sight, "Hold left mouse: fire     1 2 3: gun     Wheel: zoom     W A S D or screen edge: move     T: hot / cold     P: pause     Esc: leave", "sp-help sh");
             spDanger = Ui.Text(sight, "DANGER CLOSE", "sp-danger sh");
+            // The field's alarms are not drawn up here: the one that ends the run is.
+            spPost = Ui.Text(sight, "COMMAND POST UNDER ATTACK", "sp-post sh");
             spFire = Ui.Box(sight, "sp-fire");
             spFire.pickingMode = PickingMode.Position;
             spFire.name = "sp-fire";
@@ -549,7 +611,7 @@ namespace Horde
             public int pick, kills;
             public float time, head, voiceA, dangerA, zoom, lens;
             public string mode, data, voice;
-            public bool firing;
+            public bool firing, leaving, post;
         }
 
         public void ShowSight(SightState s)
@@ -562,6 +624,8 @@ namespace Horde
             Ui.Set(spVoice, s.voice);
             spVoice.style.opacity = s.voiceA;
             spDanger.style.opacity = s.dangerA;
+            spPost.style.opacity = !s.post ? 0f : Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.55f ? 1f : 0.3f;
+            Ui.Set(spLeave.label, s.leaving ? "SURE?" : "LEAVE");
             spFire.EnableInClassList("down", s.firing);
             spZoomNow.style.top = Length.Percent(100f * s.zoom);
             spZoomLens.style.top = Length.Percent(100f * s.lens);
