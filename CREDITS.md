@@ -16,6 +16,8 @@ Recorded sounds were copied from the Zona project and keep its credits:
 Character, vehicle and prop models, their animations, and the building and ground textures were generated with Meshy.
 All other sounds are synthesised by the game.
 
+The music (menu theme, build-phase bed, wave-fight layers and stingers) is composed in code (Assets/Scripts/Music.cs) and synthesised by the game when it starts; no recorded music or samples are used.
+
 ## Environment models, textures and sky
 
 Copied from the Zona project. All were unpacked, re-encoded and given lower-detail versions for this game.
@@ -25,7 +27,7 @@ Attribution required or owner-made:
 - This work is based on "AR-15" (https://sketchfab.com/3d-models/ar-15-33e225811b404192b89dcd4096603fbe) by wafla (https://sketchfab.com/wafla) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: ar15)
 - This work is based on "Crashed helicopter" (https://sketchfab.com/3d-models/crashed-helicopter-1ad46b04f23d43dbb2730c9435c1a7cc) by J1G4R (https://sketchfab.com/jigar6102021) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: heli_wreck)
 - This work is based on "Tent_Military" (https://sketchfab.com/3d-models/tent-military-e06d68ead08a4c44bfd5f826ecca4987) by Mehdi Shahsavan (https://sketchfab.com/ahmagh2e) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: tent_military)
-- This work is based on "Low Poly Apache Gunship" (https://sketchfab.com/3d-models/low-poly-apache-gunship-035ed0b967f848cfa9e0ff0ade53c3dd) by Duane's Mind (https://sketchfab.com/duanesmind) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: apache)
+- This work is based on "Low Poly Apache Gunship" (https://sketchfab.com/3d-models/low-poly-apache-gunship-035ed0b967f848cfa9e0ff0ade53c3dd) by Duane's Mind (https://sketchfab.com/duanesmind) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: apache; its rotor and tail cut out as heli_rotor and heli_tail)
 - This work is based on "MD-500 Defender Helicopter" (https://sketchfab.com/3d-models/md-500-defender-helicopter-da5daae0fe354269895b58c2ed72e2b8) by Duane's Mind (https://sketchfab.com/duanesmind) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: md500)
 - This work is based on "Fence pack - (low poly, game ready)" (https://sketchfab.com/3d-models/fence-pack-low-poly-game-ready-f2ed9f555ff64eae95b408409cbff602) by TampaJoey (https://sketchfab.com/TampaJoey) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: fence_grey)
 - This work is based on "Military Weapons Container" (https://sketchfab.com/3d-models/military-weapons-container-8a1c32f395f549b8b22265b8a459fa8e) by MeshSlinger (https://sketchfab.com/thelastphysician) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) (here: weapons_case)

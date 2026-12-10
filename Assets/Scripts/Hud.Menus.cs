@@ -236,6 +236,7 @@ namespace Horde
                 Sfx.Master = k / 3f;
                 PlayerPrefs.SetFloat("volume", Sfx.Master);
             });
+            Choice(p, "Music", new[] { "OFF", "LOW", "MEDIUM", "FULL" }, () => Mathf.RoundToInt(Music.Volume * 3f), k => { Music.Volume = k / 3f; PlayerPrefs.SetFloat(Music.Pref, Music.Volume); });
             Choice(p, "Graphics", new[] { "AUTO", "HIGH", "MEDIUM", "LOW" }, () => Ui.Graphics, Ui.SetGraphics);
             Choice(p, "Goals and tips", new[] { "OFF", "ON" }, () => PlayerPrefs.GetInt("nextline", 1), k => PlayerPrefs.SetInt("nextline", k));
             Choice(p, "Opening film", new[] { "FIRST RUN ONLY", "EVERY RUN" }, () => PlayerPrefs.GetInt("intro", 0), k => { PlayerPrefs.SetInt("intro", k); if (k == 1) PlayerPrefs.SetInt("introSeen", 0); });
@@ -566,6 +567,15 @@ namespace Horde
             endMenu.at = 0;
         }
 
+        // The post has fallen and the field is watched a moment before the panel (Game.DrawFinale): the fight's own
+        // controls and marks go now, and the end menu's keys wait until ShowEnd.
+        public void EndComing()
+        {
+            stateOn = false;
+            ShowHud(false);
+            endShown = float.MaxValue;
+        }
+
         public void ShowEnd(bool won)
         {
             endTitle.text = won ? "CORDON HELD" : "CORDON LOST";
@@ -592,6 +602,9 @@ namespace Horde
             OnStateChanged();
             StartCoroutine(Pulse(flash, won ? Amber : Red, 0.55f, 0.3f));
             StartCoroutine(Ease.Tween(0.4f, k => endTitle.style.scale = new Scale(Vector2.one * Mathf.Max(0.01f, k)), Ease.OutBack));
+            // Faded in over the fallen post rather than cut to.
+            endRoot.style.opacity = 0f;
+            StartCoroutine(Ease.Tween(0.6f, k => endRoot.style.opacity = k, Ease.OutCubic));
         }
 
         void UpdateMenus()

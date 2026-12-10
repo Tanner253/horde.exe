@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.InputSystem;
 
 namespace Horde
@@ -102,9 +104,11 @@ namespace Horde
             if (street)
             {
                 savedDistance = targetDistance;
-                pitchTarget = 20f;
+                pitchTarget = 17f;
                 minDistance = 7f;
                 targetDistance = 26f;
+                // Look out past the post at the street the fight comes down, not at the lawn in front of the camera.
+                GlideBy(Quaternion.Euler(0, yaw, 0) * Vector3.forward * 12f, 0.6f);
             }
             else
             {
@@ -211,6 +215,129 @@ namespace Horde
             lens.FieldOfView = fov;
             vcam.Lens = lens;
             follow.FollowOffset = Offset();
+            Clear(dt);
+        }
+
+        // ---- street view: your own works between the camera and what it looks at are hidden ----------------
+        //
+        // Down at street level a tent, a wall or a gun pit just in front of the camera fills the picture. A few times a
+        // second the line from the camera to the point it looks at is tested against your structures near the camera;
+        // one it passes through has its renderers drawn as shadow only (gone from view, its shadow still on the
+        // ground), and back as they were once it no longer stands in the way or street view is left. The men who crew
+        // it stay drawn. Presentation only: nothing the game knows changes.
+        readonly List<Structure> hidden = new List<Structure>();
+        readonly List<Renderer> hiddenR = new List<Renderer>();
+        readonly List<ShadowCastingMode> hiddenMode = new List<ShadowCastingMode>();
+        readonly List<Renderer> scratchR = new List<Renderer>();
+        readonly List<Structure> want = new List<Structure>();
+        float clearT;
+        const float ClearReach = 25f;
+
+        void Clear(float dt)
+        {
+            if (!street || game.structures == null)
+            {
+                if (hidden.Count > 0) Unhide();
+                if (leafR.Count > 0) ShowLeaves();
+                return;
+            }
+            clearT -= dt;
+            if (clearT > 0f) return;
+            clearT = 0.12f;
+            Vector3 look = transform.position + Vector3.up * 1.5f, cam = transform.position + Offset();
+            Leaves(cam);
+            Vector3 d = look - cam;
+            float len = d.magnitude;
+            if (len < 0.5f) return;
+            var ray = new Ray(cam, d / len);
+            float reach = Mathf.Min(len, ClearReach);
+            want.Clear();
+            var list = game.structures;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var s = list[i];
+                if (s.dead || s.go == null) continue;
+                // Near the line at all? (Within its own size plus the reach of the camera.)
+                Vector3 to = s.pos - cam;
+                if (to.sqrMagnitude > (ClearReach + 16f) * (ClearReach + 16f)) continue;
+                s.go.GetComponentsInChildren(false, scratchR);
+                for (int r = 0; r < scratchR.Count; r++)
+                {
+                    var rr = scratchR[r];
+                    if (!(rr is MeshRenderer) || rr.GetComponentInParent<SoldierActor>() != null) continue;
+                    if (rr.bounds.IntersectRay(ray, out float hit) && hit <= reach) { want.Add(s); break; }
+                }
+            }
+            // Bring back what no longer stands in the way, hide what newly does.
+            bool same = want.Count == hidden.Count;
+            for (int i = 0; same && i < want.Count; i++) if (!hidden.Contains(want[i])) same = false;
+            if (same) return;
+            Unhide();
+            for (int i = 0; i < want.Count; i++)
+            {
+                hidden.Add(want[i]);
+                want[i].go.GetComponentsInChildren(false, scratchR);
+                for (int r = 0; r < scratchR.Count; r++)
+                {
+                    var rr = scratchR[r];
+                    if (!(rr is MeshRenderer) || rr.GetComponentInParent<SoldierActor>() != null) continue;
+                    hiddenR.Add(rr);
+                    hiddenMode.Add(rr.shadowCastingMode);
+                    // One that casts a shadow keeps it; one that casts none is simply not drawn.
+                    if (rr.shadowCastingMode == ShadowCastingMode.Off) rr.forceRenderingOff = true;
+                    else rr.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                }
+            }
+        }
+
+        // Trees and bushes within a few metres of the camera are not drawn (a trunk or a canopy filling the frame),
+        // and are back once it has moved off. The trees are the city's loose models by name, found once.
+        readonly List<Renderer> leafR = new List<Renderer>();
+        List<Transform> trees;
+        const float LeafReach = 6f;
+
+        void Leaves(Vector3 cam)
+        {
+            if (trees == null)
+            {
+                trees = new List<Transform>();
+                if (game.city != null)
+                    foreach (var go in game.city.loose)
+                    {
+                        if (go == null) continue;
+                        string n = go.name;
+                        if (n.StartsWith("ash") || n.StartsWith("birch") || n.StartsWith("oak") || n.StartsWith("bush")) trees.Add(go.transform);
+                    }
+            }
+            ShowLeaves();
+            for (int i = 0; i < trees.Count; i++)
+            {
+                var t = trees[i];
+                if (t == null) continue;
+                Vector3 d = t.position - cam;
+                if (d.x * d.x + d.z * d.z > LeafReach * LeafReach) continue;
+                t.GetComponentsInChildren(false, scratchR);
+                for (int r = 0; r < scratchR.Count; r++)
+                {
+                    leafR.Add(scratchR[r]);
+                    scratchR[r].forceRenderingOff = true;
+                }
+            }
+        }
+
+        void ShowLeaves()
+        {
+            for (int i = 0; i < leafR.Count; i++) if (leafR[i] != null) leafR[i].forceRenderingOff = false;
+            leafR.Clear();
+        }
+
+        void Unhide()
+        {
+            for (int i = 0; i < hiddenR.Count; i++)
+                if (hiddenR[i] != null) { hiddenR[i].shadowCastingMode = hiddenMode[i]; hiddenR[i].forceRenderingOff = false; }
+            hiddenR.Clear();
+            hiddenMode.Clear();
+            hidden.Clear();
         }
     }
 }

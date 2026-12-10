@@ -58,7 +58,7 @@ namespace Horde
         public static Transform Rotor(Transform parent, Vector3 at, float radius, int blades, Vector3 axis)
         {
             const int n = 192;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "RotorSmear" };
             for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
@@ -175,10 +175,121 @@ namespace Horde
         public void Draw(float a)
         {
             frame.localRotation = Quaternion.Euler(Mathf.Lerp(pitchWas, pitch, a), 0, Mathf.Lerp(rollWas, roll, a));
-            if (down) return;
+            if (!looked) Look();
+            if (down) { Wreck(); return; }
             float now = t - (1f - a) * Game.TickDt;
-            if (disc != null) disc.localRotation = Quaternion.Euler(0, now * (crashing ? rotorRate : 1130f), 0);
+            // Above BlurFrom of full speed the blades are a pale, see-through disc; below it (run down after a hit) the
+            // rotor's own blades are seen turning.
+            bool blur = !crashing || rotorRate > 1130f * BlurFrom;
+            if (blur != blurOn) Blur(blur);
+            // Turned by what has passed on the game's clock since the last frame, at the rate of the moment: a rotor
+            // running down then slows smoothly instead of jumping about as its rate changes.
+            float step = Mathf.Clamp(now - drawnNow, 0f, 0.1f);
+            drawnNow = now;
+            spinAngle = Mathf.Repeat(spinAngle + step * (crashing ? rotorRate : 1130f), 360f);
+            if (disc != null) disc.localRotation = Quaternion.Euler(0, spinAngle, 0);
             if (tailDisc != null && !crashing) tailDisc.localRotation = Quaternion.Euler(0, now * 600f, 0);
+        }
+
+        // ---- the rotors and the wreck as they are seen (drawn only; nothing here is part of the flight or the hash) ----
+        const float BlurFrom = 0.6f;
+        bool looked, blurOn, wrecked;
+        float drawnNow, spinAngle;
+        Renderer[] mainDisc;
+        Renderer mainBlades, tailBlades;
+        Transform slowRotor;
+        static Texture2D blurTex;
+
+        // A rotor at speed as the eye sees it: a light grey, mostly clear disc, a faint sweep in it and a brighter rim
+        // where the tips run, about a fifth opaque on the whole. Made once and shared.
+        static Texture2D BlurTexture()
+        {
+            if (blurTex != null) return blurTex;
+            const int n = 128;
+            blurTex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, name = "RotorBlur" };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f, r = Mathf.Sqrt(u * u + v * v);
+                float sweep = Mathf.Pow(Mathf.Repeat(Mathf.Atan2(v, u) / 6.2832f * 2f, 1f), 6f);
+                float a = r > 1f ? 0f : Mathf.Clamp01((1f - r) * 24f) * Mathf.Clamp01((r - 0.08f) * 8f) * (0.15f + 0.09f * sweep + (r > 0.9f ? 0.06f * Mathf.Clamp01((r - 0.9f) * 12f) : 0f));
+                float g = r > 0.9f ? 0.7f : 0.62f;
+                px[y * n + x] = new Color(g, g, g * 0.97f, a);
+            }
+            blurTex.SetPixels32(px);
+            blurTex.Apply();
+            return blurTex;
+        }
+
+        // Once, at the first frame: the discs take the light blur, and the turning blades for slow speed are made ready.
+        void Look()
+        {
+            looked = true;
+            Parts(disc, out mainDisc, out mainBlades);
+            Parts(tailDisc, out _, out tailBlades);
+            // The main rotor's modelled blades, sized to this airframe's disc (the model is 19.2 m across).
+            var pf = EnvLibrary.Model("heli_rotor");
+            if (pf != null && disc != null)
+            {
+                slowRotor = Instantiate(pf, disc).transform;
+                slowRotor.localPosition = Vector3.zero;
+                slowRotor.localRotation = Quaternion.identity;
+                slowRotor.localScale = Vector3.one * (3.8f * 2f / 19.2f);
+                slowRotor.gameObject.SetActive(false);
+            }
+            Blur(true);
+        }
+
+        // A rotor from Rotor: its disc, top and underside (one material of its own, which takes the blur texture), and
+        // its box blades, which no longer throw a shadow.
+        static void Parts(Transform d, out Renderer[] discs, out Renderer blades)
+        {
+            discs = new Renderer[0];
+            blades = null;
+            if (d == null) return;
+            var top = d.GetComponent<Renderer>();
+            var under = d.Find("Under");
+            var ur = under != null ? under.GetComponent<Renderer>() : null;
+            if (top != null)
+            {
+                // Rotor() made a texture of its own for this disc; the blur replaces it, so free it rather than leak one
+                // per rotor per helicopter.
+                var made = top.sharedMaterial.mainTexture;
+                var blur = BlurTexture();
+                if (made != null && made != blur && made.name == "RotorSmear") Object.Destroy(made);
+                top.sharedMaterial.mainTexture = blur;
+            }
+            discs = top != null && ur != null ? new[] { top, ur } : top != null ? new[] { top } : new Renderer[0];
+            var bl = d.Find("Blades");
+            blades = bl != null ? bl.GetComponent<Renderer>() : null;
+            if (blades != null) blades.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        void Blur(bool on)
+        {
+            blurOn = on;
+            // At speed: the discs only. Run down: the main rotor's modelled blades (or, without the model, the box blades
+            // over the disc). The tail rotor has no model; once the tail has gone its disc simply stops turning.
+            bool model = !on && slowRotor != null;
+            foreach (var r in mainDisc) r.enabled = !model;
+            if (mainBlades != null) mainBlades.enabled = !on && !model;
+            if (slowRotor != null) slowRotor.gameObject.SetActive(model);
+            if (tailBlades != null) tailBlades.enabled = false;
+        }
+
+        // Down: a burnt-out wreck in its place (heli_wreck, sized to this airframe), lying level where it came down.
+        void Wreck()
+        {
+            if (wrecked) return;
+            wrecked = true;
+            var pf = EnvLibrary.Model("heli_wreck");
+            if (pf == null) return;
+            foreach (var r in frame.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            var w = Instantiate(pf, frame.parent).transform;
+            w.localPosition = new Vector3(0, -0.6f, 0);
+            w.localRotation = Quaternion.Euler(0, 180f + Random.Range(-15f, 15f), 0);
+            w.localScale = Vector3.one * (6.6f / 14.8f);
         }
 
         // ---- brought down ------------------------------------------------------------------------
@@ -253,13 +364,19 @@ namespace Horde
             game.horde.DamageRadius(p.x, p.z, 7f, 700f);
             game.HurtAt(p, 6f, 60f);
             if (floor < 1f) game.fireZones.Add(new FireZone { pos = new Vector3(p.x, 0, p.z), radius = 5f, life = 12f, src = Game.SrcOther });
-            var wreck = Mats.Lit(Palette.Scorch, 0.1f);
+            // Burnt: its own textures at a quarter and greyed, not flat black (which reads as a hole in the ground).
             foreach (var r in GetComponentsInChildren<MeshRenderer>())
+                if (r.transform.name == "Disc" || r.transform.name == "Under" || r.transform.name == "Blades" || r.transform.name == "Hub") r.enabled = false;
+            if (!WorksView.Char(gameObject, 0.25f))
             {
-                if (r.transform.name == "Disc" || r.transform.name == "Under" || r.transform.name == "Blades" || r.transform.name == "Hub") { r.enabled = false; continue; }
-                var arr = r.sharedMaterials;
-                for (int i = 0; i < arr.Length; i++) arr[i] = wreck;
-                r.sharedMaterials = arr;
+                var wreck = Mats.Lit(Palette.Scorch, 0.1f);
+                foreach (var r in GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (!r.enabled) continue;
+                    var arr = r.sharedMaterials;
+                    for (int i = 0; i < arr.Length; i++) arr[i] = wreck;
+                    r.sharedMaterials = arr;
+                }
             }
         }
         public void Off() { if (voice != null) voice.Stop(); }

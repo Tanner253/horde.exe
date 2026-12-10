@@ -559,12 +559,153 @@ namespace Horde
             Time.timeScale = 1f;
             rig.inputEnabled = false;
             ctrl.Cancel();
-            sfx.Ui(won ? sfx.win : sfx.lose, 0.9f);
+            if (won) sfx.Ui(sfx.win, 0.9f);
             CloseLedger();
             runLog.Add("ENDED wave=" + wave + " t=" + (int)elapsed + "s kills=" + horde.kills + " lost=" + lost + " units=" + units.Count + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear);
             endCause = won ? "" : stopWhy ?? (gaveUp ? "Left the run at wave " + wave + "." : Cause());
             Bank();
-            hud.ShowEnd(won);
+            Finale(won);
+        }
+
+        // ---- the post falling (drawn only) ------------------------------------------------------------
+        // The run is already over when this starts: the state, the bank and the run log are written. What is left is
+        // the picture: a moment of slow motion, the camera pulled to the post, the post going down in fire and dust,
+        // the siren, and only then the end panel, faded in. A key, a click or a tap goes straight to the panel. On the
+        // unscaled clock (and Time.timeScale only, which nothing simulated reads once the ticks have stopped).
+        const float FinaleSlow = 0.3f, FinaleSlowFor = 0.9f, FinaleRamp = 0.5f, FinalePanel = 2.6f;
+        float finaleAt = -1f, finaleFall, finalePuff;
+        bool finaleWon, finaleSet, finaleBoom, finaleSiren;
+        GameObject finalePost;
+        Vector3 finaleHome, finaleAxis, finaleScale;
+        // Once it has gone up the post burns on behind the end panel: embers and a column of smoke until this time.
+        float finaleBurnUntil = -1f, finaleBurnT;
+        Quaternion finaleTurn;
+        Light finaleLamp;
+        float finaleLampWas;
+        AudioClip finaleSirenClip;
+
+        void Finale(bool won)
+        {
+            // The bench and a win (and a post with nothing drawn) go straight to the panel, as before.
+            if (won || Bench.Running || Bench.Blind || hq == null || hq.go == null)
+            {
+                if (!won) sfx.Ui(sfx.lose, 0.9f);
+                hud.ShowEnd(won);
+                return;
+            }
+            finaleWon = won;
+            finaleAt = Time.unscaledTime;
+            finaleSet = finaleBoom = finaleSiren = false;
+            finaleFall = finalePuff = 0f;
+            finalePost = hq.go;
+            finaleHome = finalePost.transform.position;
+            finaleTurn = finalePost.transform.rotation;
+            finaleScale = finalePost.transform.localScale;
+            // It goes over away from the side the infected came in from (the nearest one), else any way.
+            int z = horde.FindNearest(hq.pos.x, hq.pos.z, 30f, false);
+            Vector3 away = z >= 0 ? new Vector3(hq.pos.x - horde.px[z], 0, hq.pos.z - horde.pz[z]) : Vector3.zero;
+            if (away.sqrMagnitude < 0.01f) { Vector2 r = Random.insideUnitCircle.normalized; away = new Vector3(r.x, 0, r.y); }
+            finaleAxis = Vector3.Cross(Vector3.up, away.normalized);
+            finaleLamp = finalePost.GetComponentInChildren<Light>();
+            finaleLampWas = finaleLamp != null ? finaleLamp.intensity : 0f;
+            if (finaleSirenClip == null) finaleSirenClip = Resources.Load<AudioClip>("Audio/siren");
+            Time.timeScale = FinaleSlow;
+        }
+
+        // Every frame from LateUpdate while the post is falling.
+        void DrawFinale()
+        {
+            if (finaleAt < 0f) return;
+            float u = Time.unscaledTime - finaleAt;
+            // Under the AC-130's sight the gunner's screen closes first (Spectre ends itself on the next frame).
+            if (!finaleSet)
+            {
+                if (spectre != null) return;
+                finaleSet = true;
+                hud.EndComing();
+                if (rig.street) rig.ToggleStreet();
+                rig.Focus(rig.transform.position, Ui.Compact ? 46f : 56f);
+                rig.GlideBy(hq.pos + new Vector3(0, 0, 3f) - rig.transform.position, 1.1f);
+                rig.Shake(1.1f, hq.pos);
+                // The men at the post go down with it, and are left lying where they stood.
+                var crew = finalePost != null ? finalePost.GetComponent<WorkRig>() : null;
+                if (crew != null)
+                {
+                    foreach (var man in crew.crew)
+                    {
+                        if (man == null) continue;
+                        man.transform.SetParent(world, true);
+                        man.Die();
+                    }
+                    crew.crew.Clear();
+                }
+                if (sfx.collapse != null) sfx.Play(sfx.collapse, hq.pos, 1f, 0.8f);
+            }
+            // Slow, then back up to speed.
+            Time.timeScale = u < FinaleSlowFor ? FinaleSlow : Mathf.Lerp(FinaleSlow, 1f, Mathf.Clamp01((u - FinaleSlowFor) / FinaleRamp));
+            float dt = Time.deltaTime;
+            finaleFall += dt;
+            if (!finaleBoom && finaleFall > 0.5f)
+            {
+                // What was stored there goes up once the first fireball has thinned enough to see the post going over:
+                // a second fireball, and the lamp and beacon go out.
+                finaleBoom = true;
+                fx.Explosion(hq.pos + Vector3.up * 1.5f, 6f);
+                fx.Dust(hq.pos, 6f, 24, 6f, 3.5f);
+                if (sfx.explosion != null) sfx.Play(sfx.explosion, hq.pos, 1f, 0.7f);
+                var beacon = finalePost != null ? finalePost.transform.Find("Beacon") : null;
+                if (beacon != null) beacon.gameObject.SetActive(false);
+                // A burnt patch ten metres across, the tent charred, the infected beside it thrown down, and a fire
+                // that keeps going behind the end panel.
+                fx.Scorch(hq.pos, 11f);
+                fx.Scorch(hq.pos + new Vector3(Random.Range(-2f, 2f), 0, Random.Range(-2f, 2f)), 7f);
+                if (finalePost != null) WorksView.Char(finalePost);
+                horde.EndBlast(hq.pos, 8.5f);
+                finaleBurnUntil = Time.unscaledTime + 120f;
+            }
+            if (!finaleSiren && u > 1.0f)
+            {
+                finaleSiren = true;
+                if (finaleSirenClip != null) sfx.Ui(finaleSirenClip, 0.45f, 0.8f);
+            }
+            if (finalePost != null)
+            {
+                // Caves in to about a third of its height and goes over a few degrees, slowly at first, then all at once,
+                // with a little settle at the end.
+                float k = Mathf.Clamp01((finaleFall - 0.05f) / 1.1f), e = k * k * (2.2f - 1.2f * k);
+                finalePost.transform.SetPositionAndRotation(finaleHome + Vector3.down * 0.15f * e, Quaternion.AngleAxis(5f * e, finaleAxis) * finaleTurn);
+                finalePost.transform.localScale = new Vector3(finaleScale.x * (1f + 0.06f * e), finaleScale.y * (1f - 0.65f * e), finaleScale.z * (1f + 0.06f * e));
+                if (finaleLamp != null) finaleLamp.intensity = finaleLampWas * (1f - k) * (Random.value < 0.25f ? 0.3f : 1f);
+                if ((finalePuff -= dt) <= 0f && k < 1f)
+                {
+                    finalePuff = 0.1f;
+                    fx.Dust(hq.pos + new Vector3(Random.Range(-5f, 5f), Random.Range(0.3f, 3f), Random.Range(-3f, 3f)), 1.4f, 1, Random.Range(3.5f, 6f), Random.Range(2f, 3.2f));
+                }
+            }
+            if (u > FinalePanel || u > 0.3f && SkipPressed()) FinaleDone();
+        }
+
+        static bool SkipPressed()
+        {
+            var k = UnityEngine.InputSystem.Keyboard.current;
+            var m = UnityEngine.InputSystem.Mouse.current;
+            var t = UnityEngine.InputSystem.Touchscreen.current;
+            return k != null && k.anyKey.wasPressedThisFrame || m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame)
+                || t != null && t.primaryTouch.press.wasPressedThisFrame;
+        }
+
+        void FinaleDone()
+        {
+            finaleAt = -1f;
+            Time.timeScale = 1f;
+            if (finalePost != null)
+            {
+                finalePost.transform.SetPositionAndRotation(finaleHome + Vector3.down * 0.15f, Quaternion.AngleAxis(5f, finaleAxis) * finaleTurn);
+                finalePost.transform.localScale = new Vector3(finaleScale.x * 1.06f, finaleScale.y * 0.35f, finaleScale.z * 1.06f);
+            }
+            if (finaleLamp != null) finaleLamp.intensity = 0f;
+            sfx.Ui(sfx.lose, 0.9f);
+            hud.ShowEnd(finaleWon);
         }
 
         // The run's commendations and its best wave, banked once: when the post falls, or when the run is left from
@@ -1675,16 +1816,24 @@ namespace Horde
             return false;
         }
 
-        GameObject Flag(Transform parent, Vector3 local, Color c)
+        // Every flag is the same pole and card, so they share one mesh (made once, never freed).
+        static Mesh flagMesh;
+
+        GameObject Flag(Transform parent, Vector3 local, Color c, bool lit = false)
         {
-            var mb = new MeshBuilder();
-            mb.Box(new Vector3(0, 2f, 0), new Vector3(0.12f, 4f, 0.12f), 0);
-            mb.Box(new Vector3(0.9f, 3.4f, 0), new Vector3(1.7f, 1.0f, 0.06f), 1);
+            if (flagMesh == null)
+            {
+                var mb = new MeshBuilder();
+                mb.Box(new Vector3(0, 2f, 0), new Vector3(0.12f, 4f, 0.12f), 0);
+                mb.Box(new Vector3(0.9f, 3.4f, 0), new Vector3(1.7f, 1.0f, 0.06f), 1);
+                flagMesh = mb.Build("Flag");
+            }
             var go = new GameObject("Flag");
             go.transform.SetParent(parent, false);
             go.transform.localPosition = local;
-            go.AddComponent<MeshFilter>().sharedMesh = mb.Build("Flag");
-            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { Mats.Lit(Palette.Metal, 0.3f), Mats.Unlit(c, 1.3f) };
+            go.AddComponent<MeshFilter>().sharedMesh = flagMesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { Mats.Lit(Palette.Metal, 0.3f), lit ? Mats.Lit(c, 0.15f) : Mats.Unlit(c, 1.3f) };
+            WorksView.Cloth(go);
             return go;
         }
 
@@ -2146,6 +2295,67 @@ namespace Horde
             DrawShells(Alpha);
             DrawStrikes(Alpha);
             DrawDread();
+            DrawDrops(Alpha);
+            DrawFinale();
+            DrawBurn();
+            DrawRings();
+        }
+
+        // The post after it has gone up: embers on the wreck and a column of smoke leaning off with the wind, for a
+        // couple of minutes behind the end panel. Drawn only, on the unscaled clock.
+        void DrawBurn()
+        {
+            if (finaleBurnUntil < 0f) return;
+            if (state != GameState.Ended || hq == null || Time.unscaledTime > finaleBurnUntil) { finaleBurnUntil = -1f; return; }
+            finaleBurnT -= Time.unscaledDeltaTime;
+            if (finaleBurnT > 0f) return;
+            finaleBurnT = 0.16f;
+            Vector3 p = hq.pos;
+            fx.Flame(p + new Vector3(Random.Range(-3.5f, 3.5f), 0.2f, Random.Range(-2.5f, 2.5f)), Random.Range(0.7f, 1.6f));
+            if (Random.value < 0.45f) fx.Smoke(p + new Vector3(Random.Range(-1.5f, 1.5f), Random.Range(2f, 4f), Random.Range(-1.5f, 1.5f)), Random.Range(4f, 6.5f), Random.Range(6f, 9f));
+        }
+
+        // A soft ring in the team's colour on the ground under every man and vehicle of ours that is out in the open,
+        // drawn over the dead (lifted clear of them) so our own can be found in a fight at any height. One instanced
+        // draw. Not under men on roofs, inside or in the air, and gone with the run.
+        static readonly Matrix4x4[] ringM = new Matrix4x4[512];
+        static Mesh ringQuad;
+        static Material ringMat;
+        static readonly Color RingColour = new Color(0.32f, 0.8f, 1f, 0.8f);
+
+        void DrawRings()
+        {
+            if (state == GameState.Ended || units.Count == 0) return;
+            if (ringMat == null)
+            {
+                const int S = 64;
+                var tex = new Texture2D(S, S, TextureFormat.RGBA32, true) { name = "TeamRing", wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[S * S];
+                for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float dx = (x + 0.5f) / S * 2f - 1f, dy = (y + 0.5f) / S * 2f - 1f, r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float band = Mathf.Clamp01(1f - Mathf.Abs(r - 0.8f) / 0.13f), fill = r < 0.8f ? 0.22f : 0f;
+                    float a = Mathf.Max(band * band * (3f - 2f * band), fill) * Mathf.Clamp01((1f - r) / 0.06f);
+                    px[y * S + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+                tex.SetPixels32(px);
+                tex.Apply(true, true);
+                ringMat = Mats.Decal(tex, RingColour);
+                ringQuad = MeshGen.GroundQuad(1f);
+            }
+            int n = 0;
+            for (int i = 0; i < units.Count && n < ringM.Length; i++)
+            {
+                var u = units[i];
+                if (u == null || u.dead || u.Sheltered) continue;
+                Vector3 p = u.Drawn;
+                float d = (u.radius + (u.Infantry ? 0.45f : 0.7f)) * 2f;
+                ringM[n++] = Matrix4x4.TRS(new Vector3(p.x, 0.34f, p.z), Quaternion.identity, new Vector3(d, 1f, d));
+            }
+            if (n == 0) return;
+            var rp = new RenderParams(ringMat) { shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, worldBounds = new Bounds(Vector3.zero, Vector3.one * 2000f) };
+            Graphics.RenderMeshInstanced(rp, ringQuad, 0, ringM, n);
         }
 
         // An airstrike as it is seen and heard (Fx.DrawStrikes, which also starts the jets' sound): each bomb run's
@@ -2351,21 +2561,12 @@ namespace Horde
                     Vector3 p = MapGrid.Center(x, y);
                     float d = (p - hq.pos).magnitude;
                     if (d < 55f || d > 140f) continue;
-                    var go = new GameObject("SupplyDrop");
-                    go.transform.SetParent(world, false);
-                    go.transform.position = p;
-                    var mb = new MeshBuilder();
-                    mb.Box(new Vector3(0, 0.6f, 0), new Vector3(1.6f, 1.2f, 1.6f), Quaternion.Euler(0, 20, 0), 0);
-                    mb.Box(new Vector3(0, 1.25f, 0), new Vector3(1.7f, 0.1f, 0.25f), Quaternion.Euler(0, 20, 0), 1);
-                    mb.Box(new Vector3(0, 1.25f, 0), new Vector3(0.25f, 0.1f, 1.7f), Quaternion.Euler(0, 20, 0), 1);
-                    go.AddComponent<MeshFilter>().sharedMesh = mb.Build("Crate");
-                    go.AddComponent<MeshRenderer>().sharedMaterials = new[] { Mats.Lit(Palette.Uniform, 0.05f), Mats.Unlit(Palette.Accent, 1.4f) };
-                    Flag(go.transform, new Vector3(0.9f, 0, 0.9f), Palette.Accent);
+                    // Drawn coming down under a parachute (DropView, DrawDrops); where and when it can be taken is as before.
+                    var go = DropView(p);
                     dropPoints.Add(p);
                     dropObjects.Add(go);
                     dropLife.Add(80f);
                     dropWave.Add(waveActive ? wave : 0);
-                    fx.Dust(p, 2f, 8, 2.5f, 1.5f);
                     sfx.Ui(sfx.buy, 0.7f, 1.3f);
                     hud.Toast("Supply drop on the streets. Reach it for +" + CratePay);
                     break;
@@ -2375,11 +2576,8 @@ namespace Horde
             {
                 dropLife[i] -= dt;
                 bool taken = UnitWithin(dropPoints[i], 4.5f);
-                if (!taken && dropLife[i] > 0)
-                {
-                    if (Random.value < dt * 2f) fx.Smoke(dropPoints[i] + Vector3.up * 1.5f, 1.6f, 2.5f);
-                    continue;
-                }
+                // (Its signal smoke is drawn with it: DrawDrops.)
+                if (!taken && dropLife[i] > 0) continue;
                 if (taken)
                 {
                     if (waveActive && dropWave[i] == wave && cratesWave < scCrateWave) { cratesWave++; ScoreFieldWork(scCrate); }
@@ -2394,6 +2592,247 @@ namespace Horde
                 dropLife.RemoveAt(i);
                 dropWave.RemoveAt(i);
             }
+        }
+
+        // ---- a supply drop as it is seen (drawn only) --------------------------------------------------
+        // Two crates lashed crosswise under a parachute, floating down for DropFall seconds from DropHigh and swaying on
+        // the lines; on landing the canopy collapses beside them and lies there, with the marker flag, until the drop is
+        // taken or lost (TickDrops destroys the object then). On the game's clock, so a pause holds it in the air.
+        const float DropFall = 4f, DropHigh = 30f, ChuteSize = 0.5f, ChuteHang = 5.6f, CrateSize = 1.5f;
+        class DropLook { public GameObject go; public Transform swing, chute, flag, lines, heap; public float born, spin, yaw, smokeT; public Vector3 lay, hang, at, rim; public bool down, flat; }
+        // An olive canopy (the model's own green was a lime lily pad), and the drop's marker flag in signal orange.
+        static readonly Color ChuteColour = new Color(0.36f, 0.38f, 0.26f), DropFlagColour = new Color(0.95f, 0.36f, 0.08f);
+        static Material chuteMat, lineMat;
+        static Mesh lobeMesh;
+
+        // A low dome, for the spent canopy lying in a few lumps where the air went out of it.
+        static Mesh Lobe()
+        {
+            if (lobeMesh != null) return lobeMesh;
+            const int seg = 12, rings = 4;
+            var v = new List<Vector3>();
+            var t = new List<int>();
+            for (int r = 0; r <= rings; r++)
+            {
+                float a = r / (float)rings * Mathf.PI * 0.5f, y = Mathf.Sin(a), w = Mathf.Cos(a);
+                for (int i = 0; i < seg; i++)
+                {
+                    float b = i / (float)seg * Mathf.PI * 2f;
+                    // A little ragged at the rim, so it reads as cloth and not as a lid.
+                    float rag = r == 0 ? 1f + 0.08f * Mathf.Sin(i * 2.7f) : 1f;
+                    v.Add(new Vector3(Mathf.Cos(b) * w * rag, y, Mathf.Sin(b) * w * rag));
+                }
+            }
+            for (int r = 0; r < rings; r++)
+            for (int i = 0; i < seg; i++)
+            {
+                int a0 = r * seg + i, a1 = r * seg + (i + 1) % seg, b0 = a0 + seg, b1 = a1 + seg;
+                t.Add(a0); t.Add(b0); t.Add(a1); t.Add(a1); t.Add(b0); t.Add(b1);
+            }
+            lobeMesh = new Mesh { name = "Lobe" };
+            lobeMesh.SetVertices(v);
+            lobeMesh.SetTriangles(t, 0);
+            lobeMesh.RecalculateNormals();
+            lobeMesh.RecalculateBounds();
+            return lobeMesh;
+        }
+        readonly List<DropLook> dropLooks = new List<DropLook>();
+
+        GameObject DropView(Vector3 p)
+        {
+            var go = new GameObject("SupplyDrop");
+            go.transform.SetParent(world, false);
+            go.transform.position = p;
+            if (Bench.Blind) return go;
+            var d = new DropLook { go = go, at = p, born = elapsed, spin = Random.Range(-14f, 14f), yaw = Random.Range(0f, 360f) };
+            // Someone already standing there takes it on the next tick: it is drawn landing at once, not vanishing in the air.
+            if (UnitWithin(p, 12f)) d.born -= DropFall - 0.7f;
+            d.swing = new GameObject("Swing").transform;
+            d.swing.SetParent(go.transform, false);
+            d.swing.localPosition = new Vector3(0, DropHigh + ChuteHang, 0);
+            d.swing.localRotation = Quaternion.Euler(0, d.yaw, 0);
+            var load = new GameObject("Load").transform;
+            load.SetParent(d.swing, false);
+            load.localPosition = new Vector3(0, -ChuteHang, 0);
+            var crate = EnvLibrary.Model("wooden_military_crate");
+            float top = 0f;
+            if (crate != null)
+            {
+                float h = EnvLibrary.ModelSize("wooden_military_crate").y * CrateSize;
+                for (int i = 0; i < 2; i++)
+                {
+                    var c = Instantiate(crate, load).transform;
+                    c.localPosition = new Vector3(0, i * h, 0);
+                    c.localRotation = Quaternion.Euler(0, i * 90f + Random.Range(-4f, 4f), 0);
+                    c.localScale = Vector3.one * CrateSize;
+                }
+                top = 2f * h;
+            }
+            else
+            {
+                var mb = new MeshBuilder();
+                mb.Box(new Vector3(0, 0.6f, 0), new Vector3(1.6f, 1.2f, 1.6f), Quaternion.identity, 0);
+                var box = new GameObject("Crate");
+                box.transform.SetParent(load, false);
+                box.AddComponent<MeshFilter>().sharedMesh = mb.Build("Crate");
+                box.AddComponent<MeshRenderer>().sharedMaterial = Mats.Lit(Palette.Uniform, 0.05f);
+                top = 1.2f;
+            }
+            var chute = EnvLibrary.Model("parachute");
+            if (chute != null)
+            {
+                d.chute = Instantiate(chute, load).transform;
+                d.hang = new Vector3(0, top, 0);
+                d.chute.localPosition = d.hang;
+                d.chute.localScale = Vector3.one * ChuteSize;
+                if (chuteMat == null) chuteMat = Mats.Lit(ChuteColour, 0.05f);
+                if (lineMat == null) lineMat = Mats.Lit(new Color(0.16f, 0.15f, 0.13f), 0.1f);
+                var bounds = new Bounds(d.chute.position, Vector3.zero);
+                bool any = false;
+                foreach (var r in d.chute.GetComponentsInChildren<MeshRenderer>())
+                {
+                    var ms = r.sharedMaterials;
+                    for (int m = 0; m < ms.Length; m++) ms[m] = chuteMat;
+                    r.sharedMaterials = ms;
+                    if (any) bounds.Encapsulate(r.bounds); else { bounds = r.bounds; any = true; }
+                }
+                // The rigging: four lines from the top of the load to the canopy's rim.
+                Vector3 lo = load.InverseTransformPoint(new Vector3(bounds.center.x, bounds.min.y, bounds.center.z));
+                float rim = Mathf.Max(0.8f, Mathf.Min(bounds.extents.x, bounds.extents.z) * 0.85f);
+                d.rim = new Vector3(rim, Mathf.Max(lo.y + bounds.size.y * 0.25f, top + 1.5f), rim);
+                var lines = new GameObject("Lines").transform;
+                lines.SetParent(load, false);
+                for (int i = 0; i < 4; i++)
+                {
+                    float ang = (45f + i * 90f) * Mathf.Deg2Rad;
+                    Vector3 from = new Vector3(Mathf.Cos(ang) * 0.35f, top, Mathf.Sin(ang) * 0.35f), to = new Vector3(Mathf.Cos(ang) * rim, d.rim.y, Mathf.Sin(ang) * rim);
+                    var ln = new GameObject("Line");
+                    ln.AddComponent<MeshFilter>().sharedMesh = meshCube;
+                    ln.AddComponent<MeshRenderer>();
+                    ln.transform.SetParent(lines, false);
+                    ln.transform.localPosition = (from + to) * 0.5f;
+                    ln.transform.localRotation = Quaternion.LookRotation(to - from);
+                    ln.transform.localScale = new Vector3(0.035f, 0.035f, (to - from).magnitude);
+                    var lr = ln.GetComponent<MeshRenderer>();
+                    lr.sharedMaterial = lineMat;
+                    lr.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                d.lines = lines;
+            }
+            // Where the canopy will lie once it has come down: off to one side of the crates, as the wind takes it.
+            float a = Random.Range(0f, Mathf.PI * 2f);
+            d.lay = new Vector3(Mathf.Cos(a) * 3.4f, 0.04f, Mathf.Sin(a) * 3.4f);
+            d.flag = Flag(go.transform, new Vector3(1.4f, 0, 1.1f), DropFlagColour, true).transform;
+            d.flag.gameObject.SetActive(false);
+            dropLooks.Add(d);
+            return go;
+        }
+
+        void DrawDrops(float a)
+        {
+            float now = elapsed - (1f - a) * TickDt;
+            for (int i = dropLooks.Count - 1; i >= 0; i--)
+            {
+                var d = dropLooks[i];
+                if (d.go == null)
+                {
+                    // Taken (or lost) before it was drawn down: a puff where it would have landed.
+                    if (!d.down && state != GameState.Ended) fx.Dust(d.at, 1.5f, 6, 2.2f, 1.2f);
+                    dropLooks.RemoveAt(i);
+                    continue;
+                }
+                float t = Mathf.Max(0f, now - d.born);
+                // The flag stirs in the wind.
+                if (d.flag != null) d.flag.localRotation = Quaternion.Euler(0, Mathf.Sin(Time.time * 2.3f + d.yaw) * 12f + Mathf.Sin(Time.time * 5.1f) * 4f, 0);
+                if (t >= DropFall && Time.deltaTime > 0f && (d.smokeT -= Time.deltaTime) <= 0f)
+                {
+                    // Orange signal smoke from beside the crates, so the drop can be found from anywhere on the map.
+                    d.smokeT = Random.Range(0.25f, 0.45f);
+                    fx.Signal(d.at + new Vector3(0.6f, 0.4f, -0.5f));
+                }
+                if (t < DropFall)
+                {
+                    // Coming down at a steady rate, swinging on its lines about the canopy and turning slowly.
+                    float h = DropHigh * (1f - t / DropFall);
+                    d.swing.localPosition = new Vector3(0, h + ChuteHang, 0);
+                    d.swing.localRotation = Quaternion.Euler(8f * Mathf.Sin(t * 2.9f), d.yaw + d.spin * t, 5f * Mathf.Sin(t * 2.1f + 1f));
+                    continue;
+                }
+                if (!d.down)
+                {
+                    d.down = true;
+                    d.yaw += d.spin * DropFall;
+                    d.swing.localPosition = new Vector3(0, ChuteHang, 0);
+                    d.swing.localRotation = Quaternion.Euler(0, d.yaw, 0);
+                    // The lay was picked in the world's frame: into the load's turning.
+                    d.lay = Quaternion.Inverse(d.swing.localRotation) * d.lay;
+                    d.flag.gameObject.SetActive(true);
+                    Vector3 p = d.go.transform.position;
+                    fx.Dust(p, 2f, 8, 2.5f, 1.5f);
+                    if (sfx.place != null) sfx.Play(sfx.place, p, 0.7f, 0.8f, 0.05f);
+                }
+                // The canopy spills its air and comes down beside the crates over a second and a half, then lies there in
+                // three or four lumps on its lines; the flag goes up.
+                float k = Mathf.Clamp01((t - DropFall) / 1.5f), e = k * k * (3f - 2f * k);
+                if (d.flat) continue;
+                d.flat = k >= 1f;
+                if (d.chute != null)
+                {
+                    d.chute.localScale = new Vector3(ChuteSize * (1f - 0.3f * e), ChuteSize * Mathf.Lerp(1f, 0.15f, e), ChuteSize * (1f - 0.1f * e));
+                    d.chute.localPosition = Vector3.Lerp(d.hang, d.lay, e);
+                    if (d.lines != null) d.lines.localScale = new Vector3(1f, Mathf.Lerp(1f, 0.05f, e), 1f);
+                    if (d.flat) Heap(d);
+                }
+                float f = Mathf.Clamp01((t - DropFall) / 0.3f);
+                d.flag.localScale = new Vector3(1f, Mathf.Max(0.01f, Ease.OutBack(f)), 1f);
+            }
+        }
+
+        // The spent canopy on the ground: three or four low lumps of cloth in a row away from the crates, with its lines
+        // running back to the load. Replaces the canopy model once it is down.
+        void Heap(DropLook d)
+        {
+            if (d.chute == null) return;
+            var load = d.chute.parent;
+            d.chute.gameObject.SetActive(false);
+            if (d.lines != null) d.lines.gameObject.SetActive(false);
+            var heap = new GameObject("Canopy").transform;
+            heap.SetParent(load, false);
+            Vector3 dir = new Vector3(d.lay.x, 0, d.lay.z);
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+            dir.Normalize();
+            heap.localRotation = Quaternion.LookRotation(dir);
+            int lumps = Random.Range(3, 5);
+            float z = 1.6f;
+            for (int i = 0; i < lumps; i++)
+            {
+                var g = new GameObject("Lobe");
+                g.transform.SetParent(heap, false);
+                float w = Random.Range(0.9f, 1.5f) * (i == 0 ? 0.8f : 1f), len = Random.Range(0.9f, 1.4f);
+                g.transform.localPosition = new Vector3(Random.Range(-0.6f, 0.6f), 0.02f, z + len * 0.5f);
+                g.transform.localRotation = Quaternion.Euler(0, Random.Range(-35f, 35f), 0);
+                g.transform.localScale = new Vector3(w, Random.Range(0.22f, 0.42f), len);
+                z += len * Random.Range(0.9f, 1.3f);
+                g.AddComponent<MeshFilter>().sharedMesh = Lobe();
+                var r = g.AddComponent<MeshRenderer>();
+                r.sharedMaterial = chuteMat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            // The lines from the load out to the first lump, lying on the ground.
+            for (int i = -1; i <= 1; i += 2)
+            {
+                var ln = new GameObject("Line");
+                ln.AddComponent<MeshFilter>().sharedMesh = meshCube;
+                ln.AddComponent<MeshRenderer>();
+                ln.transform.SetParent(heap, false);
+                ln.transform.localPosition = new Vector3(i * 0.3f, 0.03f, 0.95f);
+                ln.transform.localRotation = Quaternion.Euler(0, i * -8f, 0);
+                ln.transform.localScale = new Vector3(0.035f, 0.035f, 1.5f);
+                var lr = ln.GetComponent<MeshRenderer>();
+                lr.sharedMaterial = lineMat;
+                lr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            d.heap = heap;
         }
 
         // Debug: jump straight to a late wave with the streets already packed. F9 in play.

@@ -65,11 +65,18 @@ namespace Horde
         }
 
         // Alpha-blended, lit ground decal (blood, scorch).
+        static Material flatTemplate;
+
         static Material Flat(Texture tex, Color c, bool light)
         {
             var sh = Application.platform == RuntimePlatform.WebGLPlayer ? Resources.Load<Shader>("FlatWeb") : null;
             if (sh == null) return null;
-            var m = new Material(sh) { enableInstancing = true };
+            // Made from a material asset with instancing on (Resources/Mat/FlatWebInstanced): with none in the build,
+            // the build strips the shader's instancing variants and every instanced draw with it (blood, scorch,
+            // the team rings) silently drew nothing in the browser.
+            if (flatTemplate == null) flatTemplate = Resources.Load<Material>("Mat/FlatWebInstanced");
+            var m = flatTemplate != null ? new Material(flatTemplate) : new Material(sh);
+            m.enableInstancing = true;
             if (tex) m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", c);
             m.SetFloat("_Lit", light ? 1f : 0f);

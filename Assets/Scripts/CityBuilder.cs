@@ -59,7 +59,7 @@ namespace Horde
 
     // Lays out the district: a road grid, blocks of buildings split by alleys, two open parks in
     // the south where the cordon is held, parked cars, street lamps, and one painted ground texture.
-    public static class CityBuilder
+    public static partial class CityBuilder
     {
         static readonly int[][] Blocks = MakeBlocks();
 
@@ -84,6 +84,8 @@ namespace Horde
         {
             var info = new CityInfo();
             looseSink = info.loose;
+            // Districts and the dressing streams (CityDress.cs): their own seeds, never Rng.City.
+            BeginDress();
             const int N = MapGrid.N;
 
             for (int y = 0; y < N; y++)
@@ -149,6 +151,7 @@ namespace Horde
             PlaceTrees(grid, info, root, rnd);
             PlaceProps(grid, info, root, rnd);
             BuildGround(grid, info, root);
+            DressCity(grid, info, root, facA, facB, roofMat);
             return info;
         }
 
@@ -157,21 +160,47 @@ namespace Horde
             public string wall, trim, ground;
             public Color wallTint, trimTint, groundTint, frame;
             public float wallTile, winW, winH, sill;
+            // Styles added for the districts fit their wall tint to a colour (CityDress.Fit) instead of naming one.
+            public bool fit;
+            public Color wallTarget;
 
-            public Material[] Materials(float shade, System.Random rnd)
+            // The one draw from the city stream (the awning cloth) stays exactly where it was; the district only
+            // changes colours.
+            public Material[] Materials(float shade, System.Random rnd, Look look, string roofSurface, Color roofColour)
             {
-                Color[] cloth = { new Color(0.34f, 0.10f, 0.08f), new Color(0.10f, 0.20f, 0.15f), new Color(0.12f, 0.16f, 0.26f), new Color(0.42f, 0.34f, 0.18f) };
+                Color[] cloth = { new Color(0.40f, 0.17f, 0.14f), new Color(0.19f, 0.27f, 0.21f), new Color(0.21f, 0.25f, 0.32f), new Color(0.46f, 0.38f, 0.23f) };
                 var m = new Material[FacadeBuilder.Subs];
-                m[FacadeBuilder.Wall] = EnvLibrary.Surface(wall, wallTint * shade, wallTile);
+                Color wt = fit ? Fit(wall, wallTarget) : wallTint;
+                if (look != null) wt = new Color(wt.r * look.tint.r, wt.g * look.tint.g, wt.b * look.tint.b);
+                m[FacadeBuilder.Wall] = Surf(wall, Quant(wt * shade), wallTile);
                 m[FacadeBuilder.Trim] = EnvLibrary.Surface(trim, trimTint * shade, 2.5f);
                 m[FacadeBuilder.Glass] = Mats.Lit(new Color(0.035f, 0.042f, 0.05f), 0.86f);
                 m[FacadeBuilder.Frame] = Mats.Lit(frame, 0.3f);
-                m[FacadeBuilder.Roof] = EnvLibrary.Surface("hangar_concrete_floor", new Color(1.5f, 1.5f, 1.52f) * (0.4f + shade * 0.6f), 5f);
+                m[FacadeBuilder.Roof] = look != null
+                    ? Surf(roofSurface, Fit(roofSurface, roofColour), 5f)
+                    : EnvLibrary.Surface("hangar_concrete_floor", new Color(1.5f, 1.5f, 1.52f) * (0.4f + shade * 0.6f), 5f);
                 m[FacadeBuilder.Base] = EnvLibrary.Surface(ground, groundTint * shade, 3f);
                 m[FacadeBuilder.Board] = EnvLibrary.Surface("weathered_planks", new Color(0.8f, 0.74f, 0.66f), 1.6f);
-                m[FacadeBuilder.Cloth] = Mats.Lit(cloth[rnd.Next(cloth.Length)], 0.08f);
+                // Striped canvas, faded: the colour and a dirty cream in quarter-metre bands across the bay.
+                int ci = rnd.Next(cloth.Length);
+                m[FacadeBuilder.Cloth] = Mats.Lit(Color.white, 0.08f, Canvas(ci, cloth[ci]));
                 return m;
             }
+        }
+
+        static readonly Texture2D[] canvas = new Texture2D[4];
+
+        // A strip of canvas stripes for an awning (UVs are in metres along the bay): four bands to the metre.
+        static Texture2D Canvas(int i, Color c)
+        {
+            if (canvas[i] != null) return canvas[i];
+            var t = new Texture2D(32, 4, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear, name = "Canvas" + i };
+            Color cream = new Color(0.62f, 0.58f, 0.50f);
+            for (int x = 0; x < 32; x++)
+            for (int y = 0; y < 4; y++)
+                t.SetPixel(x, y, (x / 8) % 2 == 0 ? c : Color.Lerp(cream, c, 0.15f));
+            t.Apply(true, true);
+            return canvas[i] = t;
         }
 
         static readonly Style[] Styles =
@@ -294,14 +323,18 @@ namespace Horde
             b.go.transform.SetParent(root, false);
             b.go.transform.position = b.center;
             var st = Styles[rnd.Next(Styles.Length)];
+            // The district may repaint it and change its windows, from its own stream.
+            var look = LookAt((x0 + x1) / 2, (y0 + y1) / 2);
+            st = Restyle(st, look, out float winW, out float winH, out float sill);
+            RoofPick(look, out string roofSurface, out Color roofColour);
             var spec = new FacadeBuilder.Spec
             {
                 width = b.width, depth = b.depth, height = h, storey = 3.2f,
-                winW = st.winW, winH = st.winH, sill = st.sill, seed = b.id + 17,
+                winW = winW, winH = winH, sill = sill, seed = b.id + 17,
                 shops = new[] { rnd.NextDouble() < 0.55, rnd.NextDouble() < 0.45, rnd.NextDouble() < 0.55, rnd.NextDouble() < 0.45 }
             };
             float shade = 0.86f + (float)rnd.NextDouble() * 0.2f;
-            var mats = st.Materials(Mathf.Round(shade * 20f) / 20f, rnd);
+            var mats = st.Materials(Mathf.Round(shade * 20f) / 20f, rnd, look, roofSurface, roofColour);
             var mr = AddShell(b.go, FacadeBuilder.Build(spec, false)[0], mats);
             var farGo = new GameObject("Far");
             farGo.transform.SetParent(b.go.transform, false);
@@ -311,8 +344,13 @@ namespace Horde
             var shGo = new GameObject("Shadow");
             shGo.transform.SetParent(b.go.transform, false);
             AddShell(shGo, farGo.GetComponent<MeshFilter>().sharedMesh, mats).shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            MeshRenderer roof = null;
+            try { roof = RoofDress(b, look, b.go.transform); }
+            catch (System.Exception e) { Debug.LogException(e); }
             var group = b.go.AddComponent<LODGroup>();
-            group.SetLODs(new[] { new LOD(0.2f, new Renderer[] { mr }), new LOD(0.004f, new Renderer[] { fr }) });
+            group.SetLODs(roof != null
+                ? new[] { new LOD(0.2f, new Renderer[] { mr, roof }), new LOD(0.004f, new Renderer[] { fr, roof }) }
+                : new[] { new LOD(0.2f, new Renderer[] { mr }), new LOD(0.004f, new Renderer[] { fr }) });
             group.RecalculateBounds();
             info.buildings.Add(b);
         }
@@ -350,6 +388,10 @@ namespace Horde
                 var pf = Resources.Load<GameObject>(n);
                 if (pf != null) carPrefabs.Add(pf);
             }
+            // Paints for the parked cars (CityDress.cs), made once a session; no dice.
+            try { CarPaints(carPrefabs); }
+            catch (System.Exception e) { Debug.LogException(e); }
+            var placed = new List<GameObject>();
             for (int i = 0; i < 420; i++)
             {
                 bool vertical = rnd.NextDouble() < 0.5;
@@ -376,7 +418,7 @@ namespace Horde
                     carYaw = (vertical ? 0 : 90) + (float)rnd.NextDouble() * 10 - 5 + (rnd.Next(2) * 180);
                     if (EnvLibrary.Model(model) != null)
                     {
-                        Put(model, root, (MapGrid.Center(x, y) + MapGrid.Center(x2, y2)) * 0.5f, carYaw + (model == "zil_wreck" ? 90 : 0), model == "police_car" ? 0.9f : 1f);
+                        placed.Add(Put(model, root, (MapGrid.Center(x, y) + MapGrid.Center(x2, y2)) * 0.5f, carYaw + (model == "zil_wreck" ? 90 : 0), model == "police_car" ? 0.9f : 1f));
                         continue;
                     }
                 }
@@ -395,6 +437,59 @@ namespace Horde
                     go.AddComponent<MeshFilter>().sharedMesh = carMesh;
                     go.AddComponent<MeshRenderer>().sharedMaterials = new[] { paints[(x * 7 + y * 13) % paints.Length], dark };
                 }
+                else DressCar(go, which % carPrefabs.Count, carYaw);
+                placed.Add(go);
+            }
+            Unoverlap(placed);
+        }
+
+        // Drawn only: two cars parked nose to tail (their cells side by side) can be longer together than their four
+        // cells, and the models ran into each other. Each such pair is shortened a little along its length (to 0.8 at
+        // most), about its own place, so there is a gap; nothing moves off its cells and no dice are read.
+        static void Unoverlap(List<GameObject> cars)
+        {
+            var list = new List<(Transform t, bool vert, float lane, float along, float half)>();
+            foreach (var go in cars)
+            {
+                if (go == null) continue;
+                var rs = go.GetComponentsInChildren<Renderer>();
+                if (rs.Length == 0) continue;
+                Bounds b = rs[0].bounds;
+                for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+                bool vert = b.size.z > b.size.x;
+                list.Add((go.transform, vert, vert ? b.center.x : b.center.z, vert ? b.center.z : b.center.x, (vert ? b.size.z : b.size.x) * 0.5f));
+            }
+            // (Lanes are ten metres apart: a lane's key is its centre to the nearest five.)
+            list.Sort((p, q) =>
+            {
+                if (p.vert != q.vert) return p.vert.CompareTo(q.vert);
+                int lp = Mathf.RoundToInt(p.lane / 5f), lq = Mathf.RoundToInt(q.lane / 5f);
+                return lp != lq ? lp.CompareTo(lq) : p.along.CompareTo(q.along);
+            });
+            var k = new float[list.Count];
+            for (int i = 0; i < k.Length; i++) k[i] = 1f;
+            for (int i = 0; i + 1 < list.Count; i++)
+            {
+                var a = list[i];
+                var c = list[i + 1];
+                if (a.vert != c.vert || Mathf.RoundToInt(a.lane / 5f) != Mathf.RoundToInt(c.lane / 5f)) continue;
+                float ha = a.half * k[i], hc = c.half * k[i + 1];
+                float gap = (c.along - hc) - (a.along + ha);
+                if (gap >= 0.25f) continue;
+                float need = 0.25f - gap;
+                k[i] = Mathf.Max(0.8f, (ha - need * 0.5f) / a.half);
+                k[i + 1] = Mathf.Max(0.8f, (hc - need * 0.5f) / c.half);
+            }
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (k[i] >= 0.999f) continue;
+                // Along its length, whichever way it is turned (its own z for a car; a wreck model is turned a quarter).
+                var t = list[i].t;
+                Vector3 len = t.InverseTransformDirection(list[i].vert ? Vector3.forward : Vector3.right);
+                Vector3 s = t.localScale;
+                float ax = Mathf.Abs(len.x), ay = Mathf.Abs(len.y), az = Mathf.Abs(len.z);
+                if (az >= ax && az >= ay) s.z *= k[i]; else if (ax >= ay) s.x *= k[i]; else s.y *= k[i];
+                t.localScale = s;
             }
         }
 
@@ -501,8 +596,13 @@ namespace Horde
             string[] names = { "Roads", "Pavement", "Grass", "Lots" };
             for (int i = 0; i < 4; i++) builders[i].Create(names[i], root, mats[i]);
 
-            // Road markings: dashed centre lines and zebra crossings, skipped inside intersections.
+            // Road markings: dashed centre lines, skipped inside intersections; at each leg of a crossing either a zebra
+            // (about one leg in three, so they are not on every corner) or a plain stop line, the paint worn in places.
+            // Which is which comes from a dressing stream of its own (PassMarks), not the city's dice.
             var marks = new GroundMesh(1f);
+            var mr = DressRandom(PassMarks);
+            var legZebra = new bool[7 * N * 2];
+            for (int i = 0; i < legZebra.Length; i++) legZebra[i] = mr.NextDouble() < 0.34;
             for (int r = 0; r < 7; r++)
             {
                 float centre = -MapGrid.Half + (12 + r * 30 + 3) * MapGrid.Cell;
@@ -517,19 +617,40 @@ namespace Horde
                     }
                     bool nearCrossing = IsRoad(c + 1) || IsRoad(c - 1);
                     if (!nearCrossing) continue;
-                    for (int k = 0; k < 10; k++)
+                    for (int dir = 0; dir < 2; dir++)
                     {
-                        float o = centre - 5.4f + k * 1.2f;
-                        marks.Quad(o, a0 + 0.3f, o + 0.55f, a0 + 1.7f, 0.012f);
-                        marks.Quad(a0 + 0.3f, o, a0 + 1.7f, o + 0.55f, 0.012f);
+                        if (legZebra[(r * N + c) * 2 + dir])
+                        {
+                            for (int k = 0; k < 10; k++)
+                            {
+                                // Some bars worn short or gone.
+                                double wear = mr.NextDouble();
+                                if (wear < 0.08) continue;
+                                float o = centre - 5.4f + k * 1.2f, b0 = a0 + 0.3f + (wear < 0.2 ? 0.5f : 0f), b1 = a0 + 1.7f;
+                                if (dir == 0) marks.Quad(o, b0, o + 0.55f, b1, 0.012f); else marks.Quad(b0, o, b1, o + 0.55f, 0.012f);
+                            }
+                        }
+                        else
+                        {
+                            // A stop line across the half of the road coming up to the crossing, broken where it has worn.
+                            bool before = IsRoad(c + 1);
+                            float s0 = before ? a0 + MapGrid.Cell - 0.5f : a0 + 0.2f, s1 = s0 + 0.3f;
+                            float h0 = before ? centre - 5.6f : centre + 0.3f, h1 = before ? centre - 0.3f : centre + 5.6f;
+                            for (float t = h0; t < h1; t += 1.1f)
+                            {
+                                if (mr.NextDouble() < 0.15) continue;
+                                float t1 = Mathf.Min(h1, t + 1.1f);
+                                if (dir == 0) marks.Quad(t, s0, t1, s1, 0.012f); else marks.Quad(s0, t, s1, t1, 0.012f);
+                            }
+                        }
                     }
                 }
             }
             marks.Create("Markings", root, Mats.Lit(new Color(0.36f, 0.345f, 0.31f), 0.15f));
 
-            // Scattered paper and rubbish on the roads.
+            // Scattered paper and rubbish on the roads: a dressing stream of the seed's own, so it is not the same every run.
             var litter = new GroundMesh(1f);
-            var lr = new System.Random(99);
+            var lr = DressRandom(PassLitter);
             for (int i = 0; i < 5200; i++)
             {
                 int lx = lr.Next(N), ly = lr.Next(N);
@@ -546,7 +667,8 @@ namespace Horde
             apron.transform.position = new Vector3(0, -0.05f, 0);
             apron.AddComponent<MeshFilter>().sharedMesh = MeshGen.GroundQuad(1400f);
             var apronR = apron.AddComponent<MeshRenderer>();
-            apronR.sharedMaterial = Mats.Lit(Palette.Grass * 0.8f, 0f);
+            // Past the ring of city beyond the edge (CityDress.Skyline) the ground goes the colour of the haze.
+            apronR.sharedMaterial = Mats.Lit(Color.Lerp(Palette.Grass * 0.8f, RenderSettings.fogColor * 0.9f, 0.55f), 0f);
             apronR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 

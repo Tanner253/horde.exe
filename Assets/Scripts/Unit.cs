@@ -120,8 +120,8 @@ namespace Horde
             barRoot = new GameObject("Bar").transform;
             barRoot.SetParent(view, false);
             barRoot.localPosition = new Vector3(0, height + 0.5f, 0);
-            MakeBar("Back", Mats.Unlit(Palette.Shadow), new Vector3(Full + 0.06f, 0.1f, 0.02f), 0.01f);
-            barFill = MakeBar("Fill", Mats.Unlit(Palette.Good, 1.1f), new Vector3(Full, 0.06f, 0.02f), 0f);
+            MakeBar("Back", Mats.Unlit(Palette.Shadow), new Vector3(Full + 0.08f, 0.17f, 0.02f), 0.01f);
+            barFill = MakeBar("Fill", Mats.Unlit(Palette.Good, 1.1f), new Vector3(Full, 0.11f, 0.02f), 0f);
             barRoot.gameObject.SetActive(false);
             yaw = aimYaw = turretYaw = turretWas = transform.eulerAngles.y;
             idleRate = Random.Range(0.9f, 1.1f);
@@ -194,7 +194,9 @@ namespace Horde
             }
             else if (turret != null) turret.rotation = Quaternion.Euler(0, Mathf.LerpAngle(turretWas, turretYaw, a), 0);
             if (actor != null) DrawMan(outBy);
-            bool show = (selected || barShow > 0) && post != Post.Inside && post != Post.Leaving;
+            // Shown while he is hurt, picked, or in the thick of it (drawn only: nothing simulated reads barShow); gone
+            // with the run.
+            bool show = (selected || barShow > 0 || combat > 0) && post != Post.Inside && post != Post.Leaving && game.state != GameState.Ended;
             if (barRoot.gameObject.activeSelf != show) barRoot.gameObject.SetActive(show);
             if (!show) return;
             barRoot.rotation = game.cam.transform.rotation;
@@ -217,7 +219,7 @@ namespace Horde
         // Where the shot is drawn leaving the barrel: for flashes and tracers only.
         Vector3 MuzzleAt(float height) { return actor != null ? transform.TransformPoint(actor.MuzzleLocal) : GunAt(height); }
 
-        float Full { get { return Infantry ? 0.7f : 1.8f; } }
+        float Full { get { return Infantry ? 1.05f : 2.1f; } }
 
         Transform MakeBar(string n, Material m, Vector3 scale, float z)
         {
@@ -411,12 +413,16 @@ namespace Horde
                 // Nobody left in the hatch (and the crowd-drawn gunner must not take the wreck's material).
                 if (truckRig != null) truckRig.Wreck();
                 game.Blast(p + Vector3.up, 5f);
-                var wreck = Mats.Lit(Palette.Scorch, 0.1f);
-                foreach (var r in GetComponentsInChildren<MeshRenderer>())
+                // Burnt: darkened and greyed, still its own textures (flat black read as holes in the road).
+                if (!WorksView.Char(gameObject, 0.25f))
                 {
-                    var arr = r.sharedMaterials;
-                    for (int i = 0; i < arr.Length; i++) arr[i] = wreck;
-                    r.sharedMaterials = arr;
+                    var wreck = Mats.Lit(Palette.Scorch, 0.1f);
+                    foreach (var r in GetComponentsInChildren<MeshRenderer>())
+                    {
+                        var arr = r.sharedMaterials;
+                        for (int i = 0; i < arr.Length; i++) arr[i] = wreck;
+                        r.sharedMaterials = arr;
+                    }
                 }
             }
             else if (!hidden)

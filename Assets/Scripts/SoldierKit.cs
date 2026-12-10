@@ -16,6 +16,9 @@ namespace Horde
         // animation texture.
         const int Spine = 3, Head = 5, LeftArm = 9, RightArm = 13;
         const int White = 0, Red = 1, Olive = 2, Plate = 3, Black = 4, Brass = 5, Moss = 6, Tan = 7, Hazard = 8, Drab = 9, Strap = 10;
+        // The ghillie's burlap: three shades of one dull olive brown, close in value, so from above it reads as one
+        // shaggy mass with a grain to it, not as stripes.
+        const int Burlap0 = 11, Burlap1 = 12, Burlap2 = 13;
 
         static readonly Color32[] Palette =
         {
@@ -30,7 +33,9 @@ namespace Horde
             new Color32(240, 158, 22, 255),  // hazard orange
             new Color32(82, 76, 50, 255),    // boonie drab
             new Color32(38, 36, 30, 255),    // webbing
-            new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255),
+            new Color32(54, 55, 34, 255),    // burlap, darkest (moss)
+            new Color32(63, 62, 39, 255),    // burlap
+            new Color32(72, 68, 44, 255),    // burlap, lightest (dry grass)
             new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255)
         };
 
@@ -90,26 +95,36 @@ namespace Horde
                     for (int i = 0; i < 8; i++) k.Box(Head, Drab, new Vector3(0, 1.80f, -0.012f), new Vector3(0.23f, 0.07f, 0.23f * 0.3978f), Quaternion.Euler(0, i * 22.5f, 0));
                     for (int i = 0; i < 8; i++) k.Box(Head, Tan, new Vector3(0, 1.838f, -0.012f), new Vector3(0.19f, 0.012f, 0.19f * 0.3978f), Quaternion.Euler(0, i * 22.5f, 0));
                     for (int i = 0; i < 8; i++) k.Box(Head, Drab, new Vector3(0, 1.762f, -0.012f), new Vector3(0.36f, 0.014f, 0.36f * 0.3978f), Quaternion.Euler(0, i * 22.5f, 0));
-                    // The ghillie cape: narrow strips of burlap in moss, tan and drab, hung from the shoulders down the
-                    // back, each following the back's curve (out at the shoulder blades, in at the waist), overlapping,
-                    // of uneven lengths so the hem is ragged; a few over the shoulders. No flat board anywhere.
-                    int[] tone = { Moss, Tan, Drab, Moss, Drab, Moss, Tan, Moss, Drab };
-                    float[] drop = { 0.42f, 0.5f, 0.38f, 0.55f, 0.47f, 0.52f, 0.4f, 0.49f, 0.36f };
-                    for (int i = 0; i < 9; i++)
+                    // The ghillie cape: short tufts of burlap laid like shingles down the back in four staggered rows,
+                    // each row offset by half a tuft so no line runs from shoulder to waist, each tuft narrow, a little
+                    // turned and tilted its own way, in three close shades. From the play camera it reads as one shaggy,
+                    // mottled hump; close up, as hanging strips. Its hem is ragged. A few lie over the shoulders.
+                    int[] tone = { Burlap1, Burlap0, Burlap2, Burlap1, Burlap0, Burlap1, Burlap2, Burlap0, Burlap1, Burlap2, Burlap0 };
+                    for (int row = 0; row < 4; row++)
                     {
-                        float x = -0.2f + i * 0.05f, l = drop[i], fan = (i - 4) * -2.2f;
-                        // Upper half over the shoulder blades, lower half tucked in towards the waist and hanging free.
-                        k.Box(Spine, tone[i], new Vector3(x, 1.40f - l * 0.25f, -0.245f - 0.012f * (i % 2)), new Vector3(0.062f, l * 0.5f, 0.022f), Quaternion.Euler(-8f, 0, fan));
-                        k.Box(Spine, tone[(i + 4) % 9], new Vector3(x * 1.05f + (i % 2 == 0 ? 0.01f : -0.01f), 1.40f - l * 0.72f, -0.252f - 0.01f * (i % 3)), new Vector3(0.055f, l * 0.48f, 0.02f), Quaternion.Euler(9f, 0, fan * 1.4f));
+                        int count = row == 0 ? 8 : 9;
+                        float y = 1.43f - row * 0.11f, half = 0.2f - row * 0.012f, z = -0.24f - 0.012f * Mathf.Sin(row * 1.3f);
+                        for (int i = 0; i < count; i++)
+                        {
+                            float u = (i + (row % 2 == 0 ? 0.5f : 0f)) / count;
+                            float x = Mathf.Lerp(-half, half, u);
+                            int h = row * 31 + i * 17;
+                            float jit = ((h * 37) % 11) / 10f - 0.5f;
+                            float len = 0.15f + 0.05f * (((h * 13) % 7) / 6f) + (row == 3 ? 0.06f * (((h * 7) % 5) / 4f) : 0f);
+                            // Out over the shoulder blades, in at the small of the back.
+                            float out1 = row == 1 ? 0.012f : row == 3 ? -0.008f : 0f;
+                            k.Box(Spine, tone[h % tone.Length], new Vector3(x + jit * 0.012f, y - len * 0.45f, z - 0.01f * (i % 2) - out1),
+                                new Vector3(0.042f + 0.008f * ((h % 3) / 2f), len, 0.018f), Quaternion.Euler(-6f - 4f * row + jit * 8f, jit * 10f, x * -40f + jit * 14f));
+                        }
                     }
-                    // Over the shoulders and the top of the back: short strips lying front to back.
-                    for (int i = 0; i < 6; i++)
+                    // Over the shoulders and the top of the back: short tufts lying front to back.
+                    for (int i = 0; i < 7; i++)
                     {
-                        float x = -0.17f + i * 0.068f;
-                        k.Box(Spine, tone[i + 2], new Vector3(x, 1.455f - Mathf.Abs(x) * 0.25f, -0.13f), new Vector3(0.06f, 0.025f, 0.2f), Quaternion.Euler(-14f, 0, x * 60f));
+                        float x = -0.17f + i * 0.057f;
+                        k.Box(Spine, tone[(i * 5) % tone.Length], new Vector3(x, 1.455f - Mathf.Abs(x) * 0.25f, -0.13f + 0.02f * (i % 2)), new Vector3(0.042f, 0.022f, 0.18f), Quaternion.Euler(-14f, (i - 3) * 4f, x * 60f));
                     }
-                    k.Shoulder(RightArm, Moss, 1f, 0.12f);
-                    k.Shoulder(LeftArm, Drab, -1f, 0.12f);
+                    k.Shoulder(RightArm, Burlap0, 1f, 0.12f);
+                    k.Shoulder(LeftArm, Burlap2, -1f, 0.12f);
                     break;
                 }
                 case UnitType.Grenadier:

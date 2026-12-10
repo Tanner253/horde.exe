@@ -12,8 +12,12 @@ namespace Horde
         public const int Max = 20000;
         const int N = MapGrid.N;
         const int MaxCorpses = 6000, MaxBlood = 1800, ChunkSize = 1023;
-        // How long the dead lie before they sink into the ground and are gone.
-        const float CorpseKeep = 18f, CorpseSink = 3.5f;
+        // How long the dead lie before they sink into the ground and are gone: those of a wave stay the whole wave and
+        // sink CorpseAfter seconds after it ends (CorpseKeep on the LOW tier, and for strays killed between waves).
+        // Past the tier's cap (CorpseCap) the oldest go first, CorpseBand of them sinking at a time.
+        const float CorpseKeep = 18f, CorpseSink = 3.5f, CorpseAfter = 10f, CorpseStagger = 4f;
+        const int CorpseBand = 300, CorpseTouch = 1200;
+        static readonly int[] CorpseCap = { 6000, 6000, 5000, 4000, 3000, 1500 };
         const int CauseShot = 0, CauseBlast = 1, CauseFire = 2;
 
         public int count;
@@ -45,7 +49,16 @@ namespace Horde
         readonly byte[] cBody = new byte[MaxCorpses], cSeed = new byte[MaxCorpses];
         readonly short[] cClip = new short[MaxCorpses];
         readonly bool[] cChar = new bool[MaxCorpses];
+        // Drawn only, like the rest of the dead: when it starts to sink (+infinity: when its wave ends), how far a blast
+        // throws it (it flies there on an arc in its first ThrowTime seconds) and how far into its fall it starts.
+        readonly float[] cSinkAt = new float[MaxCorpses], cTX = new float[MaxCorpses], cTZ = new float[MaxCorpses], cLead = new float[MaxCorpses];
+        // How far through its fall each body comes to rest (a share of the clip): the falls that end arms flung wide
+        // stop a little short of it, so a field of them is not one spread-eagled pose stamped over and over.
+        readonly float[] cEnd = new float[MaxCorpses];
         int corpseCount, corpseHead;
+        const float ThrowTime = 0.45f;
+        bool sawWave;
+        float corpseCapNow = -1f;
 
         readonly int[] head = new int[N * N];
         readonly int[] next = new int[Max];
@@ -93,8 +106,12 @@ namespace Horde
         Material bloodMat;
         Material[] bloodMats;
         Mesh decalQuad;
-        readonly Matrix4x4[][] blood = new Matrix4x4[3][];
-        readonly int[] bloodCount = new int[3], bloodHead = new int[3];
+        // Three splatter shapes on hard ground, and the same three on grass (BloodPark on): darker and redder there,
+        // so a fight in a park still shows on the green.
+        const int BloodPark = 3;
+        readonly Matrix4x4[][] blood = new Matrix4x4[6][];
+        readonly int[] bloodCount = new int[6], bloodHead = new int[6];
+        Material bloodParkMat;
         float groanTimer;
         Bounds world = new Bounds(Vector3.zero, new Vector3(700, 120, 700));
         public float lod0Range = 26f, lod1Range = 42f;
@@ -124,13 +141,18 @@ namespace Horde
             one = this;
             if (Application.platform == RuntimePlatform.WebGLPlayer) Tier = tier;
             splats = new[] { MeshGen.Splat(1), MeshGen.Splat(2), MeshGen.Splat(3) };
-            for (int i = 0; i < 3; i++) blood[i] = new Matrix4x4[MaxBlood / 3];
+            for (int i = 0; i < 6; i++) blood[i] = new Matrix4x4[MaxBlood / 3];
             bloodMat = Mats.Lit(Palette.Blood, 0.75f);
+            var parkBlood = new Color(0.36f, 0.015f, 0.02f);
+            bloodParkMat = Mats.Lit(parkBlood, 0.8f);
             if (Mats.HasDecal)
             {
-                decalQuad = MeshGen.GroundQuad(2.6f);
-                bloodMats = new Material[3];
-                for (int i = 0; i < 3; i++) bloodMats[i] = Mats.Decal(TexGen.Splatter(40 + i), Palette.A(Palette.Blood * 1.35f, 0.92f));
+                // Dark and soaked in, not paint: in the browser these were never drawn until round 3 (the shader's
+                // instancing was stripped, see Mats.Flat), and at full strength they laid a bright red carpet.
+                decalQuad = MeshGen.GroundQuad(1.8f);
+                bloodMats = new Material[6];
+                for (int i = 0; i < 3; i++) bloodMats[i] = Mats.Decal(TexGen.Splatter(40 + i), Palette.A(new Color(0.16f, 0.03f, 0.026f), 0.7f));
+                for (int i = 0; i < 3; i++) bloodMats[BloodPark + i] = Mats.Decal(TexGen.Splatter(40 + i), Palette.A(new Color(0.14f, 0.025f, 0.02f), 0.72f));
             }
             for (int i = 0; i < head.Length; i++) head[i] = -1;
 
@@ -468,16 +490,36 @@ namespace Horde
                 int k = corpseHead;
                 int clip;
                 float facing = face[i];
+                cTX[k] = cTZ[k] = cLead[k] = 0f;
+                cEnd[k] = 1f;
                 if (cause == CauseBlast)
                 {
                     clip = deathBlown;
-                    // Thrown backwards, away from the blast.
-                    float dx = fromX - x, dz = fromZ - z;
-                    if (dx * dx + dz * dz > 0.04f) facing = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg + Random.Range(-25f, 25f);
+                    // Thrown backwards, away from the blast: the nearer, the further (1 to 4 m), on a short arc, and
+                    // never into a wall or a building (it lands short of the first closed cell).
+                    float dx = fromX - x, dz = fromZ - z, d2 = dx * dx + dz * dz;
+                    if (d2 > 0.04f)
+                    {
+                        facing = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg + Random.Range(-25f, 25f);
+                        float d = Mathf.Sqrt(d2), fly = Mathf.Lerp(4f, 1f, Mathf.Clamp01(d / 8f)) * Random.Range(0.75f, 1.15f);
+                        float ux = -dx / d, uz = -dz / d, a = Random.Range(-0.3f, 0.3f), ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                        float wx = ux * ca - uz * sa, wz = ux * sa + uz * ca, sx = x + offX[i], sz = z + offZ[i], ok = 0f;
+                        for (float s = 0.5f; s <= fly + 0.01f; s += 0.5f)
+                        {
+                            if (grid.solid[MapGrid.CY(sz + wz * s) * N + MapGrid.CX(sx + wx * s)] != MapGrid.Open) break;
+                            ok = s;
+                        }
+                        cTX[k] = wx * ok;
+                        cTZ[k] = wz * ok;
+                        cLead[k] = Random.Range(0f, 0.15f);
+                    }
                 }
                 else if (cause == CauseFire) clip = deathBurn;
-                else if (clips[clipA[i]].kind == "run" && Random.value < 0.6f) clip = deathForward;
+                // Face down more often than not: the backward falls all end flat on the back with the arms flung out,
+                // and a field of those reads as one pose stamped over and over.
+                else if (Random.value < (clips[clipA[i]].kind == "run" ? 0.7f : 0.45f)) clip = deathForward;
                 else clip = shotDeaths[Random.Range(0, shotDeaths.Length)];
+                cEnd[k] = clip == deathForward || clip == deathBurn ? 1f : Random.Range(0.8f, 1f);
                 // Falls where it was drawn (its rank in the crowd), not where the simulation holds it: no jump on death.
                 cX[k] = x + offX[i];
                 cZ[k] = z + offZ[i];
@@ -490,10 +532,13 @@ namespace Horde
                 cFrom[k] = clips[clipA[i]].start + timeA[i];
                 cGore[k] = gore ? Mathf.Clamp01(0.3f + Random.value * 0.45f) : Mathf.Clamp01(1f - hp[i] / Mathf.Max(1f, maxHp[i])) * 0.5f;
                 cChar[k] = cause == CauseFire || burn[i] > 0;
+                cSinkAt[k] = game.waveActive ? float.PositiveInfinity : game.elapsed + CorpseKeep;
                 corpseHead = (corpseHead + 1) % MaxCorpses;
                 if (corpseCount < MaxCorpses) corpseCount++;
             }
             if (gore) AddBlood(x + Random.Range(-0.5f, 0.5f), z + Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.7f));
+            // Most of the dead leave a dark pool where they lie (drawn with the rest of the blood, instanced).
+            else if (Random.value < 0.3f) AddBlood(x + offX[i] + Random.Range(-0.3f, 0.3f), z + offZ[i] + Random.Range(-0.3f, 0.3f), Random.Range(0.45f, 0.8f));
             if (gore) game.fx.Blood(new Vector3(x, 1.1f, z));
             game.sfx.ZombieDie(new Vector3(x, 0, z));
             if (!uncounted)
@@ -507,6 +552,7 @@ namespace Horde
         public void AddBlood(float x, float z, float size)
         {
             int k = Random.Range(0, 3);
+            if (grid != null && grid.ground[MapGrid.CY(z) * N + MapGrid.CX(x)] == MapGrid.Park) { k += BloodPark; size *= 1.15f; }
             int cap = blood[k].Length;
             int slot = bloodHead[k];
             blood[k][slot] = Matrix4x4.TRS(new Vector3(x, 0.02f + (slot % 20) * 0.0015f, z), Quaternion.Euler(0, Random.value * 360f, 0), new Vector3(size, 1, size * Random.Range(0.6f, 1.2f)));
@@ -1252,6 +1298,11 @@ namespace Horde
         // A biter's target and the front rank's radius, which no push may bring it inside (rimR 0: not biting).
         float[] rimX = new float[ViewStart], rimZ = new float[ViewStart], rimR = new float[ViewStart];
         bool[] seen = new bool[ViewStart], backRank = new bool[ViewStart];
+        // Once the post has fallen and the ticks have stopped: how far each body has walked in the picture since (an
+        // offset from where the last tick left it), the way it faces, and when it reached the post (0: still walking).
+        float[] endX = new float[ViewStart], endZ = new float[ViewStart], endYaw = new float[ViewStart], endHold = new float[ViewStart];
+        // After the end, the bodies the post's last blast throws down (EndBlast): when (on the end clock) and how far.
+        float[] knockAt = new float[ViewStart], knockX = new float[ViewStart], knockZ = new float[ViewStart];
         // These are sized to the crowd there has been (doubling as it grows), not to Max: a few hundred kilobytes
         // fewer on a phone's web heap.
         const int ViewStart = 2048;
@@ -1266,6 +1317,35 @@ namespace Horde
             System.Array.Resize(ref drX, size); System.Array.Resize(ref drZ, size); System.Array.Resize(ref aimX, size); System.Array.Resize(ref aimZ, size);
             System.Array.Resize(ref rimX, size); System.Array.Resize(ref rimZ, size); System.Array.Resize(ref rimR, size);
             System.Array.Resize(ref seen, size); System.Array.Resize(ref backRank, size);
+            System.Array.Resize(ref endX, size); System.Array.Resize(ref endZ, size); System.Array.Resize(ref endYaw, size); System.Array.Resize(ref endHold, size);
+            System.Array.Resize(ref knockAt, size); System.Array.Resize(ref knockX, size); System.Array.Resize(ref knockZ, size);
+        }
+
+        // Drawn only, once the run is over and the ticks have stopped: every body within r of p where the post went up
+        // is knocked down and thrown back from it, the nearest first and furthest, and lies there with the dead.
+        public void EndBlast(Vector3 p, float r)
+        {
+            if (lib == null || game == null || game.state != GameState.Ended) return;
+            int n = Mathf.Min(count, knockAt.Length);
+            float at = Mathf.Max(endClock, 0.001f);
+            for (int i = 0; i < n; i++)
+            {
+                if (knockAt[i] > 0f) continue;
+                float x = drX[i] + offX[i] + endX[i], z = drZ[i] + offZ[i] + endZ[i];
+                float dx = x - p.x, dz = z - p.z, d = Mathf.Sqrt(dx * dx + dz * dz);
+                if (d > r) continue;
+                float fly = Mathf.Lerp(3.5f, 0.6f, d / r) * Random.Range(0.75f, 1.15f), ok = 0f;
+                float ux = d > 0.05f ? dx / d : Random.Range(-1f, 1f), uz = d > 0.05f ? dz / d : Random.Range(-1f, 1f);
+                for (float s = 0.5f; s <= fly + 0.01f; s += 0.5f)
+                {
+                    if (grid.solid[MapGrid.CY(z + uz * s) * N + MapGrid.CX(x + ux * s)] != MapGrid.Open) break;
+                    ok = s;
+                }
+                knockAt[i] = at + d * 0.02f + Random.Range(0f, 0.08f);
+                knockX[i] = ux * ok;
+                knockZ[i] = uz * ok;
+                endHold[i] = -1f;
+            }
         }
         const int MaxBiters = 4096, MaxFoes = 256;
         readonly int[] biter = new int[MaxBiters], biterOrd = new int[MaxBiters];
@@ -1377,6 +1457,8 @@ namespace Horde
                 group = g;
                 int e = biterOrd[k], i = biter[e];
                 float r0 = biterR0[e], ring = Mathf.Sqrt(r0 * r0 + rank * biterA[e] / Mathf.PI);
+                // Round our men the front rank is ragged, not a ruled circle: each body stands off by its own amount.
+                if (g >= N * N) ring += ((seed[i] * 0.6180339f + i * 0.137f) % 1f) * 0.5f;
                 float dx = drX[i] - biterCX[e], dz = drZ[i] - biterCZ[e], d = Mathf.Sqrt(dx * dx + dz * dz), ux, uz;
                 if (d < 0.05f) { float ang = seed[i] * (Mathf.PI * 2f / 256f); ux = Mathf.Sin(ang); uz = Mathf.Cos(ang); }
                 else { ux = dx / d; uz = dz / d; }
@@ -1592,12 +1674,54 @@ namespace Horde
             return t >= c.frames ? t : Mathf.Max(0f, t - rows * c.rowRate);
         }
 
+        // As Earlier, the other way: where a clip will stand `rows` of playing on.
+        static float Later(float t, float rows, CrowdClip c)
+        {
+            t += rows * c.rowRate;
+            if (c.loop) return t >= c.frames ? t - c.frames * Mathf.Floor(t / c.frames) : t;
+            return Mathf.Min(t, c.frames);
+        }
+
+        // The dead of a wave lie until it is over, then sink CorpseAfter seconds later, a few at a time rather than all
+        // on one frame. Read from the game's wave flag; nothing simulated is written.
+        void WaveSweep()
+        {
+            bool on = game.waveActive;
+            if (sawWave && !on)
+            {
+                float at = game.elapsed + CorpseAfter;
+                for (int k = 0; k < corpseCount; k++)
+                    if (float.IsPositiveInfinity(cSinkAt[k])) cSinkAt[k] = at + Random.value * CorpseStagger;
+            }
+            sawWave = on;
+        }
+
+        // Clips a body travels in (walks and runs), for the walk on after the end.
+        bool[] clipMoves;
+        // The picture's own clock once the post has fallen (scaled time, so the slow motion slows it too); 0 before.
+        float endClock;
+
         void LateUpdate()
         {
-            if (game == null || Bench.Blind || hidden) return;
+            if (game == null || Bench.Blind) return;
+            WaveSweep();
+            if (hidden) return;
             watch.Restart();
             // This frame's moment: a of the way through the last tick, so `back` seconds before where the tick left things.
             float a = game.Alpha, back = (1f - a) * Game.TickDt;
+            // The run is over and the ticks have stopped, but the crowd does not freeze: it plays on, on its own clock.
+            bool over = game.state == GameState.Ended;
+            float endDt = over ? Time.deltaTime : 0f;
+            bool endFirst = over && endClock == 0f;
+            if (endFirst)
+            {
+                int n = Mathf.Min(count, endX.Length);
+                System.Array.Clear(endX, 0, n); System.Array.Clear(endZ, 0, n); System.Array.Clear(endHold, 0, n); System.Array.Clear(knockAt, 0, n);
+            }
+            // Where the crowd closes in once the post is down: a loose ring round it, wider the more there are.
+            float postX = game.hq != null ? game.hq.pos.x : 0f, postZ = game.hq != null ? game.hq.pos.z : 0f;
+            float ringSpread = 4f + Mathf.Sqrt(count) * 0.14f;
+            endClock = over ? endClock + endDt : 0f;
             bool between = a < 1f;
             float x0 = game.viewMin.x - 4, x1 = game.viewMax.x + 4, z0 = game.viewMin.y - 4, z1 = game.viewMax.y + 4;
             if (lib != null)
@@ -1610,6 +1734,11 @@ namespace Horde
                 float shownAt = game.elapsed - back, dtv = Mathf.Clamp(shownAt - drawnAt, 0f, 0.1f);
                 drawnAt = shownAt;
                 if (clipClimb == -2) clipClimb = lib.Find(climbName);
+                if (clipMoves == null)
+                {
+                    clipMoves = new bool[clips.Length];
+                    for (int c = 0; c < clips.Length; c++) clipMoves[c] = clips[c].kind == "walk" || clips[c].kind == "run";
+                }
                 CrowdClip cl = clipClimb >= 0 ? clips[clipClimb] : null;
                 Arrange(a, between, x0, x1, z0, z1, dtv);
                 for (int i = 0; i < count; i++)
@@ -1639,7 +1768,50 @@ namespace Horde
                         yaw = wasFace[i] + Mathf.DeltaAngle(wasFace[i], yaw) * a;
                         y = wasLift[i] + (y - wasLift[i]) * a;
                     }
+                    int endAtk = -1;
+                    float endBlend = 0f;
+                    if (endClock > 0f)
+                    {
+                        // After the end: the clips play on, and a body that was walking turns in on the fallen post at its
+                        // own pace and closes on it, to a place in a loose ring round it. There (or at the first wall or
+                        // building in its way) it stops and claws at what is in front of it.
+                        float rows = endClock * fps * rate[i];
+                        ta = Later(ta, rows, ca);
+                        if (f > 0) tb = Later(tb, rows, cb);
+                        if (endFirst) endYaw[i] = yaw;
+                        if (endHold[i] == 0f && clipMoves[clipA[i]] && !attacking[i])
+                        {
+                            float u = seed[i] * (1f / 255f), ang = (seed[i] * 2.39996f + i * 0.7f);
+                            float rr = 4f + ((u * 7.13f + i * 0.0137f) % 1f) * ringSpread;
+                            float cx = x + endX[i], cz = z + endZ[i];
+                            float tx = postX + Mathf.Cos(ang) * rr - cx, tz = postZ + Mathf.Sin(ang) * rr - cz;
+                            if (tx * tx + tz * tz < 0.5f) endHold[i] = endClock;
+                            else if (endDt > 0f)
+                            {
+                                endYaw[i] = Mathf.MoveTowardsAngle(endYaw[i], Mathf.Atan2(tx, tz) * Mathf.Rad2Deg, 150f * endDt);
+                                float r = endYaw[i] * Mathf.Deg2Rad, step = ca.pace * size[i] * rate[i] * endDt;
+                                float nx = cx + Mathf.Sin(r) * step, nz = cz + Mathf.Cos(r) * step;
+                                if (grid.solid[MapGrid.CY(nz) * N + MapGrid.CX(nx)] == MapGrid.Open) { endX[i] += nx - cx; endZ[i] += nz - cz; }
+                                else endHold[i] = endClock;
+                            }
+                        }
+                        if (clipMoves[clipA[i]] && !attacking[i]) yaw = endYaw[i];
+                        x += endX[i];
+                        z += endZ[i];
+                        if (endHold[i] > 0f && attackSet != null && attackSet.Length > 0)
+                        {
+                            endAtk = attackSet[seed[i] % attackSet.Length];
+                            endBlend = Mathf.Clamp01((endClock - endHold[i]) / 0.35f);
+                        }
+                    }
                     var anim = new Vector4(ca.start + ta, cb.start + tb, f, Mathf.Clamp01(1f - hp[i] / maxHp[i]) * 0.9f);
+                    if (endAtk >= 0)
+                    {
+                        // From its walk into a clawing loop over a third of a second (the cheapest level plays the first clip).
+                        var ck = clips[endAtk];
+                        float tk = Mathf.Repeat((seed[i] * 0.618034f % 1f) * ck.frames + (endClock - endHold[i]) * fps * rate[i] * ck.rowRate, ck.frames);
+                        anim = endBlend >= 0.5f ? new Vector4(ck.start + tk, anim.x, 1f - endBlend, anim.w) : new Vector4(anim.x, ck.start + tk, endBlend, anim.w);
+                    }
                     float lean = 0f;
                     if (cl != null)
                     {
@@ -1664,37 +1836,86 @@ namespace Horde
                         else poseT[i] = -1f;
                     }
                     var tint = Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f, sort[i] == Plain || sort[i] == Brute));
+                    if (endClock > 0f && knockAt[i] > 0f && endClock >= knockAt[i])
+                    {
+                        // Caught by the post going up (EndBlast): thrown back from it on a short arc and left lying.
+                        float kAge = endClock - knockAt[i], kp = Mathf.Clamp01(kAge / ThrowTime);
+                        float kl = Mathf.Sqrt(knockX[i] * knockX[i] + knockZ[i] * knockZ[i]);
+                        x += knockX[i] * kp;
+                        z += knockZ[i] * kp;
+                        y = Mathf.Min(1.4f, 0.4f * kl) * 4f * kp * (1f - kp);
+                        yaw = kl > 0.01f ? Mathf.Atan2(-knockX[i], -knockZ[i]) * Mathf.Rad2Deg : yaw;
+                        var cb2 = clips[deathBlown];
+                        anim = new Vector4(cb2.start + Mathf.Min(cb2.frames, kAge * fps * 1.15f), anim.x, Mathf.Clamp01(1f - kAge / 0.16f), Mathf.Max(anim.w, 0.4f));
+                        float st = Mathf.Clamp01((kAge - 1.2f) / 2.5f), keep = 1f - 0.45f * st;
+                        tint.x *= keep * 0.8f; tint.y *= keep * 0.75f; tint.z *= keep * 0.72f;
+                        lean = 0f;
+                    }
                     if (lean > 0.5f) AddLean(body[i], lod, x, y, z, yaw, lean, size[i], anim, tint);
                     else Add(body[i], lod, x, z, yaw, size[i], anim, tint, y);
                 }
 
-                // The dead fall and sink on the game's clock, so they hold still with it.
-                float now = game.elapsed - back;
+                // The dead fall and sink on the game's clock, so they hold still with it (and play on after the end).
+                float now = game.elapsed - back + endClock;
+                int t5 = Mathf.Clamp(tier, 0, 5);
+                bool wholeWave = t5 < 5;
+                // Past the tier's cap the oldest sink first: the CorpseBand oldest of those kept are on their way down.
+                // A phone keeps fewer whatever its tier. The cap moves a few hundred a second, so a change of tier (or a
+                // finger after the mouse) sinks the extra bodies rather than taking them off the screen at once.
+                int capWant = Ui.Touch ? Mathf.Min(CorpseCap[t5], CorpseTouch) : CorpseCap[t5];
+                corpseCapNow = Mathf.MoveTowards(corpseCapNow < 0f ? capWant : corpseCapNow, capWant, 400f * Time.unscaledDeltaTime);
+                int excess = corpseCount - (int)corpseCapNow, oldest = corpseCount < MaxCorpses ? 0 : corpseHead;
                 for (int k = 0; k < corpseCount; k++)
                 {
                     float x = cX[k], z = cZ[k];
                     if (x < x0 - 5 || x > x1 + 5 || z < z0 - 5 || z > z1 + 5) continue;
+                    float age = Mathf.Max(0f, now - cBirth[k]);
+                    float sinkAt = wholeWave ? cSinkAt[k] : Mathf.Min(cSinkAt[k], cBirth[k] + CorpseKeep);
+                    float sink = now > sinkAt ? (now - sinkAt) / CorpseSink : 0f;
+                    if (excess > -CorpseBand)
+                    {
+                        int rank = k - oldest;
+                        if (rank < 0) rank += MaxCorpses;
+                        sink = Mathf.Max(sink, 1f - (rank - excess) / (float)CorpseBand);
+                    }
+                    if (sink >= 1f) continue;
+                    float y = -0.9f * sink * sink;
+                    if (cTX[k] != 0f || cTZ[k] != 0f)
+                    {
+                        // Thrown by a blast: out along the ground at an even pace, up and down on a parabola.
+                        float p = Mathf.Clamp01(age / ThrowTime), len = Mathf.Sqrt(cTX[k] * cTX[k] + cTZ[k] * cTZ[k]);
+                        x += cTX[k] * p;
+                        z += cTZ[k] * p;
+                        y += Mathf.Min(1.5f, 0.4f * len) * 4f * p * (1f - p);
+                    }
                     float dx = x - cp.x, dz = z - cp.z;
                     float d2 = dx * dx + dz * dz + cy2;
                     int lod;
                     var c = clips[cClip[k]];
-                    float age = Mathf.Max(0f, now - cBirth[k]);
-                    float sink = age > CorpseKeep ? (age - CorpseKeep) / CorpseSink : 0f;
-                    if (sink >= 1f) continue;
+                    float played = (age + cLead[k]) * fps * 1.15f;
                     if (d2 < r0 && n0 < max0) { lod = 0; n0++; }
                     else if (d2 < r1 * 0.5f && n1 < max1) { lod = 1; n1++; }
-                    else { lod = age * fps * 1.15f > c.frames ? 3 : 2; n2++; }
-                    float frame = Mathf.Min(c.frames, age * fps * 1.15f);
+                    else { lod = played > c.frames ? 3 : 2; n2++; }
+                    float frame = Mathf.Min(c.frames * cEnd[k], played);
                     float f = Mathf.Clamp01(1f - age / 0.16f);
                     // Below zero: how cold the body has gone, for the thermal sight.
                     Vector4 tint = TintFor(cSeed[k], -Mathf.Clamp01(0.25f + age / 14f));
+                    {
+                        // Once it has come to rest a body goes dark and grey, so the dead sink into the ground the fight
+                        // is on and the living (ours above all) stand out against them, at every height.
+                        float st = Mathf.Clamp01((age - 1.2f) / 2.5f), lum = (tint.x + tint.y + tint.z) * (1f / 3f);
+                        float keep = 1f - 0.45f * st, grey = 0.5f * st;
+                        tint.x = (tint.x + (lum - tint.x) * grey) * keep;
+                        tint.y = (tint.y + (lum - tint.y) * grey) * keep;
+                        tint.z = (tint.z + (lum - tint.z) * grey) * keep;
+                    }
                     if (cChar[k])
                     {
                         // Burnt bodies stay black; the embers die down over a few seconds.
                         tint.x *= 0.3f; tint.y *= 0.27f; tint.z *= 0.25f;
                         if (age < 5f) tint.w = Mathf.Clamp01(1f - age / 5f) * 0.35f;
                     }
-                    Add(cBody[k], lod, x, z, cFace[k], cScale[k], new Vector4(c.start + frame, cFrom[k], f, cGore[k]), tint, -0.9f * sink * sink);
+                    Add(cBody[k], lod, x, z, cFace[k], cScale[k], new Vector4(c.start + frame, cFrom[k], f, cGore[k]), tint, y);
                 }
                 drawn0 = n0; drawn1 = n1; drawn2 = n2;
 
@@ -1726,11 +1947,11 @@ namespace Horde
 
             msDraw = (float)watch.Elapsed.TotalMilliseconds;
             var flat = new RenderParams(bloodMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = true };
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < blood.Length; k++)
             {
                 if (bloodCount[k] == 0) continue;
-                flat.material = bloodMats != null ? bloodMats[k] : bloodMat;
-                Graphics.RenderMeshInstanced(flat, bloodMats != null ? decalQuad : splats[k], 0, blood[k], bloodCount[k], 0);
+                flat.material = bloodMats != null ? bloodMats[k] : k >= BloodPark ? bloodParkMat : bloodMat;
+                Graphics.RenderMeshInstanced(flat, bloodMats != null ? decalQuad : splats[k % 3], 0, blood[k], bloodCount[k], 0);
             }
         }
     }

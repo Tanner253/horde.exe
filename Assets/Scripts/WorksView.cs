@@ -124,6 +124,11 @@ namespace Horde
                 Landing.Clear();
                 foreach (var f in rounds) if (f.round != null) { f.round.gameObject.SetActive(false); spareRounds.Push(f.round); }
                 rounds.Clear();
+                foreach (var r in roofs.Values) if (r.root != null) Destroy(r.root.gameObject);
+                roofs.Clear();
+                men.Clear();
+                foreach (var g in ghosts) if (g.a != null) Destroy(g.a.gameObject);
+                ghosts.Clear();
                 Now = 0;
                 if (game == null) return;
                 LoadClips();
@@ -154,6 +159,8 @@ namespace Horde
             if (frame % 90 == 0) Sweep();
             DrawRounds(dt);
             DrawWrecks(dt);
+            Wave();
+            Garrison(dt);
         }
 
         void Sweep()
@@ -180,6 +187,522 @@ namespace Horde
             k.shake = 0;
             k.radius = Radius(k.s);
             if (k.s.type == StructType.HQ || k.s.type == StructType.Fob) Post(k);
+            if (k.s.type == StructType.Barracks)
+            {
+                // Its flag (the last part of the frame's mesh) flies as cloth.
+                k.go.GetComponentsInChildren(true, meshFilters);
+                foreach (var mf in meshFilters)
+                    if (mf.sharedMesh != null && mf.sharedMesh.name == "Barracks") Cloth(mf.GetComponent<MeshRenderer>(), 3);
+            }
+        }
+
+        readonly List<MeshFilter> meshFilters = new List<MeshFilter>();
+
+        // ---- men going in and out of a held building, and its roof ------------------------------------
+        //
+        // The game has a man vanish within a few metres of the door, reappear on the roof by the hatch some moments
+        // later, vanish there when called down, and reappear on the step. Drawn here: going in, a stand-in of his kind
+        // runs on from where he vanished, through the door (which is heard) and into the wall; on the roof he climbs up
+        // out of the hatch; called down, a stand-in runs to the hatch and drops through it; and on the street he is
+        // drawn stepping out of the doorway rather than appearing on the step. On a held roof the men settle at the
+        // parapet, drawn a little further out than they stand so they show over its edge, each behind a low sandbag
+        // line laid where he kneels, with a hatch and a couple of ammunition crates. All of it drawing only: the
+        // stand-ins and roof dressing are this view's own objects, and the men are moved by their drawn model's place
+        // under their body, which the game never reads or writes (it sets the rig's offset, one level down).
+        const int Street = 0, Walk = 1, Hidden = 2, OnRoof = 3;
+
+        class Man
+        {
+            public Unit u;
+            public Transform act;
+            public Building house;
+            public int was, frame, mode;
+            public Vector3 seen, outV, lastDrawn;
+            public float t, still, edgeK;
+            public bool moved;
+        }
+
+        class Ghost { public SoldierActor a; public UnitSpec spec; public Vector3 p0, p1, p2; public float t, d1, d2; public bool door, heard; }
+
+        // A held roof's sandbags are not objects: each is a place, a turn and how far it has dropped, and every roof's
+        // bags are drawn together with one instanced draw per part of the sandbag model (DrawBags).
+        class RoofDress { public Building b; public Transform root; public readonly List<float> bagYaw = new List<float>(); public readonly List<float> bagT = new List<float>(); public readonly List<Vector3> bagAt = new List<Vector3>(); public int frame; }
+        struct BagPart { public Mesh mesh; public int sub; public Material mat; public Matrix4x4 local; }
+        static BagPart[] bagParts;
+        static Matrix4x4[][] bagBuf;
+        static readonly Vector3 BagScale = new Vector3(0.5f, 0.65f, 0.8f);
+
+        readonly Dictionary<Unit, Man> men = new Dictionary<Unit, Man>();
+        readonly List<Unit> staleMen = new List<Unit>();
+        readonly List<Ghost> ghosts = new List<Ghost>();
+        readonly Dictionary<UnitSpec, Stack<SoldierActor>> spareGhosts = new Dictionary<UnitSpec, Stack<SoldierActor>>();
+        readonly Dictionary<Building, RoofDress> roofs = new Dictionary<Building, RoofDress>();
+        readonly List<Building> staleRoofs = new List<Building>();
+        Transform ghostRoot;
+        static AudioClip doorOpen;
+        static GameObject bagPrefab;
+        static Mesh hatchMesh;
+        static Material[] hatchMats;
+
+        static int StateOf(Unit u) { return u.OnRoof ? OnRoof : u.Sheltered ? Hidden : u.house != null ? Walk : Street; }
+
+        void Garrison(float dt)
+        {
+            var units = game.units;
+            for (int i = 0; i < units.Count; i++)
+            {
+                var u = units[i];
+                if (u == null || !u.Infantry) continue;
+                if (!men.TryGetValue(u, out Man m))
+                {
+                    if (u.dead) continue;
+                    var sa = u.GetComponentInChildren<SoldierActor>(true);
+                    m = new Man { u = u, act = sa != null ? sa.transform : null, was = StateOf(u), seen = u.Drawn, lastDrawn = u.Drawn };
+                    men[u] = m;
+                }
+                m.frame = frame;
+                if (u.dead) { Rest(m); continue; }
+                int now = StateOf(u);
+                if (u.house != null) m.house = u.house;
+                if (now != m.was) Change(m, m.was, now);
+                m.was = now;
+                if (now != Hidden)
+                {
+                    Vector3 d = u.Drawn;
+                    if (dt > 0f) m.still = (d - m.lastDrawn).sqrMagnitude < 0.0004f ? m.still + dt : 0f;
+                    m.lastDrawn = d;
+                    m.seen = d;
+                }
+                Animate(m, now, dt);
+            }
+            if (frame % 90 == 45)
+            {
+                staleMen.Clear();
+                foreach (var kv in men) if (kv.Value.frame != frame) staleMen.Add(kv.Key);
+                foreach (var u in staleMen) { Rest(men[u]); men.Remove(u); }
+            }
+            DrawGhosts(dt);
+            DrawRoofs(dt);
+        }
+
+        void Change(Man m, int from, int to)
+        {
+            var b = m.house;
+            if ((from == Walk || from == Street) && to == Hidden && b != null)
+            {
+                // In through the door: from where he vanished to the step, then on into the wall.
+                Vector3 door = m.u.DoorStep;
+                door.y = 0f;
+                Vector3 start = new Vector3(m.seen.x, 0f, m.seen.z);
+                if ((door - start).sqrMagnitude < 36f) Run(m.u.spec, start, door, door + Into(b, door) * 1.4f, true);
+            }
+            else if (from == Hidden && to == OnRoof) { m.mode = 1; m.t = 0f; }
+            else if (from == OnRoof && to == Hidden && b != null && !b.destroyed)
+            {
+                // Down through the hatch.
+                Vector3 hatch = Hatch(b);
+                Run(m.u.spec, m.seen, hatch, hatch + Vector3.down * 1.7f, false);
+            }
+            else if (from == Hidden && (to == Street || to == Walk) && b != null)
+            {
+                // Out of the doorway onto the step.
+                m.mode = 2;
+                m.t = 0f;
+                Vector3 p = m.u.transform.position;
+                m.outV = Into(b, p) * 1.5f;
+                Door(p);
+            }
+        }
+
+        void Door(Vector3 p)
+        {
+            if (doorOpen == null) doorOpen = Resources.Load<AudioClip>("Audio/door_open");
+            if (doorOpen != null && game.sfx != null) game.sfx.Play(doorOpen, p, 0.3f, Random.Range(0.9f, 1.1f), 0.25f);
+        }
+
+        // From a point outside the building to the nearest point of its walls, as a direction on the ground.
+        static Vector3 Into(Building b, Vector3 p)
+        {
+            Vector3 c = b.center;
+            Vector3 q = new Vector3(Mathf.Clamp(p.x, c.x - b.width * 0.5f, c.x + b.width * 0.5f), 0f, Mathf.Clamp(p.z, c.z - b.depth * 0.5f, c.z + b.depth * 0.5f));
+            Vector3 d = q - new Vector3(p.x, 0f, p.z);
+            if (d.sqrMagnitude < 0.01f) d = new Vector3(c.x - p.x, 0f, c.z - p.z);
+            return d.sqrMagnitude > 0.0001f ? d.normalized : Vector3.forward;
+        }
+
+        // Where the game puts a man who comes up (Unit.RoofPoint): the hatch.
+        static Vector3 Hatch(Building b) { return new Vector3(b.center.x, b.height + 0.02f, b.center.z + 0.5f); }
+
+        // Which way is out from the roof's middle at p, and how far p is from that edge.
+        static Vector3 Out(Building b, Vector3 p, out float edge)
+        {
+            float dx = p.x - b.center.x, dz = p.z - b.center.z, hx = b.width * 0.5f, hz = b.depth * 0.5f;
+            if (Mathf.Abs(dz) / Mathf.Max(0.5f, hz) > Mathf.Abs(dx) / Mathf.Max(0.5f, hx)) { edge = hz - Mathf.Abs(dz); return new Vector3(0, 0, Mathf.Sign(dz)); }
+            edge = hx - Mathf.Abs(dx);
+            return new Vector3(Mathf.Sign(dx), 0, 0);
+        }
+
+        void Animate(Man m, int now, float dt)
+        {
+            if (m.act == null) return;
+            Vector3 world = Vector3.zero;
+            if (m.mode == 1)
+            {
+                // Up out of the hatch: from a man's height below the roof.
+                m.t += dt;
+                float k = Mathf.Clamp01(m.t / 0.55f), e = 1f - k;
+                world += Vector3.down * 1.6f * e * e;
+                if (k >= 1f) m.mode = 0;
+            }
+            else if (m.mode == 2)
+            {
+                m.t += dt;
+                float k = Mathf.Clamp01(m.t / 0.6f), e = 1f - k;
+                world += m.outV * (e * e * (3f - 2f * e));
+                if (k >= 1f) m.mode = 0;
+            }
+            var b = m.house;
+            bool atEdge = now == OnRoof && b != null && !b.destroyed && m.still > 0.4f;
+            m.edgeK = Mathf.MoveTowards(m.edgeK, atEdge ? 1f : 0f, dt * 2.5f);
+            if (m.edgeK > 0f && b != null)
+            {
+                Vector3 o = Out(b, m.u.transform.position, out float edge);
+                // Out to 0.45 m short of the edge, behind the bags.
+                world += o * Mathf.Clamp(edge - 0.45f, 0f, 0.4f) * Ease01(m.edgeK);
+            }
+            if (atEdge && m.still > 1.5f) Bag(b, m.u.transform.position);
+            if (world.sqrMagnitude > 0f || m.moved)
+            {
+                var parent = m.act.parent;
+                m.act.localPosition = parent != null ? parent.InverseTransformVector(world) : world;
+                m.moved = world.sqrMagnitude > 0f;
+            }
+        }
+
+        static float Ease01(float k) { return k * k * (3f - 2f * k); }
+
+        void Rest(Man m)
+        {
+            if (m.act != null && m.moved) m.act.localPosition = Vector3.zero;
+            m.moved = false;
+            m.mode = 0;
+            m.edgeK = 0f;
+        }
+
+        // ---- stand-ins ----
+
+        void Run(UnitSpec spec, Vector3 a, Vector3 b, Vector3 c, bool door)
+        {
+            if (spec == null) return;
+            if (ghostRoot == null) { ghostRoot = new GameObject("Stand-ins").transform; ghostRoot.SetParent(transform, false); }
+            SoldierActor sa = null;
+            if (spareGhosts.TryGetValue(spec, out var pool) && pool.Count > 0) { sa = pool.Pop(); sa.gameObject.SetActive(true); }
+            if (sa == null) sa = SoldierActor.Create(ghostRoot, spec);
+            if (sa == null) return;
+            var g = new Ghost { a = sa, spec = spec, p0 = a, p1 = b, p2 = c, d1 = Vector3.Distance(a, b), d2 = Vector3.Distance(b, c), door = door };
+            sa.transform.position = a;
+            Vector3 f = b - a; f.y = 0;
+            if (f.sqrMagnitude < 0.01f) { f = c - b; f.y = 0; }
+            if (f.sqrMagnitude > 0.01f) sa.transform.rotation = Quaternion.LookRotation(f);
+            sa.Move("run_aim", 3.4f);
+            ghosts.Add(g);
+        }
+
+        void DrawGhosts(float dt)
+        {
+            for (int i = ghosts.Count - 1; i >= 0; i--)
+            {
+                var g = ghosts[i];
+                if (g.a == null) { ghosts.RemoveAt(i); continue; }
+                g.t += dt;
+                float s = g.t * 3.4f;
+                Vector3 p, f;
+                if (s < g.d1) { p = Vector3.Lerp(g.p0, g.p1, s / Mathf.Max(0.01f, g.d1)); f = g.p1 - g.p0; }
+                else
+                {
+                    if (g.door && !g.heard) { g.heard = true; Door(g.p1); }
+                    float k = Mathf.Clamp01((s - g.d1) / Mathf.Max(0.01f, g.d2));
+                    p = Vector3.Lerp(g.p1, g.p2, k);
+                    f = g.door ? g.p2 - g.p1 : g.p1 - g.p0;
+                }
+                g.a.transform.position = p;
+                f.y = 0f;
+                if (f.sqrMagnitude > 0.01f) g.a.transform.rotation = Quaternion.LookRotation(f);
+                if (s >= g.d1 + g.d2 || g.t > 2.5f)
+                {
+                    g.a.gameObject.SetActive(false);
+                    if (!spareGhosts.TryGetValue(g.spec, out var pool)) spareGhosts[g.spec] = pool = new Stack<SoldierActor>();
+                    pool.Push(g.a);
+                    ghosts.RemoveAt(i);
+                }
+            }
+        }
+
+        // ---- a held roof ----
+
+        void Bag(Building b, Vector3 seat)
+        {
+            if (!roofs.TryGetValue(b, out RoofDress r)) { r = Dress(b); if (r == null) return; roofs[b] = r; }
+            if (r.bagAt.Count >= 12) return;
+            Vector3 o = Out(b, seat, out float edge);
+            Vector3 at = new Vector3(seat.x, b.height, seat.z) + o * (edge - 0.22f);
+            for (int i = 0; i < r.bagAt.Count; i++) if ((r.bagAt[i] - at).sqrMagnitude < 0.81f) return;
+            if (!BagParts()) return;
+            r.bagYaw.Add(o.z != 0f ? 0f : 90f);
+            r.bagT.Add(0f);
+            r.bagAt.Add(at);
+        }
+
+        RoofDress Dress(Building b)
+        {
+            if (b == null || b.destroyed) return null;
+            var r = new RoofDress { b = b, root = new GameObject("Roof").transform };
+            r.root.SetParent(transform, false);
+            if (hatchMesh == null)
+            {
+                var mb = new MeshBuilder();
+                mb.Reserve(2);
+                // A frame round a dark opening, its lid thrown back on its hinge.
+                mb.Box(new Vector3(0, 0.06f, 0.42f), new Vector3(0.96f, 0.12f, 0.12f), 0);
+                mb.Box(new Vector3(0, 0.06f, -0.42f), new Vector3(0.96f, 0.12f, 0.12f), 0);
+                mb.Box(new Vector3(0.42f, 0.06f, 0), new Vector3(0.12f, 0.12f, 0.72f), 0);
+                mb.Box(new Vector3(-0.42f, 0.06f, 0), new Vector3(0.12f, 0.12f, 0.72f), 0);
+                mb.Box(new Vector3(0, 0.03f, 0), new Vector3(0.74f, 0.04f, 0.74f), 1);
+                mb.Box(new Vector3(-0.86f, 0.2f, 0), new Vector3(0.06f, 0.8f, 0.84f), Quaternion.Euler(0, 0, 70f), 0);
+                hatchMesh = mb.Build("Hatch");
+                hatchMats = new[] { Mats.Lit(new Color(0.3f, 0.29f, 0.26f), 0.2f), Mats.Lit(new Color(0.03f, 0.03f, 0.03f), 0f) };
+            }
+            var h = new GameObject("Hatch");
+            h.transform.SetParent(r.root, false);
+            h.transform.position = Hatch(b) + Vector3.down * 0.01f;
+            h.AddComponent<MeshFilter>().sharedMesh = hatchMesh;
+            var hr = h.AddComponent<MeshRenderer>();
+            hr.sharedMaterials = hatchMats;
+            hr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // Two crates in opposite corners, out of the way from the hatch to the edges.
+            if (b.width >= 5f && b.depth >= 5f)
+            {
+                string[] kinds = { "wooden_military_crate", "old_military_crate" };
+                float sx = b.id % 2 == 0 ? 1f : -1f;
+                for (int i = 0; i < 2; i++)
+                {
+                    var pf = EnvLibrary.Model(kinds[i]);
+                    if (pf == null) continue;
+                    float side = i == 0 ? 1f : -1f;
+                    var c = Instantiate(pf, r.root);
+                    c.transform.SetPositionAndRotation(new Vector3(b.center.x + sx * side * (b.width * 0.5f - 0.6f), b.height, b.center.z + side * (b.depth * 0.5f - 0.6f)), Quaternion.Euler(0, 20f + 50f * i + b.id % 7 * 9f, 0));
+                    c.transform.localScale = Vector3.one * 0.85f;
+                    c.GetComponentsInChildren(true, renderers);
+                    foreach (var mr in renderers) mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            return r;
+        }
+
+        const int BagMax = 1023;
+        int bagN;
+
+        // The sandbag model's parts (mesh, sub-mesh, material, place in the model), read once; instanced copies of its
+        // materials where they were not.
+        static bool BagParts()
+        {
+            if (bagParts != null) return bagParts.Length > 0;
+            if (bagPrefab == null) bagPrefab = Resources.Load<GameObject>("Prefabs/Sandbags");
+            var parts = new List<BagPart>();
+            if (bagPrefab != null)
+            {
+                var top = bagPrefab.transform.worldToLocalMatrix;
+                foreach (var mf in bagPrefab.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var mr = mf.GetComponent<MeshRenderer>();
+                    if (mf.sharedMesh == null || mr == null) continue;
+                    var ms = mr.sharedMaterials;
+                    for (int i = 0; i < mf.sharedMesh.subMeshCount && i < ms.Length; i++)
+                    {
+                        if (ms[i] == null) continue;
+                        var m = ms[i].enableInstancing ? ms[i] : new Material(ms[i]) { enableInstancing = true };
+                        parts.Add(new BagPart { mesh = mf.sharedMesh, sub = i, mat = m, local = top * mf.transform.localToWorldMatrix });
+                    }
+                }
+            }
+            bagParts = parts.ToArray();
+            bagBuf = new Matrix4x4[bagParts.Length][];
+            for (int i = 0; i < bagBuf.Length; i++) bagBuf[i] = new Matrix4x4[BagMax];
+            return bagParts.Length > 0;
+        }
+
+        void DrawBags()
+        {
+            if (bagN == 0 || bagParts == null) return;
+            for (int p = 0; p < bagParts.Length; p++)
+            {
+                var rp = new RenderParams(bagParts[p].mat) { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = true, worldBounds = new Bounds(Vector3.zero, Vector3.one * 2000f) };
+                Graphics.RenderMeshInstanced(rp, bagParts[p].mesh, bagParts[p].sub, bagBuf[p], bagN);
+            }
+        }
+
+        void DrawRoofs(float dt)
+        {
+            bagN = 0;
+            if (roofs.Count == 0) return;
+            staleRoofs.Clear();
+            foreach (var kv in roofs)
+            {
+                var r = kv.Value;
+                var b = kv.Key;
+                bool held = false;
+                if (!b.destroyed && b.go != null)
+                    for (int i = 0; i < b.garrison.Count; i++) if (b.garrison[i] != null && !b.garrison[i].dead && b.garrison[i].OnRoof) { held = true; break; }
+                if (!held || r.root == null) { staleRoofs.Add(b); continue; }
+                for (int i = 0; i < r.bagAt.Count; i++)
+                {
+                    float k = r.bagT[i] = Mathf.Min(1f, r.bagT[i] + dt / 0.3f);
+                    float e = 1f - k;
+                    var root = Matrix4x4.TRS(r.bagAt[i] + Vector3.up * 0.6f * e * e, Quaternion.Euler(0, r.bagYaw[i], 0), BagScale);
+                    if (bagN >= BagMax) continue;
+                    for (int p = 0; p < bagParts.Length; p++) bagBuf[p][bagN] = root * bagParts[p].local;
+                    bagN++;
+                }
+            }
+            DrawBags();
+            foreach (var b in staleRoofs)
+            {
+                var r = roofs[b];
+                if (r.root != null) Destroy(r.root.gameObject);
+                roofs.Remove(b);
+            }
+        }
+
+        // ---- flags as cloth ---------------------------------------------------------------------
+        //
+        // A flag was a flat card. Now the card's part of the mesh is left undrawn and a cloth hangs in its place from
+        // the pole: a 9 by 4 grid, both faces, waving from the pole out (the far edge most), sagging a little at the
+        // fly. Every flag shares one of three meshes (three phases so they do not all wave together), moved once a
+        // frame here: three small meshes, whatever the number of flags.
+        const int ClothX = 9, ClothY = 4, ClothV = (ClothX + 1) * (ClothY + 1);
+        static Mesh[] cloths;
+        static Vector3[] clothV, clothN;
+        static int clothUsed;
+        // Keyed by the mesh's name and size, not the mesh: a model built afresh per structure (the Barracks) would add an
+        // entry, and a copy of its vertices, every time.
+        static readonly Dictionary<string, Bounds> cardBounds = new Dictionary<string, Bounds>();
+
+        // The flag Game.Flag has just made (pole submesh 0, card submesh 1).
+        public static void Cloth(GameObject flag)
+        {
+            if (flag == null) return;
+            Cloth(flag.GetComponent<MeshRenderer>(), 1);
+        }
+
+        static void Cloth(MeshRenderer r, int sub)
+        {
+            if (Bench.Blind || I == null || r == null) return;
+            var mf = r.GetComponent<MeshFilter>();
+            var mesh = mf != null ? mf.sharedMesh : null;
+            // Only the last part can be left undrawn (a renderer draws as many parts as it has materials).
+            if (mesh == null || !mesh.isReadable || sub != mesh.subMeshCount - 1) return;
+            var mats = r.sharedMaterials;
+            if (mats.Length != sub + 1 || mats[sub] == null) return;
+            string key = mesh.name + "/" + mesh.vertexCount + "/" + sub;
+            if (!cardBounds.TryGetValue(key, out Bounds b))
+            {
+                var tris = mesh.GetTriangles(sub);
+                var verts = mesh.vertices;
+                if (tris.Length == 0) return;
+                b = new Bounds(verts[tris[0]], Vector3.zero);
+                foreach (int t in tris) b.Encapsulate(verts[t]);
+                cardBounds[key] = b;
+            }
+            Color c = mats[sub].HasProperty(BaseColor) ? mats[sub].GetColor(BaseColor) : Color.white;
+            bool unlit = mats[sub].name.StartsWith("U");
+            var kept = new Material[sub];
+            System.Array.Copy(mats, kept, sub);
+            r.sharedMaterials = kept;
+            if (cloths == null) MakeCloths();
+            var go = new GameObject("Cloth");
+            go.transform.SetParent(r.transform, false);
+            go.transform.localPosition = new Vector3(b.min.x, b.center.y, b.center.z);
+            go.transform.localScale = new Vector3(b.size.x, b.size.y, b.size.x / 1.7f);
+            go.AddComponent<MeshFilter>().sharedMesh = cloths[clothUsed++ % cloths.Length];
+            var cr = go.AddComponent<MeshRenderer>();
+            cr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // A bright accent (drawn unlit before) keeps its colour with a little glow but now shades in its folds.
+            cr.sharedMaterial = unlit
+                ? Mats.Emissive(new Color(Mathf.Min(1f, c.r / 1.3f), Mathf.Min(1f, c.g / 1.3f), Mathf.Min(1f, c.b / 1.3f)), c, 0.35f)
+                : Mats.Lit(c, 0.1f);
+        }
+
+        static void MakeCloths()
+        {
+            cloths = new Mesh[3];
+            clothV = new Vector3[ClothV * 2];
+            clothN = new Vector3[ClothV * 2];
+            var uv = new Vector2[ClothV * 2];
+            var tris = new int[ClothX * ClothY * 12];
+            int n = 0;
+            for (int j = 0; j < ClothY; j++)
+                for (int i = 0; i < ClothX; i++)
+                {
+                    int a = j * (ClothX + 1) + i, bb = a + 1, c = a + ClothX + 1, d = c + 1;
+                    // Facing -z, and the same quad again facing +z.
+                    tris[n++] = a; tris[n++] = c; tris[n++] = d;
+                    tris[n++] = a; tris[n++] = d; tris[n++] = bb;
+                    tris[n++] = ClothV + a; tris[n++] = ClothV + d; tris[n++] = ClothV + c;
+                    tris[n++] = ClothV + a; tris[n++] = ClothV + bb; tris[n++] = ClothV + d;
+                }
+            for (int j = 0; j <= ClothY; j++)
+                for (int i = 0; i <= ClothX; i++)
+                {
+                    int v = j * (ClothX + 1) + i;
+                    uv[v] = uv[ClothV + v] = new Vector2(i / (float)ClothX, j / (float)ClothY);
+                }
+            for (int k = 0; k < cloths.Length; k++)
+            {
+                var m = new Mesh { name = "Cloth" + k };
+                ClothAt(k * 2.1f);
+                m.vertices = clothV;
+                m.normals = clothN;
+                m.uv = uv;
+                m.triangles = tris;
+                m.bounds = new Bounds(new Vector3(0.5f, -0.05f, 0), new Vector3(1.1f, 1.2f, 0.4f));
+                m.MarkDynamic();
+                cloths[k] = m;
+            }
+        }
+
+        // The cloth at time t: x from the pole (0) to the fly (1), y from -0.5 to 0.5.
+        static void ClothAt(float t)
+        {
+            for (int j = 0; j <= ClothY; j++)
+                for (int i = 0; i <= ClothX; i++)
+                {
+                    int v = j * (ClothX + 1) + i;
+                    float x = i / (float)ClothX, y = j / (float)ClothY - 0.5f;
+                    float ph = t * 4f - x * 3.7f + y * 0.6f;
+                    float amp = 0.12f * x + 0.02f;
+                    float z = Mathf.Sin(ph) * amp + Mathf.Sin(t * 6.3f - x * 7f) * 0.025f * x;
+                    float dzdx = -3.7f * Mathf.Cos(ph) * amp + Mathf.Sin(ph) * 0.12f - 7f * Mathf.Cos(t * 6.3f - x * 7f) * 0.025f * x;
+                    float dzdy = 0.6f * Mathf.Cos(ph) * amp;
+                    // The fly sags and pulls in a little as it ripples.
+                    float px = x * (1f - 0.04f * Mathf.Abs(Mathf.Sin(ph)));
+                    clothV[v] = clothV[ClothV + v] = new Vector3(px, y - 0.07f * x * x, z);
+                    var nn = new Vector3(dzdx, dzdy, -1f).normalized;
+                    clothN[v] = nn;
+                    clothN[ClothV + v] = -nn;
+                }
+        }
+
+        // Moves the three cloths (with the game's clock: they stand still while it is paused).
+        void Wave()
+        {
+            // Still while the game is paused (the clock stands, so the shape would not change).
+            if (cloths == null || clothUsed == 0 || frameDt <= 0f) return;
+            for (int k = 0; k < cloths.Length; k++)
+            {
+                ClothAt(Now + k * 2.1f);
+                cloths[k].SetVertices(clothV, 0, clothV.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds | UnityEngine.Rendering.MeshUpdateFlags.DontValidateIndices);
+                cloths[k].SetNormals(clothN, 0, clothN.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds | UnityEngine.Rendering.MeshUpdateFlags.DontValidateIndices);
+            }
         }
 
         float Radius(Structure s)
@@ -471,7 +994,7 @@ namespace Horde
             for (int i = 0; i < m.pivots.Length; i++)
             {
                 if (m.pivots[i] == null) return;
-                // At rest it leans at 70 degrees the way it last fired (from the play camera, upright reads as a post).
+                // At rest it leans at 62 degrees the way it last fired (from the play camera, upright reads as a post).
                 if (idle > 8f) m.wantPitch[i] = MortarRig.Rest;
                 m.yaw[i] = Mathf.MoveTowardsAngle(m.yaw[i], m.wantYaw[i], 140f * dt);
                 m.pitch[i] = Mathf.MoveTowards(m.pitch[i], m.wantPitch[i], 90f * dt);
@@ -804,6 +1327,9 @@ namespace Horde
         // grey (a dark tent only darkened would look the same as before). 0 puts it back. The men on it and the lamp
         // keep their own; the soot patches have their own colour.
         void Darken(GameObject go, int st) { Darken(go, st == 2 ? 0.45f : st == 1 ? 0.66f : 1f, st == 2 ? 0.7f : st == 1 ? 0.45f : 0f); }
+
+        // Burnt out: dark and grey, but still its own texture (black all over reads as a hole from above).
+        public static bool Char(GameObject go, float mul = 0.34f) { if (I == null || go == null || I.block == null) return false; I.Darken(go, mul, 0.75f); return true; }
 
         void Darken(GameObject go, float mul, float grey = 0f)
         {
@@ -1204,8 +1730,11 @@ namespace Horde
             wrecks.Add(new Wreck { go = root.gameObject, debris = debris.gameObject, pos = s.pos, hx = hx, hz = hz, until = Now + 30f, wave = game.wave, sink = h, big = true });
         }
 
-        // Its walls and roofs fallen in: a dozen sheets and boards of its own materials lying broken across the
-        // footprint at any angle, half in the ground, one mesh (a draw per material, three at most).
+        // Its walls and roofs fallen in, so it reads as a building that came down and not as sheets left on the grass:
+        // broken stubs of wall standing low round the footprint with gaps torn in them, roof slabs leaning from the
+        // stubs down into the middle, a heap of broken chunks there, and a few beams sticking out of it. Its own
+        // materials, one mesh (a draw per material, three at most). Kept under a metre or so high: the ground is open
+        // to the horde again and it walks across this.
         void Rubble(Transform root, Transform debris, float hx, float hz)
         {
             var use = new List<Material>();
@@ -1223,23 +1752,119 @@ namespace Horde
             }
             if (use.Count == 0) return;
             var mb = new MeshBuilder { metric = true };
+            // Two more of its own: rusted sheet for some of the fallen roof, and broken concrete for the chunks, so no
+            // piece is a plain dark box.
+            int own = use.Count, rust = own, stone = own + 1;
+            use.Add(RustMat ?? (RustMat = EnvLibrary.Surface("rusty_painted_metal", new Color(0.5f, 0.42f, 0.36f), 2f, 0.3f)));
+            use.Add(ChunkMat ?? (ChunkMat = EnvLibrary.Surface("dirty_concrete", new Color(0.52f, 0.5f, 0.47f), 1.5f, 0.2f)));
             mb.Reserve(use.Count);
-            int count = Mathf.Clamp(Mathf.RoundToInt(hx * hz / 2.5f), 8, 16);
-            for (int i = 0; i < count; i++)
+            int wall = 0, roof = own > 1 ? 1 : 0, bits = own > 2 ? 2 : roof;
+            // Inside the footprint, half a metre in from its edge all round: it never lies over open street.
+            float ex = Mathf.Min(hx * 0.82f, hx - 0.6f), ez = Mathf.Min(hz * 0.82f, hz - 0.6f);
+            ex = Mathf.Max(ex, 0.6f); ez = Mathf.Max(ez, 0.6f);
+            // Wall stubs: each side in runs of about two metres, a third of them gone, the rest broken off at
+            // different heights, leaning a little out or in.
+            for (int side = 0; side < 4; side++)
             {
-                Vector3 at = new Vector3(Random.Range(-hx, hx) * 0.75f, Random.Range(0.05f, 0.35f), Random.Range(-hz, hz) * 0.75f);
-                bool heap = i < 3;
-                Vector3 size = heap ? new Vector3(Random.Range(1.4f, 2.4f), Random.Range(0.4f, 0.8f), Random.Range(1.2f, 2f))
-                                    : new Vector3(Random.Range(1.2f, 3f), Random.Range(0.05f, 0.12f), Random.Range(0.7f, 2.2f));
-                var q = Quaternion.Euler(Random.Range(-30f, 30f), Random.Range(0f, 360f), Random.Range(-30f, 30f) * (heap ? 0.3f : 1f));
-                mb.Box(at, size, q, i % use.Count);
+                bool alongX = side < 2;
+                float half = alongX ? ex : ez, off = (side % 2 == 0 ? -1f : 1f) * (alongX ? ez : ex);
+                int runs = Mathf.Max(2, Mathf.RoundToInt(half / 1.1f));
+                float step = 2f * half / runs;
+                for (int i = 0; i < runs; i++)
+                {
+                    if (Random.value < 0.33f) continue;
+                    float u = -half + (i + 0.5f) * step + Random.Range(-0.15f, 0.15f) * step;
+                    float len = step * Random.Range(0.55f, 0.95f), tall = Random.Range(0.3f, 0.7f);
+                    float lean = Random.Range(-12f, 12f);
+                    Vector3 at = alongX ? new Vector3(u, tall * 0.5f - 0.1f, off) : new Vector3(off, tall * 0.5f - 0.1f, u);
+                    var q = alongX ? Quaternion.Euler(lean * Mathf.Sign(off), Random.Range(-4f, 4f), Random.Range(-6f, 6f))
+                                   : Quaternion.Euler(Random.Range(-6f, 6f), 90f + Random.Range(-4f, 4f), lean * -Mathf.Sign(off));
+                    mb.Box(at, new Vector3(len, tall, 0.16f), q, wall);
+                    // A jagged top: a short piece standing a little higher at one end.
+                    if (Random.value < 0.6f)
+                    {
+                        float k = Random.Range(-0.35f, 0.35f) * len, up = Random.Range(0.1f, 0.2f);
+                        Vector3 top = at + q * new Vector3(k, tall * 0.5f + up * 0.5f - 0.05f, 0);
+                        mb.Box(top, new Vector3(len * Random.Range(0.18f, 0.32f), up, 0.15f), q * Quaternion.Euler(0, 0, Random.Range(-15f, 15f)), wall);
+                    }
+                }
+            }
+            // Roof panels: the roof has broken along its ridge and come down in a V, each panel hanging from the top of
+            // a side's stub down into the middle. Laid in rows across the short way, with gaps where panels are gone,
+            // a few buckled into two pieces and each knocked a little askew, so from above it reads as a caved-in roof
+            // rather than spokes from a hub.
+            bool longX = ex >= ez;
+            float run = longX ? ex : ez, span = longX ? ez : ex;
+            int panels = Mathf.Clamp(Mathf.RoundToInt(2f * run / 1.7f), 2, 8);
+            float pw = 2f * run / panels;
+            for (int i = 0; i < panels; i++)
+            for (int sd = -1; sd <= 1; sd += 2)
+            {
+                if (Random.value < 0.22f) continue;
+                float u = -run + (i + 0.5f) * pw + Random.Range(-0.12f, 0.12f) * pw;
+                float shift = Random.Range(-0.35f, 0.35f) * pw;
+                // Held up off the ground on what is under it, so the dead who fell there lie beneath it, not on top.
+                Vector3 edge = new Vector3(u, Random.Range(0.5f, 0.8f), sd * span * Random.Range(0.78f, 0.92f));
+                Vector3 mid = new Vector3(u + shift, Random.Range(0.3f, 0.48f), sd * span * Random.Range(0.02f, 0.25f));
+                if (!longX) { edge = new Vector3(edge.z, edge.y, edge.x); mid = new Vector3(mid.z, mid.y, mid.x); }
+                float wide = pw * Random.Range(0.85f, 1.1f);
+                // Knocked askew (turned and rolled up to 25 degrees), overlapping, about four in ten rusted through.
+                float twist = Random.Range(-25f, 25f) * (i == 0 || i == panels - 1 ? 0.45f : 1f), roll = Random.Range(-14f, 14f);
+                int sheet = Random.value < 0.4f ? rust : roof;
+                if (Random.value < 0.35f)
+                {
+                    Vector3 knee = Vector3.Lerp(edge, mid, Random.Range(0.4f, 0.6f)) + Vector3.down * Random.Range(0.05f, 0.15f);
+                    Slab(mb, edge, knee, wide, sheet, 0.1f, twist, roll);
+                    Slab(mb, knee, mid, wide * Random.Range(0.85f, 1f), Random.value < 0.4f ? rust : roof, 0.1f, twist + Random.Range(-10f, 10f), -roll);
+                }
+                else Slab(mb, edge, mid, wide, sheet, 0.1f, twist, roll);
+            }
+            // The heap in the middle: broken chunks piled, the bigger lower.
+            int chunks = Mathf.Clamp(Mathf.RoundToInt(hx * hz / 3f), 6, 14);
+            for (int i = 0; i < chunks; i++)
+            {
+                float r = Random.value, a = Random.Range(0f, Mathf.PI * 2f);
+                float big = Mathf.Lerp(1f, 0.45f, r);
+                Vector3 at = new Vector3(Mathf.Cos(a) * ex * 0.55f * r, (1f - r) * 0.55f + Random.Range(0f, 0.15f), Mathf.Sin(a) * ez * 0.55f * r);
+                Vector3 size = new Vector3(Random.Range(0.5f, 1.2f), Random.Range(0.3f, 0.6f), Random.Range(0.4f, 1f)) * big;
+                mb.Box(at, size, Quaternion.Euler(Random.Range(-35f, 35f), Random.Range(0f, 360f), Random.Range(-35f, 35f)), i % 3 == 1 ? wall : stone);
+            }
+            // Beams sticking up out of the heap at an angle.
+            int beams = Random.Range(2, 5);
+            for (int i = 0; i < beams; i++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                Vector3 foot = new Vector3(Mathf.Cos(a) * ex * 0.35f, 0.1f, Mathf.Sin(a) * ez * 0.35f);
+                Vector3 tip = foot + new Vector3(Mathf.Cos(a) * Random.Range(0.8f, 1.6f), Random.Range(0.45f, 0.8f), Mathf.Sin(a) * Random.Range(0.8f, 1.6f));
+                Slab(mb, foot, tip, 0.14f, bits, 0.14f);
+            }
+            // A few loose sheets near the edge, still inside the footprint.
+            for (int i = 0; i < 3; i++)
+            {
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                Vector3 at = new Vector3(Mathf.Cos(a) * (ex - Random.Range(0.4f, 0.9f)), 0.04f, Mathf.Sin(a) * (ez - Random.Range(0.4f, 0.9f)));
+                mb.Box(at, new Vector3(Random.Range(0.8f, 1.3f), 0.05f, Random.Range(0.5f, 0.9f)), Quaternion.Euler(Random.Range(-6f, 6f), Random.Range(0f, 360f), Random.Range(-6f, 6f)), Random.value < 0.5f ? rust : roof);
             }
             var go = new GameObject("Rubble");
             go.transform.SetParent(debris, false);
             go.AddComponent<MeshFilter>().sharedMesh = mb.Build("Rubble");
-            go.AddComponent<MeshRenderer>().sharedMaterials = use.ToArray();
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = use.ToArray();
             go.AddComponent<RubbleMesh>();
-            Darken(go, 0.5f, 0.5f);
+            // Scorched, but still its own colours: black all over reads as a hole in the ground from above. The rust and
+            // the concrete are their own colours already.
+            Darken(go, 0.62f, 0.62f);
+            mr.SetPropertyBlock(clear, rust);
+            mr.SetPropertyBlock(clear, stone);
+        }
+
+        static Material RustMat, ChunkMat;
+
+        // A flat piece laid from a to b, wide across, thick through; turned about its own length and rolled if asked.
+        static void Slab(MeshBuilder mb, Vector3 a, Vector3 b, float wide, int sub, float thick = 0.1f, float twist = 0f, float roll = 0f)
+        {
+            Vector3 d = b - a;
+            mb.Box((a + b) * 0.5f, new Vector3(wide, thick, d.magnitude), Quaternion.AngleAxis(twist, Vector3.up) * Quaternion.LookRotation(d.normalized, Vector3.up) * Quaternion.Euler(0, 0, roll), sub);
         }
 
         // Frees the heap's own mesh with it.
