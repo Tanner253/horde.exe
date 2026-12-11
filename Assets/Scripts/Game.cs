@@ -2072,7 +2072,8 @@ namespace Horde
                 Vector3 v = b.center - f;
                 v.y = 0;
                 bool hide;
-                if (b.garrison.Count > 0 || spectre != null || Intro.Running || NoCutaway) hide = false;
+                // Not behind the title: its camera keeps moving, and roofs sinking and rising in its view looked like cuts.
+                if (b.garrison.Count > 0 || spectre != null || Intro.Running || NoCutaway || rig.drift) hide = false;
                 else if (cutawayAll) hide = v.magnitude < 75f + b.Radius;
                 else if (rig.street) hide = false;
                 else
@@ -2325,7 +2326,8 @@ namespace Horde
 
         void DrawRings()
         {
-            if (state == GameState.Ended || units.Count == 0) return;
+            // Not behind the title either: there the field is scenery.
+            if (state == GameState.Ended || state == GameState.Title || units.Count == 0) return;
             if (ringMat == null)
             {
                 const int S = 64;

@@ -748,6 +748,7 @@ namespace Horde
             Ui.Show(fullBtn, Ui.CanFullscreen && !Ui.Compact);
             RelayoutSight();
             RelayoutMenus();
+            RelayoutTop();
             ShowDeck();
         }
 
@@ -863,6 +864,7 @@ namespace Horde
             if (Bench.Blind || game == null || root == null) return;
             float dt = Time.unscaledDeltaTime;
             UpdateMenus();
+            UpdateTitle(dt);
             UpdateTech();
             // Shown when it opens, and drawn again when the three on offer change under it (a card taken by its key).
             if (game.Drafting != Ui.Shown(draftRoot) || game.Drafting && game.offers != draftFor) ShowDraft(game.Drafting);
@@ -903,6 +905,7 @@ namespace Horde
             if (Ui.Shown(play) != want) { Ui.Show(play, want); Ui.Show(shadeTop, want); Ui.Show(shadeBottom, want); }
             stack.visible = !(Ui.Compact && Ui.Shown(info));
             UpdateMarks();
+            FitTop();
 
             // What a click here would do, beside the pointer; for a finger, what letting go will do, above it.
             string tip = game.Held ? null : !Ui.Touch ? ctrl.tip : ctrl.touchTip;

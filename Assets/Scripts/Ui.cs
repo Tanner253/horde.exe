@@ -64,6 +64,9 @@ namespace Horde
         // The game sets this each frame a wave is being fought (not on a menu, in the draft or in a break). Auto gives
         // detail back only on two seconds that were all fight, so quick frames on a still screen do not raise it.
         public static bool Fight;
+        // Set while the title is up: Auto holds its step there (a change pops the picture behind the menu) and judges
+        // again once a run begins.
+        public static bool Hold;
         bool still;
         public static int Graphics { get; private set; }     // 0 auto, 1 high, 2 medium, 3 low
         public static int SizeChoice { get; private set; } = 1;
@@ -225,7 +228,7 @@ namespace Horde
             // Read and put down, so a game that has gone (a restart) does not leave it standing.
             bool fight = Fight;
             Fight = false;
-            if (Application.platform != RuntimePlatform.WebGLPlayer || Graphics != 0 || dt > 0.25f || WebWarm.Busy) { sum = frames = 0; still = false; return; }
+            if (Application.platform != RuntimePlatform.WebGLPlayer || Graphics != 0 || dt > 0.25f || WebWarm.Busy || Hold) { sum = frames = 0; still = false; return; }
             sum += dt;
             frames++;
             still |= !fight;
