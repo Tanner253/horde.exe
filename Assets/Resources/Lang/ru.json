@@ -1248,5 +1248,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "СЕВЕРНАЯ СТОРОНА НЕ ОТВЕЧАЕТ",
  "SUPPLY DROP INBOUND": "СБРОС СНАБЖЕНИЯ НА ПОДХОДЕ",
  "SURVIVORS SIGHTED, MOVING TO YOU": "ЗАМЕЧЕНЫ ВЫЖИВШИЕ, ИДУТ К ВАМ",
- "COMMAND, THIS IS THE LAST CORDON": "ШТАБ, ГОВОРИТ ПОСЛЕДНЕЕ ОЦЕПЛЕНИЕ"
+ "COMMAND, THIS IS THE LAST CORDON": "ШТАБ, ГОВОРИТ ПОСЛЕДНЕЕ ОЦЕПЛЕНИЕ",
+ "{0} pts": "{0} очк.",
+ "KILLING SPREE": "СЕРИЯ УБИЙСТВ",
+ "RAMPAGE": "БЕСПРЕДЕЛ",
+ "MASSACRE": "РЕЗНЯ",
+ "BLOODBATH": "КРОВАВАЯ БАНЯ",
+ "LAST {0}": "ОСТАЛОСЬ {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "Без дела: {0}. C выбирает их и переходит к ним. F выбирает всех.",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "Все при деле. F выбирает всех; Shift+1–9 запоминает выбранных как группу.",
+ "Space calls the next wave now: supply for every second skipped.": "Пробел вызывает следующую волну сразу: снабжение за каждую пропущенную секунду.",
+ "Click a building, wall or gun to see what can be done with it.": "Нажмите на здание, стену или орудие, чтобы увидеть, что с ним можно сделать.",
+ "Hostiles down": "Убито врагов",
+ "MULTIPLIER x{0}": "МНОЖИТЕЛЬ x{0}",
+ "Every kill scores more": "Каждое убийство даёт больше очков"
 }

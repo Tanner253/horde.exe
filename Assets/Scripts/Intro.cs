@@ -493,8 +493,9 @@ namespace Horde
                 Destroy(ringBack.gameObject);
                 Destroy(fade.gameObject);
                 var r = subtitle.rectTransform;
-                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 1f);
-                r.anchoredPosition = new Vector2(0, -190f);
+                // Above the middle of the field, clear of the NEXT line under the top bar that comes up now.
+                r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
+                r.anchoredPosition = new Vector2(0, 170f);
                 subtitle.fontSize = 24;
                 subtitle.fontStyle = FontStyles.Bold;
                 subtitle.outlineWidth = 0.18f;

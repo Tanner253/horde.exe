@@ -230,5 +230,7 @@
  "Reconnecting": "Ponowne łączenie",
  "{0} ms": "{0} ms",
  "Your last ranked run did not reach the server: not counted": "Twoja ostatnia rozgrywka rankingowa nie dotarła na serwer: nie zaliczono",
- "Your ranked run ended with the reload: not counted": "Twoja rozgrywka rankingowa skończyła się z odświeżeniem: nie zaliczono"
+ "Your ranked run ended with the reload: not counted": "Twoja rozgrywka rankingowa skończyła się z odświeżeniem: nie zaliczono",
+ "PLAY AGAIN  {0}": "ZAGRAJ ZNOWU  {0}",
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "Opuszczona rozgrywka i poprzednia czekają na sprawdzenie powtórki, a naraz mogą czekać najwyżej dwie. Nowa zacznie się, gdy tylko jedna zostanie oceniona: ta strona sama spróbuje ponownie."
 }

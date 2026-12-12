@@ -1035,6 +1035,7 @@ namespace Horde
             fx.Dust(s.pos, 4f, 16, 4f, 2.5f);
             hud.Toast(L.F("{0} destroyed", L.T(s.works.spec.name)));
             Raise(s.pos, L.F("{0} LOST", L.Up(L.T(s.works.spec.name))));
+            if (!Bench.Running && mode != Mode.Replay) hud.SiteLost(L.T(s.works.spec.name));
             sfx.Ui(sfx.deny, 0.7f, 0.7f);
         }
 

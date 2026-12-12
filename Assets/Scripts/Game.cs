@@ -2239,6 +2239,8 @@ namespace Horde
                 // The draft does not open under a hand that is busy (placing, aiming, drawing an order, a finger or a
                 // button down): it waits for it to be free. Until then UPGRADE in the header opens it.
                 if (!autopilot && !Bench.Running && ctrl.Busy) draftHold = 0.25f;
+                // Nor over a banner just up ("WAVE 3 REPELLED", its bounty): that is read first, at any game speed.
+                else if (!autopilot && !Bench.Running && hud.BannerFresh) draftHold = Mathf.Max(draftHold, 0.05f);
                 else if ((draftHold -= Time.unscaledDeltaTime) <= 0)
                 {
                     // In co-op the cards come up by themselves only for whoever picks this time; the others are told

@@ -1208,5 +1208,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "北侧无回应",
  "SUPPLY DROP INBOUND": "补给空投即将抵达",
  "SURVIVORS SIGHTED, MOVING TO YOU": "发现幸存者，正向你方移动",
- "COMMAND, THIS IS THE LAST CORDON": "指挥部，这里是最后的封锁线"
+ "COMMAND, THIS IS THE LAST CORDON": "指挥部，这里是最后的封锁线",
+ "{0} pts": "{0} 分",
+ "KILLING SPREE": "连续击杀",
+ "RAMPAGE": "大杀特杀",
+ "MASSACRE": "大屠杀",
+ "BLOODBATH": "血流成河",
+ "LAST {0}": "剩余 {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "{0} 名空闲：C 选择他们并跳转过去，F 选择全部。",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "无人空闲。F 选择全部；Shift+1 至 9 将所选编为一组。",
+ "Space calls the next wave now: supply for every second skipped.": "空格立即呼叫下一波：每跳过一秒都给补给。",
+ "Click a building, wall or gun to see what can be done with it.": "点击建筑、墙体或火力点查看可执行的操作。",
+ "Hostiles down": "击倒敌人",
+ "MULTIPLIER x{0}": "倍率 x{0}",
+ "Every kill scores more": "每次击杀得分更多"
 }

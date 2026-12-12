@@ -1208,5 +1208,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "北側から応答なし",
  "SUPPLY DROP INBOUND": "補給物資の投下、接近中",
  "SURVIVORS SIGHTED, MOVING TO YOU": "生存者を確認、そちらへ移動中",
- "COMMAND, THIS IS THE LAST CORDON": "司令部、こちら最後の封鎖線"
+ "COMMAND, THIS IS THE LAST CORDON": "司令部、こちら最後の封鎖線",
+ "{0} pts": "{0} 点",
+ "KILLING SPREE": "連続撃破",
+ "RAMPAGE": "暴れ放題",
+ "MASSACRE": "大虐殺",
+ "BLOODBATH": "血の海",
+ "LAST {0}": "残り {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "待機中 {0}：C で選んでそこへ移動、F で全員を選択。",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "待機中の兵はいません。F で全員を選択、Shift+1〜9 で選択中の兵をグループに登録。",
+ "Space calls the next wave now: supply for every second skipped.": "スペースで次のウェーブをすぐ呼ぶ：短縮した1秒ごとに補給。",
+ "Click a building, wall or gun to see what can be done with it.": "建物、壁、銃をクリックでできることを表示。",
+ "Hostiles down": "撃破数",
+ "MULTIPLIER x{0}": "倍率 x{0}",
+ "Every kill scores more": "撃破ごとのスコアが増える"
 }

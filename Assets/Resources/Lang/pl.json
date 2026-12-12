@@ -1248,5 +1248,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "BRAK ODPOWIEDZI Z PÓŁNOCY",
  "SUPPLY DROP INBOUND": "ZRZUT ZAOPATRZENIA W DRODZE",
  "SURVIVORS SIGHTED, MOVING TO YOU": "WIDAĆ OCALAŁYCH, IDĄ DO WAS",
- "COMMAND, THIS IS THE LAST CORDON": "DOWÓDZTWO, TU OSTATNI KORDON"
+ "COMMAND, THIS IS THE LAST CORDON": "DOWÓDZTWO, TU OSTATNI KORDON",
+ "{0} pts": "{0} pkt",
+ "KILLING SPREE": "SERIA ZABÓJSTW",
+ "RAMPAGE": "SZAŁ",
+ "MASSACRE": "MASAKRA",
+ "BLOODBATH": "RZEŹ",
+ "LAST {0}": "OSTATNIE {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "Bezczynni: {0}. C wybiera ich i przechodzi do nich. F wybiera wszystkich.",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "Nikt nie jest bezczynny. F wybiera wszystkich; Shift+1–9 zapisuje wybranych jako grupę.",
+ "Space calls the next wave now: supply for every second skipped.": "Spacja wzywa następną falę od razu: zaopatrzenie za każdą pominiętą sekundę.",
+ "Click a building, wall or gun to see what can be done with it.": "Wybierz budynek, mur lub działo, by zobaczyć, co można z nim zrobić.",
+ "Hostiles down": "Zabici wrogowie",
+ "MULTIPLIER x{0}": "MNOŻNIK x{0}",
+ "Every kill scores more": "Każde zabójstwo daje więcej punktów"
 }

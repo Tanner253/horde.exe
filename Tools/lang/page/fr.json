@@ -227,5 +227,7 @@
  "Reconnecting": "Reconnexion",
  "{0} ms": "{0} ms",
  "Your last ranked run did not reach the server: not counted": "Votre dernière partie classée n'a pas atteint le serveur : non comptée",
- "Your ranked run ended with the reload: not counted": "Votre partie classée s'est terminée au rechargement : non comptée"
+ "Your ranked run ended with the reload: not counted": "Votre partie classée s'est terminée au rechargement : non comptée",
+ "PLAY AGAIN  {0}": "REJOUER  {0}",
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "La partie que vous avez quittée et la précédente attendent toutes deux la vérification par replay, et deux au plus peuvent attendre à la fois. La nouvelle commence dès que l'une est jugée : cette page réessaie d'elle-même."
 }

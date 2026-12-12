@@ -18,98 +18,99 @@
    "key": "{0} LOST",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1037"
+    "Assets/Scripts/Game.Base.cs:1037",
+    "Assets/Scripts/Hud.Juice.cs:175"
    ]
   },
   {
    "key": "This building takes no add-on",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1065"
+    "Assets/Scripts/Game.Base.cs:1066"
    ]
   },
   {
    "key": "An add-on is already going up",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1067"
+    "Assets/Scripts/Game.Base.cs:1068"
    ]
   },
   {
    "key": "It has one already",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1068"
+    "Assets/Scripts/Game.Base.cs:1069"
    ]
   },
   {
    "key": "Infected on the pad",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1073"
+    "Assets/Scripts/Game.Base.cs:1074"
    ]
   },
   {
    "key": "Something is in the way on the pad",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1074"
+    "Assets/Scripts/Game.Base.cs:1075"
    ]
   },
   {
    "key": "It would wall in your post or a door",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1076"
+    "Assets/Scripts/Game.Base.cs:1077"
    ]
   },
   {
    "key": "{0} going up in place of the old add-on: {1} s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1108"
+    "Assets/Scripts/Game.Base.cs:1109"
    ]
   },
   {
    "key": "{0} going up: {1} s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1108"
+    "Assets/Scripts/Game.Base.cs:1109"
    ]
   },
   {
    "key": "Tech Annex ready: Armour Plating and Twin Gun research on this Motor Pool's card",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1147"
+    "Assets/Scripts/Game.Base.cs:1148"
    ]
   },
   {
    "key": "Tech Annex ready: Breachers, Gunners, Snipers, Grenadiers and Flamers",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1151"
+    "Assets/Scripts/Game.Base.cs:1152"
    ]
   },
   {
    "key": "Tech Annex ready: Breachers, Gunners and Snipers. An Armory adds Grenadiers and Flamers",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1151"
+    "Assets/Scripts/Game.Base.cs:1152"
    ]
   },
   {
    "key": "Double Bay ready: every order here trains two trucks",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1153"
+    "Assets/Scripts/Game.Base.cs:1154"
    ]
   },
   {
    "key": "Double Bay ready: every order here trains two men",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Base.cs:1153"
+    "Assets/Scripts/Game.Base.cs:1154"
    ]
   },
   {
@@ -152,7 +153,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Game.Base.cs:273",
-    "Assets/Scripts/Hud.cs:1096"
+    "Assets/Scripts/Hud.cs:1108"
    ]
   },
   {
@@ -743,7 +744,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Game.Base.cs:824",
-    "Assets/Scripts/Hud.cs:1084"
+    "Assets/Scripts/Hud.cs:1096"
    ]
   },
   {
@@ -772,7 +773,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Game.Base.cs:892",
-    "Assets/Scripts/Game.Base.cs:1066",
+    "Assets/Scripts/Game.Base.cs:1067",
     "Assets/Scripts/Game.Research.cs:163"
    ]
   },
@@ -816,7 +817,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Game.Base.cs:985",
-    "Assets/Scripts/Game.Base.cs:1134"
+    "Assets/Scripts/Game.Base.cs:1135"
    ]
   },
   {
@@ -989,7 +990,7 @@
    "where": [
     "Assets/Scripts/Game.Build.cs:23",
     "Assets/Scripts/Game.Build.cs:23",
-    "Assets/Scripts/Hud.cs:620"
+    "Assets/Scripts/Hud.cs:621"
    ]
   },
   {
@@ -1122,8 +1123,8 @@
     "Assets/Scripts/Game.Build.cs:488",
     "Assets/Scripts/Game.Lots.cs:75",
     "Assets/Scripts/Game.cs:790",
-    "Assets/Scripts/Hud.Menus.cs:387",
-    "Assets/Scripts/Hud.cs:562",
+    "Assets/Scripts/Hud.Menus.cs:397",
+    "Assets/Scripts/Hud.cs:563",
     "Assets/Scripts/RtsController.Site.cs:180"
    ]
   },
@@ -1374,8 +1375,8 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Game.Director.cs:274",
-    "Assets/Scripts/Hud.Menus.cs:131",
-    "Assets/Scripts/Hud.cs:948"
+    "Assets/Scripts/Hud.Menus.cs:140",
+    "Assets/Scripts/Hud.cs:961"
    ]
   },
   {
@@ -1648,57 +1649,57 @@
    "key": "GONE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1022"
+    "Assets/Scripts/Game.Orders.cs:1026"
    ]
   },
   {
    "key": "PLAYER {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1028",
-    "Assets/Scripts/Game.Orders.cs:1029"
+    "Assets/Scripts/Game.Orders.cs:1032",
+    "Assets/Scripts/Game.Orders.cs:1033"
    ]
   },
   {
    "key": "Out of step with the other players at tick {0}. The match cannot go on.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1035"
+    "Assets/Scripts/Game.Orders.cs:1039"
    ]
   },
   {
    "key": "The match is over.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1041"
+    "Assets/Scripts/Game.Orders.cs:1045"
    ]
   },
   {
    "key": "Your pick.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1072"
+    "Assets/Scripts/Game.Orders.cs:1076"
    ]
   },
   {
    "key": "{0} has not chosen: anyone may pick.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1073"
+    "Assets/Scripts/Game.Orders.cs:1077"
    ]
   },
   {
    "key": "{0} picks this one. Anyone may in {1} s.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1073"
+    "Assets/Scripts/Game.Orders.cs:1077"
    ]
   },
   {
    "key": "PING",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Orders.cs:1081"
+    "Assets/Scripts/Game.Orders.cs:1085"
    ]
   },
   {
@@ -1742,8 +1743,8 @@
    "where": [
     "Assets/Scripts/Game.Research.cs:163",
     "Assets/Scripts/Hud.Works.cs:480",
-    "Assets/Scripts/Hud.cs:625",
-    "Assets/Scripts/Hud.cs:633"
+    "Assets/Scripts/Hud.cs:626",
+    "Assets/Scripts/Hud.cs:634"
    ]
   },
   {
@@ -1754,9 +1755,9 @@
     "Assets/Scripts/Hud.Phone.cs:207",
     "Assets/Scripts/Hud.Works.cs:313",
     "Assets/Scripts/Hud.Works.cs:319",
-    "Assets/Scripts/Hud.cs:187",
-    "Assets/Scripts/Hud.cs:1110",
-    "Assets/Scripts/Hud.cs:1110"
+    "Assets/Scripts/Hud.cs:188",
+    "Assets/Scripts/Hud.cs:1122",
+    "Assets/Scripts/Hud.cs:1122"
    ]
   },
   {
@@ -1793,7 +1794,7 @@
     "Assets/Scripts/Hud.Works.cs:323",
     "Assets/Scripts/Hud.Works.cs:488",
     "Assets/Scripts/Hud.Works.cs:496",
-    "Assets/Scripts/Hud.cs:1066",
+    "Assets/Scripts/Hud.cs:1078",
     "Assets/Scripts/RtsController.Site.cs:273",
     "Assets/Scripts/Upgrades.cs:145"
    ]
@@ -2167,7 +2168,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Game.Research.cs:37",
-    "Assets/Scripts/Hud.cs:352"
+    "Assets/Scripts/Hud.cs:353"
    ]
   },
   {
@@ -2217,21 +2218,29 @@
    "key": "{0} IN ONE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Score.cs:198"
+    "Assets/Scripts/Game.Score.cs:198",
+    "Assets/Scripts/Game.Score.cs:200"
    ]
   },
   {
    "key": "CLEAN WAVE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Score.cs:262"
+    "Assets/Scripts/Game.Score.cs:264"
+   ]
+  },
+  {
+   "key": "{0} pts",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Game.Score.cs:315"
    ]
   },
   {
    "key": "TOTAL",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.Score.cs:314"
+    "Assets/Scripts/Game.Score.cs:317"
    ]
   },
   {
@@ -2491,28 +2500,28 @@
    "key": "Supply drop on the streets. Reach it for +{0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.cs:2567"
+    "Assets/Scripts/Game.cs:2571"
    ]
   },
   {
    "key": "Supply drop recovered: +{0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.cs:2582"
+    "Assets/Scripts/Game.cs:2586"
    ]
   },
   {
    "key": "Supply drop lost",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.cs:2584"
+    "Assets/Scripts/Game.cs:2588"
    ]
   },
   {
    "key": "Wave {1}: {0} hostile on the map|Wave {1}: {0} hostiles on the map",
    "plural": true,
    "where": [
-    "Assets/Scripts/Game.cs:2859"
+    "Assets/Scripts/Game.cs:2863"
    ]
   },
   {
@@ -2621,11 +2630,110 @@
    ]
   },
   {
+   "key": "{0} KILL|{0} KILLS",
+   "plural": true,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:102",
+    "Assets/Scripts/Spectre.cs:773"
+   ]
+  },
+  {
+   "key": "LAST {0}",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:197"
+   ]
+  },
+  {
+   "key": "Tap a soldier to pick his squad, or a kind of troop below.\nTap a building, wall or gun to see what can be done with it.",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:217"
+   ]
+  },
+  {
+   "key": "Click a soldier to pick his squad, or a kind of troop below.\nClick a building, wall or gun to see what can be done with it.",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:218"
+   ]
+  },
+  {
+   "key": "{0} idle: C picks them and takes you there. F picks everyone.",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:219"
+   ]
+  },
+  {
+   "key": "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:219"
+   ]
+  },
+  {
+   "key": "Space calls the next wave now: supply for every second skipped.",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:220"
+   ]
+  },
+  {
+   "key": "Click a building, wall or gun to see what can be done with it.",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:220"
+   ]
+  },
+  {
+   "key": "MULTIPLIER x{0}",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:229"
+   ]
+  },
+  {
+   "key": "Every kill scores more",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:229"
+   ]
+  },
+  {
+   "key": "KILLING SPREE",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:65"
+   ]
+  },
+  {
+   "key": "RAMPAGE",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:65"
+   ]
+  },
+  {
+   "key": "MASSACRE",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:65"
+   ]
+  },
+  {
+   "key": "BLOODBATH",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Juice.cs:65"
+   ]
+  },
+  {
    "key": "DOOR {0}%",
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Marks.cs:115",
-    "Assets/Scripts/Hud.cs:634"
+    "Assets/Scripts/Hud.cs:635"
    ]
   },
   {
@@ -2633,7 +2741,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Marks.cs:116",
-    "Assets/Scripts/Hud.Marks.cs:138"
+    "Assets/Scripts/Hud.Marks.cs:139"
    ]
   },
   {
@@ -2690,14 +2798,14 @@
    "key": "SUPPLY +{0}   {1} s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Marks.cs:142"
+    "Assets/Scripts/Hud.Marks.cs:143"
    ]
   },
   {
    "key": "RALLY",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Marks.cs:145"
+    "Assets/Scripts/Hud.Marks.cs:146"
    ]
   },
   {
@@ -2732,75 +2840,65 @@
    "key": "THIS RUN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:123",
-    "Assets/Scripts/Hud.Menus.cs:471"
+    "Assets/Scripts/Hud.Menus.cs:132",
+    "Assets/Scripts/Hud.Menus.cs:481"
    ]
   },
   {
    "key": "Wave",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:142"
+    "Assets/Scripts/Hud.Menus.cs:151"
    ]
   },
   {
    "key": "Score",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:142"
+    "Assets/Scripts/Hud.Menus.cs:151"
    ]
   },
   {
-   "key": "Kills",
+   "key": "Hostiles down",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:143",
-    "Assets/Scripts/Ledger.cs:14"
+    "Assets/Scripts/Hud.Menus.cs:152"
    ]
   },
   {
    "key": "Force",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:144"
+    "Assets/Scripts/Hud.Menus.cs:153"
    ]
   },
   {
    "key": "RUN STATS",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:145",
-    "Assets/Scripts/Hud.cs:143"
+    "Assets/Scripts/Hud.Menus.cs:154",
+    "Assets/Scripts/Hud.cs:144"
    ]
   },
   {
    "key": "I hides",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:145"
+    "Assets/Scripts/Hud.Menus.cs:154"
    ]
   },
   {
    "key": "No changes yet. Upgrades come after each wave.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:153"
+    "Assets/Scripts/Hud.Menus.cs:162"
    ]
   },
   {
    "key": "CARDS TAKEN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:156"
-   ]
-  },
-  {
-   "key": "HOW TO PLAY",
-   "plural": false,
-   "where": [
-    "Assets/Scripts/Hud.Menus.cs:166",
-    "Assets/Scripts/Hud.Menus.cs:317",
-    "Assets/Scripts/Hud.Menus.cs:472"
+    "Assets/Scripts/Hud.Menus.cs:165"
    ]
   },
   {
@@ -2938,10 +3036,12 @@
    ]
   },
   {
-   "key": "Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings.",
+   "key": "HOW TO PLAY",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:171"
+    "Assets/Scripts/Hud.Menus.cs:175",
+    "Assets/Scripts/Hud.Menus.cs:326",
+    "Assets/Scripts/Hud.Menus.cs:482"
    ]
   },
   {
@@ -3067,18 +3167,10 @@
    ]
   },
   {
-   "key": "UPGRADES",
+   "key": "Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:182",
-    "Assets/Scripts/Hud.Menus.cs:316"
-   ]
-  },
-  {
-   "key": "Bought with commendations, which every run earns. Kept for good.",
-   "plural": false,
-   "where": [
-    "Assets/Scripts/Hud.Menus.cs:183"
+    "Assets/Scripts/Hud.Menus.cs:180"
    ]
   },
   {
@@ -3173,31 +3265,46 @@
    ]
   },
   {
+   "key": "UPGRADES",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Menus.cs:191",
+    "Assets/Scripts/Hud.Menus.cs:325"
+   ]
+  },
+  {
+   "key": "Bought with commendations, which every run earns. Kept for good.",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Menus.cs:192"
+   ]
+  },
+  {
    "key": "COMPLETE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:206"
+    "Assets/Scripts/Hud.Menus.cs:215"
    ]
   },
   {
    "key": "BUY   {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:206"
+    "Assets/Scripts/Hud.Menus.cs:215"
    ]
   },
   {
    "key": "COSTS   {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:206"
+    "Assets/Scripts/Hud.Menus.cs:215"
    ]
   },
   {
    "key": "{0} commendation|{0} commendations",
    "plural": true,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:211"
+    "Assets/Scripts/Hud.Menus.cs:220"
    ]
   },
   {
@@ -3308,15 +3415,6 @@
    ]
   },
   {
-   "key": "SETTINGS",
-   "plural": false,
-   "where": [
-    "Assets/Scripts/Hud.Menus.cs:236",
-    "Assets/Scripts/Hud.Menus.cs:318",
-    "Assets/Scripts/Hud.Menus.cs:473"
-   ]
-  },
-  {
    "key": "RECRUIT   BUILD   SUPPORT",
    "plural": false,
    "where": [
@@ -3358,8 +3456,8 @@
     "Assets/Scripts/Hud.Menus.cs:24",
     "Assets/Scripts/Hud.Phone.cs:372",
     "Assets/Scripts/Hud.Works.cs:70",
-    "Assets/Scripts/Hud.cs:534",
-    "Assets/Scripts/Hud.cs:535"
+    "Assets/Scripts/Hud.cs:535",
+    "Assets/Scripts/Hud.cs:536"
    ]
   },
   {
@@ -3388,7 +3486,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Menus.cs:24",
-    "Assets/Scripts/Hud.cs:294"
+    "Assets/Scripts/Hud.cs:295"
    ]
   },
   {
@@ -3399,10 +3497,12 @@
    ]
   },
   {
-   "key": "Language",
+   "key": "SETTINGS",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:241"
+    "Assets/Scripts/Hud.Menus.cs:245",
+    "Assets/Scripts/Hud.Menus.cs:327",
+    "Assets/Scripts/Hud.Menus.cs:483"
    ]
   },
   {
@@ -3466,7 +3566,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Menus.cs:25",
-    "Assets/Scripts/Hud.cs:118"
+    "Assets/Scripts/Hud.cs:119"
    ]
   },
   {
@@ -3477,21 +3577,28 @@
    ]
   },
   {
-   "key": "Sound",
+   "key": "Language",
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Menus.cs:250"
    ]
   },
   {
+   "key": "Sound",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Hud.Menus.cs:259"
+   ]
+  },
+  {
    "key": "OFF",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:250",
-    "Assets/Scripts/Hud.Menus.cs:255",
-    "Assets/Scripts/Hud.Menus.cs:257",
-    "Assets/Scripts/Hud.Menus.cs:262",
-    "Assets/Scripts/Hud.Menus.cs:263",
+    "Assets/Scripts/Hud.Menus.cs:259",
+    "Assets/Scripts/Hud.Menus.cs:264",
+    "Assets/Scripts/Hud.Menus.cs:266",
+    "Assets/Scripts/Hud.Menus.cs:271",
+    "Assets/Scripts/Hud.Menus.cs:272",
     "Assets/Scripts/Hud.Phone.cs:372"
    ]
   },
@@ -3499,26 +3606,26 @@
    "key": "LOW",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:250",
-    "Assets/Scripts/Hud.Menus.cs:255",
-    "Assets/Scripts/Hud.Menus.cs:256"
+    "Assets/Scripts/Hud.Menus.cs:259",
+    "Assets/Scripts/Hud.Menus.cs:264",
+    "Assets/Scripts/Hud.Menus.cs:265"
    ]
   },
   {
    "key": "MEDIUM",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:250",
-    "Assets/Scripts/Hud.Menus.cs:255",
-    "Assets/Scripts/Hud.Menus.cs:256"
+    "Assets/Scripts/Hud.Menus.cs:259",
+    "Assets/Scripts/Hud.Menus.cs:264",
+    "Assets/Scripts/Hud.Menus.cs:265"
    ]
   },
   {
    "key": "FULL",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:250",
-    "Assets/Scripts/Hud.Menus.cs:255",
+    "Assets/Scripts/Hud.Menus.cs:259",
+    "Assets/Scripts/Hud.Menus.cs:264",
     "Assets/Scripts/RtsController.cs:899"
    ]
   },
@@ -3526,44 +3633,44 @@
    "key": "Music",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:255"
+    "Assets/Scripts/Hud.Menus.cs:264"
    ]
   },
   {
    "key": "Graphics",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:256"
+    "Assets/Scripts/Hud.Menus.cs:265"
    ]
   },
   {
    "key": "AUTO",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:256"
+    "Assets/Scripts/Hud.Menus.cs:265"
    ]
   },
   {
    "key": "HIGH",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:256"
+    "Assets/Scripts/Hud.Menus.cs:265"
    ]
   },
   {
    "key": "Goals and tips",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:257"
+    "Assets/Scripts/Hud.Menus.cs:266"
    ]
   },
   {
    "key": "ON",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:257",
-    "Assets/Scripts/Hud.Menus.cs:262",
-    "Assets/Scripts/Hud.Menus.cs:263",
+    "Assets/Scripts/Hud.Menus.cs:266",
+    "Assets/Scripts/Hud.Menus.cs:271",
+    "Assets/Scripts/Hud.Menus.cs:272",
     "Assets/Scripts/Hud.Phone.cs:372"
    ]
   },
@@ -3571,434 +3678,428 @@
    "key": "Opening film",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:258"
+    "Assets/Scripts/Hud.Menus.cs:267"
    ]
   },
   {
    "key": "FIRST RUN ONLY",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:258"
+    "Assets/Scripts/Hud.Menus.cs:267"
    ]
   },
   {
    "key": "EVERY RUN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:258"
+    "Assets/Scripts/Hud.Menus.cs:267"
    ]
   },
   {
    "key": "Interface size",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:260"
+    "Assets/Scripts/Hud.Menus.cs:269"
    ]
   },
   {
    "key": "SMALL",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:260"
+    "Assets/Scripts/Hud.Menus.cs:269"
    ]
   },
   {
    "key": "NORMAL",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:260"
+    "Assets/Scripts/Hud.Menus.cs:269"
    ]
   },
   {
    "key": "LARGE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:260"
+    "Assets/Scripts/Hud.Menus.cs:269"
    ]
   },
   {
    "key": "Cut roofs away",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:262"
+    "Assets/Scripts/Hud.Menus.cs:271"
    ]
   },
   {
    "key": "Street view",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:263"
+    "Assets/Scripts/Hud.Menus.cs:272"
    ]
   },
   {
    "key": "Full screen",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:265"
+    "Assets/Scripts/Hud.Menus.cs:274"
    ]
   },
   {
    "key": "TURN ON OR OFF",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:265"
+    "Assets/Scripts/Hud.Menus.cs:274"
    ]
   },
   {
    "key": "Best so far: wave {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:274"
+    "Assets/Scripts/Hud.Menus.cs:283"
    ]
   },
   {
    "key": "Hold the cordon. They do not stop coming.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:304"
+    "Assets/Scripts/Hud.Menus.cs:313"
    ]
   },
   {
    "key": "PLAY",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:305"
+    "Assets/Scripts/Hud.Menus.cs:314"
    ]
   },
   {
    "key": "RANKED",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:311",
-    "Assets/Scripts/Hud.Menus.cs:496"
+    "Assets/Scripts/Hud.Menus.cs:320",
+    "Assets/Scripts/Hud.Menus.cs:516"
    ]
   },
   {
    "key": "CO-OP",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:312",
-    "Assets/Scripts/Hud.Menus.cs:498"
+    "Assets/Scripts/Hud.Menus.cs:321",
+    "Assets/Scripts/Hud.Menus.cs:518"
    ]
   },
   {
    "key": "LEADERBOARD",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:313"
+    "Assets/Scripts/Hud.Menus.cs:322"
    ]
   },
   {
    "key": "CHOOSE AN UPGRADE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:355"
+    "Assets/Scripts/Hud.Menus.cs:365"
    ]
   },
   {
    "key": "DECIDE LATER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:391"
+    "Assets/Scripts/Hud.Menus.cs:401"
    ]
   },
   {
    "key": "The fight waits while you choose.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:436"
+    "Assets/Scripts/Hud.Menus.cs:446"
    ]
   },
   {
    "key": "{0} to take.|{0} to take.",
    "plural": true,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:436"
+    "Assets/Scripts/Hud.Menus.cs:446"
    ]
   },
   {
    "key": "NEW CARDS   FREE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:457"
+    "Assets/Scripts/Hud.Menus.cs:467"
    ]
   },
   {
    "key": "NEW CARDS   {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:457"
+    "Assets/Scripts/Hud.Menus.cs:467"
    ]
   },
   {
    "key": "PAUSED",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:468"
+    "Assets/Scripts/Hud.Menus.cs:478"
    ]
   },
   {
    "key": "RESUME",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:470"
+    "Assets/Scripts/Hud.Menus.cs:480"
    ]
   },
   {
    "key": "SURE? +{0} EARNED",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:475"
-   ]
-  },
-  {
-   "key": "START AGAIN",
-   "plural": false,
-   "where": [
-    "Assets/Scripts/Hud.Menus.cs:476"
+    "Assets/Scripts/Hud.Menus.cs:485"
    ]
   },
   {
    "key": "QUIT TO TITLE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:478"
+    "Assets/Scripts/Hud.Menus.cs:496"
    ]
   },
   {
    "key": "stood still {0}:{1} of {2}:00",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:496"
+    "Assets/Scripts/Hud.Menus.cs:516"
    ]
   },
   {
    "key": "QUIT ends the run here",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:496"
+    "Assets/Scripts/Hud.Menus.cs:516"
    ]
   },
   {
    "key": "paused for everyone",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:498"
+    "Assets/Scripts/Hud.Menus.cs:518"
    ]
   },
   {
    "key": "QUIT leaves the match",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:498"
+    "Assets/Scripts/Hud.Menus.cs:518"
    ]
   },
   {
    "key": "WAITING FOR THE OTHER PLAYER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:526"
+    "Assets/Scripts/Hud.Menus.cs:546"
    ]
   },
   {
    "key": "SCORE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:558",
-    "Assets/Scripts/Hud.cs:126"
+    "Assets/Scripts/Hud.Menus.cs:578",
+    "Assets/Scripts/Hud.cs:127"
    ]
   },
   {
    "key": "HOSTILES DOWN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:558"
+    "Assets/Scripts/Hud.Menus.cs:578"
    ]
   },
   {
    "key": "TROOPS LOST",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:558"
+    "Assets/Scripts/Hud.Menus.cs:578"
    ]
   },
   {
    "key": "TIME",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:558"
+    "Assets/Scripts/Hud.Menus.cs:578"
    ]
   },
   {
    "key": "COMMENDATIONS",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:558"
+    "Assets/Scripts/Hud.Menus.cs:578"
    ]
   },
   {
    "key": "PLAY AGAIN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:577",
-    "Assets/Scripts/Hud.Menus.cs:599"
+    "Assets/Scripts/Hud.Menus.cs:597",
+    "Assets/Scripts/Hud.Menus.cs:619"
    ]
   },
   {
    "key": "UPGRADES AND TITLE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:583"
+    "Assets/Scripts/Hud.Menus.cs:603"
    ]
   },
   {
    "key": "CORDON HELD",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:598"
+    "Assets/Scripts/Hud.Menus.cs:618"
    ]
   },
   {
    "key": "CORDON LOST",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:598"
+    "Assets/Scripts/Hud.Menus.cs:618"
    ]
   },
   {
    "key": "RANKED AGAIN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:599"
+    "Assets/Scripts/Hud.Menus.cs:619"
    ]
   },
   {
    "key": "CO-OP ROOM",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:599"
+    "Assets/Scripts/Hud.Menus.cs:619"
    ]
   },
   {
    "key": "REACHED WAVE {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:603"
+    "Assets/Scripts/Hud.Menus.cs:623"
    ]
   },
   {
    "key": "FELL BEFORE WAVE 1",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:603"
+    "Assets/Scripts/Hud.Menus.cs:623"
    ]
   },
   {
    "key": "NEW BEST",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:605"
+    "Assets/Scripts/Hud.Menus.cs:625"
    ]
   },
   {
    "key": "best: wave {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:605"
+    "Assets/Scripts/Hud.Menus.cs:625"
    ]
   },
   {
    "key": "UPGRADES TAKEN:",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:613"
+    "Assets/Scripts/Hud.Menus.cs:633"
    ]
   },
   {
    "key": "UNSPENT {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:615"
+    "Assets/Scripts/Hud.Menus.cs:635"
    ]
   },
   {
    "key": "CITY SEED {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:615"
+    "Assets/Scripts/Hud.Menus.cs:635"
    ]
   },
   {
    "key": "HOT / COLD",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:685"
+    "Assets/Scripts/Hud.Menus.cs:705"
    ]
   },
   {
    "key": "LEAVE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:687",
-    "Assets/Scripts/Hud.Menus.cs:772"
+    "Assets/Scripts/Hud.Menus.cs:707",
+    "Assets/Scripts/Hud.Menus.cs:792"
    ]
   },
   {
    "key": "ZOOM",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:693"
+    "Assets/Scripts/Hud.Menus.cs:713"
    ]
   },
   {
    "key": "Hold left mouse: fire     1 2 3: gun     Wheel: zoom     W A S D or screen edge: move     T: hot / cold     P: pause     Esc: leave",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:708"
+    "Assets/Scripts/Hud.Menus.cs:728"
    ]
   },
   {
    "key": "DANGER CLOSE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:709"
+    "Assets/Scripts/Hud.Menus.cs:729"
    ]
   },
   {
    "key": "COMMAND POST UNDER ATTACK",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:711"
+    "Assets/Scripts/Hud.Menus.cs:731"
    ]
   },
   {
    "key": "FIRE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:715"
+    "Assets/Scripts/Hud.Menus.cs:735"
    ]
   },
   {
    "key": "STATION  {0} s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:764"
+    "Assets/Scripts/Hud.Menus.cs:784"
    ]
   },
   {
    "key": "KILLS  {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:766"
+    "Assets/Scripts/Hud.Menus.cs:786"
    ]
   },
   {
    "key": "SURE?",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.Menus.cs:86",
-    "Assets/Scripts/Hud.Menus.cs:475",
-    "Assets/Scripts/Hud.Menus.cs:772",
+    "Assets/Scripts/Hud.Menus.cs:93",
+    "Assets/Scripts/Hud.Menus.cs:485",
+    "Assets/Scripts/Hud.Menus.cs:494",
+    "Assets/Scripts/Hud.Menus.cs:792",
     "Assets/Scripts/Hud.Next.cs:290"
    ]
   },
@@ -4230,7 +4331,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:14",
-    "Assets/Scripts/Hud.cs:254",
+    "Assets/Scripts/Hud.cs:255",
     "Assets/Scripts/UnitSpec.cs:22"
    ]
   },
@@ -4373,14 +4474,14 @@
     "Assets/Scripts/Hud.Phone.cs:194",
     "Assets/Scripts/Hud.Phone.cs:208",
     "Assets/Scripts/Hud.Phone.cs:215",
-    "Assets/Scripts/Hud.cs:101",
-    "Assets/Scripts/Hud.cs:313",
-    "Assets/Scripts/Hud.cs:334",
-    "Assets/Scripts/Hud.cs:348",
-    "Assets/Scripts/Hud.cs:353",
-    "Assets/Scripts/Hud.cs:357",
-    "Assets/Scripts/Hud.cs:606",
-    "Assets/Scripts/Hud.cs:1084"
+    "Assets/Scripts/Hud.cs:102",
+    "Assets/Scripts/Hud.cs:314",
+    "Assets/Scripts/Hud.cs:335",
+    "Assets/Scripts/Hud.cs:349",
+    "Assets/Scripts/Hud.cs:354",
+    "Assets/Scripts/Hud.cs:358",
+    "Assets/Scripts/Hud.cs:607",
+    "Assets/Scripts/Hud.cs:1096"
    ]
   },
   {
@@ -4409,7 +4510,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:215",
-    "Assets/Scripts/Hud.cs:313"
+    "Assets/Scripts/Hud.cs:314"
    ]
   },
   {
@@ -4477,7 +4578,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:381",
-    "Assets/Scripts/Hud.cs:483"
+    "Assets/Scripts/Hud.cs:484"
    ]
   },
   {
@@ -4485,7 +4586,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:381",
-    "Assets/Scripts/Hud.cs:475"
+    "Assets/Scripts/Hud.cs:476"
    ]
   },
   {
@@ -4493,7 +4594,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:382",
-    "Assets/Scripts/Hud.cs:484"
+    "Assets/Scripts/Hud.cs:485"
    ]
   },
   {
@@ -4501,7 +4602,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:382",
-    "Assets/Scripts/Hud.cs:477"
+    "Assets/Scripts/Hud.cs:478"
    ]
   },
   {
@@ -4509,7 +4610,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:383",
-    "Assets/Scripts/Hud.cs:485"
+    "Assets/Scripts/Hud.cs:486"
    ]
   },
   {
@@ -4517,7 +4618,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:383",
-    "Assets/Scripts/Hud.cs:478"
+    "Assets/Scripts/Hud.cs:479"
    ]
   },
   {
@@ -4525,7 +4626,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:384",
-    "Assets/Scripts/Hud.cs:486"
+    "Assets/Scripts/Hud.cs:487"
    ]
   },
   {
@@ -4533,7 +4634,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:384",
-    "Assets/Scripts/Hud.cs:479"
+    "Assets/Scripts/Hud.cs:480"
    ]
   },
   {
@@ -4541,7 +4642,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:385",
-    "Assets/Scripts/Hud.cs:487"
+    "Assets/Scripts/Hud.cs:488"
    ]
   },
   {
@@ -4549,7 +4650,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:385",
-    "Assets/Scripts/Hud.cs:480"
+    "Assets/Scripts/Hud.cs:481"
    ]
   },
   {
@@ -4557,7 +4658,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:386",
-    "Assets/Scripts/Hud.cs:488"
+    "Assets/Scripts/Hud.cs:489"
    ]
   },
   {
@@ -4565,7 +4666,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Phone.cs:386",
-    "Assets/Scripts/Hud.cs:481"
+    "Assets/Scripts/Hud.cs:482"
    ]
   },
   {
@@ -4812,7 +4913,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Tech.cs:253",
-    "Assets/Scripts/Hud.cs:352"
+    "Assets/Scripts/Hud.cs:353"
    ]
   },
   {
@@ -5106,7 +5207,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Tech.cs:85",
-    "Assets/Scripts/Hud.cs:536"
+    "Assets/Scripts/Hud.cs:537"
    ]
   },
   {
@@ -5114,7 +5215,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Works.cs:116",
-    "Assets/Scripts/Hud.cs:410"
+    "Assets/Scripts/Hud.cs:411"
    ]
   },
   {
@@ -5129,8 +5230,8 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Works.cs:132",
-    "Assets/Scripts/Hud.cs:1110",
-    "Assets/Scripts/Hud.cs:1110"
+    "Assets/Scripts/Hud.cs:1122",
+    "Assets/Scripts/Hud.cs:1122"
    ]
   },
   {
@@ -5288,7 +5389,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Works.cs:274",
-    "Assets/Scripts/Hud.cs:599"
+    "Assets/Scripts/Hud.cs:600"
    ]
   },
   {
@@ -5296,7 +5397,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Works.cs:274",
-    "Assets/Scripts/Hud.cs:599"
+    "Assets/Scripts/Hud.cs:600"
    ]
   },
   {
@@ -5367,7 +5468,7 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Hud.Works.cs:293",
-    "Assets/Scripts/Hud.cs:612"
+    "Assets/Scripts/Hud.cs:613"
    ]
   },
   {
@@ -5493,100 +5594,86 @@
    "key": "BUILD DEPOT",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:100",
     "Assets/Scripts/Hud.cs:101",
-    "Assets/Scripts/Hud.cs:1077"
+    "Assets/Scripts/Hud.cs:102",
+    "Assets/Scripts/Hud.cs:1089"
    ]
   },
   {
    "key": "Your force is at or near its limit, so nobody more can be trained. Each Depot adds to the limit. Press to place one.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:101"
+    "Assets/Scripts/Hud.cs:102"
    ]
   },
   {
    "key": "Tap the ground to send them there, or a building to put them on its roof. Tap a soldier or ALL to pick others.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1028"
+    "Assets/Scripts/Hud.cs:1041"
    ]
   },
   {
    "key": "Right-click the ground to send them; hold and drag to form a line. Right-click a building to put them on its roof.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1029"
-   ]
-  },
-  {
-   "key": "Tap a soldier to pick his squad, or a kind of troop below.\nTap a building, wall or gun to see what can be done with it.",
-   "plural": false,
-   "where": [
-    "Assets/Scripts/Hud.cs:1034"
-   ]
-  },
-  {
-   "key": "Click a soldier to pick his squad, or a kind of troop below.\nClick a building, wall or gun to see what can be done with it.",
-   "plural": false,
-   "where": [
-    "Assets/Scripts/Hud.cs:1035"
+    "Assets/Scripts/Hud.cs:1042"
    ]
   },
   {
    "key": "{0} TROOP|{0} TROOPS",
    "plural": true,
    "where": [
-    "Assets/Scripts/Hud.cs:1036"
+    "Assets/Scripts/Hud.cs:1048"
    ]
   },
   {
    "key": "{0} soldier picked|{0} troops picked",
    "plural": true,
    "where": [
-    "Assets/Scripts/Hud.cs:1036"
+    "Assets/Scripts/Hud.cs:1048"
    ]
   },
   {
    "key": "UP",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1066"
+    "Assets/Scripts/Hud.cs:1078"
    ]
   },
   {
    "key": "REBUILD ALL",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1074"
+    "Assets/Scripts/Hud.cs:1086"
    ]
   },
   {
    "key": "REBUILD AND REPAIR ALL",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1074"
+    "Assets/Scripts/Hud.cs:1086"
    ]
   },
   {
    "key": "REPAIR ALL",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1074"
+    "Assets/Scripts/Hud.cs:1086"
    ]
   },
   {
    "key": "FORCE FULL: BUILD DEPOT",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1077"
+    "Assets/Scripts/Hud.cs:1089"
    ]
   },
   {
    "key": "Blocked by a building",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1096",
+    "Assets/Scripts/Hud.cs:1108",
     "Assets/Scripts/RtsController.cs:1272"
    ]
   },
@@ -5594,850 +5681,850 @@
    "key": "City buildings can be knocked down for room. Pick one and press Demolish: the first charge is free, and it leaves open ground.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1097"
+    "Assets/Scripts/Hud.cs:1109"
    ]
   },
   {
    "key": "ROTATE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:1109"
+    "Assets/Scripts/Hud.cs:1121"
    ]
   },
   {
    "key": "CALL WAVE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:113",
-    "Assets/Scripts/Hud.cs:118"
+    "Assets/Scripts/Hud.cs:114",
+    "Assets/Scripts/Hud.cs:119"
    ]
   },
   {
    "key": "+{0} supply",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:118"
+    "Assets/Scripts/Hud.cs:119"
    ]
   },
   {
    "key": "Starts the next wave now. +{0} supply for the seconds skipped: one for each, 60 at most.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:118"
+    "Assets/Scripts/Hud.cs:119"
    ]
   },
   {
    "key": " Key: Space.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:118"
+    "Assets/Scripts/Hud.cs:119"
    ]
   },
   {
    "key": "UPGRADE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:120"
+    "Assets/Scripts/Hud.cs:121"
    ]
   },
   {
    "key": "GAME SPEED",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:137"
+    "Assets/Scripts/Hud.cs:138"
    ]
   },
   {
    "key": "How fast the fight runs: 1x, 2x or 3x. Each press goes to the next.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:137"
+    "Assets/Scripts/Hud.cs:138"
    ]
   },
   {
    "key": " Key: L.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:137"
+    "Assets/Scripts/Hud.cs:138"
    ]
   },
   {
    "key": "FULL SCREEN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:140"
+    "Assets/Scripts/Hud.cs:141"
    ]
   },
   {
    "key": "Fills the screen with the game, or goes back to a window.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:140"
+    "Assets/Scripts/Hud.cs:141"
    ]
   },
   {
    "key": "STATS",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:142"
+    "Assets/Scripts/Hud.cs:143"
    ]
   },
   {
    "key": "Shows or hides what this run's upgrades have changed: every number that differs from the start. Key: I.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:143"
+    "Assets/Scripts/Hud.cs:144"
    ]
   },
   {
    "key": "PAUSE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:146"
+    "Assets/Scripts/Hud.cs:147"
    ]
   },
   {
    "key": "Stops the fight and opens the menu: this run so far, how to play, settings.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:146"
+    "Assets/Scripts/Hud.cs:147"
    ]
   },
   {
    "key": " Keys: P or Esc.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:146"
+    "Assets/Scripts/Hud.cs:147"
    ]
   },
   {
    "key": "NOTHING PICKED",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:172"
+    "Assets/Scripts/Hud.cs:173"
    ]
   },
   {
    "key": "TURN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:184",
-    "Assets/Scripts/Hud.cs:1109"
+    "Assets/Scripts/Hud.cs:185",
+    "Assets/Scripts/Hud.cs:1121"
    ]
   },
   {
    "key": "UNDO",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:185"
+    "Assets/Scripts/Hud.cs:186"
    ]
   },
   {
    "key": "CONFIRM",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:186",
-    "Assets/Scripts/Hud.cs:1106",
-    "Assets/Scripts/Hud.cs:1106"
+    "Assets/Scripts/Hud.cs:187",
+    "Assets/Scripts/Hud.cs:1118",
+    "Assets/Scripts/Hud.cs:1118"
    ]
   },
   {
    "key": "RIFLEMAN",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "BREACHER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "GUNNER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "SNIPER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "GRENADIER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "FLAMER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "MEDIC",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "GUN TRUCK",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "HELICOPTER",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:254"
+    "Assets/Scripts/Hud.cs:255"
    ]
   },
   {
    "key": "All-round",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Fast, close in",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Close, tough",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Holds a line",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Long range",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255",
-    "Assets/Scripts/Hud.cs:265"
+    "Assets/Scripts/Hud.cs:256",
+    "Assets/Scripts/Hud.cs:266"
    ]
   },
   {
    "key": "Blasts crowds",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Burns crowds",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Heals",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Armoured, fast",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Flies anywhere",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:255"
+    "Assets/Scripts/Hud.cs:256"
    ]
   },
   {
    "key": "Cheap wall",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:260"
+    "Assets/Scripts/Hud.cs:261"
    ]
   },
   {
    "key": "Strong wall",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:261"
+    "Assets/Scripts/Hud.cs:262"
    ]
   },
   {
    "key": "Slows them",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:262"
+    "Assets/Scripts/Hud.cs:263"
    ]
   },
   {
    "key": "Fire trap",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:263"
+    "Assets/Scripts/Hud.cs:264"
    ]
   },
   {
    "key": "Fires by itself",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:264"
+    "Assets/Scripts/Hud.cs:265"
    ]
   },
   {
    "key": "A second post",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:267"
+    "Assets/Scripts/Hud.cs:268"
    ]
   },
   {
    "key": "Puts back every wall and gun the horde knocked down, where it stood, and repairs every damaged one, for the price shown.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:280"
+    "Assets/Scripts/Hud.cs:281"
    ]
   },
   {
    "key": "RECRUIT",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:284"
+    "Assets/Scripts/Hud.cs:285"
    ]
   },
   {
    "key": "BUILD",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:284",
-    "Assets/Scripts/Hud.cs:1106"
+    "Assets/Scripts/Hud.cs:285",
+    "Assets/Scripts/Hud.cs:1118"
    ]
   },
   {
    "key": "SUPPORT",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:284"
+    "Assets/Scripts/Hud.cs:285"
    ]
   },
   {
    "key": "{0} s to train",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:313"
+    "Assets/Scripts/Hud.cs:314"
    ]
   },
   {
    "key": " Takes {0} s to build.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:331"
+    "Assets/Scripts/Hud.cs:332"
    ]
   },
   {
    "key": "{0} s to build",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:334"
+    "Assets/Scripts/Hud.cs:335"
    ]
   },
   {
    "key": "force +{0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:334"
+    "Assets/Scripts/Hud.cs:335"
    ]
   },
   {
    "key": "AIRSTRIKE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:347"
+    "Assets/Scripts/Hud.cs:348"
    ]
   },
   {
    "key": "Bombs a line",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:347"
+    "Assets/Scripts/Hud.cs:348"
    ]
   },
   {
    "key": "Airstrike",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:347"
+    "Assets/Scripts/Hud.cs:348"
    ]
   },
   {
    "key": "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:347"
+    "Assets/Scripts/Hud.cs:348"
    ]
   },
   {
    "key": "ready again {0} s after",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:348",
-    "Assets/Scripts/Hud.cs:353",
-    "Assets/Scripts/Hud.cs:357"
+    "Assets/Scripts/Hud.cs:349",
+    "Assets/Scripts/Hud.cs:354",
+    "Assets/Scripts/Hud.cs:358"
    ]
   },
   {
    "key": "Hunts an area",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:352"
+    "Assets/Scripts/Hud.cs:353"
    ]
   },
   {
    "key": "A helicopter hunts the whole area for half a minute with cannon and rockets.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:352"
+    "Assets/Scripts/Hud.cs:353"
    ]
   },
   {
    "key": "You take the guns",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:356"
+    "Assets/Scripts/Hud.cs:357"
    ]
   },
   {
    "key": "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm. Sight moves anywhere.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:356"
+    "Assets/Scripts/Hud.cs:357"
    ]
   },
   {
    "key": "then drag a line",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:475"
+    "Assets/Scripts/Hud.cs:476"
    ]
   },
   {
    "key": "the nearest roof",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:477"
+    "Assets/Scripts/Hud.cs:478"
    ]
   },
   {
    "key": "back to the street",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:478",
-    "Assets/Scripts/Hud.cs:641"
+    "Assets/Scripts/Hud.cs:479",
+    "Assets/Scripts/Hud.cs:642"
    ]
   },
   {
    "key": "to your base",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:479"
+    "Assets/Scripts/Hud.cs:480"
    ]
   },
   {
    "key": "stay where they are",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:480"
+    "Assets/Scripts/Hud.cs:481"
    ]
   },
   {
    "key": "pick nobody",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:481"
+    "Assets/Scripts/Hud.cs:482"
    ]
   },
   {
    "key": "Then drag on the ground: the picked troops form a line along it, facing away from your base. Press again to put it away.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:483"
+    "Assets/Scripts/Hud.cs:484"
    ]
   },
   {
    "key": "The picked foot soldiers go into the nearest building with room and fight from its roof.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:484"
+    "Assets/Scripts/Hud.cs:485"
    ]
   },
   {
    "key": "Everyone picked who is inside a building or on its roof comes back down to the street.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:485"
+    "Assets/Scripts/Hud.cs:486"
    ]
   },
   {
    "key": "The picked troops run back to the nearest post.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:486"
+    "Assets/Scripts/Hud.cs:487"
    ]
   },
   {
    "key": "The picked troops stop where they are. They keep firing at what comes into reach.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:487"
+    "Assets/Scripts/Hud.cs:488"
    ]
   },
   {
    "key": "Lets go of the picked troops, so a tap on the ground sends nobody.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:488"
+    "Assets/Scripts/Hud.cs:489"
    ]
   },
   {
    "key": "While it is on, this building trains the last troop ordered here again whenever its queue is empty, if there is supply and room in the force. On a mouse, right-click a troop's button to repeat that one.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:533"
+    "Assets/Scripts/Hud.cs:534"
    ]
   },
   {
    "key": "HEALTH {0}%",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:594"
+    "Assets/Scripts/Hud.cs:595"
    ]
   },
   {
    "key": "Reinforce here",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:598"
+    "Assets/Scripts/Hud.cs:599"
    ]
   },
   {
    "key": "recruits arrive here",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:598"
+    "Assets/Scripts/Hud.cs:599"
    ]
   },
   {
    "key": "where recruits walk to",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:599"
+    "Assets/Scripts/Hud.cs:600"
    ]
   },
   {
    "key": "Repair",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:606"
+    "Assets/Scripts/Hud.cs:607"
    ]
   },
   {
    "key": "{0} supply: {1} of {2}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:606"
+    "Assets/Scripts/Hud.cs:607"
    ]
   },
   {
    "key": "{0} of {1}: all you can pay for",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:607"
+    "Assets/Scripts/Hud.cs:608"
    ]
   },
   {
    "key": "TAP AGAIN: REMOVE {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:612"
+    "Assets/Scripts/Hud.cs:613"
    ]
   },
   {
    "key": "Press again: remove {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:612"
+    "Assets/Scripts/Hud.cs:613"
    ]
   },
   {
    "key": "Remove",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:612"
+    "Assets/Scripts/Hud.cs:613"
    ]
   },
   {
    "key": "RUBBLE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:618"
+    "Assets/Scripts/Hud.cs:619"
    ]
   },
   {
    "key": "Rubble",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:618"
+    "Assets/Scripts/Hud.cs:619"
    ]
   },
   {
    "key": "Flat enough to build on",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:619"
+    "Assets/Scripts/Hud.cs:620"
    ]
   },
   {
    "key": "a second post here",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:620"
+    "Assets/Scripts/Hud.cs:621"
    ]
   },
   {
    "key": "Building",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:625",
-    "Assets/Scripts/Hud.cs:633"
+    "Assets/Scripts/Hud.cs:626",
+    "Assets/Scripts/Hud.cs:634"
    ]
   },
   {
    "key": "CHARGES SET   {0} s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:627"
+    "Assets/Scripts/Hud.cs:628"
    ]
   },
   {
    "key": "Disarm",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:628"
+    "Assets/Scripts/Hud.cs:629"
    ]
   },
   {
    "key": "keep the free charge",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:628"
+    "Assets/Scripts/Hud.cs:629"
    ]
   },
   {
    "key": "all {0} back",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:628"
+    "Assets/Scripts/Hud.cs:629"
    ]
   },
   {
    "key": "{0} / {1} on the roof",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:634"
+    "Assets/Scripts/Hud.cs:635"
    ]
   },
   {
    "key": "Depot +1.5 / s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:634"
+    "Assets/Scripts/Hud.cs:635"
    ]
   },
   {
    "key": "Send {0} in",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:637"
+    "Assets/Scripts/Hud.cs:638"
    ]
   },
   {
    "key": "Send a squad in",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:637"
+    "Assets/Scripts/Hud.cs:638"
    ]
   },
   {
    "key": "fight from the roof",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:637"
+    "Assets/Scripts/Hud.cs:638"
    ]
   },
   {
    "key": "the nearest one",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:637"
+    "Assets/Scripts/Hud.cs:638"
    ]
   },
   {
    "key": "Pick them",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:640"
+    "Assets/Scripts/Hud.cs:641"
    ]
   },
   {
    "key": "everyone inside",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:640"
+    "Assets/Scripts/Hud.cs:641"
    ]
   },
   {
    "key": "Everyone out",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:641"
+    "Assets/Scripts/Hud.cs:642"
    ]
   },
   {
    "key": "Make depot",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:643"
+    "Assets/Scripts/Hud.cs:644"
    ]
   },
   {
    "key": "+1.5 supply a second",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:643"
+    "Assets/Scripts/Hud.cs:644"
    ]
   },
   {
    "key": "Your force is nearly at its limit: nobody more can be trained past it. Each Depot adds 8. Press BUILD DEPOT.",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:939"
+    "Assets/Scripts/Hud.cs:952"
    ]
   },
   {
    "key": "+{0}/s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:943"
+    "Assets/Scripts/Hud.cs:956"
    ]
   },
   {
    "key": "POST  {0}%",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:944"
+    "Assets/Scripts/Hud.cs:957"
    ]
   },
   {
    "key": "COMMAND POST  {0}%",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:944"
+    "Assets/Scripts/Hud.cs:957"
    ]
   },
   {
    "key": "Next wave in {0} s, ready or not",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:955"
+    "Assets/Scripts/Hud.cs:968"
    ]
   },
   {
    "key": "{0} left  ·  next in {1} s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:958"
+    "Assets/Scripts/Hud.cs:971"
    ]
   },
   {
    "key": "{0:N0} hostile  ·  next wave in {1} s|{0:N0} hostiles  ·  next wave in {1} s",
    "plural": true,
    "where": [
-    "Assets/Scripts/Hud.cs:959"
+    "Assets/Scripts/Hud.cs:972"
    ]
   },
   {
    "key": "{0:N0} hostile|{0:N0} hostiles",
    "plural": true,
    "where": [
-    "Assets/Scripts/Hud.cs:960"
+    "Assets/Scripts/Hud.cs:973"
    ]
   },
   {
    "key": "PREPARE",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:968"
+    "Assets/Scripts/Hud.cs:981"
    ]
   },
   {
    "key": "WAVE {0} CLEARED",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:968"
+    "Assets/Scripts/Hud.cs:981"
    ]
   },
   {
    "key": "Wave {0} in {1} s",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:970"
+    "Assets/Scripts/Hud.cs:983"
    ]
   },
   {
    "key": "bounty {0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:970"
+    "Assets/Scripts/Hud.cs:983"
    ]
   },
   {
    "key": "CALL NOW  +{0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:976"
+    "Assets/Scripts/Hud.cs:989"
    ]
   },
   {
    "key": "CALL WAVE  +{0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Hud.cs:976"
+    "Assets/Scripts/Hud.cs:989"
    ]
   },
   {
@@ -6499,6 +6586,13 @@
   },
   {
    "key": "Start",
+   "plural": false,
+   "where": [
+    "Assets/Scripts/Ledger.cs:14"
+   ]
+  },
+  {
+   "key": "Kills",
    "plural": false,
    "where": [
     "Assets/Scripts/Ledger.cs:14"
@@ -7302,13 +7396,6 @@
    "plural": false,
    "where": [
     "Assets/Scripts/Spectre.cs:733"
-   ]
-  },
-  {
-   "key": "{0} KILL|{0} KILLS",
-   "plural": true,
-   "where": [
-    "Assets/Scripts/Spectre.cs:773"
    ]
   },
   {
@@ -8369,12 +8456,26 @@
    ]
   },
   {
+   "key": "Your last ranked run did not reach the server: not counted",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:1025"
+   ]
+  },
+  {
+   "key": "Your ranked run ended with the reload: not counted",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:1025"
+   ]
+  },
+  {
    "key": "CLOSE",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:161",
     "Tools/web/page/overlay.js:177",
-    "Tools/web/page/overlay.js:487"
+    "Tools/web/page/overlay.js:514"
    ]
   },
   {
@@ -8495,7 +8596,7 @@
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:311",
-    "Tools/web/page/overlay.js:465"
+    "Tools/web/page/overlay.js:466"
    ]
   },
   {
@@ -8586,354 +8687,297 @@
    "key": "RANKED",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:357",
-    "Tools/web/page/overlay.js:358"
+    "Tools/web/page/overlay.js:358",
+    "Tools/web/page/overlay.js:359"
    ]
   },
   {
    "key": "Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:365"
+    "Tools/web/page/overlay.js:366"
    ]
   },
   {
    "key": "Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:366"
+    "Tools/web/page/overlay.js:367"
    ]
   },
   {
    "key": "Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:371"
+    "Tools/web/page/overlay.js:372"
    ]
   },
   {
    "key": "Your Solana address",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:373",
-    "Tools/web/page/overlay.js:375"
+    "Tools/web/page/overlay.js:374",
+    "Tools/web/page/overlay.js:376"
    ]
   },
   {
    "key": "Paste your address",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:375"
+    "Tools/web/page/overlay.js:376"
    ]
   },
   {
    "key": "CHANGE",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:378"
+    "Tools/web/page/overlay.js:379"
    ]
   },
   {
    "key": "PASTE",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:379"
+    "Tools/web/page/overlay.js:380"
    ]
   },
   {
    "key": "Ranked rules",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:386"
+    "Tools/web/page/overlay.js:387"
    ]
   },
   {
    "key": "A fresh map every run.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:388"
+    "Tools/web/page/overlay.js:389"
    ]
   },
   {
    "key": "Fixed rules: no perks, no opening film.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:388"
+    "Tools/web/page/overlay.js:389"
    ]
   },
   {
    "key": "Speed up to 3x.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:388"
+    "Tools/web/page/overlay.js:389"
    ]
   },
   {
    "key": "10 minutes of pause in total.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:388"
+    "Tools/web/page/overlay.js:389"
    ]
   },
   {
    "key": "One try at a time, ten a day.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:388"
+    "Tools/web/page/overlay.js:389"
    ]
   },
   {
    "key": "RELOAD",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:394"
+    "Tools/web/page/overlay.js:395"
    ]
   },
   {
    "key": "PLAY RANKED",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:396",
-    "Tools/web/page/overlay.js:402"
+    "Tools/web/page/overlay.js:397",
+    "Tools/web/page/overlay.js:403"
    ]
   },
   {
    "key": "That address is not right yet: see under the field.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:398"
+    "Tools/web/page/overlay.js:399"
    ]
   },
   {
    "key": "Paste your address first.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:398"
+    "Tools/web/page/overlay.js:399"
    ]
   },
   {
    "key": "GETTING A TICKET",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:400"
+    "Tools/web/page/overlay.js:401"
    ]
   },
   {
    "key": "Kept on this device. The prize would go to this address.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:415"
+    "Tools/web/page/overlay.js:416"
    ]
   },
   {
    "key": "The server has no ticket for this run. Start a ranked run with PLAY RANKED.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:451"
+    "Tools/web/page/overlay.js:452"
    ]
   },
   {
    "key": "A newer ranked run was started in this browser, so this one stopped counting.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:452"
+    "Tools/web/page/overlay.js:453"
    ]
   },
   {
    "key": "This run has been sent before. A run counts once.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:453"
+    "Tools/web/page/overlay.js:454"
    ]
   },
   {
    "key": "The run outlasted its ticket: three hours, or the end of the season.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:454"
+    "Tools/web/page/overlay.js:455"
    ]
   },
   {
    "key": "This version of the game is no longer taken. Reload the page to get the new one.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:455"
+    "Tools/web/page/overlay.js:456"
    ]
   },
   {
    "key": "This device is banned from ranked play.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:456"
+    "Tools/web/page/overlay.js:457"
    ]
   },
   {
    "key": "The season closed before the run came in.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:457"
+    "Tools/web/page/overlay.js:458"
    ]
   },
   {
    "key": "The record of your orders did not arrive whole, so the run cannot be checked.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:458"
+    "Tools/web/page/overlay.js:459"
    ]
   },
   {
    "key": "The wave reports and the final result do not fit together. That can happen when the connection drops for long.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:460"
+    "Tools/web/page/overlay.js:461"
    ]
   },
   {
    "key": "The score is more than the time played allows.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:461"
+    "Tools/web/page/overlay.js:462"
    ]
   },
   {
    "key": "The run went faster than the game can run.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:462"
+    "Tools/web/page/overlay.js:463"
    ]
   },
   {
    "key": "The run stood still for more than the 10 minutes of pause ranked allows.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:463"
+    "Tools/web/page/overlay.js:464"
    ]
   },
   {
    "key": "Your earlier runs are still waiting for the replay check, so this one was not taken.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:464"
+    "Tools/web/page/overlay.js:465"
    ]
   },
   {
    "key": "The server did not take the run. ({0})",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:466"
+    "Tools/web/page/overlay.js:467"
    ]
   },
   {
    "key": "Ranked run",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:473"
+    "Tools/web/page/overlay.js:474"
    ]
   },
   {
    "key": "Score",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:476",
-    "Tools/web/page/overlay.js:567"
+    "Tools/web/page/overlay.js:478",
+    "Tools/web/page/overlay.js:595"
    ]
   },
   {
    "key": "Wave",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:477",
-    "Tools/web/page/overlay.js:567",
-    "Tools/web/page/overlay.js:844"
+    "Tools/web/page/overlay.js:479",
+    "Tools/web/page/overlay.js:595",
+    "Tools/web/page/overlay.js:872"
    ]
   },
   {
    "key": "LEADERBOARD",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:478",
-    "Tools/web/page/overlay.js:557",
-    "Tools/web/page/overlay.js:558"
+    "Tools/web/page/overlay.js:480",
+    "Tools/web/page/overlay.js:585",
+    "Tools/web/page/overlay.js:586"
    ]
   },
   {
    "key": "PLAY AGAIN",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:479"
+    "Tools/web/page/overlay.js:481",
+    "Tools/web/page/overlay.js:506"
    ]
   },
   {
-   "key": "No connection",
+   "key": "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:491"
+   ]
+  },
+  {
+   "key": "PLAY AGAIN  {0}",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:500",
-    "Tools/web/page/overlay.js:538"
-   ]
-  },
-  {
-   "key": "Your run is kept on this page and is sent again every few seconds. Do not close the page.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:500"
-   ]
-  },
-  {
-   "key": "Sending your run",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:501",
-    "Tools/web/page/overlay.js:502"
-   ]
-  },
-  {
-   "key": "Still sending: the connection is slow. Keep this page open.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:501"
-   ]
-  },
-  {
-   "key": "One moment.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:502"
-   ]
-  },
-  {
-   "key": "Not above your own best",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:506"
-   ]
-  },
-  {
-   "key": "This address has {0} this season. Only your best run counts.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:506"
-   ]
-  },
-  {
-   "key": "Not high enough for the board",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:507",
-    "Tools/web/page/overlay.js:508"
-   ]
-  },
-  {
-   "key": "The run reached the server and was below the last place or your own best.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:507"
-   ]
-  },
-  {
-   "key": "The last place has {0}.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:508"
+    "Tools/web/page/overlay.js:504"
    ]
   },
   {
@@ -8944,43 +8988,6 @@
    ]
   },
   {
-   "key": "Not counted",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:510"
-   ]
-  },
-  {
-   "key": "Waiting for the replay check",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:515",
-    "Tools/web/page/overlay.js:523",
-    "Tools/web/page/overlay.js:573"
-   ]
-  },
-  {
-   "key": "The server plays your orders again before the score counts.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:515"
-   ]
-  },
-  {
-   "key": "Sent",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:516"
-   ]
-  },
-  {
-   "key": "The answer was lost on the way. Looking for your run on the board.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:516"
-   ]
-  },
-  {
    "key": "{0} h {1} min",
    "plural": false,
    "where": [
@@ -8988,77 +8995,30 @@
    ]
   },
   {
-   "key": "If it passes: place {0} among the checked runs.",
+   "key": "No connection",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:523"
+    "Tools/web/page/overlay.js:528",
+    "Tools/web/page/overlay.js:566"
    ]
   },
   {
-   "key": "Verified, rank {0}",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:524"
-   ]
-  },
-  {
-   "key": "The replay matched. Your score stands.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:524"
-   ]
-  },
-  {
-   "key": "Verified",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:525"
-   ]
-  },
-  {
-   "key": "The replay matched, but better runs keep this one off the board.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:525"
-   ]
-  },
-  {
-   "key": "Rejected by the replay check",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:526"
-   ]
-  },
-  {
-   "key": "The server played your orders again and got a different result. The run does not count.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:526"
-   ]
-  },
-  {
-   "key": "Not on the board",
+   "key": "Your run is kept on this page and is sent again every few seconds. Do not close the page.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:528"
    ]
   },
   {
-   "key": "Its answer was lost on the way, and it is neither waiting nor on the board: turned down, or kept off by better runs.",
+   "key": "Sending your run",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:528"
+    "Tools/web/page/overlay.js:529",
+    "Tools/web/page/overlay.js:530"
    ]
   },
   {
-   "key": "Still waiting for the replay check",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:529"
-   ]
-  },
-  {
-   "key": "It is taking longer than five minutes. Look at the leaderboard later.",
+   "key": "Still sending: the connection is slow. Keep this page open.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:529"
@@ -9072,10 +9032,53 @@
    ]
   },
   {
-   "key": "Run not counted",
+   "key": "One moment.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:539"
+    "Tools/web/page/overlay.js:530"
+   ]
+  },
+  {
+   "key": "Not above your own best",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:534"
+   ]
+  },
+  {
+   "key": "This address has {0} this season. Only your best run counts.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:534"
+   ]
+  },
+  {
+   "key": "Not high enough for the board",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:535",
+    "Tools/web/page/overlay.js:536"
+   ]
+  },
+  {
+   "key": "The run reached the server and was below the last place or your own best.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:535"
+   ]
+  },
+  {
+   "key": "The last place has {0}.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:536"
+   ]
+  },
+  {
+   "key": "Not counted",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:538"
    ]
   },
   {
@@ -9086,108 +9089,166 @@
    ]
   },
   {
-   "key": "paused too long",
+   "key": "Waiting for the replay check",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:543",
+    "Tools/web/page/overlay.js:551",
+    "Tools/web/page/overlay.js:601"
+   ]
+  },
+  {
+   "key": "The server plays your orders again before the score counts.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:543"
    ]
   },
   {
-   "key": "clock mismatch",
+   "key": "Sent",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:544"
    ]
   },
   {
+   "key": "The answer was lost on the way. Looking for your run on the board.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:544"
+   ]
+  },
+  {
+   "key": "If it passes: place {0} among the checked runs.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:551"
+   ]
+  },
+  {
+   "key": "Verified, rank {0}",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:552"
+   ]
+  },
+  {
+   "key": "The replay matched. Your score stands.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:552"
+   ]
+  },
+  {
+   "key": "Verified",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:553"
+   ]
+  },
+  {
+   "key": "The replay matched, but better runs keep this one off the board.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:553"
+   ]
+  },
+  {
+   "key": "Rejected by the replay check",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:554"
+   ]
+  },
+  {
+   "key": "The server played your orders again and got a different result. The run does not count.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:554"
+   ]
+  },
+  {
+   "key": "Not on the board",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:556"
+   ]
+  },
+  {
+   "key": "Its answer was lost on the way, and it is neither waiting nor on the board: turned down, or kept off by better runs.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:556"
+   ]
+  },
+  {
+   "key": "Still waiting for the replay check",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:557"
+   ]
+  },
+  {
+   "key": "It is taking longer than five minutes. Look at the leaderboard later.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:557"
+   ]
+  },
+  {
+   "key": "Run not counted",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:567"
+   ]
+  },
+  {
+   "key": "paused too long",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:571"
+   ]
+  },
+  {
+   "key": "clock mismatch",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:572"
+   ]
+  },
+  {
    "key": "ticket ran out",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:545"
+    "Tools/web/page/overlay.js:573"
    ]
   },
   {
    "key": "newer run began",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:546"
+    "Tools/web/page/overlay.js:574"
    ]
   },
   {
    "key": "version retired",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:547"
+    "Tools/web/page/overlay.js:575"
    ]
   },
   {
    "key": "score mismatch",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:548"
+    "Tools/web/page/overlay.js:576"
    ]
   },
   {
    "key": "report refused",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:549"
-   ]
-  },
-  {
-   "key": "The board",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:565"
-   ]
-  },
-  {
-   "key": "#",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:567"
-   ]
-  },
-  {
-   "key": "Address",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:567"
-   ]
-  },
-  {
-   "key": "When",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:567"
-   ]
-  },
-  {
-   "key": "REFRESH",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:576"
-   ]
-  },
-  {
-   "key": "Updated just now",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:585"
-   ]
-  },
-  {
-   "key": "Updated {0} ago",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:585"
-   ]
-  },
-  {
-   "key": "Loading the board.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:585"
+    "Tools/web/page/overlay.js:577"
    ]
   },
   {
@@ -9198,11 +9259,31 @@
    ]
   },
   {
-   "key": "YOU",
+   "key": "The board",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:595",
-    "Tools/web/page/overlay.js:816"
+    "Tools/web/page/overlay.js:593"
+   ]
+  },
+  {
+   "key": "#",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:595"
+   ]
+  },
+  {
+   "key": "Address",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:595"
+   ]
+  },
+  {
+   "key": "When",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:595"
    ]
   },
   {
@@ -9213,53 +9294,10 @@
    ]
   },
   {
-   "key": "No verified runs yet. Be the first.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:601"
-   ]
-  },
-  {
-   "key": "No address on this device yet. Enter one under RANKED to play for the board.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:603"
-   ]
-  },
-  {
-   "key": "Your address {0}",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:604",
-    "Tools/web/page/overlay.js:605"
-   ]
-  },
-  {
-   "key": "Rank {0}  -  {1}",
+   "key": "REFRESH",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:604"
-   ]
-  },
-  {
-   "key": "Not on the board yet",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:605"
-   ]
-  },
-  {
-   "key": "{0}  (you)",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:609"
-   ]
-  },
-  {
-   "key": "wave {0}",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:609"
    ]
   },
   {
@@ -9270,10 +9308,24 @@
    ]
   },
   {
-   "key": "Nothing is waiting.",
+   "key": "Updated just now",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:612"
+    "Tools/web/page/overlay.js:613"
+   ]
+  },
+  {
+   "key": "Updated {0} ago",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:613"
+   ]
+  },
+  {
+   "key": "Loading the board.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:613"
    ]
   },
   {
@@ -9284,135 +9336,114 @@
    ]
   },
   {
-   "key": "No season is running right now.",
+   "key": "YOU",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:621"
+    "Tools/web/page/overlay.js:623",
+    "Tools/web/page/overlay.js:844"
    ]
   },
   {
-   "key": "No connection to the ranked server.",
+   "key": "No verified runs yet. Be the first.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:621"
+    "Tools/web/page/overlay.js:629"
    ]
   },
   {
-   "key": "Asked too often. Wait a moment.",
+   "key": "No address on this device yet. Enter one under RANKED to play for the board.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:621"
+    "Tools/web/page/overlay.js:631"
    ]
   },
   {
-   "key": "The board could not be read. ({0})",
+   "key": "Your address {0}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:621"
+    "Tools/web/page/overlay.js:632",
+    "Tools/web/page/overlay.js:633"
    ]
   },
   {
-   "key": "No match has that code. Check the four letters with whoever sent them.",
+   "key": "Rank {0}  -  {1}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:639"
+    "Tools/web/page/overlay.js:632"
    ]
   },
   {
-   "key": "That match has already started. Ask the host for a rematch, or host your own.",
+   "key": "Not on the board yet",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:633"
+   ]
+  },
+  {
+   "key": "{0}  (you)",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:637"
+   ]
+  },
+  {
+   "key": "wave {0}",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:637"
+   ]
+  },
+  {
+   "key": "Nothing is waiting.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:640"
    ]
   },
   {
+   "key": "No season is running right now.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:649"
+   ]
+  },
+  {
+   "key": "No connection to the ranked server.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:649"
+   ]
+  },
+  {
+   "key": "Asked too often. Wait a moment.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:649"
+   ]
+  },
+  {
+   "key": "The board could not be read. ({0})",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:649"
+   ]
+  },
+  {
+   "key": "No match has that code. Check the four letters with whoever sent them.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:667"
+   ]
+  },
+  {
+   "key": "That match has already started. Ask the host for a rematch, or host your own.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:668"
+   ]
+  },
+  {
    "key": "That match is full: four players is the most.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:641"
-   ]
-  },
-  {
-   "key": "That match runs another version of the game. Reload the page so you both have the same one.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:642"
-   ]
-  },
-  {
-   "key": "Not everyone is ready yet.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:643"
-   ]
-  },
-  {
-   "key": "Too many tries, or the relay is full. Wait a minute and try again.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:644"
-   ]
-  },
-  {
-   "key": "That cannot be done right now.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:645"
-   ]
-  },
-  {
-   "key": "No connection to the co-op relay. Check your connection; it is tried again every few seconds.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:646"
-   ]
-  },
-  {
-   "key": "The relay did not take that. Check your name and the code.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:647"
-   ]
-  },
-  {
-   "key": "CO-OP",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:655",
-    "Tools/web/page/overlay.js:657"
-   ]
-  },
-  {
-   "key": "Up to 4 players. One base, one army, one supply. Never counts for ranked.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:659"
-   ]
-  },
-  {
-   "key": "Your name",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:662",
-    "Tools/web/page/overlay.js:664"
-   ]
-  },
-  {
-   "key": "What the others see",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:662"
-   ]
-  },
-  {
-   "key": "Host a match",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:669"
-   ]
-  },
-  {
-   "key": "You get a four-letter code and a link to send.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:669"
@@ -9426,39 +9457,45 @@
    ]
   },
   {
-   "key": "Open to anyone",
+   "key": "That match runs another version of the game. Reload the page so you both have the same one.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:670"
+   ]
+  },
+  {
+   "key": "Not everyone is ready yet.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:671"
+   ]
+  },
+  {
+   "key": "Too many tries, or the relay is full. Wait a minute and try again.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:672"
    ]
   },
   {
-   "key": "On: listed under JOIN A MATCH for everybody.",
+   "key": "That cannot be done right now.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:673"
+   ]
+  },
+  {
+   "key": "No connection to the co-op relay. Check your connection; it is tried again every few seconds.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:674"
    ]
   },
   {
-   "key": "Off: only people with the code or the link get in.",
+   "key": "The relay did not take that. Check your name and the code.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:674"
-   ]
-  },
-  {
-   "key": "HOST",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:679",
-    "Tools/web/page/overlay.js:815"
-   ]
-  },
-  {
-   "key": "Opening a match.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:679"
+    "Tools/web/page/overlay.js:675"
    ]
   },
   {
@@ -9469,40 +9506,18 @@
    ]
   },
   {
-   "key": "Match code",
+   "key": "CO-OP",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:684",
-    "Tools/web/page/overlay.js:774"
+    "Tools/web/page/overlay.js:683",
+    "Tools/web/page/overlay.js:685"
    ]
   },
   {
-   "key": "CODE",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:684"
-   ]
-  },
-  {
-   "key": "JOIN",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:685",
-    "Tools/web/page/overlay.js:734"
-   ]
-  },
-  {
-   "key": "Join a match",
+   "key": "Up to 4 players. One base, one army, one supply. Never counts for ranked.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:687"
-   ]
-  },
-  {
-   "key": "Open matches",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:688"
    ]
   },
   {
@@ -9513,385 +9528,473 @@
    ]
   },
   {
-   "key": "Looking for open matches.",
+   "key": "Your name",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:690",
+    "Tools/web/page/overlay.js:692"
+   ]
+  },
+  {
+   "key": "What the others see",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:690"
    ]
   },
   {
-   "key": "Enter a name first: it is what the other players see.",
+   "key": "Host a match",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:697"
+   ]
+  },
+  {
+   "key": "You get a four-letter code and a link to send.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:697"
+   ]
+  },
+  {
+   "key": "Open to anyone",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:700"
    ]
   },
   {
-   "key": "No answer from the relay. Try again.",
+   "key": "On: listed under JOIN A MATCH for everybody.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:711"
+    "Tools/web/page/overlay.js:702"
    ]
   },
   {
-   "key": "A code is four letters.",
+   "key": "Off: only people with the code or the link get in.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:702"
+   ]
+  },
+  {
+   "key": "HOST",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:707",
+    "Tools/web/page/overlay.js:843"
+   ]
+  },
+  {
+   "key": "Opening a match.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:707"
+   ]
+  },
+  {
+   "key": "Match code",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:712",
+    "Tools/web/page/overlay.js:802"
+   ]
+  },
+  {
+   "key": "CODE",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:712"
+   ]
+  },
+  {
+   "key": "JOIN",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:713",
+    "Tools/web/page/overlay.js:762"
+   ]
+  },
+  {
+   "key": "Join a match",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:715"
+   ]
+  },
+  {
+   "key": "Open matches",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:716"
    ]
   },
   {
-   "key": "Joining {0}.",
+   "key": "Looking for open matches.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:718"
    ]
   },
   {
+   "key": "Enter a name first: it is what the other players see.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:728"
+   ]
+  },
+  {
+   "key": "No answer from the relay. Try again.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:739"
+   ]
+  },
+  {
+   "key": "A code is four letters.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:744"
+   ]
+  },
+  {
+   "key": "Joining {0}.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:746"
+   ]
+  },
+  {
    "key": "No open matches right now. Host one, or ask a friend for a code.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:738"
+    "Tools/web/page/overlay.js:766"
    ]
   },
   {
    "key": "The connection dropped and your seat in the lobby was given up. Press JOIN to go back in.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:747"
+    "Tools/web/page/overlay.js:775"
    ]
   },
   {
    "key": "CO-OP LOBBY",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:754"
+    "Tools/web/page/overlay.js:782"
    ]
   },
   {
    "key": "LEAVE",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:754",
-    "Tools/web/page/overlay.js:852"
+    "Tools/web/page/overlay.js:782",
+    "Tools/web/page/overlay.js:880"
    ]
   },
   {
    "key": "The invite link",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:759"
+    "Tools/web/page/overlay.js:787"
    ]
   },
   {
    "key": "COPY LINK",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:761"
+    "Tools/web/page/overlay.js:789"
    ]
   },
   {
    "key": "Link copied. Send it to the others.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:763"
+    "Tools/web/page/overlay.js:791"
    ]
   },
   {
    "key": "Copy the link above and send it to the others.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:769"
+    "Tools/web/page/overlay.js:797"
    ]
   },
   {
    "key": "READY",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:780",
-    "Tools/web/page/overlay.js:817",
-    "Tools/web/page/overlay.js:822"
+    "Tools/web/page/overlay.js:808",
+    "Tools/web/page/overlay.js:845",
+    "Tools/web/page/overlay.js:850"
    ]
   },
   {
    "key": "START",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:781"
+    "Tools/web/page/overlay.js:809"
    ]
   },
   {
    "key": "A player",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:793"
+    "Tools/web/page/overlay.js:821"
    ]
   },
   {
    "key": "{0} left.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:795"
+    "Tools/web/page/overlay.js:823"
    ]
   },
   {
    "key": "You are the host now.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:795"
+    "Tools/web/page/overlay.js:823"
    ]
   },
   {
    "key": "Open to anyone: listed under JOIN A MATCH.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:809"
+    "Tools/web/page/overlay.js:837"
    ]
   },
   {
    "key": "Invite only: people need the code or the link.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:809"
+    "Tools/web/page/overlay.js:837"
    ]
   },
   {
    "key": "Players  {0} / {1}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:810"
+    "Tools/web/page/overlay.js:838"
    ]
   },
   {
    "key": "NOT READY",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:817",
-    "Tools/web/page/overlay.js:822"
+    "Tools/web/page/overlay.js:845",
+    "Tools/web/page/overlay.js:850"
    ]
   },
   {
    "key": "Open seat",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:820"
+    "Tools/web/page/overlay.js:848"
    ]
   },
   {
    "key": "You are alone here. Send the link, or start by yourself.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:825"
+    "Tools/web/page/overlay.js:853"
    ]
   },
   {
    "key": "Everyone is ready.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:825"
+    "Tools/web/page/overlay.js:853"
    ]
   },
   {
    "key": "START lights up when everyone is ready.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:825"
+    "Tools/web/page/overlay.js:853"
    ]
   },
   {
    "key": "Waiting for the host to start.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:826"
+    "Tools/web/page/overlay.js:854"
    ]
   },
   {
    "key": "Press READY when you are set.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:826"
+    "Tools/web/page/overlay.js:854"
    ]
   },
   {
    "key": "Co-op run",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:841"
+    "Tools/web/page/overlay.js:869"
    ]
   },
   {
    "key": "Team score",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:843"
+    "Tools/web/page/overlay.js:871"
    ]
   },
   {
    "key": "REMATCH",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:846"
+    "Tools/web/page/overlay.js:874"
    ]
   },
   {
    "key": "The connection is down. REMATCH goes out as soon as it is back.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:849"
+    "Tools/web/page/overlay.js:877"
    ]
   },
   {
    "key": "No connection to the co-op relay. Wait for it to come back, then press REMATCH again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:849"
+    "Tools/web/page/overlay.js:877"
    ]
   },
   {
    "key": "You are no longer in the match.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:856"
+    "Tools/web/page/overlay.js:884"
    ]
   },
   {
    "key": "{0} (away)",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:857"
+    "Tools/web/page/overlay.js:885"
    ]
   },
   {
    "key": "The games went out of step at tick {0}, so the match was stopped.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:860"
+    "Tools/web/page/overlay.js:888"
    ]
   },
   {
    "key": "The games went out of step, so the match was stopped.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:860"
+    "Tools/web/page/overlay.js:888"
    ]
   },
   {
    "key": "The match reached its three-hour limit.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:861"
+    "Tools/web/page/overlay.js:889"
    ]
   },
   {
    "key": "The match ran out of room for orders.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:861"
+    "Tools/web/page/overlay.js:889"
    ]
   },
   {
    "key": "Go again?",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:863"
+    "Tools/web/page/overlay.js:891"
    ]
   },
   {
    "key": "Waiting for the host",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:863"
+    "Tools/web/page/overlay.js:891"
    ]
   },
   {
    "key": "REMATCH takes everyone still here back to the lobby. Team: {0}.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:863"
+    "Tools/web/page/overlay.js:891"
    ]
   },
   {
    "key": "The host can call a rematch. Team: {0}.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:863"
+    "Tools/web/page/overlay.js:891"
    ]
   },
   {
    "key": "MATCH LOST",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:876"
+    "Tools/web/page/overlay.js:904"
    ]
   },
   {
    "key": "MATCH MOVED",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:876"
+    "Tools/web/page/overlay.js:904"
    ]
   },
   {
    "key": "The connection to the match could not be brought back within a minute. The match goes on without you.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:877"
+    "Tools/web/page/overlay.js:905"
    ]
   },
   {
    "key": "This match was opened in another tab or window, which took your seat. Carry on there.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:878"
+    "Tools/web/page/overlay.js:906"
    ]
   },
   {
    "key": "Paused too often",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:896"
+    "Tools/web/page/overlay.js:924"
    ]
   },
   {
    "key": "wait a moment",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:896"
+    "Tools/web/page/overlay.js:924"
    ]
   },
   {
    "key": "Not possible now",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:896"
+    "Tools/web/page/overlay.js:924"
    ]
   },
   {
    "key": "Reconnecting",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:918"
+    "Tools/web/page/overlay.js:946"
    ]
   },
   {
    "key": "{0} ms",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:919"
-   ]
-  },
-  {
-   "key": "Your last ranked run did not reach the server: not counted",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:997"
-   ]
-  },
-  {
-   "key": "Your ranked run ended with the reload: not counted",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:997"
+    "Tools/web/page/overlay.js:947"
    ]
   }
  ]

@@ -348,7 +348,8 @@
         return;
       }
       if (scr.dead) return;
-      say(ticketSentence(t), 'bad');
+      // Runs still waiting for their check, or tries too fast: nothing is wrong, it only has to wait.
+      say(ticketSentence(t), t.reason === 'pending_limit' || t.reason === 'rate_limited' ? 'warn' : 'bad');
       idle(t);
     });
   }
@@ -481,8 +482,33 @@
       var a = N.address();
       if (!a) { openRanked(); return; }
       again.disabled = true; note.hidden = false;
-      startRanked(scr, a, function (text, tone) { note.textContent = text; note.className = 'hx-detail' + (tone ? ' ' + tone : ''); }, function () { again.disabled = false; });
+      var tell = function (text, tone) { note.textContent = text; note.className = 'hx-detail' + (tone ? ' ' + tone : ''); };
+      startRanked(scr, a, tell, function (t) {
+        if (!t || (t.reason !== 'pending_limit' && t.reason !== 'rate_limited')) { again.disabled = false; return; }
+        // RESTART RUN twice in a row: the run just left and the one before are both waiting for the replay check,
+        // and the server takes no third. Say so plainly, count down to its Retry-After and try again by itself.
+        if (t.reason === 'pending_limit' && fromRestart)
+          tell(HX_L.T('The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.'), 'warn');
+        cooldown(t.retryAfter);
+      });
     });
+    // After a refusal that only has to wait: PLAY AGAIN counts down, then is free again; after RESTART RUN it presses itself.
+    var fromRestart = !!restart, waitLeft = 0, waitTimer = 0;
+    function cooldown(sec) {
+      waitLeft = Math.max(5, Math.min(300, sec > 0 ? sec : 60));
+      again.disabled = true;
+      again.textContent = HX_L.F('PLAY AGAIN  {0}', span(waitLeft));
+      clearInterval(waitTimer);
+      waitTimer = setInterval(function () {
+        if (scr.dead) { clearInterval(waitTimer); return; }
+        if (--waitLeft > 0) { again.textContent = HX_L.F('PLAY AGAIN  {0}', span(waitLeft)); return; }
+        clearInterval(waitTimer);
+        again.textContent = HX_L.T('PLAY AGAIN');
+        again.disabled = !!scr.busy;
+        if (fromRestart && !again.disabled) again.click();
+      }, 1000);
+    }
+    scr.stops.push(function () { clearInterval(waitTimer); });
     var note = el('p', 'hx-detail'); note.hidden = true; note.setAttribute('role', 'status');
     scr.body.appendChild(note);
     var closeBtn = button(HX_L.T('CLOSE'), '', function () { scr.esc(); });
@@ -495,7 +521,7 @@
     function show() {
       if (scr.dead) return;
       var r = job.result, was = again.disabled;
-      again.disabled = job.state !== 'done' || scr.busy;
+      again.disabled = job.state !== 'done' || scr.busy || waitLeft > 0;
       if (was && !again.disabled) refocus(scr);
       if (scr.restart && !again.disabled) { scr.restart = false; setTimeout(function () { if (!scr.dead && !again.disabled) again.click(); }, 0); }
       if (job.state !== 'done') {

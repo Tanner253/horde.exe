@@ -135,6 +135,7 @@ namespace Horde
                 k = PinAt(k, push.at, label, Red, 0, push.at);
             }
             if (game.waveActive && game.breakerUp) k = PinAt(k, game.breakerAt, L.T("BREAKERS"), Red, 0, game.breakerAt);
+            k = StragglerPins(k);
             if (game.rescue != null) k = PinAt(k, game.rescue.house.center, L.F("SURVIVORS  {0} s", Mathf.CeilToInt(game.rescue.life)), Green, 4, game.rescue.house.center);
             for (int i = 0; i < game.dropPoints.Count; i++)
             {
@@ -206,7 +207,7 @@ namespace Horde
             }
         }
 
-        public void MultChanged(bool up) { multUp = up; multFlash = 0.7f; }
+        public void MultChanged(bool up) { multUp = up; multFlash = 0.7f; MultCallout(up); }
 
         int PinAt(int k, Vector3 world, string text, Color ink, int kind, Vector3 target, Structure site = null)
         {
@@ -228,6 +229,13 @@ namespace Horde
                 float s = Mathf.Min(f.width * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.x)), f.height * 0.5f / Mathf.Max(0.01f, Mathf.Abs(d.y)));
                 p = Clear(mid + d * s);
                 turn = Mathf.Atan2(d.x, -d.y) * Mathf.Rad2Deg;
+            }
+            // The NEXT line covers the top of the field: a pin under it steps down below it, so a wave's mark is not
+            // hidden by the line telling you to get ready for it.
+            if (coachUp)
+            {
+                Rect c = Covered(coach);
+                if (c.height > 1f && p.x > c.xMin - 60f && p.x < c.xMax + 60f && p.y > c.yMin - 28f && p.y < c.yMax + 20f) p.y = c.yMax + 30f;
             }
             // Two pins on one spot (a crate by the survivors' building, a gate behind a crate) would print their words
             // over each other: the later one steps down below the earlier. The test is a little tighter than the step,

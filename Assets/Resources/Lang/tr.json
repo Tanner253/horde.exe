@@ -1208,5 +1208,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "KUZEY TARAFINDAN YANIT YOK",
  "SUPPLY DROP INBOUND": "İKMAL PAKETİ YOLDA",
  "SURVIVORS SIGHTED, MOVING TO YOU": "HAYATTA KALANLAR GÖRÜLDÜ, SİZE GELİYORLAR",
- "COMMAND, THIS IS THE LAST CORDON": "KOMUTA, BURASI SON KORDON"
+ "COMMAND, THIS IS THE LAST CORDON": "KOMUTA, BURASI SON KORDON",
+ "{0} pts": "{0} puan",
+ "KILLING SPREE": "LEŞ SERİSİ",
+ "RAMPAGE": "ÇILGINLIK",
+ "MASSACRE": "KATLİAM",
+ "BLOODBATH": "KAN GÖLÜ",
+ "LAST {0}": "SON {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "{0} boşta: C onları seçer ve oraya götürür. F herkesi seçer.",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "Boşta kimse yok. F herkesi seçer; Shift+1-9 seçilenleri grup yapar.",
+ "Space calls the next wave now: supply for every second skipped.": "Boşluk sonraki dalgayı hemen çağırır: atlanan her saniye için ikmal.",
+ "Click a building, wall or gun to see what can be done with it.": "Ne yapılabileceğini görmek için bir binaya, duvara ya da silaha bas.",
+ "Hostiles down": "Düşen düşman",
+ "MULTIPLIER x{0}": "ÇARPAN x{0}",
+ "Every kill scores more": "Her leş daha çok puan getirir"
 }

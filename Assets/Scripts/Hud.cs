@@ -46,6 +46,7 @@ namespace Horde
             play = Ui.Box(root, "fill");
             BuildPlay();
             BuildMarks();
+            BuildJuice();
             BuildDraft();
             BuildTech();
             BuildSight();
@@ -811,6 +812,11 @@ namespace Horde
             then();
         }
 
+        // A banner up for less than this long holds back a draft that comes due (Game.Update), so "WAVE 3 REPELLED"
+        // is read before the cards cover it, at any game speed.
+        float bannerAt = -99f;
+        public bool BannerFresh { get { return Ui.Shown(banner) && Time.unscaledTime - bannerAt < 1.7f; } }
+
         public void Banner(string title, string sub, Color c, float hold)
         {
             if (bannerCo != null) StopCoroutine(bannerCo);
@@ -819,6 +825,7 @@ namespace Horde
 
         IEnumerator BannerRoutine(string title, string sub, Color c, float hold)
         {
+            bannerAt = Time.unscaledTime;
             bannerTitle.text = title;
             bannerTitle.style.color = c;
             bannerSub.text = sub;
@@ -888,6 +895,9 @@ namespace Horde
                 multText.style.color = Color.Lerp(Amber, multUp ? Green : Red, k);
             }
             UpdatePops(dt);
+            UpdateCallout(dt);
+            UpdateStreak();
+            UpdateSupplyPops(dt);
             for (int i = 0; i < toast.Count; i++)
             {
                 if (toastLife[i] <= -1f) continue;
@@ -1034,8 +1044,7 @@ namespace Horde
             bool thing = ctrl.picked.Count > 0 || ctrl.house != null;
             Ui.Show(orders, act && !thing && !(Ui.Compact && open >= 0));
             Ui.Show(idle, !Ui.Compact && n == 0 && !thing && ctrl.mode == OrderMode.None);
-            Ui.Set(idleText, Ui.Touch ? L.T("Tap a soldier to pick his squad, or a kind of troop below.\nTap a building, wall or gun to see what can be done with it.")
-                : L.T("Click a soldier to pick his squad, or a kind of troop below.\nClick a building, wall or gun to see what can be done with it."));
+            Ui.Set(idleText, IdleWords(idleN));
             Ui.Set(selText, Ui.Compact ? (mixed ? L.P(n, "{0} TROOP", "{0} TROOPS") : n + " " + (n == 1 ? L.T(Short[(int)kind]) : L.T(Plural[(int)kind]))) : L.P(n, "{0} soldier picked", "{0} troops picked"));
             float sf = n > 0 ? selHp / n : 0;
             selFill.style.width = Length.Percent(100f * sf);

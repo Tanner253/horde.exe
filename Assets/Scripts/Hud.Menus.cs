@@ -149,7 +149,7 @@ namespace Horde
             var sb = new System.Text.StringBuilder();
             if (cards)
                 sb.Append("<color=#A8A496>").Append(L.T("Wave")).Append("</color>  ").Append(game.wave).Append("     <color=#A8A496>").Append(L.T("Score")).Append("</color>  ").Append(game.Score().ToString("N0", L.Fmt)).Append(" x").Append(game.mult)
-                  .Append("     <color=#A8A496>").Append(L.T("Kills")).Append("</color>  ").Append(game.horde.kills.ToString("N0", L.Fmt))
+                  .Append("     <color=#A8A496>").Append(L.T("Hostiles down")).Append("</color>  ").Append(game.horde.kills.ToString("N0", L.Fmt))
                   .Append("     <color=#A8A496>").Append(L.T("Force")).Append("</color>  ").Append(game.Population).Append(" / ").Append(game.PopCap).Append("\n\n");
             else sb.Append("<color=#F0AC42>").Append(L.T("RUN STATS")).Append("</color>   <color=#A8A496>").Append(L.T("I hides")).Append("</color>\n");
             int n = 0;

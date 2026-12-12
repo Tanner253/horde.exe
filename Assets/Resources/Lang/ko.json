@@ -1208,5 +1208,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "북측 응답 없음",
  "SUPPLY DROP INBOUND": "보급 투하 접근 중",
  "SURVIVORS SIGHTED, MOVING TO YOU": "생존자 발견, 귀측으로 이동 중",
- "COMMAND, THIS IS THE LAST CORDON": "사령부, 여기는 마지막 봉쇄선"
+ "COMMAND, THIS IS THE LAST CORDON": "사령부, 여기는 마지막 봉쇄선",
+ "{0} pts": "{0}점",
+ "KILLING SPREE": "연속 처치",
+ "RAMPAGE": "광란",
+ "MASSACRE": "대학살",
+ "BLOODBATH": "피바다",
+ "LAST {0}": "남은 {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "대기 {0}명: C로 선택하고 시점 이동, F로 전원 선택.",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "대기 병력 없음. F로 전원 선택, Shift+1~9로 선택을 그룹으로 지정.",
+ "Space calls the next wave now: supply for every second skipped.": "스페이스로 다음 웨이브 바로 호출: 건너뛴 1초마다 보급.",
+ "Click a building, wall or gun to see what can be done with it.": "건물, 벽, 화기를 누르면 할 수 있는 일을 보여줘요.",
+ "Hostiles down": "처치한 적",
+ "MULTIPLIER x{0}": "배율 x{0}",
+ "Every kill scores more": "처치마다 점수가 더 올라요"
 }

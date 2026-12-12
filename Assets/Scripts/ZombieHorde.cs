@@ -43,6 +43,10 @@ namespace Horde
         readonly byte[] body = new byte[Max], seed = new byte[Max];
         readonly short[] clipA = new short[Max], clipB = new short[Max], walkClip = new short[Max], runClip = new short[Max], atkClip = new short[Max];
         readonly float[] timeA = new float[Max], timeB = new float[Max], fade = new float[Max], rate = new float[Max], flinch = new float[Max];
+        // When each was last hit (Time.time), for a short white flash on the body. Drawn only: set by Damage, read by
+        // the drawing, never by a tick and not in the hash.
+        readonly float[] hitAt = new float[Max];
+        const float HitFlash = 0.1f;
 
         // The dead: each plays its death once and stays where it fell.
         readonly float[] cX = new float[MaxCorpses], cZ = new float[MaxCorpses], cFace = new float[MaxCorpses], cBirth = new float[MaxCorpses], cScale = new float[MaxCorpses], cFrom = new float[MaxCorpses], cGore = new float[MaxCorpses];
@@ -374,6 +378,7 @@ namespace Horde
             wasLift[i] = 0;
             if (i >= offX.Length) GrowView(i + 1);
             offX[i] = offZ[i] = poseW[i] = 0; poseT[i] = -1f;   // drawn only (see LateUpdate)
+            hitAt[i] = -9f;   // drawn only
             hp[i] = health;
             maxHp[i] = health;
             phase[i] = Rng.Sim.Value() * 10f;
@@ -465,6 +470,7 @@ namespace Horde
             timeA[i] = timeA[last]; timeB[i] = timeB[last]; fade[i] = fade[last]; rate[i] = rate[last]; flinch[i] = flinch[last];
             wasX[i] = wasX[last]; wasZ[i] = wasZ[last]; wasFace[i] = wasFace[last]; wasLift[i] = wasLift[last];
             offX[i] = offX[last]; offZ[i] = offZ[last]; poseW[i] = poseW[last]; poseT[i] = poseT[last];   // drawn only
+            hitAt[i] = hitAt[last];   // drawn only
         }
 
         void SetClip(int i, int clip, bool keepPhase)
@@ -560,6 +566,30 @@ namespace Horde
             if (bloodCount[k] < cap) bloodCount[k]++;
         }
 
+        // For the HUD's pins on the last of a wave: up to at.Length groups of the bodies awake now (each joins the first
+        // group whose middle is within radius, else starts one, else joins the nearest), their middles and sizes.
+        // Reads the state only; nothing in the fight calls it.
+        public int Groups(Vector3[] at, int[] n, float radius)
+        {
+            int g = 0, max = Mathf.Min(at.Length, n.Length);
+            float r2 = radius * radius;
+            for (int i = 0; i < count; i++)
+            {
+                if (sleep[i]) continue;
+                float x = px[i], z = pz[i], best = float.MaxValue;
+                int near = -1;
+                for (int k = 0; k < g; k++)
+                {
+                    float dx = at[k].x / n[k] - x, dz = at[k].z / n[k] - z, d = dx * dx + dz * dz;
+                    if (d < best) { best = d; near = k; }
+                }
+                if (near < 0 || best > r2 && g < max) { at[g] = new Vector3(x, 0, z); n[g] = 1; g++; }
+                else { at[near] += new Vector3(x, 0, z); n[near]++; }
+            }
+            for (int k = 0; k < g; k++) at[k] /= n[k];
+            return g;
+        }
+
         // heavy: goes through armour. burnFor: sets it burning (incendiary rounds). brute: more against brutes (armour-piercing).
         public void Damage(int i, float dmg, bool gore = true, bool heavy = false, float burnFor = 0f, float brute = 1f)
         {
@@ -571,6 +601,7 @@ namespace Horde
             if (sleep[i]) Wake(i, true);
             hp[i] -= dmg;
             if (hp[i] <= 0) { Kill(i, gore); return; }
+            hitAt[i] = Time.time;
             if (lib == null || size[i] > 1.3f) return;
             // A hit that does not kill still shows: the body jerks, and a badly hurt runner goes lame.
             if (flinch[i] <= 0 && clipHit >= 0 && Rng.Sim.Value() < 0.45f) flinch[i] = Rng.Sim.Range(0.3f, 0.5f);
@@ -1836,6 +1867,9 @@ namespace Horde
                         else poseT[i] = -1f;
                     }
                     var tint = Coat(i, TintFor(seed[i], burn[i] > 0 ? Mathf.Clamp01(burn[i]) : 0f, sort[i] == Plain || sort[i] == Brute));
+                    // Just hit: a white flash for a tenth of a second (Crowd.shader reads an alpha over 2 as the flash).
+                    float since = Time.time - hitAt[i];
+                    if (since >= 0f && since < HitFlash) tint.w = 2f + (1f - since / HitFlash);
                     if (endClock > 0f && knockAt[i] > 0f && endClock >= knockAt[i])
                     {
                         // Caught by the post going up (EndBlast): thrown back from it on a short arc and left lying.

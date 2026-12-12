@@ -196,6 +196,8 @@ namespace Horde
             Gain(Part.Multi, pts);
             Fill(scFillMulti);
             Pop(at + Vector3.up * 3f, pts, L.F("{0} IN ONE", n));
+            // A big one (an airstrike through a column, a mortar into a crowd) is called out and felt.
+            if (n >= 20 && !Bench.Running && mode != Mode.Replay) hud.Callout(L.F("{0} IN ONE", n), "+" + pts.ToString("N0", L.Fmt), Palette.Accent, 20, Mathf.Min(0.9f, 0.3f + n * 0.01f));
         }
 
         // The post took a hit: no "untouched" this wave, and a whole step off the multiplier (once in scPostGap).
@@ -309,7 +311,8 @@ namespace Horde
             {
                 if (scoreBy[i] <= 0) continue;
                 if (sb.Length > 0) sb.Append("     ");
-                sb.Append("<color=#A8A496>").Append(L.T(PartName[i])).Append("</color>  ").Append(scoreBy[i].ToString("N0", L.Fmt));
+                // Points, said as points: "KILLS 736" read as a count beside HOSTILES DOWN 372.
+                sb.Append("<color=#A8A496>").Append(L.T(PartName[i])).Append("</color>  ").Append(L.F("{0} pts", scoreBy[i].ToString("N0", L.Fmt)));
             }
             if (sb.Length > 0) sb.Append("     <color=#A8A496>").Append(L.T("TOTAL")).Append("</color>  <color=#F0AC42>").Append(score.ToString("N0", L.Fmt)).Append("</color>");
             return sb.ToString();

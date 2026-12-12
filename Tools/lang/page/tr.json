@@ -224,5 +224,7 @@
  "Reconnecting": "Yeniden bağlanıyor",
  "{0} ms": "{0} ms",
  "Your last ranked run did not reach the server: not counted": "Son dereceli turun sunucuya ulaşmadı: sayılmadı",
- "Your ranked run ended with the reload: not counted": "Dereceli turun sayfa yenilenince bitti: sayılmadı"
+ "Your ranked run ended with the reload: not counted": "Dereceli turun sayfa yenilenince bitti: sayılmadı",
+ "PLAY AGAIN  {0}": "TEKRAR OYNA  {0}",
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "Bıraktığın tur ve ondan önceki, ikisi de tekrar kontrolünü bekliyor; aynı anda en fazla iki tur bekleyebilir. Biri değerlendirilir değerlendirilmez yeni tur başlar: bu sayfa kendisi yeniden dener."
 }

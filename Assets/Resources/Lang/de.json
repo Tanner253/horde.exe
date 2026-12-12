@@ -1228,5 +1228,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "KEINE ANTWORT VON DER NORDSEITE",
  "SUPPLY DROP INBOUND": "NACHSCHUBABWURF IM ANFLUG",
  "SURVIVORS SIGHTED, MOVING TO YOU": "ÜBERLEBENDE GESICHTET, UNTERWEGS ZU EUCH",
- "COMMAND, THIS IS THE LAST CORDON": "KOMMANDO, HIER IST DER LETZTE SPERRGÜRTEL"
+ "COMMAND, THIS IS THE LAST CORDON": "KOMMANDO, HIER IST DER LETZTE SPERRGÜRTEL",
+ "{0} pts": "{0} Pkt.",
+ "KILLING SPREE": "ABSCHUSSSERIE",
+ "RAMPAGE": "AMOKLAUF",
+ "MASSACRE": "MASSAKER",
+ "BLOODBATH": "BLUTBAD",
+ "LAST {0}": "LETZTE {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "{0} frei: C wählt sie und springt hin. F wählt alle.",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "Niemand frei. F wählt alle; Shift+1 bis 9 speichert die Auswahl als Gruppe.",
+ "Space calls the next wave now: supply for every second skipped.": "Leertaste ruft die nächste Welle sofort: Nachschub für jede übersprungene Sekunde.",
+ "Click a building, wall or gun to see what can be done with it.": "Wähle ein Gebäude, einen Wall oder ein Geschütz, um zu sehen, was damit geht.",
+ "Hostiles down": "Feinde erledigt",
+ "MULTIPLIER x{0}": "MULTIPLIKATOR x{0}",
+ "Every kill scores more": "Jeder Abschuss bringt mehr Punkte"
 }

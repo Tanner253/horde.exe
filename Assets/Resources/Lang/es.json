@@ -1228,5 +1228,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "SIN RESPUESTA DEL LADO NORTE",
  "SUPPLY DROP INBOUND": "SUMINISTROS EN CAMINO",
  "SURVIVORS SIGHTED, MOVING TO YOU": "SUPERVIVIENTES A LA VISTA, VAN HACIA VOSOTROS",
- "COMMAND, THIS IS THE LAST CORDON": "MANDO, AQUÍ EL ÚLTIMO CORDÓN"
+ "COMMAND, THIS IS THE LAST CORDON": "MANDO, AQUÍ EL ÚLTIMO CORDÓN",
+ "{0} pts": "{0} pts",
+ "KILLING SPREE": "RACHA DE BAJAS",
+ "RAMPAGE": "FRENESÍ",
+ "MASSACRE": "MASACRE",
+ "BLOODBATH": "BAÑO DE SANGRE",
+ "LAST {0}": "QUEDAN {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "{0} ociosos: C los elige y te lleva hasta ellos. F elige a todos.",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "Nadie ocioso. F elige a todos; Shift+1 a 9 guarda la selección como grupo.",
+ "Space calls the next wave now: supply for every second skipped.": "Espacio llama a la próxima oleada ya: suministros por cada segundo que te saltas.",
+ "Click a building, wall or gun to see what can be done with it.": "Elige un edificio, muro o arma para ver qué se puede hacer.",
+ "Hostiles down": "Hostiles abatidos",
+ "MULTIPLIER x{0}": "MULTIPLICADOR x{0}",
+ "Every kill scores more": "Cada baja da más puntos"
 }

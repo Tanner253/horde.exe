@@ -1228,5 +1228,18 @@
  "NO RESPONSE FROM THE NORTH SIDE": "AUCUNE RÉPONSE CÔTÉ NORD",
  "SUPPLY DROP INBOUND": "LARGAGE DE RAVITAILLEMENT EN APPROCHE",
  "SURVIVORS SIGHTED, MOVING TO YOU": "SURVIVANTS REPÉRÉS, EN ROUTE VERS VOUS",
- "COMMAND, THIS IS THE LAST CORDON": "COMMANDEMENT, ICI LE DERNIER CORDON"
+ "COMMAND, THIS IS THE LAST CORDON": "COMMANDEMENT, ICI LE DERNIER CORDON",
+ "{0} pts": "{0} pts",
+ "KILLING SPREE": "SÉRIE D'ÉLIMINATIONS",
+ "RAMPAGE": "DÉCHAÎNÉ",
+ "MASSACRE": "MASSACRE",
+ "BLOODBATH": "BAIN DE SANG",
+ "LAST {0}": "DERNIERS {0}",
+ "{0} idle: C picks them and takes you there. F picks everyone.": "{0} inactifs : C les sélectionne et vous y emmène. F sélectionne tout le monde.",
+ "Nobody idle. F picks everyone; Shift+1 to 9 keeps those picked as a group.": "Personne d'inactif. F sélectionne tout le monde ; Maj+1 à 9 garde la sélection en groupe.",
+ "Space calls the next wave now: supply for every second skipped.": "Espace appelle la vague suivante tout de suite : du ravitaillement pour chaque seconde sautée.",
+ "Click a building, wall or gun to see what can be done with it.": "Sélectionnez un bâtiment, un mur ou une arme pour voir les actions possibles.",
+ "Hostiles down": "Hostiles abattus",
+ "MULTIPLIER x{0}": "MULTIPLICATEUR x{0}",
+ "Every kill scores more": "Chaque élimination rapporte plus"
 }

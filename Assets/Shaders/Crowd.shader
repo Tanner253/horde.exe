@@ -116,10 +116,13 @@ Shader "Horde/Crowd"
                 surfaceData.albedo = lerp(surfaceData.albedo, half3(0.06, 0.007, 0.006), blood * 0.85);
                 surfaceData.smoothness = lerp(surfaceData.smoothness, 0.6, blood);
                 // Burning: the body chars and embers crawl over it.
-                float burn = saturate(tint.a);
+                // An alpha over 2 is a body just hit (ZombieHorde HitFlash): a white flash instead of the burn.
+                float hit = saturate(tint.a - 2.0);
+                float burn = tint.a > 1.5 ? 0.0 : saturate(tint.a);
                 surfaceData.albedo = lerp(surfaceData.albedo, surfaceData.albedo * 0.16, burn);
                 float ember = CrowdNoise(input.uv * 37.0 + float2(0.0, _Time.y * 0.9));
                 surfaceData.emission += burn * burn * half3(0.7, 0.14, 0.015) * smoothstep(0.55, 1.0, ember);
+                surfaceData.emission += hit * half3(1.0, 0.9, 0.78) * 0.9;
 
                 InputData inputData;
                 InitializeInputData(input, surfaceData.normalTS, inputData);
@@ -358,7 +361,9 @@ Shader "Horde/Crowd"
                     blood = smoothstep(edge, edge + 0.22, blotch);
                     albedo = lerp(albedo, half3(0.06, 0.007, 0.006), blood * 0.85);
                 }
-                half burn = saturate(i.tint.a);
+                // An alpha over 2 is a body just hit (ZombieHorde HitFlash): a white flash instead of the burn.
+                half hit = saturate(i.tint.a - 2.0);
+                half burn = i.tint.a > 1.5 ? 0.0 : saturate(i.tint.a);
                 albedo = lerp(albedo, albedo * 0.16, burn);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.ws));
                 half ndl = saturate(dot(n, sun.direction));
@@ -367,6 +372,7 @@ Shader "Horde/Crowd"
                 half spec = pow(saturate(dot(n, normalize(sun.direction + view))), 18.0) * (0.05 + 0.3 * blood);
                 half3 c = albedo * (lit + HordeAmbient(n) + i.extra.rgb) + lit * spec;
                 if (burn > 0.01) c += burn * burn * half3(0.7, 0.14, 0.015) * smoothstep(0.55, 1.0, CrowdNoise(i.uv * 37.0 + float2(0.0, _Time.y * 0.9)));
+                c = lerp(c, half3(1.0, 0.92, 0.8), hit * 0.7);
                 return half4(HordeFog(c, length(_WorldSpaceCameraPos - i.ws)), 1);
             }
             ENDHLSL

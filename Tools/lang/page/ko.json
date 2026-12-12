@@ -224,5 +224,7 @@
  "Reconnecting": "재연결 중",
  "{0} ms": "{0} ms",
  "Your last ranked run did not reach the server: not counted": "지난 랭크전이 서버에 도착하지 않음: 미반영",
- "Your ranked run ended with the reload: not counted": "랭크전이 새로고침으로 종료됨: 미반영"
+ "Your ranked run ended with the reload: not counted": "랭크전이 새로고침으로 종료됨: 미반영",
+ "PLAY AGAIN  {0}": "다시 플레이  {0}",
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "방금 나간 판과 그 전 판 모두 리플레이 검증을 기다리고 있고, 동시에 기다릴 수 있는 건 두 판까지예요. 하나가 판정되는 대로 새 판이 시작돼요: 이 페이지가 알아서 다시 시도해요."
 }
