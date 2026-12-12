@@ -384,6 +384,7 @@ namespace Horde
             Ui.Set(oBack.name, p ? L.T("FALL BACK") : L.T("Fall back"));
             Ui.Set(oStop.name, p ? L.T("STOP") : L.T("Stop"));
             Ui.Set(oClear.name, p ? L.T("DESELECT") : L.T("Deselect"));
+            if (oUp != null) Ui.Set(oUp.name, p ? L.T("UPGRADE") : L.T("Upgrade"));
         }
     }
 }

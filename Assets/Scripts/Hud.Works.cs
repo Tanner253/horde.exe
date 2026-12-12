@@ -248,7 +248,10 @@ namespace Horde
                     Ui.Set(b.cost, locked ? (two ? L.T("NEEDS") : needs ? L.F("NEEDS {0}", L.T(why)) : L.T(why)) : price.ToString());
                     // A price you cannot pay is red; there is no error until it is pressed.
                     b.cost.style.color = locked ? Dim : game.supply < price ? Red : Amber;
-                    Ui.Set(b.meta, two ? L.T(why) : locked ? "" : Ui.Compact ? L.F("{0} s", Mathf.RoundToInt(Game.TrainTime(w, t))) : L.F("{0} s  ·  force {1}", Mathf.RoundToInt(Game.TrainTime(w, t)), us.force * n));
+                    // Short of the price: how much more, where the time would be.
+                    bool shortOf = !locked && game.supply < price;
+                    Ui.Set(b.meta, two ? L.T(why) : locked ? "" : shortOf ? L.F("need {0} more", price - game.supply) : Ui.Compact ? L.F("{0} s", Mathf.RoundToInt(Game.TrainTime(w, t))) : L.F("{0} s  ·  force {1}", Mathf.RoundToInt(Game.TrainTime(w, t)), us.force * n));
+                    b.meta.style.color = shortOf ? Red : StyleKeyword.Null;
                     Ui.Show(b.padlock, locked);
                     b.el.EnableInClassList("locked", locked);
                     b.el.EnableInClassList("poor", locked || game.supply < price || w.queue.Count >= Game.QueueMax);
@@ -282,7 +285,8 @@ namespace Horde
             {
                 var hs = StructSpec.Of(StructType.HQ);
                 int up = game.UpgradePrice(ctrl.picked);
-                if (up > 0) Offer(L.T(hs.upName) + "   " + up, L.Lead(L.T(hs.upText)), game.supply >= hs.upCost, () => game.OrderPieces(Op.Improve, ctrl.picked));
+                if (up > 0) Offer(L.T(hs.upName) + "   " + up, L.Lead(L.T(hs.upText)), game.supply >= hs.upCost, () => game.OrderPieces(Op.Improve, ctrl.picked), upgrade: true,
+                    deny: L.F("Not enough supply: {0} more for {1}", hs.upCost - game.supply, L.T(hs.upName)));
             }
             else
             {
@@ -319,8 +323,11 @@ namespace Horde
             Ui.Set(b.cost, here ? L.F("{0} s", Mathf.CeilToInt(game.ResearchLeft(w))) : done ? L.T("DONE") : locked ? L.T("NEEDS") : one ? L.T("BUSY") : away ? L.T("RUNNING") : price.ToString());
             b.cost.style.color = here || done ? Green : locked || busy ? Dim : game.supply < price ? Red : Amber;
             // A phone's button is too narrow for "one at a time": the big word says it, and a held finger the rest.
+            bool shortOf = !here && !done && !busy && !locked && game.supply < price;
             Ui.Set(b.meta, done || Ui.Compact && (here || busy) ? "" : here ? L.T("researching") : locked ? why : one ? L.T("one at a time") : away ? L.T("elsewhere")
+                : shortOf ? L.F("need {0} more", price - game.supply)
                 : Ui.Compact ? L.F("{0} s", Mathf.RoundToInt(game.TechTime(t, level))) : L.F("{0} s  ·  {1}", Mathf.RoundToInt(game.TechTime(t, level)), game.TechGain(t)));
+            b.meta.style.color = shortOf ? Red : StyleKeyword.Null;
             Ui.Show(b.padlock, locked);
             b.fill.style.width = Length.Percent(here ? 100f * Mathf.Clamp01(w.researchT / game.TechTime(t, level)) : 0f);
             b.el.EnableInClassList("locked", locked);
@@ -350,7 +357,7 @@ namespace Horde
                 // on the Annex stops with it, all paid back.
                 bool stops = swap && w.Researching && TechSpec.Of(w.research).annex;
                 string sub = why ?? (stops ? L.T("swap: research refunded") : swap ? L.F("swap: the {0} goes", L.T(AddOnSpec.Of(w.addon).name)) : L.T(a.Brief(s.type)));
-                Offer(L.T(a.name) + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.Do(Op.Addon, s.id, (int)a.kind), false, why);
+                Offer(L.T(a.name) + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.Do(Op.Addon, s.id, (int)a.kind), false, why, upgrade: !swap);
             }
         }
 
