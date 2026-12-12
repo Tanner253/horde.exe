@@ -44,7 +44,6 @@
  "RANKED": "ランク戦",
  "Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.": "前回のランク戦は終了していましたが、サーバーに届く前にページが再読み込みされました。記録されていません。",
  "Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.": "前回のランク戦はページの再読み込みで終了しました。ランク戦は再開できないため、記録されていません。",
- "Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.": "シーズン終了時のランキング1位が賞品を獲得し、入力したアドレスへSOLで手動送金されます。",
  "Your Solana address": "あなたのSolanaアドレス",
  "Paste your address": "アドレスを貼り付け",
  "CHANGE": "変更",
@@ -226,5 +225,18 @@
  "Your last ranked run did not reach the server: not counted": "前回のランク戦はサーバーに届きませんでした：記録されません",
  "Your ranked run ended with the reload: not counted": "ランク戦は再読み込みで終了しました：記録されません",
  "PLAY AGAIN  {0}": "もう一度  {0}",
- "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "離脱したランとその前のランがどちらもリプレイ検証待ちで、同時に待てるのは2つまでです。どちらかの判定が出しだい新しいランが始まります：このページが自動で再試行します。"
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "離脱したランとその前のランがどちらもリプレイ検証待ちで、同時に待てるのは2つまでです。どちらかの判定が出しだい新しいランが始まります：このページが自動で再試行します。",
+ "{0} SOL": "{0} SOL",
+ "Day {0}": "{0} の日",
+ "Daily prize: the top {0} share {1}": "デイリー賞金：上位 {0} 名で {1} を分配",
+ "{0}-{1}": "{0}-{1}",
+ "#{0}": "{0}位",
+ "{0} each": "各 {0}",
+ "Day ends in {0} (00:00 UTC). Paid by hand to the address on the run.": "本日の締め切りまで {0}（UTC 00:00）。プレイのアドレスへ手動で支払います。",
+ "Each day the top 10 share the prize, paid by hand in SOL to the address you enter.": "毎日上位 10 名が賞金を分け合います。入力したアドレスへ SOL で手動で支払います。",
+ "Prize": "賞金",
+ "TODAY": "今日",
+ "YESTERDAY": "昨日",
+ "day over: runs still coming in": "本日終了：記録の受付中",
+ "day over: final": "本日終了：確定"
 }

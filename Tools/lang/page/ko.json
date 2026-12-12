@@ -44,7 +44,6 @@
  "RANKED": "랭크전",
  "Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.": "지난 랭크전은 끝났지만 서버에 도착하기 전에 페이지가 새로고침됐어요. 반영되지 않았어요.",
  "Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.": "지난 랭크전은 페이지 새로고침으로 끝났어요. 랭크전은 이어서 할 수 없어 반영되지 않았어요.",
- "Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.": "시즌 종료 시 순위표 1위가 상금을 받아요. 입력한 주소로 SOL을 수동 지급해요.",
  "Your Solana address": "내 Solana 주소",
  "Paste your address": "주소를 붙여넣으세요",
  "CHANGE": "변경",
@@ -226,5 +225,18 @@
  "Your last ranked run did not reach the server: not counted": "지난 랭크전이 서버에 도착하지 않음: 미반영",
  "Your ranked run ended with the reload: not counted": "랭크전이 새로고침으로 종료됨: 미반영",
  "PLAY AGAIN  {0}": "다시 플레이  {0}",
- "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "방금 나간 판과 그 전 판 모두 리플레이 검증을 기다리고 있고, 동시에 기다릴 수 있는 건 두 판까지예요. 하나가 판정되는 대로 새 판이 시작돼요: 이 페이지가 알아서 다시 시도해요."
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "방금 나간 판과 그 전 판 모두 리플레이 검증을 기다리고 있고, 동시에 기다릴 수 있는 건 두 판까지예요. 하나가 판정되는 대로 새 판이 시작돼요: 이 페이지가 알아서 다시 시도해요.",
+ "{0} SOL": "{0} SOL",
+ "Day {0}": "{0} 일차",
+ "Daily prize: the top {0} share {1}": "일일 상금: 상위 {0}명이 {1} 분배",
+ "{0}-{1}": "{0}-{1}",
+ "#{0}": "{0}위",
+ "{0} each": "각 {0}",
+ "Day ends in {0} (00:00 UTC). Paid by hand to the address on the run.": "오늘 마감까지 {0} (UTC 00:00). 해당 판의 주소로 수동 지급합니다.",
+ "Each day the top 10 share the prize, paid by hand in SOL to the address you enter.": "매일 상위 10명이 상금을 나눕니다. 입력한 주소로 SOL을 수동 지급합니다.",
+ "Prize": "상금",
+ "TODAY": "오늘",
+ "YESTERDAY": "어제",
+ "day over: runs still coming in": "하루 종료: 기록 접수 중",
+ "day over: final": "하루 종료: 확정"
 }

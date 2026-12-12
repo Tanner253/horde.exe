@@ -2500,28 +2500,28 @@
    "key": "Supply drop on the streets. Reach it for +{0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.cs:2571"
+    "Assets/Scripts/Game.cs:2573"
    ]
   },
   {
    "key": "Supply drop recovered: +{0}",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.cs:2586"
+    "Assets/Scripts/Game.cs:2588"
    ]
   },
   {
    "key": "Supply drop lost",
    "plural": false,
    "where": [
-    "Assets/Scripts/Game.cs:2588"
+    "Assets/Scripts/Game.cs:2590"
    ]
   },
   {
    "key": "Wave {1}: {0} hostile on the map|Wave {1}: {0} hostiles on the map",
    "plural": true,
    "where": [
-    "Assets/Scripts/Game.cs:2863"
+    "Assets/Scripts/Game.cs:2865"
    ]
   },
   {
@@ -8466,525 +8466,476 @@
    "key": "Your last ranked run did not reach the server: not counted",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:1025"
+    "Tools/web/page/overlay.js:1075"
    ]
   },
   {
    "key": "Your ranked run ended with the reload: not counted",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:1025"
+    "Tools/web/page/overlay.js:1075"
    ]
   },
   {
    "key": "CLOSE",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:161",
-    "Tools/web/page/overlay.js:177",
-    "Tools/web/page/overlay.js:514"
+    "Tools/web/page/overlay.js:192",
+    "Tools/web/page/overlay.js:208",
+    "Tools/web/page/overlay.js:547"
    ]
   },
   {
    "key": "Online play is not switched on yet for this copy of the game.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:282",
-    "Tools/web/page/overlay.js:314"
+    "Tools/web/page/overlay.js:313",
+    "Tools/web/page/overlay.js:345"
    ]
   },
   {
    "key": "Solo play works as always. Ranked, the leaderboard and co-op open here when the server is up.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:283"
+    "Tools/web/page/overlay.js:314"
    ]
   },
   {
    "key": "Today's ten ranked runs are used up on this device. More in {0}, at midnight UTC.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:296"
+    "Tools/web/page/overlay.js:327"
    ]
   },
   {
    "key": "Today's ten ranked runs are used up on this device. More at midnight UTC.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:297"
+    "Tools/web/page/overlay.js:328"
    ]
   },
   {
    "key": "Too many ranked runs were started from your network this hour. Try again in {0}.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:298"
+    "Tools/web/page/overlay.js:329"
    ]
   },
   {
    "key": "Too many ranked runs were started from your network this hour. Try again within the hour.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:299"
+    "Tools/web/page/overlay.js:330"
    ]
   },
   {
    "key": "Your earlier runs are still waiting for the replay check. Play again when one has been judged: try in a minute.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:300"
+    "Tools/web/page/overlay.js:331"
    ]
   },
   {
    "key": "Too many tries in a row. Wait {0}, then press PLAY RANKED again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:301"
+    "Tools/web/page/overlay.js:332"
    ]
   },
   {
    "key": "Too many tries in a row. Wait a moment, then press PLAY RANKED again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:302"
+    "Tools/web/page/overlay.js:333"
    ]
   },
   {
    "key": "A newer version of the game is out. Reload the page to get it, then play ranked.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:303"
+    "Tools/web/page/overlay.js:334"
    ]
   },
   {
    "key": "This season is over and its board is closed. Ranked opens again with the next season.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:304"
+    "Tools/web/page/overlay.js:335"
    ]
   },
   {
    "key": "No season is running right now. Ranked opens again with the next one.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:305"
+    "Tools/web/page/overlay.js:336"
    ]
   },
   {
    "key": "{0} Solo play and co-op still work.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:307"
+    "Tools/web/page/overlay.js:338"
    ]
   },
   {
    "key": "This device is banned from ranked play. Solo play and co-op still work.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:308"
+    "Tools/web/page/overlay.js:339"
    ]
   },
   {
    "key": "The server did not take that address. Paste it again and check both ends.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:309"
+    "Tools/web/page/overlay.js:340"
    ]
   },
   {
    "key": "This browser could not be set up for ranked play. Try another browser.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:310"
+    "Tools/web/page/overlay.js:341"
    ]
   },
   {
    "key": "This copy of the game is not allowed to reach the ranked server.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:311",
-    "Tools/web/page/overlay.js:466"
+    "Tools/web/page/overlay.js:342",
+    "Tools/web/page/overlay.js:499"
    ]
   },
   {
    "key": "No connection to the ranked server. Check your connection and try again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:312"
+    "Tools/web/page/overlay.js:343"
    ]
   },
   {
    "key": "Your last run is still on its way to the server. Wait for it to arrive, then play again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:313"
+    "Tools/web/page/overlay.js:344"
    ]
   },
   {
    "key": "The ranked server is having trouble. Try again in a moment. ({0})",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:315"
+    "Tools/web/page/overlay.js:346"
    ]
   },
   {
    "key": "Looks right: {1}, {0} character.|Looks right: {1}, {0} characters.",
    "plural": true,
    "where": [
-    "Tools/web/page/overlay.js:321"
+    "Tools/web/page/overlay.js:352"
    ]
   },
   {
    "key": "Only the public address. Never type a seed phrase or a private key here, or anywhere in this game.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:323"
+    "Tools/web/page/overlay.js:354"
    ]
   },
   {
    "key": "\"{0}\" is never part of an address. Paste it again instead of typing it.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:324"
+    "Tools/web/page/overlay.js:355"
    ]
   },
   {
    "key": "Too short: {0} character, an address has 32 to 44.|Too short: {0} characters, an address has 32 to 44.",
    "plural": true,
    "where": [
-    "Tools/web/page/overlay.js:325"
+    "Tools/web/page/overlay.js:356"
    ]
   },
   {
    "key": "Too long: {0} character, an address has 32 to 44.|Too long: {0} characters, an address has 32 to 44.",
    "plural": true,
    "where": [
-    "Tools/web/page/overlay.js:326"
+    "Tools/web/page/overlay.js:357"
    ]
   },
   {
    "key": "That is not a whole address: a character is wrong or missing. Paste it again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:327"
+    "Tools/web/page/overlay.js:358"
    ]
   },
   {
    "key": "The browser kept the clipboard to itself. Hold a finger on the field and choose Paste.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:331"
+    "Tools/web/page/overlay.js:362"
    ]
   },
   {
    "key": "The browser kept the clipboard to itself. Click the field and press Ctrl+V (Cmd+V on a Mac).",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:331"
+    "Tools/web/page/overlay.js:362"
    ]
   },
   {
    "key": "Getting a ticket, a few seconds.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:341"
+    "Tools/web/page/overlay.js:372"
    ]
   },
   {
    "key": "RANKED",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:358",
-    "Tools/web/page/overlay.js:359"
+    "Tools/web/page/overlay.js:389",
+    "Tools/web/page/overlay.js:390"
    ]
   },
   {
    "key": "Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:366"
+    "Tools/web/page/overlay.js:397"
    ]
   },
   {
    "key": "Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:367"
+    "Tools/web/page/overlay.js:398"
    ]
   },
   {
-   "key": "Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.",
+   "key": "Each day the top 10 share the prize, paid by hand in SOL to the address you enter.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:372"
+    "Tools/web/page/overlay.js:403"
    ]
   },
   {
    "key": "Your Solana address",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:374",
-    "Tools/web/page/overlay.js:376"
+    "Tools/web/page/overlay.js:407",
+    "Tools/web/page/overlay.js:409"
    ]
   },
   {
    "key": "Paste your address",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:376"
+    "Tools/web/page/overlay.js:409"
    ]
   },
   {
    "key": "CHANGE",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:379"
+    "Tools/web/page/overlay.js:412"
    ]
   },
   {
    "key": "PASTE",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:380"
+    "Tools/web/page/overlay.js:413"
    ]
   },
   {
    "key": "Ranked rules",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:387"
+    "Tools/web/page/overlay.js:420"
    ]
   },
   {
    "key": "A fresh map every run.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:389"
+    "Tools/web/page/overlay.js:422"
    ]
   },
   {
    "key": "Fixed rules: no perks, no opening film.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:389"
+    "Tools/web/page/overlay.js:422"
    ]
   },
   {
    "key": "Speed up to 3x.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:389"
+    "Tools/web/page/overlay.js:422"
    ]
   },
   {
    "key": "10 minutes of pause in total.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:389"
+    "Tools/web/page/overlay.js:422"
    ]
   },
   {
    "key": "One try at a time, ten a day.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:389"
+    "Tools/web/page/overlay.js:422"
    ]
   },
   {
    "key": "RELOAD",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:395"
+    "Tools/web/page/overlay.js:428"
    ]
   },
   {
    "key": "PLAY RANKED",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:397",
-    "Tools/web/page/overlay.js:403"
+    "Tools/web/page/overlay.js:430",
+    "Tools/web/page/overlay.js:436"
    ]
   },
   {
    "key": "That address is not right yet: see under the field.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:399"
+    "Tools/web/page/overlay.js:432"
    ]
   },
   {
    "key": "Paste your address first.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:399"
+    "Tools/web/page/overlay.js:432"
    ]
   },
   {
    "key": "GETTING A TICKET",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:401"
+    "Tools/web/page/overlay.js:434"
    ]
   },
   {
    "key": "Kept on this device. The prize would go to this address.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:416"
+    "Tools/web/page/overlay.js:449"
    ]
   },
   {
    "key": "The server has no ticket for this run. Start a ranked run with PLAY RANKED.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:452"
+    "Tools/web/page/overlay.js:485"
    ]
   },
   {
    "key": "A newer ranked run was started in this browser, so this one stopped counting.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:453"
+    "Tools/web/page/overlay.js:486"
    ]
   },
   {
    "key": "This run has been sent before. A run counts once.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:454"
+    "Tools/web/page/overlay.js:487"
    ]
   },
   {
    "key": "The run outlasted its ticket: three hours, or the end of the season.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:455"
+    "Tools/web/page/overlay.js:488"
    ]
   },
   {
    "key": "This version of the game is no longer taken. Reload the page to get the new one.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:456"
+    "Tools/web/page/overlay.js:489"
    ]
   },
   {
    "key": "This device is banned from ranked play.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:457"
+    "Tools/web/page/overlay.js:490"
    ]
   },
   {
    "key": "The season closed before the run came in.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:458"
+    "Tools/web/page/overlay.js:491"
    ]
   },
   {
    "key": "The record of your orders did not arrive whole, so the run cannot be checked.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:459"
+    "Tools/web/page/overlay.js:492"
    ]
   },
   {
    "key": "The wave reports and the final result do not fit together. That can happen when the connection drops for long.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:461"
+    "Tools/web/page/overlay.js:494"
    ]
   },
   {
    "key": "The score is more than the time played allows.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:462"
+    "Tools/web/page/overlay.js:495"
    ]
   },
   {
    "key": "The run went faster than the game can run.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:463"
+    "Tools/web/page/overlay.js:496"
    ]
   },
   {
    "key": "The run stood still for more than the 10 minutes of pause ranked allows.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:464"
+    "Tools/web/page/overlay.js:497"
    ]
   },
   {
    "key": "Your earlier runs are still waiting for the replay check, so this one was not taken.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:465"
+    "Tools/web/page/overlay.js:498"
    ]
   },
   {
    "key": "The server did not take the run. ({0})",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:467"
+    "Tools/web/page/overlay.js:500"
    ]
   },
   {
    "key": "Ranked run",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:474"
-   ]
-  },
-  {
-   "key": "Score",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:478",
-    "Tools/web/page/overlay.js:595"
-   ]
-  },
-  {
-   "key": "Wave",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:479",
-    "Tools/web/page/overlay.js:595",
-    "Tools/web/page/overlay.js:872"
-   ]
-  },
-  {
-   "key": "LEADERBOARD",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:480",
-    "Tools/web/page/overlay.js:585",
-    "Tools/web/page/overlay.js:586"
-   ]
-  },
-  {
-   "key": "PLAY AGAIN",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:481",
-    "Tools/web/page/overlay.js:506"
-   ]
-  },
-  {
-   "key": "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:491"
-   ]
-  },
-  {
-   "key": "PLAY AGAIN  {0}",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:500",
-    "Tools/web/page/overlay.js:504"
+    "Tools/web/page/overlay.js:507"
    ]
   },
   {
@@ -8995,6 +8946,40 @@
    ]
   },
   {
+   "key": "Score",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:511",
+    "Tools/web/page/overlay.js:628"
+   ]
+  },
+  {
+   "key": "Wave",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:512",
+    "Tools/web/page/overlay.js:628",
+    "Tools/web/page/overlay.js:922"
+   ]
+  },
+  {
+   "key": "LEADERBOARD",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:513",
+    "Tools/web/page/overlay.js:618",
+    "Tools/web/page/overlay.js:619"
+   ]
+  },
+  {
+   "key": "PLAY AGAIN",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:514",
+    "Tools/web/page/overlay.js:539"
+   ]
+  },
+  {
    "key": "{0} h {1} min",
    "plural": false,
    "where": [
@@ -9002,33 +8987,10 @@
    ]
   },
   {
-   "key": "No connection",
+   "key": "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:528",
-    "Tools/web/page/overlay.js:566"
-   ]
-  },
-  {
-   "key": "Your run is kept on this page and is sent again every few seconds. Do not close the page.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:528"
-   ]
-  },
-  {
-   "key": "Sending your run",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:529",
-    "Tools/web/page/overlay.js:530"
-   ]
-  },
-  {
-   "key": "Still sending: the connection is slow. Keep this page open.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:529"
+    "Tools/web/page/overlay.js:524"
    ]
   },
   {
@@ -9039,53 +9001,11 @@
    ]
   },
   {
-   "key": "One moment.",
+   "key": "PLAY AGAIN  {0}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:530"
-   ]
-  },
-  {
-   "key": "Not above your own best",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:534"
-   ]
-  },
-  {
-   "key": "This address has {0} this season. Only your best run counts.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:534"
-   ]
-  },
-  {
-   "key": "Not high enough for the board",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:535",
-    "Tools/web/page/overlay.js:536"
-   ]
-  },
-  {
-   "key": "The run reached the server and was below the last place or your own best.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:535"
-   ]
-  },
-  {
-   "key": "The last place has {0}.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:536"
-   ]
-  },
-  {
-   "key": "Not counted",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:538"
+    "Tools/web/page/overlay.js:533",
+    "Tools/web/page/overlay.js:537"
    ]
   },
   {
@@ -9096,166 +9016,176 @@
    ]
   },
   {
-   "key": "Waiting for the replay check",
+   "key": "No connection",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:543",
-    "Tools/web/page/overlay.js:551",
-    "Tools/web/page/overlay.js:601"
+    "Tools/web/page/overlay.js:561",
+    "Tools/web/page/overlay.js:599"
    ]
   },
   {
-   "key": "The server plays your orders again before the score counts.",
+   "key": "Your run is kept on this page and is sent again every few seconds. Do not close the page.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:543"
+    "Tools/web/page/overlay.js:561"
    ]
   },
   {
-   "key": "Sent",
+   "key": "Sending your run",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:544"
+    "Tools/web/page/overlay.js:562",
+    "Tools/web/page/overlay.js:563"
    ]
   },
   {
-   "key": "The answer was lost on the way. Looking for your run on the board.",
+   "key": "Still sending: the connection is slow. Keep this page open.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:544"
+    "Tools/web/page/overlay.js:562"
    ]
   },
   {
-   "key": "If it passes: place {0} among the checked runs.",
+   "key": "One moment.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:551"
+    "Tools/web/page/overlay.js:563"
    ]
   },
   {
-   "key": "Verified, rank {0}",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:552"
-   ]
-  },
-  {
-   "key": "The replay matched. Your score stands.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:552"
-   ]
-  },
-  {
-   "key": "Verified",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:553"
-   ]
-  },
-  {
-   "key": "The replay matched, but better runs keep this one off the board.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:553"
-   ]
-  },
-  {
-   "key": "Rejected by the replay check",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:554"
-   ]
-  },
-  {
-   "key": "The server played your orders again and got a different result. The run does not count.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:554"
-   ]
-  },
-  {
-   "key": "Not on the board",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:556"
-   ]
-  },
-  {
-   "key": "Its answer was lost on the way, and it is neither waiting nor on the board: turned down, or kept off by better runs.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:556"
-   ]
-  },
-  {
-   "key": "Still waiting for the replay check",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:557"
-   ]
-  },
-  {
-   "key": "It is taking longer than five minutes. Look at the leaderboard later.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:557"
-   ]
-  },
-  {
-   "key": "Run not counted",
+   "key": "Not above your own best",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:567"
    ]
   },
   {
-   "key": "paused too long",
+   "key": "This address has {0} this season. Only your best run counts.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:567"
+   ]
+  },
+  {
+   "key": "Not high enough for the board",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:568",
+    "Tools/web/page/overlay.js:569"
+   ]
+  },
+  {
+   "key": "The run reached the server and was below the last place or your own best.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:568"
+   ]
+  },
+  {
+   "key": "The last place has {0}.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:569"
+   ]
+  },
+  {
+   "key": "Not counted",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:571"
    ]
   },
   {
-   "key": "clock mismatch",
+   "key": "Waiting for the replay check",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:572"
+    "Tools/web/page/overlay.js:576",
+    "Tools/web/page/overlay.js:584",
+    "Tools/web/page/overlay.js:634"
    ]
   },
   {
-   "key": "ticket ran out",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:573"
-   ]
-  },
-  {
-   "key": "newer run began",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:574"
-   ]
-  },
-  {
-   "key": "version retired",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:575"
-   ]
-  },
-  {
-   "key": "score mismatch",
+   "key": "The server plays your orders again before the score counts.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:576"
    ]
   },
   {
-   "key": "report refused",
+   "key": "Sent",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:577"
+   ]
+  },
+  {
+   "key": "The answer was lost on the way. Looking for your run on the board.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:577"
+   ]
+  },
+  {
+   "key": "If it passes: place {0} among the checked runs.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:584"
+   ]
+  },
+  {
+   "key": "Verified, rank {0}",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:585"
+   ]
+  },
+  {
+   "key": "The replay matched. Your score stands.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:585"
+   ]
+  },
+  {
+   "key": "Verified",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:586"
+   ]
+  },
+  {
+   "key": "The replay matched, but better runs keep this one off the board.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:586"
+   ]
+  },
+  {
+   "key": "Rejected by the replay check",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:587"
+   ]
+  },
+  {
+   "key": "The server played your orders again and got a different result. The run does not count.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:587"
+   ]
+  },
+  {
+   "key": "Not on the board",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:589"
+   ]
+  },
+  {
+   "key": "Its answer was lost on the way, and it is neither waiting nor on the board: turned down, or kept off by better runs.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:589"
    ]
   },
   {
@@ -9266,31 +9196,17 @@
    ]
   },
   {
-   "key": "The board",
+   "key": "Still waiting for the replay check",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:593"
+    "Tools/web/page/overlay.js:590"
    ]
   },
   {
-   "key": "#",
+   "key": "It is taking longer than five minutes. Look at the leaderboard later.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:595"
-   ]
-  },
-  {
-   "key": "Address",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:595"
-   ]
-  },
-  {
-   "key": "When",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:595"
+    "Tools/web/page/overlay.js:590"
    ]
   },
   {
@@ -9301,10 +9217,52 @@
    ]
   },
   {
-   "key": "REFRESH",
+   "key": "Run not counted",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:600"
+   ]
+  },
+  {
+   "key": "paused too long",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:604"
+   ]
+  },
+  {
+   "key": "clock mismatch",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:605"
+   ]
+  },
+  {
+   "key": "ticket ran out",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:606"
+   ]
+  },
+  {
+   "key": "newer run began",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:607"
+   ]
+  },
+  {
+   "key": "version retired",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:608"
+   ]
+  },
+  {
+   "key": "score mismatch",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:609"
    ]
   },
   {
@@ -9315,24 +9273,10 @@
    ]
   },
   {
-   "key": "Updated just now",
+   "key": "report refused",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:613"
-   ]
-  },
-  {
-   "key": "Updated {0} ago",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:613"
-   ]
-  },
-  {
-   "key": "Loading the board.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:613"
+    "Tools/web/page/overlay.js:610"
    ]
   },
   {
@@ -9343,665 +9287,806 @@
    ]
   },
   {
-   "key": "YOU",
+   "key": "The board",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:623",
-    "Tools/web/page/overlay.js:844"
+    "Tools/web/page/overlay.js:626"
    ]
   },
   {
-   "key": "No verified runs yet. Be the first.",
+   "key": "#",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:629"
+    "Tools/web/page/overlay.js:628"
    ]
   },
   {
-   "key": "No address on this device yet. Enter one under RANKED to play for the board.",
+   "key": "Address",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:631"
+    "Tools/web/page/overlay.js:628"
    ]
   },
   {
-   "key": "Your address {0}",
+   "key": "Prize",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:632",
-    "Tools/web/page/overlay.js:633"
+    "Tools/web/page/overlay.js:628"
    ]
   },
   {
-   "key": "Rank {0}  -  {1}",
+   "key": "When",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:632"
+    "Tools/web/page/overlay.js:628"
    ]
   },
   {
-   "key": "Not on the board yet",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:633"
-   ]
-  },
-  {
-   "key": "{0}  (you)",
+   "key": "REFRESH",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:637"
    ]
   },
   {
-   "key": "wave {0}",
+   "key": "TODAY",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:637"
+    "Tools/web/page/overlay.js:642"
    ]
   },
   {
-   "key": "Nothing is waiting.",
+   "key": "YESTERDAY",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:640"
+    "Tools/web/page/overlay.js:643"
    ]
   },
   {
-   "key": "No season is running right now.",
+   "key": "day over: runs still coming in",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:649"
+    "Tools/web/page/overlay.js:660"
    ]
   },
   {
-   "key": "No connection to the ranked server.",
+   "key": "day over: final",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:649"
+    "Tools/web/page/overlay.js:660"
    ]
   },
   {
-   "key": "Asked too often. Wait a moment.",
+   "key": "Updated just now",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:649"
+    "Tools/web/page/overlay.js:661"
    ]
   },
   {
-   "key": "The board could not be read. ({0})",
+   "key": "Updated {0} ago",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:649"
+    "Tools/web/page/overlay.js:661"
    ]
   },
   {
-   "key": "No match has that code. Check the four letters with whoever sent them.",
+   "key": "Loading the board.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:667"
+    "Tools/web/page/overlay.js:661"
    ]
   },
   {
-   "key": "That match has already started. Ask the host for a rematch, or host your own.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:668"
-   ]
-  },
-  {
-   "key": "That match is full: four players is the most.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:669"
-   ]
-  },
-  {
-   "key": "season over",
+   "key": "{0} SOL",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:67"
    ]
   },
   {
-   "key": "That match runs another version of the game. Reload the page so you both have the same one.",
+   "key": "YOU",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:670"
+    "Tools/web/page/overlay.js:673",
+    "Tools/web/page/overlay.js:894"
    ]
   },
   {
-   "key": "Not everyone is ready yet.",
+   "key": "No verified runs yet. Be the first.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:671"
+    "Tools/web/page/overlay.js:679"
    ]
   },
   {
-   "key": "Too many tries, or the relay is full. Wait a minute and try again.",
+   "key": "No address on this device yet. Enter one under RANKED to play for the board.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:672"
+    "Tools/web/page/overlay.js:681"
    ]
   },
   {
-   "key": "That cannot be done right now.",
+   "key": "Your address {0}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:673"
+    "Tools/web/page/overlay.js:682",
+    "Tools/web/page/overlay.js:683"
    ]
   },
   {
-   "key": "No connection to the co-op relay. Check your connection; it is tried again every few seconds.",
+   "key": "Rank {0}  -  {1}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:674"
+    "Tools/web/page/overlay.js:682"
    ]
   },
   {
-   "key": "The relay did not take that. Check your name and the code.",
+   "key": "Not on the board yet",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:675"
+    "Tools/web/page/overlay.js:683"
    ]
   },
   {
-   "key": "board closed",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:68"
-   ]
-  },
-  {
-   "key": "CO-OP",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:683",
-    "Tools/web/page/overlay.js:685"
-   ]
-  },
-  {
-   "key": "Up to 4 players. One base, one army, one supply. Never counts for ranked.",
+   "key": "{0}  (you)",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:687"
    ]
   },
   {
-   "key": "ends in {0}",
+   "key": "wave {0}",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:687"
+   ]
+  },
+  {
+   "key": "Day {0}",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:69"
    ]
   },
   {
-   "key": "Your name",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:690",
-    "Tools/web/page/overlay.js:692"
-   ]
-  },
-  {
-   "key": "What the others see",
+   "key": "Nothing is waiting.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:690"
    ]
   },
   {
-   "key": "Host a match",
+   "key": "No season is running right now.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:697"
+    "Tools/web/page/overlay.js:699"
    ]
   },
   {
-   "key": "You get a four-letter code and a link to send.",
+   "key": "No connection to the ranked server.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:697"
+    "Tools/web/page/overlay.js:699"
    ]
   },
   {
-   "key": "Open to anyone",
+   "key": "Asked too often. Wait a moment.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:700"
+    "Tools/web/page/overlay.js:699"
    ]
   },
   {
-   "key": "On: listed under JOIN A MATCH for everybody.",
+   "key": "The board could not be read. ({0})",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:702"
+    "Tools/web/page/overlay.js:699"
    ]
   },
   {
-   "key": "Off: only people with the code or the link get in.",
+   "key": "No match has that code. Check the four letters with whoever sent them.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:702"
+    "Tools/web/page/overlay.js:717"
    ]
   },
   {
-   "key": "HOST",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:707",
-    "Tools/web/page/overlay.js:843"
-   ]
-  },
-  {
-   "key": "Opening a match.",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:707"
-   ]
-  },
-  {
-   "key": "Match code",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:712",
-    "Tools/web/page/overlay.js:802"
-   ]
-  },
-  {
-   "key": "CODE",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:712"
-   ]
-  },
-  {
-   "key": "JOIN",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:713",
-    "Tools/web/page/overlay.js:762"
-   ]
-  },
-  {
-   "key": "Join a match",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:715"
-   ]
-  },
-  {
-   "key": "Open matches",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:716"
-   ]
-  },
-  {
-   "key": "Looking for open matches.",
+   "key": "That match has already started. Ask the host for a rematch, or host your own.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:718"
    ]
   },
   {
-   "key": "Enter a name first: it is what the other players see.",
+   "key": "That match is full: four players is the most.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:728"
+    "Tools/web/page/overlay.js:719"
    ]
   },
   {
-   "key": "No answer from the relay. Try again.",
+   "key": "That match runs another version of the game. Reload the page so you both have the same one.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:739"
+    "Tools/web/page/overlay.js:720"
    ]
   },
   {
-   "key": "A code is four letters.",
+   "key": "Not everyone is ready yet.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:744"
+    "Tools/web/page/overlay.js:721"
    ]
   },
   {
-   "key": "Joining {0}.",
+   "key": "Too many tries, or the relay is full. Wait a minute and try again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:746"
+    "Tools/web/page/overlay.js:722"
    ]
   },
   {
-   "key": "No open matches right now. Host one, or ask a friend for a code.",
+   "key": "That cannot be done right now.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:723"
+   ]
+  },
+  {
+   "key": "No connection to the co-op relay. Check your connection; it is tried again every few seconds.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:724"
+   ]
+  },
+  {
+   "key": "The relay did not take that. Check your name and the code.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:725"
+   ]
+  },
+  {
+   "key": "CO-OP",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:733",
+    "Tools/web/page/overlay.js:735"
+   ]
+  },
+  {
+   "key": "Up to 4 players. One base, one army, one supply. Never counts for ranked.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:737"
+   ]
+  },
+  {
+   "key": "Your name",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:740",
+    "Tools/web/page/overlay.js:742"
+   ]
+  },
+  {
+   "key": "What the others see",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:740"
+   ]
+  },
+  {
+   "key": "Host a match",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:747"
+   ]
+  },
+  {
+   "key": "You get a four-letter code and a link to send.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:747"
+   ]
+  },
+  {
+   "key": "Open to anyone",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:750"
+   ]
+  },
+  {
+   "key": "On: listed under JOIN A MATCH for everybody.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:752"
+   ]
+  },
+  {
+   "key": "Off: only people with the code or the link get in.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:752"
+   ]
+  },
+  {
+   "key": "HOST",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:757",
+    "Tools/web/page/overlay.js:893"
+   ]
+  },
+  {
+   "key": "Opening a match.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:757"
+   ]
+  },
+  {
+   "key": "Match code",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:762",
+    "Tools/web/page/overlay.js:852"
+   ]
+  },
+  {
+   "key": "CODE",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:762"
+   ]
+  },
+  {
+   "key": "JOIN",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:763",
+    "Tools/web/page/overlay.js:812"
+   ]
+  },
+  {
+   "key": "Join a match",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:765"
+   ]
+  },
+  {
+   "key": "Open matches",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:766"
    ]
   },
   {
-   "key": "The connection dropped and your seat in the lobby was given up. Press JOIN to go back in.",
+   "key": "Looking for open matches.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:775"
+    "Tools/web/page/overlay.js:768"
    ]
   },
   {
-   "key": "CO-OP LOBBY",
+   "key": "Enter a name first: it is what the other players see.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:782"
+    "Tools/web/page/overlay.js:778"
    ]
   },
   {
-   "key": "LEAVE",
+   "key": "Daily prize: the top {0} share {1}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:782",
-    "Tools/web/page/overlay.js:880"
+    "Tools/web/page/overlay.js:78"
    ]
   },
   {
-   "key": "The invite link",
-   "plural": false,
-   "where": [
-    "Tools/web/page/overlay.js:787"
-   ]
-  },
-  {
-   "key": "COPY LINK",
+   "key": "No answer from the relay. Try again.",
    "plural": false,
    "where": [
     "Tools/web/page/overlay.js:789"
    ]
   },
   {
+   "key": "A code is four letters.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:794"
+   ]
+  },
+  {
+   "key": "Joining {0}.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:796"
+   ]
+  },
+  {
+   "key": "No open matches right now. Host one, or ask a friend for a code.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:816"
+   ]
+  },
+  {
+   "key": "The connection dropped and your seat in the lobby was given up. Press JOIN to go back in.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:825"
+   ]
+  },
+  {
+   "key": "CO-OP LOBBY",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:832"
+   ]
+  },
+  {
+   "key": "LEAVE",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:832",
+    "Tools/web/page/overlay.js:930"
+   ]
+  },
+  {
+   "key": "The invite link",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:837"
+   ]
+  },
+  {
+   "key": "COPY LINK",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:839"
+   ]
+  },
+  {
    "key": "Link copied. Send it to the others.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:791"
+    "Tools/web/page/overlay.js:841"
    ]
   },
   {
    "key": "Copy the link above and send it to the others.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:797"
+    "Tools/web/page/overlay.js:847"
+   ]
+  },
+  {
+   "key": "{0}-{1}",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:85"
+   ]
+  },
+  {
+   "key": "#{0}",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:85"
    ]
   },
   {
    "key": "READY",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:808",
-    "Tools/web/page/overlay.js:845",
-    "Tools/web/page/overlay.js:850"
+    "Tools/web/page/overlay.js:858",
+    "Tools/web/page/overlay.js:895",
+    "Tools/web/page/overlay.js:900"
    ]
   },
   {
    "key": "START",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:809"
+    "Tools/web/page/overlay.js:859"
+   ]
+  },
+  {
+   "key": "{0} each",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:86"
    ]
   },
   {
    "key": "A player",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:821"
+    "Tools/web/page/overlay.js:871"
    ]
   },
   {
    "key": "{0} left.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:823"
+    "Tools/web/page/overlay.js:873"
    ]
   },
   {
    "key": "You are the host now.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:823"
+    "Tools/web/page/overlay.js:873"
    ]
   },
   {
    "key": "Open to anyone: listed under JOIN A MATCH.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:837"
+    "Tools/web/page/overlay.js:887"
    ]
   },
   {
    "key": "Invite only: people need the code or the link.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:837"
+    "Tools/web/page/overlay.js:887"
    ]
   },
   {
    "key": "Players  {0} / {1}",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:838"
+    "Tools/web/page/overlay.js:888"
    ]
   },
   {
    "key": "NOT READY",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:845",
-    "Tools/web/page/overlay.js:850"
+    "Tools/web/page/overlay.js:895",
+    "Tools/web/page/overlay.js:900"
    ]
   },
   {
    "key": "Open seat",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:848"
+    "Tools/web/page/overlay.js:898"
    ]
   },
   {
    "key": "You are alone here. Send the link, or start by yourself.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:853"
+    "Tools/web/page/overlay.js:903"
    ]
   },
   {
    "key": "Everyone is ready.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:853"
+    "Tools/web/page/overlay.js:903"
    ]
   },
   {
    "key": "START lights up when everyone is ready.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:853"
+    "Tools/web/page/overlay.js:903"
    ]
   },
   {
    "key": "Waiting for the host to start.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:854"
+    "Tools/web/page/overlay.js:904"
    ]
   },
   {
    "key": "Press READY when you are set.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:854"
+    "Tools/web/page/overlay.js:904"
+   ]
+  },
+  {
+   "key": "Day ends in {0} (00:00 UTC). Paid by hand to the address on the run.",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:91"
    ]
   },
   {
    "key": "Co-op run",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:869"
+    "Tools/web/page/overlay.js:919"
    ]
   },
   {
    "key": "Team score",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:871"
+    "Tools/web/page/overlay.js:921"
    ]
   },
   {
    "key": "REMATCH",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:874"
+    "Tools/web/page/overlay.js:924"
    ]
   },
   {
    "key": "The connection is down. REMATCH goes out as soon as it is back.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:877"
+    "Tools/web/page/overlay.js:927"
    ]
   },
   {
    "key": "No connection to the co-op relay. Wait for it to come back, then press REMATCH again.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:877"
+    "Tools/web/page/overlay.js:927"
    ]
   },
   {
    "key": "You are no longer in the match.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:884"
+    "Tools/web/page/overlay.js:934"
    ]
   },
   {
    "key": "{0} (away)",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:885"
+    "Tools/web/page/overlay.js:935"
    ]
   },
   {
    "key": "The games went out of step at tick {0}, so the match was stopped.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:888"
+    "Tools/web/page/overlay.js:938"
    ]
   },
   {
    "key": "The games went out of step, so the match was stopped.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:888"
+    "Tools/web/page/overlay.js:938"
    ]
   },
   {
    "key": "The match reached its three-hour limit.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:889"
+    "Tools/web/page/overlay.js:939"
    ]
   },
   {
    "key": "The match ran out of room for orders.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:889"
+    "Tools/web/page/overlay.js:939"
    ]
   },
   {
    "key": "Go again?",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:891"
+    "Tools/web/page/overlay.js:941"
    ]
   },
   {
    "key": "Waiting for the host",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:891"
+    "Tools/web/page/overlay.js:941"
    ]
   },
   {
    "key": "REMATCH takes everyone still here back to the lobby. Team: {0}.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:891"
+    "Tools/web/page/overlay.js:941"
    ]
   },
   {
    "key": "The host can call a rematch. Team: {0}.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:891"
+    "Tools/web/page/overlay.js:941"
    ]
   },
   {
    "key": "MATCH LOST",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:904"
+    "Tools/web/page/overlay.js:954"
    ]
   },
   {
    "key": "MATCH MOVED",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:904"
+    "Tools/web/page/overlay.js:954"
    ]
   },
   {
    "key": "The connection to the match could not be brought back within a minute. The match goes on without you.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:905"
+    "Tools/web/page/overlay.js:955"
    ]
   },
   {
    "key": "This match was opened in another tab or window, which took your seat. Carry on there.",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:906"
+    "Tools/web/page/overlay.js:956"
+   ]
+  },
+  {
+   "key": "ends in {0}",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:97",
+    "Tools/web/page/overlay.js:100"
    ]
   },
   {
    "key": "Paused too often",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:924"
+    "Tools/web/page/overlay.js:974"
    ]
   },
   {
    "key": "wait a moment",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:924"
+    "Tools/web/page/overlay.js:974"
    ]
   },
   {
    "key": "Not possible now",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:924"
+    "Tools/web/page/overlay.js:974"
+   ]
+  },
+  {
+   "key": "season over",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:98"
+   ]
+  },
+  {
+   "key": "board closed",
+   "plural": false,
+   "where": [
+    "Tools/web/page/overlay.js:99"
    ]
   },
   {
    "key": "Reconnecting",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:946"
+    "Tools/web/page/overlay.js:996"
    ]
   },
   {
    "key": "{0} ms",
    "plural": false,
    "where": [
-    "Tools/web/page/overlay.js:947"
+    "Tools/web/page/overlay.js:997"
    ]
   }
  ]

@@ -57,6 +57,7 @@ export async function start(opts = {}) {
     builds: opts.builds || list(env.HORDE_BUILDS),
     boardSize: opts.boardSize ?? (env.HORDE_BOARD_SIZE ? Number(env.HORDE_BOARD_SIZE) : undefined),
     rate: opts.rate, limits: opts.limits ?? envLimits(env),
+    period: opts.period ?? env.HORDE_PERIOD,
   });
   const webDir = opts.web !== undefined ? opts.web : env.HORDE_WEB;
   const web = webDir ? await createStatic(webDir) : null;

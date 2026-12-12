@@ -17,8 +17,8 @@ test('season: this UTC month, made on demand, with the rules and the active buil
   const srv = await server(t);
   const r = await call(srv, 'GET', '/api/season');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.season, { id: '2026-12', name: 'Season 2026-12', startsAt: Date.UTC(2026, 11, 1), endsAt: Date.UTC(2027, 0, 1), frozen: false, ended: false });
-  assert.deepEqual(r.json.rules, { version: 1, boardSize: 100 });
+  assert.deepEqual(r.json.season, { id: '2026-12', name: 'Season 2026-12', startsAt: Date.UTC(2026, 11, 1), endsAt: Date.UTC(2027, 0, 1), frozen: false, ended: false, finalAt: Date.UTC(2027, 0, 1), daily: false });
+  assert.deepEqual(r.json.rules, { version: 1, boardSize: 100, rewards: [0.8, 0.5, 0.35, 0.2, 0.15, 0.1, 0.1, 0.1, 0.1, 0.1] });
   assert.deepEqual(r.json.builds, [BUILD]);
 });
 
@@ -494,4 +494,36 @@ test('verified only when wave, tick, score and hash all equal the claim exactly'
   const id = (await p.submit(run.claim)).json.run;
   await call(srv, 'POST', '/api/verify/next', undefined, srv.verifier);
   assert.deepEqual((await post(id, { wave: run.result.wave, tick: run.result.tick, score: run.result.score, hash: run.result.hash })).json, { status: 'verified', run: id });
+});
+
+test('daily boards: one per UTC day, a run started before the cut counts for its day, yesterday stays readable', async t => {
+  const srv = await server(t, { period: 'day' });
+  const H3 = 3 * 3600000;
+  srv.clock.t = Date.UTC(2026, 11, 9, 23, 59, 56);
+  const s = (await call(srv, 'GET', '/api/season')).json;
+  assert.deepEqual(s.season, { id: '2026-12-09', name: 'Day 2026-12-09', startsAt: Date.UTC(2026, 11, 9), endsAt: Date.UTC(2026, 11, 10),
+    frozen: false, ended: false, finalAt: Date.UTC(2026, 11, 10) + H3, daily: true });
+  assert.equal(s.rules.rewards.reduce((a, b) => a + b, 0).toFixed(2), '2.50');
+  assert.equal(s.previous, null);
+
+  // Four seconds before the cut: the ticket lives its full three hours and the run lands on the 9th.
+  const p = newPlayer(srv);
+  const issued = srv.clock.t;
+  const run = await p.playRun(0);
+  assert.equal(run.ticket.expiresAt, issued + H3);
+  assert.equal(run.ticket.season, '2026-12-09');
+  assert.ok(srv.clock.t > Date.UTC(2026, 11, 10));                    // the eight-second run ends after the cut
+  const sub = await p.submit(run.claim);
+  assert.equal(sub.json.status, 'pending');
+  assert.equal(srv.store.run(sub.json.run).season, '2026-12-09');
+
+  // The 10th is its own, empty board; the 9th is named as the previous day.
+  const s2 = (await call(srv, 'GET', '/api/season')).json;
+  assert.equal(s2.season.id, '2026-12-10');
+  assert.equal(s2.previous.id, '2026-12-09');
+  assert.equal(s2.previous.ended, true);
+  const b = (await call(srv, 'GET', '/api/leaderboard')).json;
+  assert.equal(b.season.id, '2026-12-10');
+  assert.equal(b.rewards.length, 10);
+  assert.equal(b.entries.length, 0);
 });

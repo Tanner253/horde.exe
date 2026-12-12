@@ -50,7 +50,6 @@
  "RANKED": "RANKINGOWA",
  "Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.": "Twoja ostatnia rozgrywka rankingowa się skończyła, ale strona została odświeżona, zanim dotarła na serwer. Nie została zaliczona.",
  "Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.": "Twoja ostatnia rozgrywka rankingowa skończyła się po odświeżeniu strony. Rozgrywki rankingowej nie da się wznowić, więc nie została zaliczona.",
- "Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.": "Pierwsze miejsce w rankingu na koniec sezonu wygrywa nagrodę, wypłacaną ręcznie w SOL na podany adres.",
  "Your Solana address": "Twój adres Solana",
  "Paste your address": "Wklej swój adres",
  "CHANGE": "ZMIEŃ",
@@ -232,5 +231,18 @@
  "Your last ranked run did not reach the server: not counted": "Twoja ostatnia rozgrywka rankingowa nie dotarła na serwer: nie zaliczono",
  "Your ranked run ended with the reload: not counted": "Twoja rozgrywka rankingowa skończyła się z odświeżeniem: nie zaliczono",
  "PLAY AGAIN  {0}": "ZAGRAJ ZNOWU  {0}",
- "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "Opuszczona rozgrywka i poprzednia czekają na sprawdzenie powtórki, a naraz mogą czekać najwyżej dwie. Nowa zacznie się, gdy tylko jedna zostanie oceniona: ta strona sama spróbuje ponownie."
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "Opuszczona rozgrywka i poprzednia czekają na sprawdzenie powtórki, a naraz mogą czekać najwyżej dwie. Nowa zacznie się, gdy tylko jedna zostanie oceniona: ta strona sama spróbuje ponownie.",
+ "{0} SOL": "{0} SOL",
+ "Day {0}": "Dzień {0}",
+ "Daily prize: the top {0} share {1}": "Nagroda dnia: top {0} dzieli {1}",
+ "{0}-{1}": "{0}-{1}",
+ "#{0}": "#{0}",
+ "{0} each": "po {0}",
+ "Day ends in {0} (00:00 UTC). Paid by hand to the address on the run.": "Dzień kończy się za {0} (00:00 UTC). Wypłata ręcznie na adres z gry.",
+ "Each day the top 10 share the prize, paid by hand in SOL to the address you enter.": "Każdego dnia top 10 dzieli nagrodę, wypłacaną ręcznie w SOL na podany przez ciebie adres.",
+ "Prize": "Nagroda",
+ "TODAY": "DZIŚ",
+ "YESTERDAY": "WCZORAJ",
+ "day over: runs still coming in": "dzień skończony: gry jeszcze spływają",
+ "day over: final": "dzień skończony: ostatecznie"
 }

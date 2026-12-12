@@ -331,7 +331,8 @@
     return p;
   }
   function season(force) { return ON ? cached('/api/season', 30000, force) : Promise.resolve({ ok: false, reason: 'off' }); }
-  function board(force) { return ON ? cached('/api/leaderboard', 4000, force) : Promise.resolve({ ok: false, reason: 'off' }); }
+  // 'id': another season's board (the previous day); none for the current one.
+  function board(force, id) { return ON ? cached('/api/leaderboard' + (id ? '?season=' + encodeURIComponent(id) : ''), 4000, force) : Promise.resolve({ ok: false, reason: 'off' }); }
 
   // Where a run would stand among the verified scores (an earlier run wins a tie).
   function placeOf(entries, score) {

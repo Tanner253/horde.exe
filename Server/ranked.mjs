@@ -37,9 +37,12 @@ export const STRIKES_TO_FLAG = 3;
 export const STUCK_ATTEMPTS = 3;               // tries without a verdict before a run is parked for the admin
 export const BUILD_GRACE_MS = 24 * 60 * 60 * 1000;
 export const DAY_MS = 86400000;
+// The daily prize, in SOL, by place: shown with every season answer. Paid by hand by the owner.
+export const REWARDS = [0.8, 0.5, 0.35, 0.2, 0.15, 0.1, 0.1, 0.1, 0.1, 0.1];
 const COOKIE = 'horde_sid';
 
-// cfg: { store, key, adminToken, verifyToken, now, origins (array or null), trustProxy (true or a count), builds (array), boardSize, rate, limits, log }
+// cfg: { store, key, adminToken, verifyToken, now, origins (array or null), trustProxy (true or a count), builds (array), boardSize, rate, limits, log,
+//        period ('day': one board per UTC day; anything else: one per UTC month) }
 export function createRanked(cfg) {
   const { store, key, now } = cfg;
   const rate = { ...RATE, ...(cfg.rate || {}) };
@@ -47,6 +50,7 @@ export function createRanked(cfg) {
   const limiter = createLimiter(now);
   const log = cfg.log || (() => {});
   const boardSize = isInt(cfg.boardSize, 1, 1000) ? cfg.boardSize : BOARD_SIZE;
+  const daily = cfg.period === 'day';
   // Proxies in front: true or 1 is one; a larger number is that many.
   const hops = cfg.trustProxy === true ? 1 : Math.max(0, Number.parseInt(cfg.trustProxy, 10) || 0);
   let boardVersion = 0;                        // bumped whenever a run enters, leaves or changes state
@@ -74,27 +78,44 @@ export function createRanked(cfg) {
     return b.state === 'grace' && now() - b.changed_at > BUILD_GRACE_MS ? 'retired' : b.state;
   }
 
-  // ---- seasons: one per UTC month, made when first asked for, unless an admin made one that covers today ----
+  // ---- seasons: one per UTC day (period 'day') or UTC month, made when first asked for, unless an admin
+  // made one that covers now ----
   // Only ever a season whose dates include now; null when none can be made (answered as 503 no_season).
+  // A daily season's runs are the ones whose ticket was taken that day: a run started before the cut
+  // still counts for that day when it comes in up to TICKET_LIFE_MS later, so the day's list is final then.
+  function autoSeason(t) {
+    const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth(), dd = d.getUTCDate();
+    if (daily) {
+      const id = `${y}-${String(m + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+      return { id, name: `Day ${id}`, starts_at: Date.UTC(y, m, dd), ends_at: Date.UTC(y, m, dd + 1) };
+    }
+    const id = `${y}-${String(m + 1).padStart(2, '0')}`;
+    return { id, name: `Season ${id}`, starts_at: Date.UTC(y, m, 1), ends_at: Date.UTC(y, m + 1, 1) };
+  }
   function currentSeason() {
     const t = now();
     let s = store.seasonAt(t);
     if (s) return s;
-    const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth();
-    const month = `${y}-${String(m + 1).padStart(2, '0')}`;
-    // The month's own id may be taken by a season made by hand with other dates: then '-auto' is added.
-    for (const id of [month, month + '-auto']) {
-      store.addSeason({ id, name: `Season ${month}`, starts_at: Date.UTC(y, m, 1), ends_at: Date.UTC(y, m + 1, 1), rules_version: RULES_VERSION, board_size: boardSize });
+    const a = autoSeason(t);
+    // The period's own id may be taken by a season made by hand with other dates: then '-auto' is added.
+    for (const id of [a.id, a.id + '-auto']) {
+      store.addSeason({ ...a, id, rules_version: RULES_VERSION, board_size: boardSize });
       s = store.seasonAt(t);
       if (s) return s;
     }
     return null;
   }
+  // The automatic season before the current one, when this server still holds it (a restart loses it).
+  function previousSeason(cur) {
+    const p = store.season(autoSeason(cur.starts_at - 1).id);
+    return p && p.id !== cur.id ? p : null;
+  }
   // A season is closed to new runs when the admin froze it or its end has passed.
   const ended = s => now() >= s.ends_at;
-  const seasonOut = s => ({ id: s.id, name: s.name, startsAt: s.starts_at, endsAt: s.ends_at, frozen: s.state !== 'open' || ended(s), ended: ended(s) });
+  const seasonOut = s => ({ id: s.id, name: s.name, startsAt: s.starts_at, endsAt: s.ends_at, frozen: s.state !== 'open' || ended(s), ended: ended(s),
+    finalAt: daily ? s.ends_at + TICKET_LIFE_MS : s.ends_at, daily });
   const noSeason = ctx => bad(ctx, 'no_season', 503);
-  const rulesOut = s => ({ version: s.rules_version, boardSize: s.board_size });
+  const rulesOut = s => ({ version: s.rules_version, boardSize: s.board_size, rewards: REWARDS });
 
   // ---- the board (a query over runs, cached for a few seconds) ----
   // Rows, places and the cutoff come from verified runs only. Runs still waiting are listed beside it.
@@ -174,7 +195,7 @@ export function createRanked(cfg) {
     const s = currentSeason();
     if (!s) return noSeason(ctx);
     send(ctx.res, 200, {
-      season: seasonOut(s), rules: rulesOut(s),
+      season: seasonOut(s), rules: rulesOut(s), previous: (p => p ? seasonOut(p) : null)(previousSeason(s)),
       builds: store.builds().filter(b => b.state === 'active').map(b => b.id),
     });
   }
@@ -226,7 +247,7 @@ export function createRanked(cfg) {
     const out = {
       ticket: ticketToken(key, id), seed: randomInt(0, 2 ** 32), season: season.id, rules: season.rules_version,
       // A ticket does not outlive its season: a run must be in before the season's end.
-      issuedAt: t, expiresAt: Math.min(t + TICKET_LIFE_MS, season.ends_at), build: b.build, address: b.address,
+      issuedAt: t, expiresAt: daily ? t + TICKET_LIFE_MS : Math.min(t + TICKET_LIFE_MS, season.ends_at), build: b.build, address: b.address,
     };
     store.tx(() => {
       if (cookie) store.addSession(ctx.session, t); else store.touchSession(ctx.session, t);
@@ -355,7 +376,7 @@ export function createRanked(cfg) {
     // they claim: they hold no rank and take no place.
     const entries = brd.rows.map((r, i) => ({ rank: i + 1, address: short(r.address), score: r.score, wave: r.wave, at: r.submitted_at, status: r.status, run: r.id }));
     const pending = brd.pending.map(r => ({ address: short(r.address), score: r.score, wave: r.wave, at: r.submitted_at }));
-    send(ctx.res, 200, { season: seasonOut(season), entries, pending, cutoff: brd.cutoff },
+    send(ctx.res, 200, { season: seasonOut(season), rewards: REWARDS, entries, pending, cutoff: brd.cutoff },
       { 'Cache-Control': `public, max-age=${Math.floor(BOARD_CACHE_MS / 1000)}` });
   }
 
@@ -482,7 +503,8 @@ export function createRanked(cfg) {
     const rows = store.board(season.id, season.board_size);
     const open = store.unsettled(season.id);
     const unsettled = { pending: open.filter(r => r.status === 'pending').map(r => r.id), stuck: open.filter(r => r.status === 'stuck').map(r => r.id) };
-    const final = (season.state !== 'open' || ended(season)) && open.length === 0;
+    // A daily season also waits out the tickets taken before its cut (seasonOut's finalAt).
+    const final = (season.state !== 'open' || ended(season)) && open.length === 0 && (!daily || now() >= seasonOut(season).finalAt);
     const others = [...rows, ...open];
     const entries = rows.map((r, i) => ({
       rank: i + 1, address: r.address, score: r.score, wave: r.wave, run: r.id, submittedAt: r.submitted_at, verifiedAt: r.verified_at,

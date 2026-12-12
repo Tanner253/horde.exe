@@ -44,7 +44,6 @@
  "RANKED": "排位",
  "Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.": "你上一局排位已结束，但在送达服务器前页面被刷新。该局不计入。",
  "Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.": "你上一局排位因页面刷新而结束。排位对局无法继续，因此不计入。",
- "Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.": "赛季结束时排名第一者获奖，奖金以SOL人工发放到你填写的地址。",
  "Your Solana address": "你的Solana地址",
  "Paste your address": "粘贴你的地址",
  "CHANGE": "更改",
@@ -226,5 +225,18 @@
  "Your last ranked run did not reach the server: not counted": "你上一局排位未送达服务器：不计入",
  "Your ranked run ended with the reload: not counted": "你的排位对局因刷新而结束：不计入",
  "PLAY AGAIN  {0}": "再玩一局  {0}",
- "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "你刚离开的这一局和上一局都在等待回放校验，同时最多只能有两局在等待。只要其中一局判定完毕，新的一局就会开始：本页面会自动重试。"
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "你刚离开的这一局和上一局都在等待回放校验，同时最多只能有两局在等待。只要其中一局判定完毕，新的一局就会开始：本页面会自动重试。",
+ "{0} SOL": "{0} SOL",
+ "Day {0}": "{0} 日",
+ "Daily prize: the top {0} share {1}": "每日奖励：前 {0} 名平分 {1}",
+ "{0}-{1}": "{0}-{1}",
+ "#{0}": "第{0}名",
+ "{0} each": "每人 {0}",
+ "Day ends in {0} (00:00 UTC). Paid by hand to the address on the run.": "距今日结算还有 {0}（UTC 00:00）。由人工支付到该局的地址。",
+ "Each day the top 10 share the prize, paid by hand in SOL to the address you enter.": "每天前 10 名分享奖励，由人工以 SOL 支付到你填写的地址。",
+ "Prize": "奖励",
+ "TODAY": "今天",
+ "YESTERDAY": "昨天",
+ "day over: runs still coming in": "当日已结束：对局仍在提交",
+ "day over: final": "当日已结束：最终结果"
 }

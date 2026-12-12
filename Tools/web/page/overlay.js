@@ -62,8 +62,39 @@
     if (s < 30 * 86400) return HX_L.F('{0} d ago', Math.floor(s / 86400));
     try { return new Date(at).toLocaleDateString(doc.documentElement.lang || undefined); } catch (e) { return ''; }
   }
+  // The daily prize in SOL by place, as the server sends it (rules.rewards); this copy until it answers.
+  var REWARDS = [0.8, 0.5, 0.35, 0.2, 0.15, 0.1, 0.1, 0.1, 0.1, 0.1];
+  function sol(v) { return HX_L.F('{0} SOL', String(Math.round(v * 1000) / 1000)); }
+  function totalSol(r) { var t = 0; for (var i = 0; i < r.length; i++) t += r[i]; return Math.round(t * 1000) / 1000; }
+  function seasonName(s) { return s && s.daily ? HX_L.F('Day {0}', s.id) : s ? s.name : ''; }
+  // Time to the next 00:00 UTC: the daily cut, whether or not the server has answered yet.
+  function toCut() { var d = new Date(); return (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - d.getTime()) / 1000; }
+  // The prize box: who gets what, and the countdown to the cut. Returns { el, set(rewards), tick() }.
+  function prizeBox() {
+    var box = el('div', 'hx-prize hx-cut'), head = el('div', 'hx-label'), list = el('ol', 'hx-prize-list'), cut = el('div', 'hx-prize-cut');
+    var rewards = REWARDS;
+    function set(r) {
+      if (r && r.length) rewards = r;
+      head.textContent = HX_L.F('Daily prize: the top {0} share {1}', rewards.length, sol(totalSol(rewards)));
+      clear(list);
+      var i = 0;
+      while (i < rewards.length) {
+        var j = i;
+        while (j + 1 < rewards.length && rewards[j + 1] === rewards[i]) j++;
+        var li = el('li', i < 3 ? 'top' : '');
+        add(li, el('span', 'p', j > i ? HX_L.F('{0}-{1}', i + 1, j + 1) : HX_L.F('#{0}', i + 1)),
+          el('b', '', j > i ? HX_L.F('{0} each', sol(rewards[i])) : sol(rewards[i])));
+        list.appendChild(li);
+        i = j + 1;
+      }
+    }
+    function tick() { cut.textContent = HX_L.F('Day ends in {0} (00:00 UTC). Paid by hand to the address on the run.', span(toCut())); }
+    add(box, head, list, cut); set(null); tick();
+    return { el: box, set: set, tick: tick, rewards: function () { return rewards; } };
+  }
   function seasonLine(s) {
     if (!s) return '';
+    if (s.daily && !s.ended && !s.frozen) return HX_L.F('ends in {0}', span(Math.max(0, (s.endsAt - Date.now()) / 1000)));
     if (s.ended || Date.now() >= s.endsAt) return HX_L.T('season over');
     if (s.frozen) return HX_L.T('board closed');
     return HX_L.F('ends in {0}', span((s.endsAt - Date.now()) / 1000));
@@ -369,7 +400,9 @@
       scr.stops.push(N.ranked.lostSeen);
     }
 
-    left.appendChild(el('p', 'hx-lead hx-nokb', HX_L.T('Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.')));
+    left.appendChild(el('p', 'hx-lead hx-nokb', HX_L.T('Each day the top 10 share the prize, paid by hand in SOL to the address you enter.')));
+    var prize = prizeBox();
+    left.appendChild(prize.el);
     var group = el('div', 'hx-group');
     group.appendChild(el('div', 'hx-label', HX_L.T('Your Solana address')));
     var row = el('div', 'hx-row'), hint = el('div', 'hx-note');
@@ -429,11 +462,11 @@
 
     // The season: its name and the time left, counted down while the screen is open.
     var season = null;
-    function tick() { if (season) scr.sideText(season.name, seasonLine(season)); }
+    function tick() { if (season) scr.sideText(seasonName(season), seasonLine(season)); prize.tick(); }
     N.ranked.season().then(function (r) {
       if (scr.dead) return;
       if (r.ok) {
-        season = r.data.season; tick();
+        season = r.data.season; prize.set(r.data.rules && r.data.rules.rewards); tick();
         if (season.frozen) scr.say(ticketSentence({ reason: 'season_frozen' }), 'warn');
         else if (r.data.builds && r.data.builds.indexOf(N.build) < 0) { scr.say(ticketSentence({ reason: 'build_not_active' }), 'warn'); reload.hidden = false; }
       } else if (!scr.msg.textContent) scr.say(ticketSentence(r), 'warn');
@@ -592,7 +625,7 @@
     var left = el('div', 'hx-col'), right = el('div', 'hx-col');
     var box = el('div', 'hx-scroll hx-cut'), inner = el('div'); inner.tabIndex = 0; inner.setAttribute('aria-label', HX_L.T('The board'));
     var table = el('table', 'hx-table'), thead = el('thead'), tbody = el('tbody'), hr = el('tr');
-    [[HX_L.T('#'), 'n'], [HX_L.T('Address'), ''], [HX_L.T('Score'), 'n'], [HX_L.T('Wave'), 'n'], [HX_L.T('When'), 'n']].forEach(function (h) { var th = el('th', h[1], h[0]); th.scope = 'col'; hr.appendChild(th); });
+    [[HX_L.T('#'), 'n'], [HX_L.T('Address'), ''], [HX_L.T('Score'), 'n'], [HX_L.T('Wave'), 'n'], [HX_L.T('Prize'), 'n'], [HX_L.T('When'), 'n']].forEach(function (h) { var th = el('th', h[1], h[0]); th.scope = 'col'; hr.appendChild(th); });
     thead.appendChild(hr); add(table, thead, tbody);
     var empty = el('div', 'hx-empty');
     add(inner, table, empty); box.appendChild(inner); left.appendChild(box);
@@ -603,25 +636,42 @@
     var upd = el('div', 'hx-updated'), updText = el('span', '', '');
     var refresh = button(HX_L.T('REFRESH'), 'small', function () { load(true); });
     add(upd, updText, refresh);
-    add(right, mine, waitLabel, wait, upd);
+    var prize = prizeBox();
+    // TODAY and YESTERDAY: the previous day's board while the server still holds it (who is paid for it).
+    var days = el('div', 'hx-days'), view = null, prev = null;
+    var todayBtn = button(HX_L.T('TODAY'), 'small', function () { view = null; mark(); load(true); });
+    var yestBtn = button(HX_L.T('YESTERDAY'), 'small', function () { if (prev) { view = prev.id; mark(); load(true); } });
+    function mark() { todayBtn.classList.toggle('on', !view); yestBtn.classList.toggle('on', !!view); }
+    add(days, todayBtn, yestBtn); days.hidden = true; mark();
+    add(right, days, prize.el, mine, waitLabel, wait, upd);
     add(cols, left, right);
     scr.body.appendChild(cols);
+    N.ranked.season().then(function (r) {
+      if (scr.dead || !r.ok) return;
+      prize.set(r.data.rules && r.data.rules.rewards);
+      prev = r.data.previous || null;
+      days.hidden = !(r.data.season && r.data.season.daily && prev);
+    });
 
     var at = 0, season = null, failed = '';
     function tick() {
-      if (season) scr.sideText(season.name, seasonLine(season));
+      prize.tick();
+      if (season) scr.sideText(seasonName(season), season.daily && season.ended
+        ? (Date.now() < season.finalAt ? HX_L.T('day over: runs still coming in') : HX_L.T('day over: final')) : seasonLine(season));
       updText.textContent = failed ? failed : at ? (Date.now() - at < 1500 ? HX_L.T('Updated just now') : HX_L.F('Updated {0} ago', span((Date.now() - at) / 1000))) : HX_L.T('Loading the board.');
       updText.style.color = failed ? 'var(--red)' : '';
     }
     function render(d) {
       season = d.season || null;
+      if (d.rewards) prize.set(d.rewards);
+      var rw = prize.rewards();
       var me = N.address(), meShort = me ? N.shortAddress(me) : '', entries = d.entries || [], pending = d.pending || [], own = null, i;
       clear(tbody);
       for (i = 0; i < entries.length && i < 100; i++) {
-        var e = entries[i], tr = el('tr', i < 3 ? 'top' : '');
+        var e = entries[i], tr = el('tr', (i < 3 ? 'top' : '') + (e.rank <= rw.length ? ' paid' : ''));
         var who = el('td', '', e.address);
         if (meShort && e.address === meShort) { tr.className += ' me'; who.appendChild(el('span', 'hx-tag', HX_L.T('YOU'))); if (!own) own = e; }
-        add(tr, el('td', 'rank n', e.rank), who, el('td', 'score n', num(e.score)), el('td', 'n', e.wave), el('td', 'when n', ago(e.at)));
+        add(tr, el('td', 'rank n', e.rank), who, el('td', 'score n', num(e.score)), el('td', 'n', e.wave), el('td', 'prize n', e.rank <= rw.length ? sol(rw[e.rank - 1]) : ''), el('td', 'when n', ago(e.at)));
         tbody.appendChild(tr);
       }
       table.hidden = !entries.length;
@@ -641,7 +691,7 @@
     }
     function load(force) {
       refresh.disabled = true;
-      N.ranked.board(force).then(function (r) {
+      N.ranked.board(force, view).then(function (r) {
         if (scr.dead) return;
         refresh.disabled = false;
         if (r.ok) { failed = ''; at = r.at; render(r.data); }

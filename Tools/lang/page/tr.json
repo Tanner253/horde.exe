@@ -44,7 +44,6 @@
  "RANKED": "DERECELİ",
  "Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.": "Son dereceli turun bitmişti ama sunucuya ulaşmadan sayfa yenilendi. Sayılmadı.",
  "Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.": "Son dereceli turun sayfa yenilenince bitti. Dereceli tur kaldığı yerden sürdürülemez, bu yüzden sayılmadı.",
- "Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.": "Sezon sonunda tablonun zirvesindeki ödülü kazanır; ödül girdiğin adrese elle SOL olarak ödenir.",
  "Your Solana address": "Solana adresin",
  "Paste your address": "Adresini yapıştır",
  "CHANGE": "DEĞİŞTİR",
@@ -226,5 +225,18 @@
  "Your last ranked run did not reach the server: not counted": "Son dereceli turun sunucuya ulaşmadı: sayılmadı",
  "Your ranked run ended with the reload: not counted": "Dereceli turun sayfa yenilenince bitti: sayılmadı",
  "PLAY AGAIN  {0}": "TEKRAR OYNA  {0}",
- "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "Bıraktığın tur ve ondan önceki, ikisi de tekrar kontrolünü bekliyor; aynı anda en fazla iki tur bekleyebilir. Biri değerlendirilir değerlendirilmez yeni tur başlar: bu sayfa kendisi yeniden dener."
+ "The run you left and the one before it are both waiting for the replay check, and two is the most that can wait at once. The new run starts as soon as one is judged: this page tries again by itself.": "Bıraktığın tur ve ondan önceki, ikisi de tekrar kontrolünü bekliyor; aynı anda en fazla iki tur bekleyebilir. Biri değerlendirilir değerlendirilmez yeni tur başlar: bu sayfa kendisi yeniden dener.",
+ "{0} SOL": "{0} SOL",
+ "Day {0}": "Gün {0}",
+ "Daily prize: the top {0} share {1}": "Günlük ödül: ilk {0} {1} paylaşır",
+ "{0}-{1}": "{0}-{1}",
+ "#{0}": "#{0}",
+ "{0} each": "her biri {0}",
+ "Day ends in {0} (00:00 UTC). Paid by hand to the address on the run.": "Gün {0} sonra bitiyor (00:00 UTC). Ödeme elle, oyunun adresine yapılır.",
+ "Each day the top 10 share the prize, paid by hand in SOL to the address you enter.": "Her gün ilk 10 ödülü paylaşır; ödeme elle, girdiğin adrese SOL olarak yapılır.",
+ "Prize": "Ödül",
+ "TODAY": "BUGÜN",
+ "YESTERDAY": "DÜN",
+ "day over: runs still coming in": "gün bitti: oyunlar hâlâ geliyor",
+ "day over: final": "gün bitti: kesin"
 }
