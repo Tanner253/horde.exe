@@ -172,8 +172,8 @@ namespace Horde
         public string LastOf(Unit u)
         {
             for (int i = 0; i < groups.Length; i++)
-                if (groups[i] != null && groups[i].Contains(u) && !groups[i].Exists(o => o != null && !o.dead)) return "Group " + (i + 1) + " lost";
-            return selected.Contains(u) && !selected.Exists(o => o != null && !o.dead) ? "Squad lost" : null;
+                if (groups[i] != null && groups[i].Contains(u) && !groups[i].Exists(o => o != null && !o.dead)) return L.F("Group {0} lost", i + 1);
+            return selected.Contains(u) && !selected.Exists(o => o != null && !o.dead) ? L.T("Squad lost") : null;
         }
 
         public void SetGroup(int i) { groups[i] = new List<Unit>(selected); }
@@ -219,7 +219,7 @@ namespace Horde
             lastSite = null;
             foreach (var o in game.structures)
                 if (o != s && o.type == s.type && !o.dead && o.works != null && o.works.Done) picked.Add(o);
-            if (picked.Count > 1) game.hud.Toast("All " + picked.Count + " " + s.works.spec.name + (s.type == StructType.Barracks ? "" : "s") + " picked: each order goes to the least busy");
+            if (picked.Count > 1) game.hud.Toast(s.type == StructType.Barracks ? L.F("All {0} {1} picked: each order goes to the least busy", picked.Count, L.T(s.works.spec.name)) : L.F("All {0} {1}s picked: each order goes to the least busy", picked.Count, L.T(s.works.spec.name)));
         }
 
         public void Pick(Building b)
@@ -258,7 +258,7 @@ namespace Horde
         {
             if (game.CanUndo) { game.Do(Op.Undo); return; }
             game.sfx.Ui(game.sfx.deny, 0.4f);
-            game.hud.Toast("Nothing to undo");
+            game.hud.Toast(L.T("Nothing to undo"));
         }
 
         // ---- modes -------------------------------------------------------------------------------
@@ -377,18 +377,18 @@ namespace Horde
                     case OrderMode.Build:
                         if (Siting) return SitePrompt;
                         // What one piece costs comes first, so a line can be planned against the supply.
-                        string each = StructSpec.Of(placing).name + "  " + Game.PriceOf(placing) + (StructSpec.Of(placing).wall ? " a piece.  " : ".  ");
-                        if (StructSpec.Of(placing).wall) return each + (t ? "Drag to draw a line. Two fingers move the view." : "Click, or drag to draw a line.");
-                        return each + (placing == StructType.Fob ? (t ? "Touch open ground or rubble." : "Click open ground or rubble.") : t ? "Touch where it should go." : "Click where it should go.");
+                        string each = StructSpec.Of(placing).wall ? L.F("{0}  {1} a piece.", L.T(StructSpec.Of(placing).name), Game.PriceOf(placing)) + "  " : L.T(StructSpec.Of(placing).name) + "  " + Game.PriceOf(placing) + ".  ";
+                        if (StructSpec.Of(placing).wall) return each + (t ? L.T("Drag to draw a line. Two fingers move the view.") : L.T("Click, or drag to draw a line."));
+                        return each + (placing == StructType.Fob ? (t ? L.T("Touch open ground or rubble.") : L.T("Click open ground or rubble.")) : t ? L.T("Touch where it should go.") : L.T("Click where it should go."));
                     // Once a spot is touched the strip says what each button will do: CONFIRM is the one that spends.
                     case OrderMode.Airstrike:
-                        if (t && aimed) return "Drag to move, TURN to swing, CONFIRM to call." + (game.up.safe ? "" : " Hurts your own men in the line.");
-                        return t ? "Touch where the bombs should fall." : "Click to call it. Hold and drag to turn the line.";
-                    case OrderMode.Gunship: return t && aimed ? "Drag to move, CONFIRM to call." : t ? "Touch where it should hunt." : "Click where it should hunt.";
-                    case OrderMode.Spectre: return t && aimed ? "Drag to move, CONFIRM to take the guns." : t ? "Touch where to begin." : "Click where to begin. You can fly anywhere from there.";
+                        if (t && aimed) return L.T("Drag to move, TURN to swing, CONFIRM to call.") + (game.up.safe ? "" : L.T(" Hurts your own men in the line."));
+                        return t ? L.T("Touch where the bombs should fall.") : L.T("Click to call it. Hold and drag to turn the line.");
+                    case OrderMode.Gunship: return t && aimed ? L.T("Drag to move, CONFIRM to call.") : t ? L.T("Touch where it should hunt.") : L.T("Click where it should hunt.");
+                    case OrderMode.Spectre: return t && aimed ? L.T("Drag to move, CONFIRM to take the guns.") : t ? L.T("Touch where to begin.") : L.T("Click where to begin. You can fly anywhere from there.");
                     case OrderMode.Rally:
-                        if (rallyFor != null) return (t ? "Tap" : "Click") + " where new men from the " + rallyFor.works.spec.name + " should go. On a building they go in; on a soldier they join him.";
-                        return t ? "Touch where new troops should go." : "Click where new troops should go.";
+                        if (rallyFor != null) return t ? L.F("Tap where new men from the {0} should go. On a building they go in; on a soldier they join him.", L.T(rallyFor.works.spec.name)) : L.F("Click where new men from the {0} should go. On a building they go in; on a soldier they join him.", L.T(rallyFor.works.spec.name));
+                        return t ? L.T("Touch where new troops should go.") : L.T("Click where new troops should go.");
                 }
                 return "";
             }
@@ -460,7 +460,7 @@ namespace Horde
         void PickIdle()
         {
             foreach (var u in game.units) if (u.Idle) { SelectIdle(true); return; }
-            game.hud.Toast("No idle troops");
+            game.hud.Toast(L.T("No idle troops"));
         }
 
         KeyControl[] digits;
@@ -532,7 +532,7 @@ namespace Horde
             // Debug keys are for desktop testing only; the wave-100 jump is too heavy for a browser.
             if (Application.platform != RuntimePlatform.WebGLPlayer && game.mode == Mode.Solo)
             {
-                if (k.f10Key.wasPressedThisFrame) { game.autopilot = !game.autopilot; game.hud.Toast(game.autopilot ? "Autopilot on" : "Autopilot off"); }
+                if (k.f10Key.wasPressedThisFrame) { game.autopilot = !game.autopilot; game.hud.Toast(game.autopilot ? L.T("Autopilot on") : L.T("Autopilot off")); }
                 if (k.f9Key.wasPressedThisFrame) game.DebugWave(100, 13000);
             }
             // 1 to 0, then - and = for the eleventh and twelfth card (the BUILD drawer has twelve).
@@ -549,9 +549,9 @@ namespace Horde
         // Shift (or Ctrl) and a number. With nobody picked it stores nothing: it used to wipe the group.
         void StoreGroup(int i)
         {
-            if (selected.Count == 0) { game.hud.Toast("Pick troops first: Shift+" + (i + 1) + " keeps them as group " + (i + 1)); return; }
+            if (selected.Count == 0) { game.hud.Toast(L.F("Pick troops first: Shift+{0} keeps them as group {0}", i + 1)); return; }
             groups[i] = new List<Unit>(selected);
-            game.hud.Toast("Group " + (i + 1) + " set. Alt+" + (i + 1) + " picks it again");
+            game.hud.Toast(L.F("Group {0} set. Alt+{0} picks it again", i + 1));
         }
 
         public void Recall(int i)
@@ -615,7 +615,7 @@ namespace Horde
             if (foot && under != null && !rightDown)
             {
                 tipBad = under.garrison.Count >= Building.MaxGarrison;
-                tip = tipBad ? "Full" : "Right-click: occupy   " + under.garrison.Count + " / " + Building.MaxGarrison;
+                tip = tipBad ? L.T("Full") : L.F("Right-click: occupy   {0} / {1}", under.garrison.Count, Building.MaxGarrison);
             }
             if (m.rightButton.wasPressedThisFrame && !overUi)
             {
@@ -896,9 +896,9 @@ namespace Horde
                 if (b != null)
                 {
                     tipBad = b.garrison.Count >= Building.MaxGarrison || b.Charged;
-                    touchTip = b.Charged ? "CHARGES SET" : tipBad ? "FULL" : "TAKE ROOF   " + b.garrison.Count + " / " + Building.MaxGarrison;
+                    touchTip = b.Charged ? L.T("CHARGES SET") : tipBad ? L.T("FULL") : L.F("TAKE ROOF   {0} / {1}", b.garrison.Count, Building.MaxGarrison);
                 }
-                else if (show) touchTip = "MOVE";
+                else if (show) touchTip = L.T("MOVE");
                 return;
             }
             // Let go: on the interface or close to where it began, nothing; on a building they go in; else they go there.
@@ -1095,7 +1095,7 @@ namespace Horde
             if (who.Count == 0) return;
             if (selected.Count == 0) SelectOnly(who);
             Send(p, false);
-            game.hud.Toast("On the way to the supply drop");
+            game.hud.Toast(L.T("On the way to the supply drop"));
         }
 
         public void StopAll() { if (selected.Count > 0) game.OrderGroup(selected, Op.Stop); }
@@ -1170,7 +1170,7 @@ namespace Horde
             float wait = mode == OrderMode.Airstrike ? game.airstrikeReady : mode == OrderMode.Gunship ? game.gunshipReady : game.spectreReady;
             bool busy = mode == OrderMode.Airstrike ? game.airstrikeBusy : mode == OrderMode.Gunship ? game.gunship != null : game.spectre != null;
             tipBad = wait > 0 || busy || game.supply < price;
-            tip = busy ? "Still on station" : wait > 0 ? "Ready in " + Mathf.CeilToInt(wait) + " s" : price.ToString();
+            tip = busy ? L.T("Still on station") : wait > 0 ? L.F("Ready in {0} s", Mathf.CeilToInt(wait)) : price.ToString();
             if (mouse)
             {
                 if (!hasGround && !laying) { HideGhosts(); return; }
@@ -1225,7 +1225,7 @@ namespace Horde
                     Circle(0, at, spec.range);
                 }
                 tipBad = !can || !rich;
-                tip = !can ? (rb != null && !rb.rubble ? "Demolish it first" : "Not enough room") : price.ToString();
+                tip = !can ? (rb != null && !rb.rubble ? L.T("Demolish it first") : L.T("Not enough room")) : price.ToString();
                 if (laying && !held)
                 {
                     laying = false;
@@ -1253,7 +1253,7 @@ namespace Horde
             if (spec.range > 0 && cells.Count > 0) Circle(0, MapGrid.Center(cells[0].x, cells[0].y), spec.range);
             int buy = Mathf.Min(ok, paid);
             tipBad = buy < cells.Count;
-            tip = ok == 0 ? (cells.Count > 0 ? BlockedBy(cells[cells.Count - 1]) : "Blocked") : paid == 0 ? price + "   not enough supply" : buy > 1 ? buy + "  x  " + price + "  =  " + buy * price : price.ToString();
+            tip = ok == 0 ? (cells.Count > 0 ? BlockedBy(cells[cells.Count - 1]) : L.T("Blocked")) : paid == 0 ? L.F("{0}   not enough supply", price) : buy > 1 ? buy + "  x  " + price + "  =  " + buy * price : price.ToString();
             if (laying && !held)
             {
                 laying = false;
@@ -1265,13 +1265,13 @@ namespace Horde
         string BlockedBy(Vector2Int cell)
         {
             int cx = cell.x, cy = cell.y;
-            if (!MapGrid.In(cx, cy) || cy > MapGrid.N - 8 || cx < 2 || cy < 2) return "Blocked: the edge of the map";
+            if (!MapGrid.In(cx, cy) || cy > MapGrid.N - 8 || cx < 2 || cy < 2) return L.T("Blocked: the edge of the map");
             int c = cy * MapGrid.N + cx;
             var s = game.grid.structAt[c];
-            if (s != null) return "Blocked by your " + (s.works != null ? s.works.spec.name : StructSpec.Of(s.type).name);
-            if (game.grid.buildingAt[c] >= 0) return "Blocked by a building";
-            if (game.grid.solid[c] == MapGrid.Wall) return "Blocked by something in the street";
-            return "Blocked";
+            if (s != null) return L.F("Blocked by your {0}", L.T(s.works != null ? s.works.spec.name : StructSpec.Of(s.type).name));
+            if (game.grid.buildingAt[c] >= 0) return L.T("Blocked by a building");
+            if (game.grid.solid[c] == MapGrid.Wall) return L.T("Blocked by something in the street");
+            return L.T("Blocked");
         }
 
         // The cells from one towards another, along whichever of the eight directions is nearest, so that pieces meet.

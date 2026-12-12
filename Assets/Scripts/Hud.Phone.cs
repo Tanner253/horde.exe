@@ -11,7 +11,9 @@ namespace Horde
     // card is about stays in sight.
     public partial class Hud
     {
-        static readonly string[] Plural = { "RIFLEMEN", "ASSAULT", "BREACHERS", "GUNNERS", "SNIPERS", "GRENADIERS", "FLAMERS", "MEDICS", "GUN TRUCKS", "HELICOPTERS" };
+        static readonly string[] Plural = { L.N("RIFLEMEN"), L.N("ASSAULT"), L.N("BREACHERS"), L.N("GUNNERS"), L.N("SNIPERS"), L.N("GRENADIERS"), L.N("FLAMERS"), L.N("MEDICS"), L.N("GUN TRUCKS"), L.N("HELICOPTERS") };
+        // The same in a sentence (REPEAT's toast), so each language can give the word its own case.
+        static readonly string[] PluralLow = { L.N("riflemen"), L.N("assault"), L.N("breachers"), L.N("gunners"), L.N("snipers"), L.N("grenadiers"), L.N("flamers"), L.N("medics"), L.N("gun trucks"), L.N("helicopters") };
 
         // ---- the army bar: ALL and IDLE in front, the groups behind -------------------------------
 
@@ -27,12 +29,12 @@ namespace Horde
         {
             allChip = Ui.Button(army, "", "chip word-chip touch-only", () => ctrl.SelectAll());
             allChip.dbl = () => { ctrl.SelectAll(); ctrl.CentreOn(ctrl.selected); };
-            Ui.Text(allChip, "ALL", "chip-word name");
+            Ui.Text(allChip, L.T("ALL"), "chip-word name");
             allN = Ui.Text(allChip, "", "chip-n name");
             idleChip = Ui.Button(army, "", "chip word-chip", () => ctrl.SelectIdle(false));
             idleChip.dbl = () => ctrl.SelectIdle(true);
-            idleChip.hold = on => { if (on) ShowInfo("IDLE", "", "Troops standing about with nothing to do. " + (Ui.Touch ? "Tap to pick them, tap twice to go to them as well." : "Click to pick them, twice to go to them as well. Key: C."), null); else HideInfo(); };
-            Ui.Text(idleChip, "IDLE", "chip-word name");
+            idleChip.hold = on => { if (on) ShowInfo(L.T("IDLE"), "", Ui.Touch ? L.T("Troops standing about with nothing to do. Tap to pick them, tap twice to go to them as well.") : L.T("Troops standing about with nothing to do. Click to pick them, twice to go to them as well. Key: C."), null); else HideInfo(); };
+            Ui.Text(idleChip, L.T("IDLE"), "chip-word name");
             idleN = Ui.Text(idleChip, "", "chip-n name");
             // Buildings with nothing to train, beside the idle troops.
             BuildIdleSite(army);
@@ -50,29 +52,29 @@ namespace Horde
                 g.el.hold = on =>
                 {
                     if (!on) return;
-                    if (ctrl.selected.Count > 0) { ctrl.SetGroup(k); Toast("Group " + (k + 1) + " set"); }
-                    else { ctrl.ClearGroup(k); Toast("Group " + (k + 1) + " cleared"); }
+                    if (ctrl.selected.Count > 0) { ctrl.SetGroup(k); Toast(L.F("Group {0} set", k + 1)); }
+                    else { ctrl.ClearGroup(k); Toast(L.F("Group {0} cleared", k + 1)); }
                     game.sfx.Ui(game.sfx.click, 0.5f, 1.4f);
                     refresh = 0;
                 };
                 g.el.holdActs = true;
                 // A mouse cannot hold: over the chip it is told the keys instead.
-                g.el.hover = on => { if (Ui.Touch) return; if (on) ShowInfo("GROUP " + (k + 1), "", "Click to pick this group, twice to go to it. Alt+" + (k + 1) + " does the same; Shift+" + (k + 1) + " puts whoever is picked in its place.", null); else HideInfo(); };
+                g.el.hover = on => { if (Ui.Touch) return; if (on) ShowInfo(L.F("GROUP {0}", k + 1), "", L.F("Click to pick this group, twice to go to it. Alt+{0} does the same; Shift+{0} puts whoever is picked in its place.", k + 1), null); else HideInfo(); };
                 g.num = Ui.Text(g.el, (i + 1).ToString(), "group-num name");
                 g.n = Ui.Text(g.el, "", "group-n name dim");
                 Ui.Show(g.el, false);
                 groupChip[i] = g;
             }
-            addGroup = Ui.Button(army, "+ GROUP", "chip add-group touch-only", () =>
+            addGroup = Ui.Button(army, L.T("+ GROUP"), "chip add-group touch-only", () =>
             {
                 int k = ctrl.FreeGroup();
                 if (k < 0 || ctrl.selected.Count == 0) return;
                 ctrl.SetGroup(k);
-                Toast("Group " + (k + 1) + " set: tap its chip to pick them again");
+                Toast(L.F("Group {0} set: tap its chip to pick them again", k + 1));
                 game.sfx.Ui(game.sfx.click, 0.5f, 1.4f);
                 refresh = 0;
             });
-            addGroup.hold = on => { if (on) ShowInfo("+ GROUP", "", "Keeps the troops picked now as a numbered group. Tap the number to pick them again, tap it twice to go to them, hold it to put whoever is picked in its place.", null); else HideInfo(); };
+            addGroup.hold = on => { if (on) ShowInfo(L.T("+ GROUP"), "", L.T("Keeps the troops picked now as a numbered group. Tap the number to pick them again, tap it twice to go to them, hold it to put whoever is picked in its place."), null); else HideInfo(); };
         }
 
         // A kind's chip: picks all of them, or, when all of them are picked already, takes them out.
@@ -189,7 +191,7 @@ namespace Horde
         void CardInfo(Card c)
         {
             string why = c.needsLong != null ? c.needsLong() : null;
-            ShowInfo(c.title.ToUpperInvariant(), c.facts != null ? c.facts() : c.price() + " supply", c.text, why);
+            ShowInfo(L.Up(c.title), c.facts != null ? c.facts() : L.F("{0} supply", c.price()), c.text, why);
         }
 
         void TrainInfo(int i)
@@ -202,16 +204,16 @@ namespace Horde
                 int level = w.research == r ? w.researchLevel : game.NextLevel(r);
                 string why = game.ResearchProblem(worksShown, r, false);
                 bool done = !TechSpec.Of(r).levels && game.Researched(r), here = w.research == r;
-                string facts = done ? "RESEARCH   ·   DONE" : here ? "RESEARCHING   ·   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left   ·   " + w.researchPaid + " paid"
-                    : "RESEARCH   ·   " + game.TechCost(r, level) + " supply   ·   " + Mathf.RoundToInt(game.TechTime(r, level)) + " s";
-                ShowInfo(game.TechName(r, level).ToUpperInvariant(), facts, ResearchWords(worksShown, r, true), done || here ? null : why);
+                string facts = done ? L.T("RESEARCH") + "   ·   " + L.T("DONE") : here ? L.T("RESEARCHING") + "   ·   " + L.F("{0} s left", Mathf.CeilToInt(game.ResearchLeft(w))) + "   ·   " + L.F("{0} paid", w.researchPaid)
+                    : L.T("RESEARCH") + "   ·   " + L.F("{0} supply", game.TechCost(r, level)) + "   ·   " + L.F("{0} s", Mathf.RoundToInt(game.TechTime(r, level)));
+                ShowInfo(L.Up(game.TechName(r, level)), facts, ResearchWords(worksShown, r, true), done || here ? null : why);
                 return;
             }
             var t = trainBtn[i].t;
             var us = UnitSpec.Of(t);
             int n = game.OrderSize(worksShown, t);
-            ShowInfo(us.name.ToUpperInvariant(), game.ManPrice(t) * n + " supply   ·   " + Mathf.RoundToInt(Game.TrainTime(worksShown.works, t)) + " s   ·   force " + us.force * n + (n > 1 ? "   ·   two men" : ""),
-                us.text, trainBtn[i].locked ? game.WhyNot(worksShown, t, false) : null);
+            ShowInfo(L.Up(L.T(us.name)), L.F("{0} supply", game.ManPrice(t) * n) + "   ·   " + L.F("{0} s", Mathf.RoundToInt(Game.TrainTime(worksShown.works, t))) + "   ·   " + L.F("force {0}", us.force * n) + (n > 1 ? "   ·   " + L.T("two men") : ""),
+                L.T(us.text), trainBtn[i].locked ? game.WhyNot(worksShown, t, false) : null);
         }
 
         // ---- REPEAT on a card -------------------------------------------------------------------
@@ -225,7 +227,7 @@ namespace Horde
             foreach (var o in ctrl.picked) if (o.works != null && o.type == s.type) game.OrderRepeat(o, on, -1);
             var w = s.works;
             game.sfx.Ui(game.sfx.click, 0.5f, on ? 1.2f : 0.9f);
-            if (on) Toast(w.ordered ? "Repeat on: keeps training " + Plural[(int)w.last].ToLowerInvariant() + " here" : "Repeat on: order a troop here and it keeps coming");
+            if (on) Toast(w.ordered ? L.F("Repeat on: keeps training {0} here", L.T(PluralLow[(int)w.last])) : L.T("Repeat on: order a troop here and it keeps coming"));
             refresh = 0;
         }
 
@@ -243,7 +245,7 @@ namespace Horde
                 game.OrderRepeat(o, on, (int)t);
             }
             game.sfx.Ui(game.sfx.click, 0.5f, on ? 1.2f : 0.9f);
-            Toast(on ? "Repeat on: keeps training " + Plural[(int)t].ToLowerInvariant() + " here" : "Repeat off");
+            Toast(on ? L.F("Repeat on: keeps training {0} here", L.T(PluralLow[(int)t])) : L.T("Repeat off"));
             refresh = 0;
         }
 
@@ -367,7 +369,7 @@ namespace Horde
             if (rep)
             {
                 string gap = Ui.Compact ? "\n" : "  ";
-                Ui.Set(repeatBtn.label, "REPEAT" + gap + (tr.works.repeat ? "ON" : "OFF"));
+                Ui.Set(repeatBtn.label, L.T("REPEAT") + gap + (tr.works.repeat ? L.T("ON") : L.T("OFF")));
                 repeatBtn.EnableInClassList("on", tr.works.repeat);
             }
         }
@@ -376,12 +378,12 @@ namespace Horde
         void PhoneWords()
         {
             bool p = Ui.Compact;
-            Ui.Set(oLine.name, p ? "LINE UP" : "Line up");
-            Ui.Set(oOccupy.name, p ? "TAKE ROOF" : "Take a building");
-            Ui.Set(oOut.name, p ? "COME OUT" : "Come out");
-            Ui.Set(oBack.name, p ? "FALL BACK" : "Fall back");
-            Ui.Set(oStop.name, p ? "STOP" : "Stop");
-            Ui.Set(oClear.name, p ? "DESELECT" : "Deselect");
+            Ui.Set(oLine.name, p ? L.T("LINE UP") : L.T("Line up"));
+            Ui.Set(oOccupy.name, p ? L.T("TAKE ROOF") : L.T("Take a building"));
+            Ui.Set(oOut.name, p ? L.T("COME OUT") : L.T("Come out"));
+            Ui.Set(oBack.name, p ? L.T("FALL BACK") : L.T("Fall back"));
+            Ui.Set(oStop.name, p ? L.T("STOP") : L.T("Stop"));
+            Ui.Set(oClear.name, p ? L.T("DESELECT") : L.T("Deselect"));
         }
     }
 }

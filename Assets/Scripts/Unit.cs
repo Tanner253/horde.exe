@@ -405,8 +405,8 @@ namespace Horde
             {
                 // It falls on its own from here, and burns where it lands.
                 heli.Crash();
-                game.hud.Toast("Helicopter down");
-                game.Raise(p, "HELI DOWN");
+                game.hud.Toast(L.T("Helicopter down"));
+                game.Raise(p, L.T("HELI DOWN"));
             }
             else if (!Infantry)
             {

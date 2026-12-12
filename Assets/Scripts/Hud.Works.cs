@@ -67,7 +67,7 @@ namespace Horde
                 b.el.hold = on => { if (on) TrainInfo(k); else HideInfo(); };
                 b.el.alt = () => LoopTrain(k);
                 // REPEAT on, for this troop.
-                b.loop = Ui.Text(b.el, "REPEAT", "train-loop name green");
+                b.loop = Ui.Text(b.el, L.T("REPEAT"), "train-loop name green");
                 Ui.Show(b.loop, false);
                 Ui.Show(b.el, false);
                 trainBtn[i] = b;
@@ -113,7 +113,7 @@ namespace Horde
             {
                 game.sfx.Ui(game.sfx.deny, 0.5f);
                 Toast(game.WhyNot(worksShown, trainBtn[i].t, false));
-                Tip("locked", "A padlock means something has to be built first, and it says what. TECH (Y) shows the whole tree and the way there.");
+                Tip("locked", L.T("A padlock means something has to be built first, and it says what. TECH (Y) shows the whole tree and the way there."));
                 return;
             }
             // Several of one kind picked (a double-click): the least busy of them trains it.
@@ -129,7 +129,7 @@ namespace Horde
             if (why != null)
             {
                 game.sfx.Ui(game.sfx.deny, 0.5f);
-                Toast(s.works.research == t ? why + ". " + (Ui.Touch ? "CANCEL" : "Cancel") + " below gives all " + s.works.researchPaid + " back" : why);
+                Toast(s.works.research == t ? L.F("{0}. {1} below gives all {2} back", why, Ui.Touch ? L.T("CANCEL") : L.T("Cancel"), s.works.researchPaid) : why);
                 return;
             }
             game.Do(Op.Research, s.id, (int)t);
@@ -145,10 +145,10 @@ namespace Horde
             var sp = TechSpec.Of(t);
             string head = game.TechName(t, level);
             int now = sp.levels ? Mathf.RoundToInt(((t == Tech.Weapons ? game.WeaponMult : game.ArmourMult) - 1f) * 100f) : 0;
-            string line = sp.line + (now > 0 ? " Now +" + now + "%." : "");
-            if (!sp.levels && game.Researched(t)) return body ? "Done. " + sp.line : head + " (done): " + sp.line;
+            string line = now > 0 ? L.F("{0} Now +{1}%.", L.T(sp.line), now) : L.T(sp.line);
+            if (!sp.levels && game.Researched(t)) return body ? L.F("Done. {0}", L.T(sp.line)) : L.F("{0} (done): {1}", head, L.T(sp.line));
             if (body) return line;
-            return head + ": " + line + "  " + game.TechCost(t, level) + " supply, " + Mathf.RoundToInt(game.TechTime(t, level)) + " s.";
+            return L.F("{0}: {1}  {2} supply, {3} s.", head, line, game.TechCost(t, level), Mathf.RoundToInt(game.TechTime(t, level)));
         }
 
         // Number keys press the train buttons of the picked building, in order.
@@ -173,28 +173,28 @@ namespace Horde
             float health = Mathf.Clamp01(s.hp / Mathf.Max(1f, s.maxHp));
             var add = AddOnSpec.Of(w.addon);
             int many = ctrl.picked.Count;
-            Ui.Set(infoName, many > 1 ? spec.name.ToUpperInvariant() + "  x" + many : spec.name.ToUpperInvariant() + (add != null && !w.AddonRising ? "  +  " + add.name.ToUpperInvariant() : ""));
-            if (spec.Pad && w.Done && w.addon == AddOn.None) Tip("addon", "A Barracks or Motor Pool takes one add-on, on the strip beside it: a Tech Annex unlocks more, a Double Bay trains two an order. Choose one on its card.");
+            Ui.Set(infoName, many > 1 ? L.Up(L.T(spec.name)) + "  x" + many : L.Up(L.T(spec.name)) + (add != null && !w.AddonRising ? "  +  " + L.Up(L.T(add.name)) : ""));
+            if (spec.Pad && w.Done && w.addon == AddOn.None) Tip("addon", L.T("A Barracks or Motor Pool takes one add-on, on the strip beside it: a Tech Annex unlocks more, a Double Bay trains two an order. Choose one on its card."));
             if (!w.Done)
             {
-                Ui.Set(infoSub, "BUILDING  " + Mathf.FloorToInt(w.built * 100f) + "%   " + Mathf.CeilToInt((1f - w.built) * spec.time) + " s left");
+                Ui.Set(infoSub, L.F("BUILDING  {0}%   {1} s left", Mathf.FloorToInt(w.built * 100f), Mathf.CeilToInt((1f - w.built) * spec.time)));
                 Ui.Show(trainWrap, false);
                 Ui.Show(queueBox, false);
                 Ui.Show(worksNote, false);
                 trainShown = 0;
                 int back = game.CancelRefund(s);
                 float free = Game.FreeCancel - (game.elapsed - w.placed);
-                Offer("Cancel building", free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => { game.Do(Op.Cancel, s.id); ctrl.Unpick(); }, true);
+                Offer(L.T("Cancel building"), free > 0 ? L.F("all {0} back   {1} s", back, Mathf.CeilToInt(free)) : L.F("{0} back (three quarters)", back), true, () => { game.Do(Op.Cancel, s.id); ctrl.Unpick(); }, true);
                 return w.built;
             }
-            string state = w.queue.Count > 0 ? "TRAINING " + Short[(int)w.queue[0]] + (w.queueN[0] > 1 ? " x" + w.queueN[0] : "") + "   " + Mathf.CeilToInt(Game.TrainTime(w, w.queue[0]) - w.train) + " s"
-                : spec.trains.Length > 0 ? "IDLE" : s.type == StructType.Depot ? "FORCE +" + spec.force : "";
+            string state = w.queue.Count > 0 ? L.F("TRAINING {0}{1}   {2} s", L.T(Short[(int)w.queue[0]]), w.queueN[0] > 1 ? " x" + w.queueN[0] : "", Mathf.CeilToInt(Game.TrainTime(w, w.queue[0]) - w.train))
+                : spec.trains.Length > 0 ? L.T("IDLE") : s.type == StructType.Depot ? L.F("FORCE +{0}", spec.force) : "";
             var techs = TechSpec.At(s.type);
-            if (techs.Length > 0 && spec.trains.Length == 0) state = "IDLE";
+            if (techs.Length > 0 && spec.trains.Length == 0) state = L.T("IDLE");
             // Research in place of IDLE; while it also trains, the training is named and the research button counts down
             // (both ran past the card on a Motor Pool).
-            if (w.Researching && w.queue.Count == 0) state = "RESEARCHING " + game.TechLabel(w.research, w.researchLevel) + "  " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s";
-            if (w.AddonRising) state += (state.Length > 0 ? "     " : "") + add.tag + " " + Mathf.FloorToInt(w.addonBuilt * 100f) + "%";
+            if (w.Researching && w.queue.Count == 0) state = L.F("RESEARCHING {0}  {1} s", game.TechLabel(w.research, w.researchLevel), Mathf.CeilToInt(game.ResearchLeft(w)));
+            if (w.AddonRising) state += (state.Length > 0 ? "     " : "") + L.T(add.tag) + " " + Mathf.FloorToInt(w.addonBuilt * 100f) + "%";
             Ui.Set(infoSub, state + (state.Length > 0 ? "     " : "") + Mathf.CeilToInt(health * 100f) + "%");
             bool trains = spec.trains.Length > 0, research = techs.Length > 0, items = trains || research;
             Ui.Show(trainWrap, items);
@@ -214,7 +214,7 @@ namespace Horde
             if (!trains || research)
             {
                 bool tip = hoverTrain >= 0 && hoverTrain < trainBtn.Length && trainBtn[hoverTrain].tech != Tech.None && Ui.Shown(trainBtn[hoverTrain].el);
-                Ui.Set(worksNote, tip ? ResearchWords(s, trainBtn[hoverTrain].tech) : spec.gives ?? spec.line);
+                Ui.Set(worksNote, tip ? ResearchWords(s, trainBtn[hoverTrain].tech) : L.T(spec.gives ?? spec.line));
             }
             trainShown = 0;
             if (items)
@@ -240,13 +240,15 @@ namespace Horde
                     int n = locked ? 1 : game.OrderSize(s, t), price = game.ManPrice(t) * n;
                     b.t = t;
                     b.icon.style.backgroundImage = icons[UnitIcon[(int)t]];
-                    Ui.Set(b.name, Short[(int)t] + (bay && !locked ? "  x" + n : ""));
+                    Ui.Set(b.name, L.T(Short[(int)t]) + (bay && !locked ? "  x" + n : ""));
                     // On a phone NEEDS ARMORY is wider than the button: it takes two lines, where the price and time were.
-                    bool two = locked && Ui.Compact && (why == "ANNEX" || why == "ARMORY");
-                    Ui.Set(b.cost, locked ? (two ? "NEEDS" : why == "ANNEX" || why == "ARMORY" ? "NEEDS " + why : why) : price.ToString());
+                    // (The word may come back in English or in the player's language: both are known.)
+                    bool needs = why == "ANNEX" || why == "ARMORY" || why == L.T("ANNEX") || why == L.T("ARMORY") || why == SiteSpec.Of(StructType.Armory).TagShown;
+                    bool two = locked && Ui.Compact && needs;
+                    Ui.Set(b.cost, locked ? (two ? L.T("NEEDS") : needs ? L.F("NEEDS {0}", L.T(why)) : L.T(why)) : price.ToString());
                     // A price you cannot pay is red; there is no error until it is pressed.
                     b.cost.style.color = locked ? Dim : game.supply < price ? Red : Amber;
-                    Ui.Set(b.meta, two ? why : locked ? "" : Ui.Compact ? Mathf.RoundToInt(Game.TrainTime(w, t)) + " s" : Mathf.RoundToInt(Game.TrainTime(w, t)) + " s  ·  force " + us.force * n);
+                    Ui.Set(b.meta, two ? L.T(why) : locked ? "" : Ui.Compact ? L.F("{0} s", Mathf.RoundToInt(Game.TrainTime(w, t))) : L.F("{0} s  ·  force {1}", Mathf.RoundToInt(Game.TrainTime(w, t)), us.force * n));
                     Ui.Show(b.padlock, locked);
                     b.el.EnableInClassList("locked", locked);
                     b.el.EnableInClassList("poor", locked || game.supply < price || w.queue.Count >= Game.QueueMax);
@@ -264,23 +266,23 @@ namespace Horde
                     float k = has && i == 0 ? Mathf.Clamp01(w.train / Game.TrainTime(w, w.queue[0])) : 0f;
                     q.fill.style.width = Length.Percent(100f * k);
                 }
-                Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? "QUEUE\ntap to cancel" : "QUEUE\nempty")
+                Ui.Set(queueHint, Ui.Compact ? (w.queue.Count > 0 ? L.T("QUEUE\ntap to cancel") : L.T("QUEUE\nempty"))
                     // Two lines on a desktop card: on one, the hint pushed the fifth slot under REPEAT.
-                    : w.queue.Count > 0 ? (Ui.Touch ? "QUEUE  ·  tap one\nto cancel it" : "QUEUE  ·  click one\nto cancel, Esc the last") : "QUEUE  ·  empty");
+                    : w.queue.Count > 0 ? (Ui.Touch ? L.T("QUEUE  ·  tap one\nto cancel it") : L.T("QUEUE  ·  click one\nto cancel, Esc the last")) : L.T("QUEUE  ·  empty"));
             }
             if (spec.Pad) AddonOffers(s);
-            if (trains) Offer(w.rallied ? "Move rally point" : "Set rally point", s == game.hq ? "for every building" : "where new men go", true, () => ctrl.RallyMode(s));
+            if (trains) Offer(w.rallied ? L.T("Move rally point") : L.T("Set rally point"), s == game.hq ? L.T("for every building") : L.T("where new men go"), true, () => ctrl.RallyMode(s));
             int fix = game.RepairPrice(s);
-            if (fix > 0) Offer("Repair   " + fix, "1 supply for 8 health", game.supply > 0, () => game.OrderPieces(Op.Repair, new List<Structure> { s }));
+            if (fix > 0) Offer(L.F("Repair   {0}", fix), L.T("1 supply for 8 health"), game.supply > 0, () => game.OrderPieces(Op.Repair, new List<Structure> { s }));
             // One research at a time here, and the state line names it, so the button only says what it does. It goes
             // next to Demolish, the two red ones together.
             if (w.Researching)
-                Offer("Cancel research", "all " + w.researchPaid + " back   " + Mathf.CeilToInt(game.ResearchLeft(w)) + " s left", true, () => game.Do(Op.Unresearch, s.id), true);
+                Offer(L.T("Cancel research"), L.F("all {0} back   {1} s left", w.researchPaid, Mathf.CeilToInt(game.ResearchLeft(w))), true, () => game.Do(Op.Unresearch, s.id), true);
             if (s == game.hq)
             {
                 var hs = StructSpec.Of(StructType.HQ);
                 int up = game.UpgradePrice(ctrl.picked);
-                if (up > 0) Offer(hs.upName + "   " + up, hs.upText.Split(',')[0].ToLowerInvariant(), game.supply >= hs.upCost, () => game.OrderPieces(Op.Improve, ctrl.picked));
+                if (up > 0) Offer(L.T(hs.upName) + "   " + up, L.Lead(L.T(hs.upText)), game.supply >= hs.upCost, () => game.OrderPieces(Op.Improve, ctrl.picked));
             }
             else
             {
@@ -288,7 +290,7 @@ namespace Horde
                 bool sure = confirmSell == s && Time.unscaledTime - confirmT < 3f;
                 // What demolishing gives back: half the building, and all of a research or add-on under way there.
                 int extra = (w.Researching ? w.researchPaid : 0) + (w.AddonRising ? game.AddonRefund(w) : 0);
-                Offer(sure ? (Ui.Touch ? "TAP AGAIN: DEMOLISH" : "Press again to demolish") : "Demolish", "get " + (game.SellRefund(s) + extra) + " back" + (extra > 0 ? "" : " (half)"), true, () =>
+                Offer(sure ? (Ui.Touch ? L.T("TAP AGAIN: DEMOLISH") : L.T("Press again to demolish")) : L.T("Demolish"), extra > 0 ? L.F("get {0} back", game.SellRefund(s) + extra) : L.F("get {0} back (half)", game.SellRefund(s) + extra), true, () =>
                 {
                     if (confirmSell == s && Time.unscaledTime - confirmT < 3f) { confirmSell = null; game.Do(Op.Sell, s.id); ctrl.Unpick(); }
                     else { confirmSell = s; confirmT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
@@ -307,17 +309,18 @@ namespace Horde
             bool here = w.research == t;
             int level = here ? w.researchLevel : game.NextLevel(t), price = game.TechCost(t, level);
             string why = here ? null : game.ResearchProblem(s, t, true);
-            bool done = why == "DONE", busy = why == "BUSY" || why == "ELSEWHERE", locked = why != null && !done && !busy;
+            // The brief words come back in the player's language: compared with the same words through the table.
+            bool done = why == L.T("DONE"), one = why == L.T("BUSY"), away = why == L.T("ELSEWHERE"), busy = one || away, locked = why != null && !done && !busy;
             if (b.locked && !locked && b.tech == t) b.fresh = Time.unscaledTime + 2.2f;
             b.locked = locked;
             b.tech = t;
             b.icon.style.backgroundImage = icons[sp.icon];
             Ui.Set(b.name, game.TechLabel(t, done ? game.Level(t) : level));
-            Ui.Set(b.cost, here ? Mathf.CeilToInt(game.ResearchLeft(w)) + " s" : done ? "DONE" : locked ? "NEEDS" : why == "BUSY" ? "BUSY" : why == "ELSEWHERE" ? "RUNNING" : price.ToString());
+            Ui.Set(b.cost, here ? L.F("{0} s", Mathf.CeilToInt(game.ResearchLeft(w))) : done ? L.T("DONE") : locked ? L.T("NEEDS") : one ? L.T("BUSY") : away ? L.T("RUNNING") : price.ToString());
             b.cost.style.color = here || done ? Green : locked || busy ? Dim : game.supply < price ? Red : Amber;
             // A phone's button is too narrow for "one at a time": the big word says it, and a held finger the rest.
-            Ui.Set(b.meta, done || Ui.Compact && (here || busy) ? "" : here ? "researching" : locked ? why : why == "BUSY" ? "one at a time" : why == "ELSEWHERE" ? "elsewhere"
-                : Ui.Compact ? Mathf.RoundToInt(game.TechTime(t, level)) + " s" : Mathf.RoundToInt(game.TechTime(t, level)) + " s  ·  " + game.TechGain(t));
+            Ui.Set(b.meta, done || Ui.Compact && (here || busy) ? "" : here ? L.T("researching") : locked ? why : one ? L.T("one at a time") : away ? L.T("elsewhere")
+                : Ui.Compact ? L.F("{0} s", Mathf.RoundToInt(game.TechTime(t, level))) : L.F("{0} s  ·  {1}", Mathf.RoundToInt(game.TechTime(t, level)), game.TechGain(t)));
             Ui.Show(b.padlock, locked);
             b.fill.style.width = Length.Percent(here ? 100f * Mathf.Clamp01(w.researchT / game.TechTime(t, level)) : 0f);
             b.el.EnableInClassList("locked", locked);
@@ -335,7 +338,7 @@ namespace Horde
                 var a = AddOnSpec.Of(w.addon);
                 int back = game.AddonRefund(w);
                 float free = Game.FreeCancel - (game.elapsed - w.addonPlaced);
-                Offer("Cancel " + a.name, free > 0 ? "all " + back + " back   " + Mathf.CeilToInt(free) + " s" : back + " back (three quarters)", true, () => game.Do(Op.Unaddon, s.id), true);
+                Offer(L.F("Cancel {0}", L.T(a.name)), free > 0 ? L.F("all {0} back   {1} s", back, Mathf.CeilToInt(free)) : L.F("{0} back (three quarters)", back), true, () => game.Do(Op.Unaddon, s.id), true);
                 return;
             }
             foreach (var a in new[] { AddOnSpec.Annex, AddOnSpec.Bay })
@@ -346,8 +349,8 @@ namespace Horde
                 // A swap says so underneath ("Swap to Double Bay   75" ran past its button), and that research
                 // on the Annex stops with it, all paid back.
                 bool stops = swap && w.Researching && TechSpec.Of(w.research).annex;
-                string sub = why ?? (stops ? "swap: research refunded" : swap ? "swap: the " + AddOnSpec.Of(w.addon).name + " goes" : a.Brief(s.type));
-                Offer(a.name + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.Do(Op.Addon, s.id, (int)a.kind), false, why);
+                string sub = why ?? (stops ? L.T("swap: research refunded") : swap ? L.F("swap: the {0} goes", L.T(AddOnSpec.Of(w.addon).name)) : L.T(a.Brief(s.type)));
+                Offer(L.T(a.name) + "   " + a.cost, sub, why == null && game.supply >= a.cost, () => game.Do(Op.Addon, s.id, (int)a.kind), false, why);
             }
         }
 
@@ -376,10 +379,10 @@ namespace Horde
             else if (sure)
             {
                 int lost = game.ChargeLosses(b);
-                sub = lost > 0 ? "takes " + lost + " of your defences" : "10 s fuse, your men step out";
+                sub = lost > 0 ? L.F("takes {0} of your defences", lost) : L.T("10 s fuse, your men step out");
             }
-            else sub = price == 0 ? "first one free: room to build" : "clears room to build";
-            Offer(sure ? (Ui.Touch ? "TAP AGAIN: SET CHARGES" : "Press again: set charges") : "Demolish   " + (price == 0 ? "FREE" : price.ToString()), sub, why == null, () =>
+            else sub = price == 0 ? L.T("first one free: room to build") : L.T("clears room to build");
+            Offer(sure ? (Ui.Touch ? L.T("TAP AGAIN: SET CHARGES") : L.T("Press again: set charges")) : L.F("Demolish   {0}", price == 0 ? L.T("FREE") : price.ToString()), sub, why == null, () =>
             {
                 if (DemolishArmed == b) { confirmHouse = null; game.Do(Op.Charge, b.id); }
                 else { confirmHouse = b; confirmHouseT = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f, 0.7f); }
@@ -466,7 +469,7 @@ namespace Horde
                 Ui.Show(m.el, true);
                 m.el.style.translate = new Translate(p.x, p.y);
                 if (Ui.Compact) Dodge(p, sel || hover);
-                Ui.Set(m.name, sel || hover ? w.spec.name.ToUpperInvariant() : "");
+                Ui.Set(m.name, sel || hover ? L.Up(L.T(w.spec.name)) : "");
                 bool training = w.Done && w.queue.Count > 0, rising = w.Done && !training && w.AddonRising, research = w.Done && !training && !rising && w.Researching;
                 Ui.Show(m.glyph, !training && !research);
                 Ui.Show(m.icon, training || research);
@@ -474,7 +477,7 @@ namespace Horde
                 if (!w.Done || rising)
                 {
                     m.glyph.SetKind(rising ? (w.addon == AddOn.Annex ? "annex" : "bay") : GlyphOf(s));
-                    Ui.Set(m.text, (rising ? AddOnSpec.Of(w.addon).tag + " " : "BUILDING ") + Mathf.FloorToInt((rising ? w.addonBuilt : w.built) * 100f) + "%");
+                    Ui.Set(m.text, (rising ? L.T(AddOnSpec.Of(w.addon).tag) : L.T("BUILDING")) + " " + Mathf.FloorToInt((rising ? w.addonBuilt : w.built) * 100f) + "%");
                     k = rising ? w.addonBuilt : w.built;
                     m.fill.style.backgroundColor = Amber;
                 }
@@ -482,7 +485,7 @@ namespace Horde
                 {
                     var t = w.queue[0];
                     m.icon.style.backgroundImage = icons[UnitIcon[(int)t]];
-                    Ui.Set(m.text, Mathf.CeilToInt(Game.TrainTime(w, t) - w.train) + " s" + (w.queue.Count > 1 ? "  +" + (w.queue.Count - 1) : ""));
+                    Ui.Set(m.text, L.F("{0} s", Mathf.CeilToInt(Game.TrainTime(w, t) - w.train)) + (w.queue.Count > 1 ? "  +" + (w.queue.Count - 1) : ""));
                     k = Mathf.Clamp01(w.train / Game.TrainTime(w, t));
                     m.fill.style.backgroundColor = Green;
                 }
@@ -490,7 +493,7 @@ namespace Horde
                 {
                     // Research going on: its picture and the time left.
                     m.icon.style.backgroundImage = icons[TechSpec.Of(w.research).icon];
-                    Ui.Set(m.text, Mathf.CeilToInt(game.ResearchLeft(w)) + " s");
+                    Ui.Set(m.text, L.F("{0} s", Mathf.CeilToInt(game.ResearchLeft(w))));
                     k = Mathf.Clamp01(w.researchT / game.TechTime(w.research, w.researchLevel));
                     m.fill.style.backgroundColor = Amber;
                 }

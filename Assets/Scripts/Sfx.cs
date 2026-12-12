@@ -366,8 +366,8 @@ namespace Horde
         // Lines written but not recorded yet still reach the player, as a toast (a caller with its own words on screen passes toast false).
         static readonly Dictionary<string, string> Unrecorded = new Dictionary<string, string>
         {
-            { "strike_ready", "Airstrike ready" }, { "gunship_ready", "Gunship ready" }, { "spectre_ready", "AC-130 ready" },
-            { "offstation", "Gunship off station" }, { "trained", "Training complete" }
+            { "strike_ready", L.N("Airstrike ready") }, { "gunship_ready", L.N("Gunship ready") }, { "spectre_ready", L.N("AC-130 ready") },
+            { "offstation", L.N("Gunship off station") }, { "trained", L.N("Training complete") }
         };
 
         // Says a line once, unless it was said in the last few seconds; lines wait their turn, the most urgent first.
@@ -382,7 +382,7 @@ namespace Horde
             saidAt[key] = now;
             if (!recorded)
             {
-                if (game != null && game.hud != null) game.hud.Toast(Unrecorded[key]);
+                if (game != null && game.hud != null) game.hud.Toast(L.T(Unrecorded[key]));
                 return;
             }
             foreach (var q in sayQueue) if (q.clip == clip) return;

@@ -27,9 +27,9 @@ namespace Horde
 
         readonly Gun[] guns =
         {
-            new Gun { name = "25 MM", clip = 120, rate = 0.07f, reload = 4f, flight = 0.45f, radius = 2.0f, damage = 150f, show = 0f, lens = 22f },
-            new Gun { name = "40 MM", clip = 8, rate = 0.42f, reload = 4.5f, flight = 0.75f, radius = 5f, damage = 360f, show = 2.2f, lens = 26f },
-            new Gun { name = "105 MM", clip = 1, rate = 0.5f, reload = 5.5f, flight = 1.1f, radius = 11f, damage = 1600f, show = 6f, lens = 32f }
+            new Gun { name = L.N("25 MM"), clip = 120, rate = 0.07f, reload = 4f, flight = 0.45f, radius = 2.0f, damage = 150f, show = 0f, lens = 22f },
+            new Gun { name = L.N("40 MM"), clip = 8, rate = 0.42f, reload = 4.5f, flight = 0.75f, radius = 5f, damage = 360f, show = 2.2f, lens = 26f },
+            new Gun { name = L.N("105 MM"), clip = 1, rate = 0.5f, reload = 5.5f, flight = 1.1f, radius = 11f, damage = 1600f, show = 6f, lens = 32f }
         };
 
         const float Orbit = 200f, Altitude = 270f;
@@ -65,8 +65,8 @@ namespace Horde
         readonly RectTransform[] friend = new RectTransform[Friends];
         AudioSource drone;
 
-        static readonly string[] Good = { "Good effect on target.", "That cleared the street.", "Solid hit. Keep it there.", "They are going down.", "Right on top of them." };
-        static readonly string[] Great = { "Nothing left standing down there.", "Whole block just went quiet.", "Ground says thank you.", "Put another one right beside it." };
+        static readonly string[] Good = { L.N("Good effect on target."), L.N("That cleared the street."), L.N("Solid hit. Keep it there."), L.N("They are going down."), L.N("Right on top of them.") };
+        static readonly string[] Great = { L.N("Nothing left standing down there."), L.N("Whole block just went quiet."), L.N("Ground says thank you."), L.N("Put another one right beside it.") };
 
         public static Spectre Call(Game g, Vector3 at, float yaw)
         {
@@ -122,7 +122,7 @@ namespace Horde
             drone.loop = true;
             drone.volume = 0f;
             drone.Play();
-            Say("On station. Cleared to engage.");
+            Say(L.T("On station. Cleared to engage."));
         }
 
         // ---- the gunner's screen ---------------------------------------------------------------
@@ -150,6 +150,7 @@ namespace Horde
             rt.sizeDelta = box;
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
             var f = Resources.Load<TMP_FontAsset>("Fonts/Roboto-Bold SDF");
+            LangFonts.Tmp(f);
             if (f != null) t.font = f;
             t.text = s;
             t.fontSize = size;
@@ -357,7 +358,7 @@ namespace Horde
                 {
                     g.left = g.clip;
                     game.sfx.Ui(game.sfx.place, 0.7f, i == 2 ? 0.6f : 1f);
-                    if (i == 2) Say("105 up.");
+                    if (i == 2) Say(L.T("105 up."));
                 }
             }
             var gun = guns[pick];
@@ -454,7 +455,7 @@ namespace Horde
             if (Time.unscaledTime - leaveAsked < 3f) { game.Do(Op.Leave); leaveAsked = -9f; return; }
             leaveAsked = Time.unscaledTime;
             game.sfx.Ui(game.sfx.click, 0.5f, 0.7f);
-            Say("Leave station? " + (Ui.Touch ? "Press LEAVE again." : "Esc again.") + " The time left is lost.");
+            Say(Ui.Touch ? L.T("Leave station? Press LEAVE again. The time left is lost.") : L.T("Leave station? Esc again. The time left is lost."));
         }
 
         // A new gun keeps the zoom; its lens is only shown as a mark on the zoom bar.
@@ -594,7 +595,7 @@ namespace Horde
                 if (!u.dead && !u.Air && !u.OnRoof && (u.transform.position - at).sqrMagnitude < g.radius * g.radius * 0.64f + 9f)
                 {
                     dangerAt = Time.unscaledTime;
-                    Say("Danger close.", "dangerclose");
+                    Say(L.T("Danger close."), "dangerclose");
                     break;
                 }
         }
@@ -643,7 +644,7 @@ namespace Horde
             chainT = 1.6f;
             hitT = 0.22f;
             chainText.transform.localScale = Vector3.one * Mathf.Min(1.9f, 1.25f + n * 0.02f);
-            if (shout <= 0.4f && n >= 12) Say(n >= 35 ? Great[Random.Range(0, Great.Length)] : Good[Random.Range(0, Good.Length)]);
+            if (shout <= 0.4f && n >= 12) Say(L.T(n >= 35 ? Great[Random.Range(0, Great.Length)] : Good[Random.Range(0, Good.Length)]));
         }
 
         void Show(float real)
@@ -654,7 +655,7 @@ namespace Horde
             snow.uvRect = new Rect(Random.value, Random.value, Screen.width / 384f, Screen.height / 384f);
             lines.uvRect = new Rect(0, Time.unscaledTime * 0.6f, 1, Screen.height / 4f);
             if (negative != null && negative.gameObject.activeSelf != black) negative.gameObject.SetActive(black);
-            panel.mode = black ? "BLK HOT" : "WHT HOT";
+            panel.mode = black ? L.T("BLK HOT") : L.T("WHT HOT");
             panel.time = stay - t;
             panel.kills = kills;
             panel.voice = voice;
@@ -666,8 +667,8 @@ namespace Horde
             for (int i = 0; i < 3; i++)
             {
                 var g = guns[i];
-                panel.name[i] = g.name;
-                panel.left[i] = g.loading > 0 ? "LOADING" : g.left.ToString();
+                panel.name[i] = L.T(g.name);
+                panel.left[i] = g.loading > 0 ? L.T("LOADING") : g.left.ToString();
                 panel.fill[i] = Mathf.Clamp01(g.loading > 0 ? 1f - g.loading / g.reload : g.left / (float)g.clip);
             }
 
@@ -702,7 +703,7 @@ namespace Horde
                 hit[i].gameObject.SetActive(hitT > 0);
             }
             sightText.rectTransform.anchoredPosition = new Vector2(0, -gap - len - 22f);
-            sightText.text = gun.loading > 0 ? "LOADING  " + gun.loading.ToString("0.0") : roof ? "ROOF" : "";
+            sightText.text = gun.loading > 0 ? L.F("LOADING  {0}", gun.loading.ToString("0.0")) : roof ? L.T("ROOF") : "";
             chainText.rectTransform.anchoredPosition = new Vector2(0, Mathf.Max(90f, gap + len + 30f));
             chainText.text = chain > 3 && chainT > 0 ? "x" + chain : "";
             chainText.alpha = Mathf.Clamp01(chainT * 2f);
@@ -729,8 +730,8 @@ namespace Horde
 
             Vector3 cp = game.cam.transform.position;
             float head = game.cam.transform.eulerAngles.y, slant = (at - cp).magnitude, el = -Mathf.Asin((cp.y - at.y) / Mathf.Max(1f, slant)) * Mathf.Rad2Deg;
-            panel.data = "ALT  " + Mathf.RoundToInt(cp.y * 32.8f) + " FT\nRNG  " + Mathf.RoundToInt(slant * 10f) + " M\nEL  " + el.ToString("0.0") +
-                "\nGRID  " + Mathf.RoundToInt(5000 + at.x * 10).ToString("0000") + " " + Mathf.RoundToInt(5000 + at.z * 10).ToString("0000") + "\nLENS  " + (Opening / fov).ToString("0.0") + "x";
+            panel.data = L.F("ALT  {0} FT\nRNG  {1} M\nEL  {2}\nGRID  {3} {4}\nLENS  {5}x", Mathf.RoundToInt(cp.y * 32.8f), Mathf.RoundToInt(slant * 10f), el.ToString("0.0"),
+                Mathf.RoundToInt(5000 + at.x * 10).ToString("0000"), Mathf.RoundToInt(5000 + at.z * 10).ToString("0000"), (Opening / fov).ToString("0.0"));
             panel.zoom = Zoom01(fov);
             panel.lens = Zoom01(gun.lens);
             panel.head = head;
@@ -769,7 +770,7 @@ namespace Horde
             game.rig.inputEnabled = game.state == GameState.Playing;
             game.hud.ShowHud(true);
             if (game.state == GameState.Playing)
-                game.hud.Banner(kills + " KILLS", "AC-130 off station. Best shell " + best + (hurt > 0 ? ". Friendly hits " + hurt : "") + ".", Palette.Accent, 3.5f);
+                game.hud.Banner(L.P(kills, "{0} KILL", "{0} KILLS"), hurt > 0 ? L.F("AC-130 off station. Best shell {0}. Friendly hits {1}.", best, hurt) : L.F("AC-130 off station. Best shell {0}.", best), Palette.Accent, 3.5f);
             game.SpectreOver();
             Destroy(gameObject);
         }

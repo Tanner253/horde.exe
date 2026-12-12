@@ -17,12 +17,12 @@ namespace Horde
 
         public static readonly Perk[] Perks =
         {
-            new Perk { key = "stock", name = "Stockpile", text = "+50 supply at the start", max = 4, price = 8 },
-            new Perk { key = "vets", name = "Veterans", text = "All troops hit 3% harder", max = 4, price = 12 },
-            new Perk { key = "kit", name = "Better Plates", text = "All troops have 5% more health", max = 3, price = 10 },
-            new Perk { key = "beds", name = "Barracks", text = "+2 places in the force", max = 4, price = 10 },
-            new Perk { key = "quarter", name = "Quartermaster", text = "Recruits cost 4% less", max = 3, price = 12 },
-            new Perk { key = "look", name = "Second Look", text = "One free reroll in each draft", max = 2, price = 25 }
+            new Perk { key = "stock", name = L.N("Stockpile"), text = L.N("+50 supply at the start"), max = 4, price = 8 },
+            new Perk { key = "vets", name = L.N("Veterans"), text = L.N("All troops hit 3% harder"), max = 4, price = 12 },
+            new Perk { key = "kit", name = L.N("Better Plates"), text = L.N("All troops have 5% more health"), max = 3, price = 10 },
+            new Perk { key = "beds", name = L.N("Barracks"), text = L.N("+2 places in the force"), max = 4, price = 10 },
+            new Perk { key = "quarter", name = L.N("Quartermaster"), text = L.N("Recruits cost 4% less"), max = 3, price = 12 },
+            new Perk { key = "look", name = L.N("Second Look"), text = L.N("One free reroll in each draft"), max = 2, price = 25 }
         };
 
         public static int Purse { get { return PlayerPrefs.GetInt("commendations", 0); } private set { PlayerPrefs.SetInt("commendations", value); } }

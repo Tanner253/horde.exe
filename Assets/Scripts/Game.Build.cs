@@ -14,20 +14,20 @@ namespace Horde
 
         public static readonly StructSpec[] All =
         {
-            new StructSpec { type = StructType.Sandbag, name = "Sandbags", plural = "Sandbag wall", cost = 16, upCost = 20, hp = 300, upHp = 2f, icon = 8, wall = true, text = "A wall the horde must chew through. Your troops fire over it. Drag to draw a line.", upName = "Stack higher", upText = "Twice as strong" },
-            new StructSpec { type = StructType.Barrier, name = "Barrier", plural = "Concrete barrier", cost = 45, upCost = 0, hp = 1100, icon = 22, wall = true, text = "Concrete blocks. Nearly four times as strong as sandbags, and what holds a brute. Needs an Armory. Drag to draw a line." },
-            new StructSpec { type = StructType.Wire, name = "Razor wire", plural = "Razor wire", cost = 18, upCost = 16, hp = 280, upHp = 2.2f, icon = 9, wall = true, solid = false, text = "Slows and cuts whatever walks through it, and wears out under a crowd. Lay it in front of your guns.", upName = "Double coil", upText = "Lasts twice as long, slows more" },
-            new StructSpec { type = StructType.Barrel, name = "Fuel barrel", plural = "Fuel barrels", cost = 35, upCost = 0, hp = 60, icon = 21, text = "A trap. Goes off under the first crowd to reach it and leaves the street burning. Keep your own men away." },
-            new StructSpec { type = StructType.Nest, name = "MG nest", plural = "MG nest", cost = 220, upCost = 180, hp = 700, upHp = 1.5f, range = 30f, icon = 10, text = "A dug-in machine gun and its crew of two: takes 2 force. Fires on its own at anything it can see. Needs a Barracks.", upName = "Twin guns", upText = "Fires twice as fast, and tougher" },
-            new StructSpec { type = StructType.Mortar, name = "Mortar pit", plural = "Mortar pit", cost = 240, upCost = 160, hp = 500, upHp = 1.5f, range = 62f, icon = 5, text = "Lobs shells over buildings into the thickest of the crowd, a long way off; the further, the wider they land. Cannot hit anything close. Its crew of two takes 2 force. Needs an Armory.", upName = "Second tube", upText = "Fires half as fast again, and tougher" },
-            new StructSpec { type = StructType.Fob, name = "Forward base", plural = "Forward base", cost = Game.CostFob, upCost = 300, hp = 2500, upHp = 1.8f, range = 30f, icon = 14, text = "Needs open ground or rubble. Its own gun, heals and rearms everyone near, +6 force, +2 supply a second. Takes over if the command post falls.", upName = "Fortify", upText = "Nearly twice as strong, second gun" },
-            new StructSpec { type = StructType.HQ, name = "Command post", plural = "Command post", cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = "Fortify", upText = "Much stronger, second gun" },
-            new StructSpec { type = StructType.Depot, name = "Depot", plural = "Depot", cost = 100, upCost = 0, hp = 1200, icon = 13, text = "" },
-            new StructSpec { type = StructType.Barracks, name = "Barracks", plural = "Barracks", cost = 150, upCost = 0, hp = 2000, icon = 14, text = "" },
-            new StructSpec { type = StructType.Armory, name = "Armory", plural = "Armory", cost = 175, upCost = 0, hp = 2000, icon = 14, text = "" },
-            new StructSpec { type = StructType.Comms, name = "Comms Tower", plural = "Comms Tower", cost = 150, upCost = 0, hp = 1200, icon = 14, text = "" },
-            new StructSpec { type = StructType.Motor, name = "Motor Pool", plural = "Motor Pool", cost = 225, upCost = 0, hp = 2500, icon = 14, text = "" },
-            new StructSpec { type = StructType.Helipad, name = "Helipad", plural = "Helipad", cost = 250, upCost = 0, hp = 2000, icon = 14, text = "" }
+            new StructSpec { type = StructType.Sandbag, name = L.N("Sandbags"), plural = L.N("Sandbag wall"), cost = 16, upCost = 20, hp = 300, upHp = 2f, icon = 8, wall = true, text = L.N("A wall the horde must chew through. Your troops fire over it. Drag to draw a line."), upName = L.N("Stack higher"), upText = L.N("Twice as strong") },
+            new StructSpec { type = StructType.Barrier, name = L.N("Barrier"), plural = L.N("Concrete barrier"), cost = 45, upCost = 0, hp = 1100, icon = 22, wall = true, text = L.N("Concrete blocks. Nearly four times as strong as sandbags, and what holds a brute. Needs an Armory. Drag to draw a line.") },
+            new StructSpec { type = StructType.Wire, name = L.N("Razor wire"), plural = L.N("Razor wire"), cost = 18, upCost = 16, hp = 280, upHp = 2.2f, icon = 9, wall = true, solid = false, text = L.N("Slows and cuts whatever walks through it, and wears out under a crowd. Lay it in front of your guns."), upName = L.N("Double coil"), upText = L.N("Lasts twice as long, slows more") },
+            new StructSpec { type = StructType.Barrel, name = L.N("Fuel barrel"), plural = L.N("Fuel barrels"), cost = 35, upCost = 0, hp = 60, icon = 21, text = L.N("A trap. Goes off under the first crowd to reach it and leaves the street burning. Keep your own men away.") },
+            new StructSpec { type = StructType.Nest, name = L.N("MG nest"), plural = L.N("MG nest"), cost = 220, upCost = 180, hp = 700, upHp = 1.5f, range = 30f, icon = 10, text = L.N("A dug-in machine gun and its crew of two: takes 2 force. Fires on its own at anything it can see. Needs a Barracks."), upName = L.N("Twin guns"), upText = L.N("Fires twice as fast, and tougher") },
+            new StructSpec { type = StructType.Mortar, name = L.N("Mortar pit"), plural = L.N("Mortar pit"), cost = 240, upCost = 160, hp = 500, upHp = 1.5f, range = 62f, icon = 5, text = L.N("Lobs shells over buildings into the thickest of the crowd, a long way off; the further, the wider they land. Cannot hit anything close. Its crew of two takes 2 force. Needs an Armory."), upName = L.N("Second tube"), upText = L.N("Fires half as fast again, and tougher") },
+            new StructSpec { type = StructType.Fob, name = L.N("Forward base"), plural = L.N("Forward base"), cost = Game.CostFob, upCost = 300, hp = 2500, upHp = 1.8f, range = 30f, icon = 14, text = L.N("Needs open ground or rubble. Its own gun, heals and rearms everyone near, +6 force, +2 supply a second. Takes over if the command post falls."), upName = L.N("Fortify"), upText = L.N("Nearly twice as strong, second gun") },
+            new StructSpec { type = StructType.HQ, name = L.N("Command post"), plural = L.N("Command post"), cost = 600, upCost = 500, hp = 4000, upHp = 1.6f, range = 30f, icon = 14, text = "", upName = L.N("Fortify"), upText = L.N("Much stronger, second gun") },
+            new StructSpec { type = StructType.Depot, name = L.N("Depot"), plural = L.N("Depot"), cost = 100, upCost = 0, hp = 1200, icon = 13, text = "" },
+            new StructSpec { type = StructType.Barracks, name = L.N("Barracks"), plural = L.N("Barracks"), cost = 150, upCost = 0, hp = 2000, icon = 14, text = "" },
+            new StructSpec { type = StructType.Armory, name = L.N("Armory"), plural = L.N("Armory"), cost = 175, upCost = 0, hp = 2000, icon = 14, text = "" },
+            new StructSpec { type = StructType.Comms, name = L.N("Comms Tower"), plural = L.N("Comms Tower"), cost = 150, upCost = 0, hp = 1200, icon = 14, text = "" },
+            new StructSpec { type = StructType.Motor, name = L.N("Motor Pool"), plural = L.N("Motor Pool"), cost = 225, upCost = 0, hp = 2500, icon = 14, text = "" },
+            new StructSpec { type = StructType.Helipad, name = L.N("Helipad"), plural = L.N("Helipad"), cost = 250, upCost = 0, hp = 2000, icon = 14, text = "" }
         };
 
         static readonly Dictionary<StructType, StructSpec> map = new Dictionary<StructType, StructSpec>();
@@ -88,7 +88,7 @@ namespace Horde
             for (int i = 0; i < cells.Count; i++)
             {
                 if (!CanPlace(t, cells[i].x, cells[i].y)) continue;
-                if (supply < price) { hud.Toast("Not enough supply"); break; }
+                if (supply < price) { hud.Toast(L.T("Not enough supply")); break; }
                 string need = SiteNeeds(t, false);
                 if (need != null) { hud.Toast(need); break; }
                 Debit(price, Sink.Fortifications);
@@ -463,7 +463,7 @@ namespace Horde
         {
             // All or nothing: a press that could not pay for everything used to spend the whole bank on part of it.
             int price = RestorePrice();
-            if (supply < price) { hud.Toast("Needs " + price + " supply to put everything back. Lay or repair pieces one by one meanwhile"); sfx.Ui(sfx.deny, 0.5f); return; }
+            if (supply < price) { hud.Toast(L.F("Needs {0} supply to put everything back. Lay or repair pieces one by one meanwhile", price)); sfx.Ui(sfx.deny, 0.5f); return; }
             int before = supply;
             var all = new List<Structure>(structures);
             foreach (var l in lostWorks.ToArray())
@@ -484,8 +484,8 @@ namespace Horde
                 Debit(p, Sink.Repairs);
                 s.hp = s.maxHp;
             }
-            if (supply < before) { hud.Toast("Defences restored for " + (before - supply) + " supply"); sfx.Ui(sfx.place, 0.8f); }
-            else { hud.Toast("Not enough supply"); sfx.Ui(sfx.deny, 0.5f); }
+            if (supply < before) { hud.Toast(L.F("Defences restored for {0} supply", before - supply)); sfx.Ui(sfx.place, 0.8f); }
+            else { hud.Toast(L.T("Not enough supply")); sfx.Ui(sfx.deny, 0.5f); }
         }
 
         void Remember(Structure s)
@@ -608,10 +608,10 @@ namespace Horde
             bool gun = s.type == StructType.Nest || s.type == StructType.Mortar;
             // Wire wears out and barrels are there to go up: neither is news.
             if (!gun && s.type != StructType.Sandbag && s.type != StructType.Barrier) return;
-            RaiseBeside(s.pos, gun ? "GUN LOST" : "WALL BREACHED");
+            RaiseBeside(s.pos, gun ? L.T("GUN LOST") : L.T("WALL BREACHED"));
             if (elapsed < (gun ? gunAlarmAt : wallAlarmAt)) return;
             if (gun) gunAlarmAt = elapsed + 10f; else wallAlarmAt = elapsed + 10f;
-            hud.Toast((gun ? StructSpec.Of(s.type).name + " lost" : "Wall breached") + ": the red pin shows where");
+            hud.Toast(gun ? L.F("{0} lost: the red pin shows where", L.T(StructSpec.Of(s.type).name)) : L.T("Wall breached: the red pin shows where"));
             sfx.Ui(sfx.alert, 0.6f, 0.8f);
         }
 
@@ -620,11 +620,11 @@ namespace Horde
             if (AlarmsOff) return;
             string set = ctrl.LastOf(u);
             // A helicopter going down raises its own pin and says so itself.
-            if (!u.Air) RaiseBeside(u.transform.position, "TROOPS UNDER ATTACK");
+            if (!u.Air) RaiseBeside(u.transform.position, L.T("TROOPS UNDER ATTACK"));
             else if (set == null) return;
             if (set == null && elapsed < troopAlarmAt) return;
             troopAlarmAt = elapsed + 10f;
-            hud.Toast(set ?? "Troops under attack: the red pin shows where");
+            hud.Toast(set ?? L.T("Troops under attack: the red pin shows where"));
             sfx.Ui(sfx.alert, 0.6f, set != null ? 0.7f : 0.8f);
         }
 
@@ -633,13 +633,13 @@ namespace Horde
         void BaseHit(Structure s)
         {
             var w = s.works;
-            Raise(s.pos, w.spec.Tag + " UNDER ATTACK", s);
+            Raise(s.pos, L.F("{0} UNDER ATTACK", w.spec.TagShown), s);
             if (w.alarm > 0 || Bench.Running) return;
             w.alarm = 10f;
-            hud.Toast(w.spec.name + " under attack" + (w.Done ? ": press the red pin to go there" : ""));
+            hud.Toast(w.Done ? L.F("{0} under attack: press the red pin to go there", L.T(w.spec.name)) : L.F("{0} under attack", L.T(w.spec.name)));
             sfx.Say("base", 12f, false);
             sfx.Ui(sfx.alert, 0.6f, 0.8f);
-            hud.Tip("attack", "A red pin at the screen's edge points to a building under attack. Press it to go there; REPAIR on its card mends it, 1 supply for 8 health.");
+            hud.Tip("attack", L.T("A red pin at the screen's edge points to a building under attack. Press it to go there; REPAIR on its card mends it, 1 supply for 8 health."));
         }
 
         // The nearest squad not already indoors.

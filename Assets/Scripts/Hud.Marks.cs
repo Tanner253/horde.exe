@@ -112,12 +112,12 @@ namespace Horde
                 m.text.style.color = held ? Bone : Dim;
                 float f = Mathf.Clamp01(b.door / Building.DoorHp);
                 bool sos = game.rescue != null && game.rescue.house == b;
-                string tag = held && f < 0.98f ? "DOOR " + Mathf.CeilToInt(f * 100) + "%"
-                    : sos ? "SURVIVORS  " + Mathf.CeilToInt(game.rescue.life) + " s"
-                    : held && !b.searched ? "SEARCHING " + Mathf.FloorToInt(b.search * 100) + "%"
-                    : held ? "" : b.searched ? "OCCUPY" : "SEARCH  +" + b.loot;
+                string tag = held && f < 0.98f ? L.F("DOOR {0}%", Mathf.CeilToInt(f * 100))
+                    : sos ? L.F("SURVIVORS  {0} s", Mathf.CeilToInt(game.rescue.life))
+                    : held && !b.searched ? L.F("SEARCHING {0}%", Mathf.FloorToInt(b.search * 100))
+                    : held ? "" : b.searched ? L.T("OCCUPY") : L.F("SEARCH  +{0}", b.loot);
                 // Charges set: the countdown, and a red bar running out.
-                if (b.Charged) { tag = "CHARGES SET"; f = b.fuse / Game.ChargeFuse; Ui.Set(m.text, Mathf.CeilToInt(b.fuse) + " s"); m.text.style.color = Red; }
+                if (b.Charged) { tag = L.T("CHARGES SET"); f = b.fuse / Game.ChargeFuse; Ui.Set(m.text, L.F("{0} s", Mathf.CeilToInt(b.fuse))); m.text.style.color = Red; }
                 Ui.Show(m.icon, !b.Charged);
                 Ui.Set(m.tag, tag);
                 m.tag.style.color = held && f < 0.98f || sos || b.Charged ? Red : held ? Green : Amber;
@@ -131,18 +131,18 @@ namespace Horde
             {
                 if (game.waveActive && push.left <= 0) continue;
                 float wait = game.waveActive ? push.start - game.waveClock : game.waveTimer + push.start;
-                string label = wait > 0.5f ? push.side + "  " + Mathf.CeilToInt(wait) + " s" : push.side + "  " + push.left + " more";
+                string label = wait > 0.5f ? L.F("{0}  {1} s", L.T(push.side), Mathf.CeilToInt(wait)) : L.F("{0}  {1} more", L.T(push.side), push.left);
                 k = PinAt(k, push.at, label, Red, 0, push.at);
             }
-            if (game.waveActive && game.breakerUp) k = PinAt(k, game.breakerAt, "BREAKERS", Red, 0, game.breakerAt);
-            if (game.rescue != null) k = PinAt(k, game.rescue.house.center, "SURVIVORS  " + Mathf.CeilToInt(game.rescue.life) + " s", Green, 4, game.rescue.house.center);
+            if (game.waveActive && game.breakerUp) k = PinAt(k, game.breakerAt, L.T("BREAKERS"), Red, 0, game.breakerAt);
+            if (game.rescue != null) k = PinAt(k, game.rescue.house.center, L.F("SURVIVORS  {0} s", Mathf.CeilToInt(game.rescue.life)), Green, 4, game.rescue.house.center);
             for (int i = 0; i < game.dropPoints.Count; i++)
             {
                 Vector3 d = game.dropPoints[i];
-                k = PinAt(k, d, "SUPPLY +" + Game.CratePay + "   " + Mathf.CeilToInt(game.DropLife(i)) + " s", Amber, 1, d);
+                k = PinAt(k, d, L.F("SUPPLY +{0}   {1} s", Game.CratePay, Mathf.CeilToInt(game.DropLife(i))), Amber, 1, d);
             }
             foreach (var a in game.alarms) k = PinAt(k, a.pos, a.text, Red, 2, a.pos, a.site);
-            if (game.hasRally) k = PinAt(k, game.rally, "RALLY", Green, 3, game.rally);
+            if (game.hasRally) k = PinAt(k, game.rally, L.T("RALLY"), Green, 3, game.rally);
             for (int i = k; i < pins.Count; i++) Ui.Show(pins[i].el, false);
             pinsUp = k;
             UpdateSiteMarks();

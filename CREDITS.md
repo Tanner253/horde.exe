@@ -18,6 +18,22 @@ All other sounds are synthesised by the game.
 
 The music (menu theme, build-phase bed, wave-fight layers and stingers) is composed in code (Assets/Scripts/Music.cs) and synthesised by the game when it starts; no recorded music or samples are used.
 
+## Fonts
+
+All under the SIL Open Font License 1.1; the licence texts are beside the files in Assets/Fonts. The same files are served
+with the web page (Tools/web/page).
+
+- Anton (Vernon Adams) and Roboto Bold (Google): the headline and body faces, as shipped.
+- Oswald Bold (Vernon Adams, 2011-12, Reserved Font Name 'Oswald'): the condensed face. For the translations the
+  Cyrillic, capital sharp s and numero sign of Oswald 4 (The Oswald Project Authors, 2016,
+  github.com/google/fonts ofl/oswald, weight 700) were merged in; as a modified version the file is named
+  Horde Cond (Assets/Fonts/Oswald-Bold.ttf).
+- Fira Sans Extra Condensed Black (Mozilla Foundation and Telefonica S.A., github.com/google/fonts
+  ofl/firasansextracondensed), cut to Cyrillic: HordeHeadCyr.ttf, the headline face's Cyrillic where Anton has none.
+- Noto Sans SC, JP and KR (Adobe, Reserved Font Name 'Source'; github.com/google/fonts ofl/notosanssc, notosansjp,
+  notosanskr), weight 700, cut to the characters the Chinese, Japanese and Korean tables use: HordeCJK-SC/JP/KR.ttf.
+  Remade by Tools/lang/subset.py when the strings change.
+
 ## Environment models, textures and sky
 
 Copied from the Zona project. All were unpacked, re-encoded and given lower-detail versions for this game.

@@ -62,17 +62,17 @@ namespace Horde
         // Why charges cannot go on it now, or null. Brief is for the button, the rest for the toast.
         public string ChargeProblem(Building b, bool brief = false)
         {
-            if (state != GameState.Playing || b == null || b.destroyed) return brief ? "already down" : "It is already down";
-            if (b.Charged) return brief ? "charges set" : "Charges are already set";
-            if (rescue != null && rescue.house == b) return brief ? "survivors inside" : "Survivors inside: get them out first";
+            if (state != GameState.Playing || b == null || b.destroyed) return brief ? L.T("already down") : L.T("It is already down");
+            if (b.Charged) return brief ? L.T("charges set") : L.T("Charges are already set");
+            if (rescue != null && rescue.house == b) return brief ? L.T("survivors inside") : L.T("Survivors inside: get them out first");
             var foot = Footprint(b);
             bool near = false;
             for (int i = 0; i < units.Count && !near; i++)
                 if (!units[i].dead && !units[i].Air && Gap(foot, units[i].transform.position) <= ChargeReach) near = true;
-            if (!near) return brief ? "needs a soldier within 30 m" : "Send a soldier within 30 m to set the charges";
+            if (!near) return brief ? L.T("needs a soldier within 30 m") : L.T("Send a soldier within 30 m to set the charges");
             if (horde.AwakeIn(foot.xMin - ChargeClear, foot.yMin - ChargeClear, foot.xMax + ChargeClear, foot.yMax + ChargeClear) > 0)
-                return brief ? "infected within 15 m" : "Too many infected close by to set charges: clear 15 m round it";
-            if (supply < DemolishPrice(b)) return brief ? "not enough supply" : "Not enough supply";
+                return brief ? L.T("infected within 15 m") : L.T("Too many infected close by to set charges: clear 15 m round it");
+            if (supply < DemolishPrice(b)) return brief ? L.T("not enough supply") : L.T("Not enough supply");
             return null;
         }
 
@@ -101,7 +101,7 @@ namespace Horde
             b.warn = Warning(b);
             sfx.Play(sfx.beep, b.center, 0.8f);
             sfx.Ui(sfx.place, 0.6f, 0.8f);
-            hud.Toast(b.chargeFree ? "Charges set, the first ones free: 10 s. Keep clear of the red line" : "Charges set: 10 s. Keep clear of the red line");
+            hud.Toast(b.chargeFree ? L.T("Charges set, the first ones free: 10 s. Keep clear of the red line") : L.T("Charges set: 10 s. Keep clear of the red line"));
             return true;
         }
 
@@ -116,7 +116,7 @@ namespace Horde
             if (b.warn != null) Destroy(b.warn);
             b.warn = null;
             sfx.Ui(sfx.click, 0.6f, 0.8f);
-            hud.Toast(b.chargeFree ? "Charges off: the free charge is kept" : "Charges off: " + b.chargePaid + " back");
+            hud.Toast(b.chargeFree ? L.T("Charges off: the free charge is kept") : L.F("Charges off: {0} back", b.chargePaid));
         }
 
         // Everyone in it, or inside the red line, walks out past it. A rally on it moves out past the line too,
@@ -362,7 +362,7 @@ namespace Horde
                 int got = b.loot / 2;
                 b.searched = true;
                 Earn(got, Source.Loot);
-                hud.Toast("Salvage from the rubble: +" + got + " supply");
+                hud.Toast(L.F("Salvage from the rubble: +{0} supply", got));
             }
         }
 

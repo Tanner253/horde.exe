@@ -9,20 +9,20 @@ namespace Horde
     // instruments of the AC-130's gunner, which take the place of everything else while it is on station.
     public partial class Hud
     {
-        static readonly string[] Ranks = { "STANDARD", "RARE", "ELITE", "BARGAIN" };
+        static readonly string[] Ranks = { L.N("STANDARD"), L.N("RARE"), L.N("ELITE"), L.N("BARGAIN") };
         static readonly Color[] RankInk = { new Color(0.66f, 0.66f, 0.62f), new Color(0.48f, 0.71f, 0.97f), new Color(1f, 0.74f, 0.32f), new Color(0.95f, 0.40f, 0.32f) };
         // Every key RtsController.Keys handles is here (but the two test keys, F9 and F10), and I, which the HUD reads.
         static readonly string[][] MouseKeys =
         {
-            new[] { "TROOPS", "Click", "pick a squad", "Drag", "pick everyone in the box", "Right-click", "send them there", "Right-click building", "put them on its roof", "Right-drag", "form a line", "F", "pick everyone", "C", "pick idle troops and go to them", "X   G", "stop   fall back", "Shift+1 to 9", "keep those picked as a group", "Alt+1 to 9", "pick that group (twice: go to it)" },
-            new[] { "BUY AND BUILD", "R   B   V", "recruit, build, support", "1 to 0   -   =", "take a card (1 2 3 in a draft)", "Right-click   Esc", "put it away", "Z", "undo what you built", "Click a wall or gun", "repair, improve, remove", "Delete", "remove the picked wall or gun", "Click your building", "its card: train, research, add-on", "Right-click a troop's button", "keep training that troop", "`  (left of 1)", "next building with nothing to train", "Y", "tech tree: what each building unlocks" },
-            new[] { "VIEW AND TIME", "W A S D", "move the view", "Middle-drag", "pull the ground along", "Wheel", "zoom", "Q   E", "turn", "H", "back to the post", "Space", "call the next wave", "L", "game speed", "P", "pause (Esc too, with nothing open)", "Tab   T", "street view   see through", "I", "this run's stats" }
+            new[] { L.N("TROOPS"), L.N("Click"), L.N("pick a squad"), L.N("Drag"), L.N("pick everyone in the box"), L.N("Right-click"), L.N("send them there"), L.N("Right-click building"), L.N("put them on its roof"), L.N("Right-drag"), L.N("form a line"), "F", L.N("pick everyone"), "C", L.N("pick idle troops and go to them"), "X   G", L.N("stop   fall back"), L.N("Shift+1 to 9"), L.N("keep those picked as a group"), L.N("Alt+1 to 9"), L.N("pick that group (twice: go to it)") },
+            new[] { L.N("BUY AND BUILD"), "R   B   V", L.N("recruit, build, support"), L.N("1 to 0   -   ="), L.N("take a card (1 2 3 in a draft)"), L.N("Right-click   Esc"), L.N("put it away"), "Z", L.N("undo what you built"), L.N("Click a wall or gun"), L.N("repair, improve, remove"), "Delete", L.N("remove the picked wall or gun"), L.N("Click your building"), L.N("its card: train, research, add-on"), L.N("Right-click a troop's button"), L.N("keep training that troop"), L.N("`  (left of 1)"), L.N("next building with nothing to train"), "Y", L.N("tech tree: what each building unlocks") },
+            new[] { L.N("VIEW AND TIME"), "W A S D", L.N("move the view"), L.N("Middle-drag"), L.N("pull the ground along"), L.N("Wheel"), L.N("zoom"), "Q   E", L.N("turn"), "H", L.N("back to the post"), "Space", L.N("call the next wave"), "L", L.N("game speed"), "P", L.N("pause (Esc too, with nothing open)"), "Tab   T", L.N("street view   see through"), "I", L.N("this run's stats") }
         };
         static readonly string[][] TouchKeys =
         {
-            new[] { "TROOPS", "Tap a soldier", "pick his squad (again: only him)", "Tap twice", "every one of his kind", "ALL   IDLE", "everyone, or those doing nothing", "Tap the ground", "send them there", "Drag from a soldier", "send them with an arrow", "Tap a building", "put them on its roof", "Hold a soldier", "add or take away his squad", "Hold the ground, drag", "pick everyone in the box", "LINE UP, then drag", "form a line", "+ GROUP", "keep those picked as a group" },
-            new[] { "BUY AND BUILD", "RECRUIT   BUILD   SUPPORT", "the cards", "Drag", "draw a wall", "Tap a wall or gun", "repair, improve, remove", "Tap your building", "its card: train, research, add-on", "REPEAT", "keeps training the last troop", "Hold any button", "what it is and does", "TECH", "what each building unlocks" },
-            new[] { "VIEW", "Drag", "move", "Two fingers", "zoom and turn", "The arrow on the map", "face north again", "Tap the map", "jump there", "CALL NOW", "the next wave, for supply" }
+            new[] { L.N("TROOPS"), L.N("Tap a soldier"), L.N("pick his squad (again: only him)"), L.N("Tap twice"), L.N("every one of his kind"), L.N("ALL   IDLE"), L.N("everyone, or those doing nothing"), L.N("Tap the ground"), L.N("send them there"), L.N("Drag from a soldier"), L.N("send them with an arrow"), L.N("Tap a building"), L.N("put them on its roof"), L.N("Hold a soldier"), L.N("add or take away his squad"), L.N("Hold the ground, drag"), L.N("pick everyone in the box"), L.N("LINE UP, then drag"), L.N("form a line"), L.N("+ GROUP"), L.N("keep those picked as a group") },
+            new[] { L.N("BUY AND BUILD"), L.N("RECRUIT   BUILD   SUPPORT"), L.N("the cards"), L.N("Drag"), L.N("draw a wall"), L.N("Tap a wall or gun"), L.N("repair, improve, remove"), L.N("Tap your building"), L.N("its card: train, research, add-on"), L.N("REPEAT"), L.N("keeps training the last troop"), L.N("Hold any button"), L.N("what it is and does"), L.N("TECH"), L.N("what each building unlocks") },
+            new[] { L.N("VIEW"), L.N("Drag"), L.N("move"), L.N("Two fingers"), L.N("zoom and turn"), L.N("The arrow on the map"), L.N("face north again"), L.N("Tap the map"), L.N("jump there"), L.N("CALL NOW"), L.N("the next wave, for supply") }
         };
 
         // A screen of choices down the left and one page at a time on the right. The arrow keys and Enter work it.
@@ -83,7 +83,7 @@ namespace Horde
             {
                 if (Time.unscaledTime - asked < 3f) { act(); return; }
                 asked = Time.unscaledTime;
-                b.label.text = ask != null ? ask() : "SURE?";
+                b.label.text = ask != null ? ask() : L.T("SURE?");
                 b.schedule.Execute(() => b.label.text = label).StartingIn(3000);
             });
             return b;
@@ -120,7 +120,7 @@ namespace Horde
 
         VisualElement RunPage()
         {
-            var p = Page("THIS RUN", out Label side);
+            var p = Page(L.T("THIS RUN"), out Label side);
             var sl = new Slide(false, true);
             sl.AddToClassList("page-slide");
             p.Add(sl);
@@ -128,7 +128,7 @@ namespace Horde
             body.enableRichText = true;
             shown.Add(() =>
             {
-                Ui.Set(side, "WAVE " + game.wave);
+                Ui.Set(side, L.F("WAVE {0}", game.wave));
                 Ui.Set(body, RunText(true));
             });
             return p;
@@ -139,36 +139,36 @@ namespace Horde
         {
             var sb = new System.Text.StringBuilder();
             if (cards)
-                sb.Append("<color=#A8A496>Wave</color>  ").Append(game.wave).Append("     <color=#A8A496>Score</color>  ").Append(game.Score().ToString("N0")).Append(" x").Append(game.mult)
-                  .Append("     <color=#A8A496>Kills</color>  ").Append(game.horde.kills.ToString("N0"))
-                  .Append("     <color=#A8A496>Force</color>  ").Append(game.Population).Append(" / ").Append(game.PopCap).Append("\n\n");
-            else sb.Append("<color=#F0AC42>RUN STATS</color>   <color=#A8A496>I hides</color>\n");
+                sb.Append("<color=#A8A496>").Append(L.T("Wave")).Append("</color>  ").Append(game.wave).Append("     <color=#A8A496>").Append(L.T("Score")).Append("</color>  ").Append(game.Score().ToString("N0", L.Fmt)).Append(" x").Append(game.mult)
+                  .Append("     <color=#A8A496>").Append(L.T("Kills")).Append("</color>  ").Append(game.horde.kills.ToString("N0", L.Fmt))
+                  .Append("     <color=#A8A496>").Append(L.T("Force")).Append("</color>  ").Append(game.Population).Append(" / ").Append(game.PopCap).Append("\n\n");
+            else sb.Append("<color=#F0AC42>").Append(L.T("RUN STATS")).Append("</color>   <color=#A8A496>").Append(L.T("I hides")).Append("</color>\n");
             int n = 0;
             foreach (var st in game.up.Stats())
             {
                 if (!st.changed) continue;
                 n++;
-                sb.Append(st.name).Append("   <color=").Append(st.good ? "#92BE6A" : "#E85842").Append(">").Append(st.value).Append("</color>\n");
+                sb.Append(L.T(st.name)).Append("   <color=").Append(st.good ? "#92BE6A" : "#E85842").Append(">").Append(L.T(st.value)).Append("</color>\n");
             }
-            if (n == 0) sb.Append("<color=#A8A496>No changes yet. Upgrades come after each wave.</color>\n");
+            if (n == 0) sb.Append("<color=#A8A496>").Append(L.T("No changes yet. Upgrades come after each wave.")).Append("</color>\n");
             if (cards && game.up.list.Count > 0)
             {
-                sb.Append("\n<color=#F0AC42>CARDS TAKEN</color>\n");
+                sb.Append("\n<color=#F0AC42>").Append(L.T("CARDS TAKEN")).Append("</color>\n");
                 var seen = new Dictionary<string, int>();
                 foreach (var c in game.up.list) seen[c] = seen.TryGetValue(c, out int k) ? k + 1 : 1;
-                foreach (var kv in seen) sb.Append(kv.Key).Append(kv.Value > 1 ? "  x" + kv.Value : "").Append("\n");
+                foreach (var kv in seen) sb.Append(L.T(kv.Key)).Append(kv.Value > 1 ? "  x" + kv.Value : "").Append("\n");
             }
             return sb.ToString();
         }
 
         VisualElement HowTo()
         {
-            var p = Page("HOW TO PLAY", out _);
+            var p = Page(L.T("HOW TO PLAY"), out _);
             var s = new Slide(false, true);
             s.AddToClassList("page-slide");
             p.Add(s);
             // The goal before the keys, scrolling with them: what ends the run and where the threat comes from.
-            Ui.Text(s.inner, "Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings.", "page-note dim");
+            Ui.Text(s.inner, L.T("Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings."), "page-note dim");
             var box = Ui.Box(s.inner, "keys");
             keyLists.Add(box);
             // Filled at the next Refill: the title's page and the pause menu's each have a list (the second one was
@@ -179,8 +179,8 @@ namespace Horde
 
         VisualElement Upgrades()
         {
-            var p = Page("UPGRADES", out Label purse);
-            Ui.Text(p, "Bought with commendations, which every run earns. Kept for good.", "page-note dim");
+            var p = Page(L.T("UPGRADES"), out Label purse);
+            Ui.Text(p, L.T("Bought with commendations, which every run earns. Kept for good."), "page-note dim");
             var s = new Slide(false, true);
             s.AddToClassList("page-slide");
             p.Add(s);
@@ -189,8 +189,8 @@ namespace Horde
             {
                 var k = perk;
                 var card = Ui.Plate(grid, "perk-card");
-                Ui.Text(card, k.name, "perk-name name");
-                Ui.Text(card, k.text, "perk-text dim");
+                Ui.Text(card, L.T(k.name), "perk-name name");
+                Ui.Text(card, L.T(k.text), "perk-text dim");
                 var pips = Ui.Box(card, "perk-pips");
                 var dots = new VisualElement[k.max];
                 for (int i = 0; i < k.max; i++) dots[i] = Ui.Box(pips, "pip");
@@ -203,50 +203,66 @@ namespace Horde
                 {
                     bool can = !k.Full && Meta.Purse >= k.Cost;
                     for (int i = 0; i < k.max; i++) dots[i].EnableInClassList("on", i < k.Rank);
-                    Ui.Set(buy.label, k.Full ? "COMPLETE" : can ? "BUY   " + k.Cost : "COSTS   " + k.Cost);
+                    Ui.Set(buy.label, k.Full ? L.T("COMPLETE") : can ? L.F("BUY   {0}", k.Cost) : L.F("COSTS   {0}", k.Cost));
                     buy.EnableInClassList("go", can);
                     buy.EnableInClassList("off", !can);
                 });
             }
-            shown.Add(() => Ui.Set(purse, Meta.Purse + (Meta.Purse == 1 ? " commendation" : " commendations")));
+            shown.Add(() => Ui.Set(purse, L.P(Meta.Purse, "{0} commendation", "{0} commendations")));
             return p;
         }
 
         VisualElement Choice(VisualElement p, string name, string[] options, Func<int> now, Action<int> set)
         {
             var row = Ui.Box(p, "set-row");
-            Ui.Text(row, name, "set-name");
+            Ui.Text(row, L.T(name), "set-name");
             var box = Ui.Box(row, "set-options");
             var b = new Btn[options.Length];
             for (int i = 0; i < options.Length; i++)
             {
                 int k = i;
                 // Written out at once: a browser tab closed or reloaded straight after would otherwise lose the choice.
-                b[i] = Ui.Button(box, options[i], "set-option", () => { game.sfx.Ui(game.sfx.click, 0.6f); set(k); PlayerPrefs.Save(); Refill(); });
+                b[i] = Ui.Button(box, L.T(options[i]), "set-option", () => { game.sfx.Ui(game.sfx.click, 0.6f); set(k); PlayerPrefs.Save(); Refill(); });
             }
             shown.Add(() => { int n = now(); for (int i = 0; i < b.Length; i++) b[i].EnableInClassList("on", i == n); });
             return row;
         }
 
-        VisualElement SettingsPage()
+        // Set before the scene is loaded again for a new language: the title opens on SETTINGS.
+        static bool reopenSettings;
+
+        VisualElement SettingsPage(bool title)
         {
-            var p = Page("SETTINGS", out _);
-            Choice(p, "Sound", new[] { "OFF", "LOW", "MEDIUM", "FULL" }, () => Mathf.RoundToInt(Sfx.Master * 3f), k =>
+            var p = Page(L.T("SETTINGS"), out _);
+            // Each language in its own name. Picked on the title only: the scene is loaded again so every word is
+            // built in it, which a run in progress would not survive.
+            if (title)
+            {
+                var lang = Choice(p, L.N("Language"), L.Names, () => L.Index, k =>
+                {
+                    if (L.Codes[k] == L.Lang) return;
+                    L.Choose(L.Codes[k]);
+                    reopenSettings = true;
+                    StartCoroutine(FadeThen(() => game.Restart()));
+                });
+                lang.AddToClassList("set-lang");
+            }
+            Choice(p, L.N("Sound"), new[] { L.N("OFF"), L.N("LOW"), L.N("MEDIUM"), L.N("FULL") }, () => Mathf.RoundToInt(Sfx.Master * 3f), k =>
             {
                 Sfx.Master = k / 3f;
                 PlayerPrefs.SetFloat("volume", Sfx.Master);
             });
-            Choice(p, "Music", new[] { "OFF", "LOW", "MEDIUM", "FULL" }, () => Mathf.RoundToInt(Music.Volume * 3f), k => { Music.Volume = k / 3f; PlayerPrefs.SetFloat(Music.Pref, Music.Volume); });
-            Choice(p, "Graphics", new[] { "AUTO", "HIGH", "MEDIUM", "LOW" }, () => Ui.Graphics, Ui.SetGraphics);
-            Choice(p, "Goals and tips", new[] { "OFF", "ON" }, () => PlayerPrefs.GetInt("nextline", 1), k => PlayerPrefs.SetInt("nextline", k));
-            Choice(p, "Opening film", new[] { "FIRST RUN ONLY", "EVERY RUN" }, () => PlayerPrefs.GetInt("intro", 0), k => { PlayerPrefs.SetInt("intro", k); if (k == 1) PlayerPrefs.SetInt("introSeen", 0); });
+            Choice(p, L.N("Music"), new[] { L.N("OFF"), L.N("LOW"), L.N("MEDIUM"), L.N("FULL") }, () => Mathf.RoundToInt(Music.Volume * 3f), k => { Music.Volume = k / 3f; PlayerPrefs.SetFloat(Music.Pref, Music.Volume); });
+            Choice(p, L.N("Graphics"), new[] { L.N("AUTO"), L.N("HIGH"), L.N("MEDIUM"), L.N("LOW") }, () => Ui.Graphics, Ui.SetGraphics);
+            Choice(p, L.N("Goals and tips"), new[] { L.N("OFF"), L.N("ON") }, () => PlayerPrefs.GetInt("nextline", 1), k => PlayerPrefs.SetInt("nextline", k));
+            Choice(p, L.N("Opening film"), new[] { L.N("FIRST RUN ONLY"), L.N("EVERY RUN") }, () => PlayerPrefs.GetInt("intro", 0), k => { PlayerPrefs.SetInt("intro", k); if (k == 1) PlayerPrefs.SetInt("introSeen", 0); });
             // On a phone the interface is sized to the screen, so this does nothing there and is not shown.
-            var size = Choice(p, "Interface size", new[] { "SMALL", "NORMAL", "LARGE" }, () => Ui.SizeChoice, Ui.SetSize);
+            var size = Choice(p, L.N("Interface size"), new[] { L.N("SMALL"), L.N("NORMAL"), L.N("LARGE") }, () => Ui.SizeChoice, Ui.SetSize);
             // A phone has no T or Tab: seeing inside buildings and the street view are switched here.
-            var cut = Choice(p, "Cut roofs away", new[] { "OFF", "ON" }, () => game.cutawayAll ? 1 : 0, k => game.cutawayAll = k == 1);
-            var street = Choice(p, "Street view", new[] { "OFF", "ON" }, () => game.rig.street ? 1 : 0, k => { if (game.rig.street != (k == 1)) game.rig.ToggleStreet(); });
+            var cut = Choice(p, L.N("Cut roofs away"), new[] { L.N("OFF"), L.N("ON") }, () => game.cutawayAll ? 1 : 0, k => game.cutawayAll = k == 1);
+            var street = Choice(p, L.N("Street view"), new[] { L.N("OFF"), L.N("ON") }, () => game.rig.street ? 1 : 0, k => { if (game.rig.street != (k == 1)) game.rig.ToggleStreet(); });
             shown.Add(() => { Ui.Show(size, !Ui.Compact); Ui.Show(cut, Ui.Touch); Ui.Show(street, Ui.Touch); });
-            if (Ui.CanFullscreen) Choice(p, "Full screen", new[] { "TURN ON OR OFF" }, () => -1, k => Ui.Fullscreen());
+            if (Ui.CanFullscreen) Choice(p, L.N("Full screen"), new[] { L.N("TURN ON OR OFF") }, () => -1, k => Ui.Fullscreen());
             return p;
         }
 
@@ -255,7 +271,7 @@ namespace Horde
         void Refill()
         {
             foreach (var s in shown) s();
-            if (bestText != null) Ui.Set(bestText, Meta.BestWave > 0 ? "Best so far: wave " + Meta.BestWave : "");
+            if (bestText != null) Ui.Set(bestText, Meta.BestWave > 0 ? L.F("Best so far: wave {0}", Meta.BestWave) : "");
             if (keysDone && keysTouch == Ui.Touch) return;
             keysDone = true;
             keysTouch = Ui.Touch;
@@ -265,12 +281,12 @@ namespace Horde
                 foreach (var group in Ui.Touch ? TouchKeys : MouseKeys)
                 {
                     var col = Ui.Box(box, "key-col");
-                    Ui.Text(col, group[0], "key-head name amber");
+                    Ui.Text(col, L.T(group[0]), "key-head name amber");
                     for (int i = 1; i + 1 < group.Length; i += 2)
                     {
                         var row = Ui.Box(col, "key-row");
-                        Ui.Text(row, group[i], "key-k");
-                        Ui.Text(row, group[i + 1], "key-t dim");
+                        Ui.Text(row, L.T(group[i]), "key-k");
+                        Ui.Text(row, L.T(group[i + 1]), "key-t dim");
                     }
                 }
             }
@@ -285,23 +301,24 @@ namespace Horde
             side.Apply();
             titleRoot.style.backgroundImage = side;
             Ui.Text(titleMenu.list, "HORDE.EXE", "logo display");
-            Ui.Text(titleMenu.list, "Hold the cordon. They do not stop coming.", "tag dim");
-            Item(titleMenu, "PLAY", "go", Deploy);
+            Ui.Text(titleMenu.list, L.T("Hold the cordon. They do not stop coming."), "tag dim");
+            Item(titleMenu, L.T("PLAY"), "go", Deploy);
             // The page's own screens, where there is a page to show them (the browser build with its scripts).
             if (Game.HasPage)
             {
                 // Seven items: on a phone held sideways the column is pressed together to fit (Hud.uss .long).
                 titleMenu.list.AddToClassList("long");
-                Item(titleMenu, "RANKED", "", () => Game.Menu("ranked"));
-                Item(titleMenu, "CO-OP", "", () => Game.Menu("coop"));
-                Item(titleMenu, "LEADERBOARD", "", () => Game.Menu("board"));
+                Item(titleMenu, L.T("RANKED"), "", () => Game.Menu("ranked"));
+                Item(titleMenu, L.T("CO-OP"), "", () => Game.Menu("coop"));
+                Item(titleMenu, L.T("LEADERBOARD"), "", () => Game.Menu("board"));
             }
             int upgrades = titleMenu.items.Count;
-            Item(titleMenu, "UPGRADES", "", null, Upgrades());
-            Item(titleMenu, "HOW TO PLAY", "", null, HowTo());
-            Item(titleMenu, "SETTINGS", "", null, SettingsPage());
+            Item(titleMenu, L.T("UPGRADES"), "", null, Upgrades());
+            Item(titleMenu, L.T("HOW TO PLAY"), "", null, HowTo());
+            Item(titleMenu, L.T("SETTINGS"), "", null, SettingsPage(true));
             bestText = Ui.Text(titleMenu.list, "", "best dim");
-            OpenPage(titleMenu, upgrades + (PlayerPrefs.GetInt("coached", 0) == 0 && Meta.BestWave == 0 ? 1 : 0));
+            OpenPage(titleMenu, reopenSettings ? upgrades + 2 : upgrades + (PlayerPrefs.GetInt("coached", 0) == 0 && Meta.BestWave == 0 ? 1 : 0));
+            reopenSettings = false;
             titleMenu.at = 0;
             Light(titleMenu);
         }
@@ -335,7 +352,7 @@ namespace Horde
         {
             draftRoot = Ui.Box(root, "fill draft");
             draftRoot.pickingMode = PickingMode.Position;
-            Ui.Text(draftRoot, "CHOOSE AN UPGRADE", "draft-title display");
+            Ui.Text(draftRoot, L.T("CHOOSE AN UPGRADE"), "draft-title display");
             draftSub = Ui.Text(draftRoot, "", "draft-sub dim");
             var row = Ui.Box(draftRoot, "offers");
             for (int i = 0; i < 3; i++)
@@ -367,11 +384,11 @@ namespace Horde
             rerollBtn = Ui.Button(foot, " ", "", () =>
             {
                 if (!DraftReady || !Mine()) return;
-                if (game.supply < game.RerollPrice) { game.sfx.Ui(game.sfx.deny, 0.5f); Toast("Not enough supply"); return; }
+                if (game.supply < game.RerollPrice) { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(L.T("Not enough supply")); return; }
                 game.Do(game.mode == Mode.Coop ? new Order(Op.Reroll, game.offersDrawn) : new Order(Op.Reroll));
                 Sent();
             });
-            Ui.Button(foot, "DECIDE LATER", "", () => { game.Do(Op.Later); game.OpenDraft(false); AfterDraft(); });
+            Ui.Button(foot, L.T("DECIDE LATER"), "", () => { game.Do(Op.Later); game.OpenDraft(false); AfterDraft(); });
             Ui.Show(draftRoot, false);
         }
 
@@ -416,7 +433,7 @@ namespace Horde
             // In co-op the fight goes on behind the cards: a lighter shade.
             draftRoot.EnableInClassList("coop", game.mode == Mode.Coop);
             if (!on) return;
-            draftSub.text = (game.DraftNote() ?? "The fight waits while you choose.") + (game.offersOwed > 1 ? "  " + game.offersOwed + " to take." : "");
+            draftSub.text = (game.DraftNote() ?? L.T("The fight waits while you choose.")) + (game.offersOwed > 1 ? "  " + L.P(game.offersOwed, "{0} to take.", "{0} to take.") : "");
             for (int i = 0; i < 3; i++)
             {
                 var c = offerCards[i];
@@ -424,20 +441,20 @@ namespace Horde
                 Ui.Show(c.el, has);
                 if (!has) continue;
                 var o = game.offers[i];
-                c.name.text = o.name;
-                c.text.text = o.text;
+                c.name.text = L.T(o.name);
+                c.text.text = L.T(o.text);
                 var ch = game.up.Preview(o);
                 c.change.text = string.Join("\n", ch);
                 Ui.Show(c.change, ch.Count > 0);
                 int had = game.up.Count(o.name);
-                if (had > 0) c.name.text = o.name + "  " + new string('I', had + 1);
-                c.rank.text = Ranks[o.rare];
+                if (had > 0) c.name.text = L.T(o.name) + "  " + new string('I', had + 1);
+                c.rank.text = L.T(Ranks[o.rare]);
                 c.rank.style.color = RankInk[o.rare];
                 c.edge.style.backgroundColor = RankInk[o.rare];
                 c.name.style.color = o.rare == 0 ? Bone : RankInk[o.rare];
                 c.icon.style.backgroundImage = icons[Mathf.Clamp(o.icon, 0, icons.Length - 1)];
             }
-            rerollBtn.label.text = game.RerollPrice == 0 ? "NEW CARDS   FREE" : "NEW CARDS   " + game.RerollPrice;
+            rerollBtn.label.text = game.RerollPrice == 0 ? L.T("NEW CARDS   FREE") : L.F("NEW CARDS   {0}", game.RerollPrice);
             rerollBtn.EnableInClassList("off", game.supply < game.RerollPrice);
         }
 
@@ -448,17 +465,17 @@ namespace Horde
             Sfx.Master = PlayerPrefs.GetFloat("volume", Sfx.Master);
             pauseMenu = NewMenu("pause");
             pauseRoot = pauseMenu.root;
-            pausedTitle = Ui.Text(pauseMenu.list, "PAUSED", "menu-title display");
+            pausedTitle = Ui.Text(pauseMenu.list, L.T("PAUSED"), "menu-title display");
             pausedNote = Ui.Text(pauseMenu.list, "", "tag dim");
-            Item(pauseMenu, "RESUME", "go", () => game.AskPause());
-            Item(pauseMenu, "THIS RUN", "", null, RunPage());
-            Item(pauseMenu, "HOW TO PLAY", "", null, HowTo());
-            Item(pauseMenu, "SETTINGS", "", null, SettingsPage());
+            Item(pauseMenu, L.T("RESUME"), "go", () => game.AskPause());
+            Item(pauseMenu, L.T("THIS RUN"), "", null, RunPage());
+            Item(pauseMenu, L.T("HOW TO PLAY"), "", null, HowTo());
+            Item(pauseMenu, L.T("SETTINGS"), "", null, SettingsPage(false));
             // Leaving a run keeps what it has earned so far: the second press says how much, and banks it on the way out.
-            Func<string> keeps = () => { int n = Meta.Worth(game); return n > 0 ? "SURE? +" + n + " EARNED" : "SURE?"; };
-            againBtn = Risky(pauseMenu, "START AGAIN", () => { game.Bank(); Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
+            Func<string> keeps = () => { int n = Meta.Worth(game); return n > 0 ? L.F("SURE? +{0} EARNED", n) : L.T("SURE?"); };
+            againBtn = Risky(pauseMenu, L.T("START AGAIN"), () => { game.Bank(); Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
             // A ranked run ends where it stands (its result goes to the server); co-op leaves the match.
-            Risky(pauseMenu, "QUIT TO TITLE", () => { if (game.LeaveRun()) return; game.Bank(); StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
+            Risky(pauseMenu, L.T("QUIT TO TITLE"), () => { if (game.LeaveRun()) return; game.Bank(); StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
             OpenPage(pauseMenu, 1);
             pauseMenu.at = 0;
             Light(pauseMenu);
@@ -476,9 +493,9 @@ namespace Horde
             if (ranked)
             {
                 int t = Mathf.FloorToInt(game.pausedFor);
-                Ui.Set(pausedNote, "RANKED   ·   stood still " + t / 60 + ":" + (t % 60).ToString("00") + " of " + (int)(Game.PauseAllowed / 60) + ":00   ·   QUIT ends the run here");
+                Ui.Set(pausedNote, L.T("RANKED") + "   ·   " + L.F("stood still {0}:{1} of {2}:00", t / 60, (t % 60).ToString("00"), (int)(Game.PauseAllowed / 60)) + "   ·   " + L.T("QUIT ends the run here"));
             }
-            else if (game.mode == Mode.Coop) Ui.Set(pausedNote, "CO-OP   ·   paused for everyone   ·   QUIT leaves the match");
+            else if (game.mode == Mode.Coop) Ui.Set(pausedNote, L.T("CO-OP") + "   ·   " + L.T("paused for everyone") + "   ·   " + L.T("QUIT leaves the match"));
         }
 
         // ---- co-op: who is in the match, and a mark while the others' orders are awaited -----------------
@@ -506,7 +523,7 @@ namespace Horde
             if (root == null || waitText == null && !on) return;
             if (waitText == null)
             {
-                waitText = Ui.Text(root, "WAITING FOR THE OTHER PLAYER", "name sh");
+                waitText = Ui.Text(root, L.T("WAITING FOR THE OTHER PLAYER"), "name sh");
                 waitText.pickingMode = PickingMode.Ignore;
                 waitText.style.position = Position.Absolute;
                 waitText.style.right = 14;
@@ -538,7 +555,7 @@ namespace Horde
             endReach = Ui.Text(reach, "", "end-reach name amber");
             endBest = Ui.Text(reach, "", "end-best name");
             var row = Ui.Box(plate, "stats");
-            string[] names = { "SCORE", "HOSTILES DOWN", "TROOPS LOST", "TIME", "COMMENDATIONS" };
+            string[] names = { L.T("SCORE"), L.T("HOSTILES DOWN"), L.T("TROOPS LOST"), L.T("TIME"), L.T("COMMENDATIONS") };
             for (int i = 0; i < stat.Length; i++)
             {
                 var s = Ui.Box(row, "stat");
@@ -557,13 +574,13 @@ namespace Horde
             endMenu = new Menu { root = endRoot, list = Ui.Box(endRoot, "end-btns"), body = new Plate() };
             // After a ranked run, again means a new ticket from the page; after co-op, back to the match's room. Only a
             // solo run starts the next one here.
-            endAgain = Item(endMenu, "PLAY AGAIN", "go", () =>
+            endAgain = Item(endMenu, L.T("PLAY AGAIN"), "go", () =>
             {
                 if (game.mode == Mode.Ranked) Game.Menu("ranked");
                 else if (game.mode == Mode.Coop) Game.Menu("coop");
                 else { Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }
             });
-            Item(endMenu, "UPGRADES AND TITLE", "", () => StartCoroutine(FadeThen(() => game.Restart())));
+            Item(endMenu, L.T("UPGRADES AND TITLE"), "", () => StartCoroutine(FadeThen(() => game.Restart())));
             endMenu.at = 0;
         }
 
@@ -578,24 +595,24 @@ namespace Horde
 
         public void ShowEnd(bool won)
         {
-            endTitle.text = won ? "CORDON HELD" : "CORDON LOST";
-            endAgain.label.text = game.mode == Mode.Ranked ? "RANKED AGAIN" : game.mode == Mode.Coop ? "CO-OP ROOM" : "PLAY AGAIN";
+            endTitle.text = won ? L.T("CORDON HELD") : L.T("CORDON LOST");
+            endAgain.label.text = game.mode == Mode.Ranked ? L.T("RANKED AGAIN") : game.mode == Mode.Coop ? L.T("CO-OP ROOM") : L.T("PLAY AGAIN");
             endTitle.style.color = won ? Amber : Red;
-            Ui.Set(endCause, game.endCause);
+            Ui.Set(endCause, L.T(game.endCause));
             Ui.Show(endCause, game.endCause.Length > 0);
-            endReach.text = game.wave > 0 ? "REACHED WAVE " + game.wave : "FELL BEFORE WAVE 1";
+            endReach.text = game.wave > 0 ? L.F("REACHED WAVE {0}", game.wave) : L.T("FELL BEFORE WAVE 1");
             bool best = Meta.BestWave > game.bestBefore;
-            endBest.text = best ? "NEW BEST" : game.bestBefore > 0 ? "best: wave " + game.bestBefore : "";
+            endBest.text = best ? L.T("NEW BEST") : game.bestBefore > 0 ? L.F("best: wave {0}", game.bestBefore) : "";
             endBest.style.color = best ? Green : Dim;
-            stat[0].text = game.Score().ToString("N0");
-            stat[1].text = game.horde.kills.ToString("N0");
+            stat[0].text = game.Score().ToString("N0", L.Fmt);
+            stat[1].text = game.horde.kills.ToString("N0", L.Fmt);
             stat[2].text = game.lost.ToString();
             stat[3].text = (int)(game.elapsed / 60) + ":" + ((int)(game.elapsed % 60)).ToString("00");
             stat[4].text = "+" + game.earned;
             scoreParts.text = game.ScoreBreakdown();
-            taken.text = game.up.list.Count > 0 ? "UPGRADES TAKEN:   " + string.Join("   ", game.up.list) : "";
+            taken.text = game.up.list.Count > 0 ? L.T("UPGRADES TAKEN:") + "   " + string.Join("   ", game.up.list.ConvertAll(L.T)) : "";
             // Where the supply came from and went: in minus out is what is left on the counter.
-            ledger.text = game.ledger.Summary() + "\nUNSPENT " + game.supply.ToString("N0") + "      CITY SEED " + game.seed;
+            ledger.text = game.ledger.Summary() + "\n" + L.F("UNSPENT {0}", game.supply.ToString("N0", L.Fmt)) + "      " + L.F("CITY SEED {0}", game.seed);
             endShown = Time.unscaledTime;
             endMenu.at = 0;
             Light(endMenu);
@@ -665,15 +682,15 @@ namespace Horde
             spTime = Ui.Text(right, "", "sp-time sh");
             spKills = Ui.Text(right, "", "sp-kills sh");
             var tools = Ui.Box(sight, "sp-tools");
-            Ui.Button(tools, "HOT / COLD", "", () => { if (onSwap != null) onSwap(); });
+            Ui.Button(tools, L.T("HOT / COLD"), "", () => { if (onSwap != null) onSwap(); });
             // LEAVE asks once (the gunner's own code: the label reads SURE? while it waits for the second press).
-            spLeave = Ui.Button(tools, "LEAVE", "", () => { if (onLeave != null) onLeave(); });
+            spLeave = Ui.Button(tools, L.T("LEAVE"), "", () => { if (onLeave != null) onLeave(); });
             var spPause = Ui.Button(tools, "", "sp-pause", () => game.AskPause());
             spPause.Add(new Glyph("pause", 16) { ink = Color.white });
             spData = Ui.Text(sight, "", "sp-data sh");
             // The zoom bar: narrow at the top, wide at the bottom; the mark is the gun in hand's narrowest useful lens.
             var zoom = Ui.Box(sight, "sp-zoom");
-            Ui.Text(zoom, "ZOOM", "sp-zoom-t sh");
+            Ui.Text(zoom, L.T("ZOOM"), "sp-zoom-t sh");
             var track = Ui.Box(zoom, "sp-zoom-track");
             spZoomLens = Ui.Box(track, "sp-zoom-lens");
             spZoomNow = Ui.Box(track, "sp-zoom-now");
@@ -688,14 +705,14 @@ namespace Horde
                 spGunBar[i] = Ui.Box(Ui.Box(spGun[i], "sp-gun-back"), "sp-gun-bar");
             }
             spVoice = Ui.Text(sight, "", "sp-voice sh");
-            spHelp = Ui.Text(sight, "Hold left mouse: fire     1 2 3: gun     Wheel: zoom     W A S D or screen edge: move     T: hot / cold     P: pause     Esc: leave", "sp-help sh");
-            spDanger = Ui.Text(sight, "DANGER CLOSE", "sp-danger sh");
+            spHelp = Ui.Text(sight, L.T("Hold left mouse: fire     1 2 3: gun     Wheel: zoom     W A S D or screen edge: move     T: hot / cold     P: pause     Esc: leave"), "sp-help sh");
+            spDanger = Ui.Text(sight, L.T("DANGER CLOSE"), "sp-danger sh");
             // The field's alarms are not drawn up here: the one that ends the run is.
-            spPost = Ui.Text(sight, "COMMAND POST UNDER ATTACK", "sp-post sh");
+            spPost = Ui.Text(sight, L.T("COMMAND POST UNDER ATTACK"), "sp-post sh");
             spFire = Ui.Box(sight, "sp-fire");
             spFire.pickingMode = PickingMode.Position;
             spFire.name = "sp-fire";
-            Ui.Text(spFire, "FIRE", "sp-fire-t");
+            Ui.Text(spFire, L.T("FIRE"), "sp-fire-t");
             Ui.Show(sight, false);
         }
 
@@ -744,15 +761,15 @@ namespace Horde
         public void ShowSight(SightState s)
         {
             Ui.Set(spMode, s.mode);
-            Ui.Set(spTime, "STATION  " + Mathf.CeilToInt(s.time) + " s");
+            Ui.Set(spTime, L.F("STATION  {0} s", Mathf.CeilToInt(s.time)));
             spTime.style.opacity = s.time < 8f && Mathf.Repeat(Time.unscaledTime, 0.5f) < 0.2f ? 0.3f : 1f;
-            Ui.Set(spKills, "KILLS  " + s.kills);
+            Ui.Set(spKills, L.F("KILLS  {0}", s.kills));
             Ui.Set(spData, s.data);
             Ui.Set(spVoice, s.voice);
             spVoice.style.opacity = s.voiceA;
             spDanger.style.opacity = s.dangerA;
             spPost.style.opacity = !s.post ? 0f : Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.55f ? 1f : 0.3f;
-            Ui.Set(spLeave.label, s.leaving ? "SURE?" : "LEAVE");
+            Ui.Set(spLeave.label, s.leaving ? L.T("SURE?") : L.T("LEAVE"));
             spFire.EnableInClassList("down", s.firing);
             spZoomNow.style.top = Length.Percent(100f * s.zoom);
             spZoomLens.style.top = Length.Percent(100f * s.lens);

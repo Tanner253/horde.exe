@@ -147,7 +147,7 @@ namespace Horde
             if (s == null || ResearchProblem(s, t, true) != null) return 0;
             int cost = NextCost(t);
             if (supply < cost) return cost;
-            if (Do(Op.Research, s.id, (int)t)) BotLog("research " + TechName(t, s.works.researchLevel));
+            if (Do(Op.Research, s.id, (int)t)) BotLog("research " + TechId(t, s.works.researchLevel));
             return 0;
         }
 
@@ -170,7 +170,7 @@ namespace Horde
                     if (cost < bestCost) { bestCost = cost; best = t; }
                 }
                 if (best == Tech.None || supply - bestCost < botReserve + 40) continue;
-                if (Do(Op.Research, s.id, (int)best)) BotLog("research " + TechName(best, w.researchLevel));
+                if (Do(Op.Research, s.id, (int)best)) BotLog("research " + TechId(best, w.researchLevel));
             }
         }
 

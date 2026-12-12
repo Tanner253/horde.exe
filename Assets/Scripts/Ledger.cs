@@ -11,8 +11,8 @@ namespace Horde
     public class Ledger
     {
         public static readonly int Sources = System.Enum.GetValues(typeof(Source)).Length, Sinks = System.Enum.GetValues(typeof(Sink)).Length;
-        static readonly string[] SourceName = { "Start", "Kills", "Strays", "Wave bonus", "Outposts", "Landmarks", "Hold bonus", "Crates", "Loot", "Windows", "Survivors", "Early call", "Alpha", "Cards", "Refunds", "Debug" };
-        static readonly string[] SinkName = { "Troops", "Fortifications", "Air support", "Repairs", "Holdings", "Rerolls", "Demolition", "Ammunition", "Buildings", "Research" };
+        static readonly string[] SourceName = { L.N("Start"), L.N("Kills"), L.N("Strays"), L.N("Wave bonus"), L.N("Outposts"), L.N("Landmarks"), L.N("Hold bonus"), L.N("Crates"), L.N("Loot"), L.N("Windows"), L.N("Survivors"), L.N("Early call"), L.N("Alpha"), L.N("Cards"), L.N("Refunds"), L.N("Debug") };
+        static readonly string[] SinkName = { L.N("Troops"), L.N("Fortifications"), L.N("Air support"), L.N("Repairs"), L.N("Holdings"), L.N("Rerolls"), L.N("Demolition"), L.N("Ammunition"), L.N("Buildings"), L.N("Research") };
         public static string NameOf(Source s) { return SourceName[(int)s]; }
         public static string NameOf(Sink s) { return SinkName[(int)s]; }
 
@@ -76,9 +76,9 @@ namespace Horde
         public string Summary()
         {
             var sb = new StringBuilder();
-            sb.Append("SUPPLY IN ").Append(TotalIn.ToString("N0")).Append(":  ");
+            sb.Append(L.F("SUPPLY IN {0}:", TotalIn.ToString("N0", L.Fmt))).Append("  ");
             Append(sb, income, SourceName);
-            sb.Append("\nSUPPLY OUT ").Append(TotalOut.ToString("N0")).Append(":  ");
+            sb.Append('\n').Append(L.F("SUPPLY OUT {0}:", TotalOut.ToString("N0", L.Fmt))).Append("  ");
             Append(sb, spend, SinkName);
             return sb.ToString();
         }
@@ -88,11 +88,11 @@ namespace Horde
             var idx = new List<int>();
             for (int i = 0; i < values.Length; i++) if (values[i] != 0) idx.Add(i);
             idx.Sort((a, b) => values[b].CompareTo(values[a]));
-            if (idx.Count == 0) { sb.Append("none"); return; }
+            if (idx.Count == 0) { sb.Append(L.T("none")); return; }
             for (int k = 0; k < idx.Count; k++)
             {
                 if (k > 0) sb.Append("   ");
-                sb.Append(names[idx[k]]).Append(' ').Append(values[idx[k]].ToString("N0"));
+                sb.Append(L.T(names[idx[k]])).Append(' ').Append(values[idx[k]].ToString("N0", L.Fmt));
             }
         }
 

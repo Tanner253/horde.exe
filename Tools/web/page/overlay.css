@@ -6,6 +6,16 @@
 @font-face { font-family: 'Horde Display'; src: url('Anton.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Horde Cond'; src: url('Oswald-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'Horde Text'; src: url('Roboto-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+/* The translations' letters (Tools/lang/subset.py): Cyrillic for the headline face, and Chinese, Japanese and Korean cut
+   to the characters the tables use. A browser fetches one only when the page shows a letter in its range. The
+   language's own CJK face comes first (html[lang], set by lang.js). */
+@font-face { font-family: 'Horde Head Cyr'; src: url('HordeHeadCyr.ttf') format('truetype'); font-weight: 100 900; font-display: swap; unicode-range: U+0400-052F, U+1E9E, U+2116; }
+@font-face { font-family: 'Horde SC'; src: url('HordeCJK-SC.ttf') format('truetype'); font-weight: 100 900; font-display: swap; unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF; }
+@font-face { font-family: 'Horde JP'; src: url('HordeCJK-JP.ttf') format('truetype'); font-weight: 100 900; font-display: swap; unicode-range: U+2E80-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF; }
+@font-face { font-family: 'Horde KR'; src: url('HordeCJK-KR.ttf') format('truetype'); font-weight: 100 900; font-display: swap; unicode-range: U+1100-11FF, U+3000-303F, U+3130-318F, U+AC00-D7AF, U+FF00-FFEF; }
+:root { --cjk: 'Horde SC', 'Horde JP', 'Horde KR'; }
+:root:lang(ja) { --cjk: 'Horde JP', 'Horde SC', 'Horde KR'; }
+:root:lang(ko) { --cjk: 'Horde KR', 'Horde JP', 'Horde SC'; }
 
 .hx, .hx-strip {
   --ink: rgb(222, 214, 194);
@@ -13,9 +23,9 @@
   --amber: rgb(240, 172, 66);
   --red: rgb(232, 88, 66);
   --green: rgb(146, 190, 106);
-  --display: 'Horde Display', Impact, Haettenschweiler, 'Arial Narrow', sans-serif;
-  --cond: 'Horde Cond', 'Arial Narrow', 'Roboto Condensed', Impact, sans-serif;
-  --text: 'Horde Text', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --display: 'Horde Display', 'Horde Head Cyr', var(--cjk), Impact, Haettenschweiler, 'Arial Narrow', sans-serif;
+  --cond: 'Horde Cond', var(--cjk), 'Arial Narrow', 'Roboto Condensed', Impact, sans-serif;
+  --text: 'Horde Text', var(--cjk), Roboto, 'Helvetica Neue', Arial, sans-serif;
   /* One size drives the rest: 20px on a 1080p desktop, 13px on a phone on its side. */
   --fs: clamp(13px, min(1.05vw, 1.85vh), 20px);
   --bh: clamp(44px, 5.6vh, 60px);   /* a main button */

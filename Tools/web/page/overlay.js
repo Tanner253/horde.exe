@@ -43,30 +43,30 @@
     return { wrap: wrap, input: input };
   }
   var isField = function (e) { return !!e && (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA'); };
-  var num = function (n) { return Number(n || 0).toLocaleString('en-US'); };
+  var num = function (n) { return HX_L.num(n); };
   // "3 d 4 h", "2 h 15 min", "12 min", "40 s", with spaces that do not break a line.
   function span(sec) {
     sec = Math.max(0, Math.round(sec));
     var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), t;
-    if (d >= 1) t = d + ' d ' + h + ' h';
-    else if (h >= 1) t = h + ' h ' + m + ' min';
-    else if (m >= 1) t = m + ' min';
-    else t = sec + ' s';
+    if (d >= 1) t = HX_L.F('{0} d {1} h', d, h);
+    else if (h >= 1) t = HX_L.F('{0} h {1} min', h, m);
+    else if (m >= 1) t = HX_L.F('{0} min', m);
+    else t = HX_L.F('{0} s', sec);
     return t.replace(/ /g, '\u00a0');
   }
   function ago(at) {
     var s = Math.max(0, (Date.now() - at) / 1000);
-    if (s < 60) return 'just now';
-    if (s < 3600) return Math.floor(s / 60) + ' min ago';
-    if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-    if (s < 30 * 86400) return Math.floor(s / 86400) + ' d ago';
-    try { return new Date(at).toLocaleDateString(); } catch (e) { return ''; }
+    if (s < 60) return HX_L.T('just now');
+    if (s < 3600) return HX_L.F('{0} min ago', Math.floor(s / 60));
+    if (s < 86400) return HX_L.F('{0} h ago', Math.floor(s / 3600));
+    if (s < 30 * 86400) return HX_L.F('{0} d ago', Math.floor(s / 86400));
+    try { return new Date(at).toLocaleDateString(doc.documentElement.lang || undefined); } catch (e) { return ''; }
   }
   function seasonLine(s) {
     if (!s) return '';
-    if (s.ended || Date.now() >= s.endsAt) return 'season over';
-    if (s.frozen) return 'board closed';
-    return 'ends in ' + span((s.endsAt - Date.now()) / 1000);
+    if (s.ended || Date.now() >= s.endsAt) return HX_L.T('season over');
+    if (s.frozen) return HX_L.T('board closed');
+    return HX_L.F('ends in {0}', span((s.endsAt - Date.now()) / 1000));
   }
 
   // ---- the layer and its screens ----
@@ -104,7 +104,15 @@
     return out;
   }
   // 'auto': the game opened it, not the player (a result card).
+  var swap = -1;            // the stack index being drawn again in a new language (see relang)
   function push(scr, over, auto) {
+    if (swap >= 0) {
+      var old = stack[swap];
+      scr.auto = old.auto; scr.el.hidden = old.el.hidden;
+      stack[swap] = scr;
+      root.appendChild(scr.el);
+      return scr;
+    }
     if (!over) while (stack.length) drop(stack.pop());
     else if (top()) top().el.hidden = true;
     scr.auto = !!auto;
@@ -150,7 +158,7 @@
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', title); p.tabIndex = -1;
     scr.head = el('header', 'hx-head');
     scr.side = el('div', 'hx-side');
-    scr.x = button(closeLabel || 'CLOSE', 'small', function () { scr.esc(); });
+    scr.x = button(closeLabel || HX_L.T('CLOSE'), 'small', function () { scr.esc(); });
     add(scr.head, el('h2', 'hx-title', title), scr.side, scr.x);
     scr.body = el('div', 'hx-body');
     scr.foot = el('footer', 'hx-foot');
@@ -166,7 +174,7 @@
     var scr = new Screen(name);
     var p = scr.el = el('section', 'hx-plate hx-cut card');
     p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-label', kicker); p.tabIndex = -1;
-    scr.x = button('CLOSE', 'small hx-card-x', function () { scr.esc(); });
+    scr.x = button(HX_L.T('CLOSE'), 'small hx-card-x', function () { scr.esc(); });
     scr.body = el('div', 'hx-body');
     scr.verdict = el('div', 'hx-verdict'); scr.verdict.setAttribute('role', 'status'); scr.verdict.setAttribute('aria-live', 'polite');
     scr.detail = el('p', 'hx-detail');
@@ -267,11 +275,12 @@
   // =====================================================================================
   // Not switched on
   // =====================================================================================
-  function openOff(title) {
+  function openOff(title, again) {
     var scr = frame('off', title);
+    scr.again = again;
     scr.el.classList.add('narrow');
-    add(scr.body, el('p', 'hx-lead', 'Online play is not switched on yet for this copy of the game.'),
-      el('p', 'hx-dim', 'Solo play works as always. Ranked, the leaderboard and co-op open here when the server is up.'));
+    add(scr.body, el('p', 'hx-lead', HX_L.T('Online play is not switched on yet for this copy of the game.')),
+      el('p', 'hx-dim', HX_L.T('Solo play works as always. Ranked, the leaderboard and co-op open here when the server is up.')));
     scr.foot.hidden = true;
     return push(scr);
   }
@@ -284,37 +293,42 @@
     var wait = t.retryAfter > 0 ? span(t.retryAfter) : '';
     switch (t.reason) {
       case 'session_limit': case 'device_limit':
-        return 'Today\'s ten ranked runs are used up on this device. More ' + (wait ? 'in ' + wait + ', at midnight UTC' : 'at midnight UTC') + '.';
-      case 'network_limit': return 'Too many ranked runs were started from your network this hour. Try again ' + (wait ? 'in ' + wait : 'within the hour') + '.';
-      case 'pending_limit': return 'Your earlier runs are still waiting for the replay check. Play again when one has been judged: try in a minute.';
-      case 'rate_limited': return 'Too many tries in a row. Wait ' + (wait || 'a moment') + ', then press PLAY RANKED again.';
-      case 'build_not_active': return 'A newer version of the game is out. Reload the page to get it, then play ranked.';
-      case 'season_frozen': return 'This season is over and its board is closed. Ranked opens again with the next season.';
-      case 'no_season': return 'No season is running right now. Ranked opens again with the next one.';
-      case 'banned': return (t.message || 'This device is banned from ranked play.') + ' Solo play and co-op still work.';
-      case 'bad_address': return 'The server did not take that address. Paste it again and check both ends.';
-      case 'bad_device': case 'bad_build': return 'This browser could not be set up for ranked play. Try another browser.';
-      case 'origin': return 'This copy of the game is not allowed to reach the ranked server.';
-      case 'offline': return 'No connection to the ranked server. Check your connection and try again.';
-      case 'unsent': return 'Your last run is still on its way to the server. Wait for it to arrive, then play again.';
-      case 'off': return 'Online play is not switched on yet for this copy of the game.';
-      default: return 'The ranked server is having trouble. Try again in a moment. (' + t.reason + ')';
+        return wait ? HX_L.F("Today's ten ranked runs are used up on this device. More in {0}, at midnight UTC.", wait)
+          : HX_L.T("Today's ten ranked runs are used up on this device. More at midnight UTC.");
+      case 'network_limit': return wait ? HX_L.F('Too many ranked runs were started from your network this hour. Try again in {0}.', wait)
+        : HX_L.T('Too many ranked runs were started from your network this hour. Try again within the hour.');
+      case 'pending_limit': return HX_L.T('Your earlier runs are still waiting for the replay check. Play again when one has been judged: try in a minute.');
+      case 'rate_limited': return wait ? HX_L.F('Too many tries in a row. Wait {0}, then press PLAY RANKED again.', wait)
+        : HX_L.T('Too many tries in a row. Wait a moment, then press PLAY RANKED again.');
+      case 'build_not_active': return HX_L.T('A newer version of the game is out. Reload the page to get it, then play ranked.');
+      case 'season_frozen': return HX_L.T('This season is over and its board is closed. Ranked opens again with the next season.');
+      case 'no_season': return HX_L.T('No season is running right now. Ranked opens again with the next one.');
+      // t.message is the server's own sentence (English), shown as it came.
+      case 'banned': return t.message ? HX_L.F('{0} Solo play and co-op still work.', t.message)
+        : HX_L.T('This device is banned from ranked play. Solo play and co-op still work.');
+      case 'bad_address': return HX_L.T('The server did not take that address. Paste it again and check both ends.');
+      case 'bad_device': case 'bad_build': return HX_L.T('This browser could not be set up for ranked play. Try another browser.');
+      case 'origin': return HX_L.T('This copy of the game is not allowed to reach the ranked server.');
+      case 'offline': return HX_L.T('No connection to the ranked server. Check your connection and try again.');
+      case 'unsent': return HX_L.T('Your last run is still on its way to the server. Wait for it to arrive, then play again.');
+      case 'off': return HX_L.T('Online play is not switched on yet for this copy of the game.');
+      default: return HX_L.F('The ranked server is having trouble. Try again in a moment. ({0})', t.reason);
     }
   }
   // What is wrong with an address, as it is typed.
   function addressHint(v) {
     var c = N.checkAddress(v);
-    if (c.ok) return { tone: 'good', text: 'Looks right: ' + N.shortAddress(v) + ', ' + v.length + ' characters.' };
+    if (c.ok) return { tone: 'good', text: HX_L.P(v.length, 'Looks right: {1}, {0} character.', 'Looks right: {1}, {0} characters.', N.shortAddress(v)) };
     switch (c.why) {
-      case 'empty': return { tone: '', text: 'Only the public address. Never type a seed phrase or a private key here, or anywhere in this game.' };
-      case 'char': return { tone: 'bad', text: '"' + c.ch + '" is never part of an address. Paste it again instead of typing it.' };
-      case 'short': return { tone: 'bad', text: 'Too short: ' + c.len + ' characters, an address has 32 to 44.' };
-      case 'long': return { tone: 'bad', text: 'Too long: ' + c.len + ' characters, an address has 32 to 44.' };
-      default: return { tone: 'bad', text: 'That is not a whole address: a character is wrong or missing. Paste it again.' };
+      case 'empty': return { tone: '', text: HX_L.T('Only the public address. Never type a seed phrase or a private key here, or anywhere in this game.') };
+      case 'char': return { tone: 'bad', text: HX_L.F('"{0}" is never part of an address. Paste it again instead of typing it.', c.ch) };
+      case 'short': return { tone: 'bad', text: HX_L.P(c.len, 'Too short: {0} character, an address has 32 to 44.', 'Too short: {0} characters, an address has 32 to 44.') };
+      case 'long': return { tone: 'bad', text: HX_L.P(c.len, 'Too long: {0} character, an address has 32 to 44.', 'Too long: {0} characters, an address has 32 to 44.') };
+      default: return { tone: 'bad', text: HX_L.T('That is not a whole address: a character is wrong or missing. Paste it again.') };
     }
   }
   function pasteInto(input, done, refused) {
-    var no = function () { refused(coarse.matches ? 'The browser kept the clipboard to itself. Hold a finger on the field and choose Paste.' : 'The browser kept the clipboard to itself. Click the field and press Ctrl+V (Cmd+V on a Mac).'); };
+    var no = function () { refused(coarse.matches ? HX_L.T('The browser kept the clipboard to itself. Hold a finger on the field and choose Paste.') : HX_L.T('The browser kept the clipboard to itself. Click the field and press Ctrl+V (Cmd+V on a Mac).')); };
     if (navigator.clipboard && navigator.clipboard.readText) {
       navigator.clipboard.readText().then(function (t) { input.value = String(t || '').replace(/\s+/g, ''); done(); }, no);
     } else no();
@@ -324,7 +338,7 @@
   function startRanked(scr, address, say, idle) {
     var lock = function (on) { scr.busy = on; (scr.locks || [scr.x]).forEach(function (b) { if (b) b.disabled = on; }); };
     lock(true);
-    say('Getting a ticket, a few seconds.', '');
+    say(HX_L.T('Getting a ticket, a few seconds.'), '');
     N.ranked.ticket(address).then(function (t) {
       lock(false);
       if (t.ok) {
@@ -340,51 +354,52 @@
   }
 
   function openRanked() {
-    if (!N.on) return openOff('RANKED');
-    var scr = frame('ranked', 'RANKED');
+    if (!N.on) return openOff(HX_L.T('RANKED'), openRanked);
+    var scr = frame('ranked', HX_L.T('RANKED'));
+    scr.again = openRanked;
     var cols = el('div', 'hx-cols addr'), left = el('div', 'hx-col'), right = el('div', 'hx-col');
 
     var lost = N.ranked.lost();
     if (lost) {
       var note = el('div', 'hx-notice hx-cut hx-nokb', lost.ended
-        ? 'Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.'
-        : 'Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.');
+        ? HX_L.T('Your last ranked run had ended, but the page was reloaded before it reached the server. It was not counted.')
+        : HX_L.T('Your last ranked run ended when the page was reloaded. A ranked run cannot be picked up again, so it was not counted.'));
       scr.body.appendChild(note);
       scr.stops.push(N.ranked.lostSeen);
     }
 
-    left.appendChild(el('p', 'hx-lead hx-nokb', 'Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.'));
+    left.appendChild(el('p', 'hx-lead hx-nokb', HX_L.T('Top of the board at season end wins the prize, paid by hand in SOL to the address you enter.')));
     var group = el('div', 'hx-group');
-    group.appendChild(el('div', 'hx-label', 'Your Solana address'));
+    group.appendChild(el('div', 'hx-label', HX_L.T('Your Solana address')));
     var row = el('div', 'hx-row'), hint = el('div', 'hx-note');
-    var f = field({ label: 'Your Solana address', placeholder: 'Paste your address', max: 64, hint: 'done', cls: 'addr' });
+    var f = field({ label: HX_L.T('Your Solana address'), placeholder: HX_L.T('Paste your address'), max: 64, hint: 'done', cls: 'addr' });
     var saved = el('div', 'hx-saved hx-cut');
     // CHANGE puts the saved address in the field, selected: a paste replaces it, and nothing is lost by a slip.
-    var change = button('CHANGE', 'small', function () { f.input.value = N.address(); edit(true); f.input.focus(); try { f.input.select(); } catch (e) { /* nothing to select */ } });
-    var paste = button('PASTE', 'small', function () {
+    var change = button(HX_L.T('CHANGE'), 'small', function () { f.input.value = N.address(); edit(true); f.input.focus(); try { f.input.select(); } catch (e) { /* nothing to select */ } });
+    var paste = button(HX_L.T('PASTE'), 'small', function () {
       pasteInto(f.input, function () { check(); if (N.checkAddress(f.input.value).ok) play.focus(); }, function (why) { f.input.focus(); hint.textContent = why; hint.className = 'hx-note'; });
     });
     add(row, f.wrap, saved, paste, change);
     add(group, row, hint);
     left.appendChild(group);
 
-    right.appendChild(el('div', 'hx-label', 'Ranked rules'));
+    right.appendChild(el('div', 'hx-label', HX_L.T('Ranked rules')));
     var rules = el('ul', 'hx-rules');
-    ['A fresh map every run.', 'Fixed rules: no perks, no opening film.', 'Speed up to 3x.', '10 minutes of pause in total.', 'One try at a time, ten a day.']
+    [HX_L.T('A fresh map every run.'), HX_L.T('Fixed rules: no perks, no opening film.'), HX_L.T('Speed up to 3x.'), HX_L.T('10 minutes of pause in total.'), HX_L.T('One try at a time, ten a day.')]
       .forEach(function (t) { rules.appendChild(el('li', '', t)); });
     right.appendChild(rules);
     add(cols, left, right);
     scr.body.appendChild(cols);
 
-    var reload = button('RELOAD', '', function () { location.reload(); });
+    var reload = button(HX_L.T('RELOAD'), '', function () { location.reload(); });
     reload.hidden = true;
-    var play = button('PLAY RANKED', 'go', function () {
+    var play = button(HX_L.T('PLAY RANKED'), 'go', function () {
       var a = editing ? f.input.value : N.address();
-      if (!N.checkAddress(a).ok) { edit(true); check(); f.input.focus(); scr.say(a ? 'That address is not right yet: see under the field.' : 'Paste your address first.', 'bad'); return; }
+      if (!N.checkAddress(a).ok) { edit(true); check(); f.input.focus(); scr.say(a ? HX_L.T('That address is not right yet: see under the field.') : HX_L.T('Paste your address first.'), 'bad'); return; }
       N.setAddress(a);
-      play.disabled = true; play.textContent = 'GETTING A TICKET';
+      play.disabled = true; play.textContent = HX_L.T('GETTING A TICKET');
       startRanked(scr, a, scr.say, function (t) {
-        play.disabled = false; play.textContent = 'PLAY RANKED';
+        play.disabled = false; play.textContent = HX_L.T('PLAY RANKED');
         reload.hidden = t.reason !== 'build_not_active';
       });
     });
@@ -397,7 +412,7 @@
       f.wrap.hidden = paste.hidden = !on;
       saved.hidden = change.hidden = on;
       if (on) check();
-      else { saved.textContent = N.shortAddress(N.address()); hint.textContent = 'Kept on this device. The prize would go to this address.'; hint.className = 'hx-note'; }
+      else { saved.textContent = N.shortAddress(N.address()); hint.textContent = HX_L.T('Kept on this device. The prize would go to this address.'); hint.className = 'hx-note'; }
     }
     function check() {
       var v = f.input.value.replace(/\s+/g, '');
@@ -433,34 +448,35 @@
   function notCounted(reason) {
     switch (reason) {
       case 'not_started_here': case 'no_ticket': case 'bad_signature': case 'wrong_session':
-        return 'The server has no ticket for this run. Start a ranked run with PLAY RANKED.';
-      case 'ticket_abandoned': return 'A newer ranked run was started in this browser, so this one stopped counting.';
-      case 'already_submitted': return 'This run has been sent before. A run counts once.';
-      case 'expired': return 'The run outlasted its ticket: three hours, or the end of the season.';
-      case 'build_retired': return 'This version of the game is no longer taken. Reload the page to get the new one.';
-      case 'banned': return 'This device is banned from ranked play.';
-      case 'season_frozen': return 'The season closed before the run came in.';
-      case 'bad_log': case 'log_too_long': case 'too_large': return 'The record of your orders did not arrive whole, so the run cannot be checked.';
+        return HX_L.T('The server has no ticket for this run. Start a ranked run with PLAY RANKED.');
+      case 'ticket_abandoned': return HX_L.T('A newer ranked run was started in this browser, so this one stopped counting.');
+      case 'already_submitted': return HX_L.T('This run has been sent before. A run counts once.');
+      case 'expired': return HX_L.T('The run outlasted its ticket: three hours, or the end of the season.');
+      case 'build_retired': return HX_L.T('This version of the game is no longer taken. Reload the page to get the new one.');
+      case 'banned': return HX_L.T('This device is banned from ranked play.');
+      case 'season_frozen': return HX_L.T('The season closed before the run came in.');
+      case 'bad_log': case 'log_too_long': case 'too_large': return HX_L.T('The record of your orders did not arrive whole, so the run cannot be checked.');
       case 'tick_before_log': case 'wave_mismatch': case 'wave_tick': case 'wave_score': case 'wave_order':
-        return 'The wave reports and the final result do not fit together. That can happen when the connection drops for long.';
-      case 'score_too_high': return 'The score is more than the time played allows.';
-      case 'too_fast': return 'The run went faster than the game can run.';
-      case 'too_slow': return 'The run stood still for more than the 10 minutes of pause ranked allows.';
-      case 'pending_limit': return 'Your earlier runs are still waiting for the replay check, so this one was not taken.';
-      case 'origin': return 'This copy of the game is not allowed to reach the ranked server.';
-      default: return 'The server did not take the run. (' + reason + ')';
+        return HX_L.T('The wave reports and the final result do not fit together. That can happen when the connection drops for long.');
+      case 'score_too_high': return HX_L.T('The score is more than the time played allows.');
+      case 'too_fast': return HX_L.T('The run went faster than the game can run.');
+      case 'too_slow': return HX_L.T('The run stood still for more than the 10 minutes of pause ranked allows.');
+      case 'pending_limit': return HX_L.T('Your earlier runs are still waiting for the replay check, so this one was not taken.');
+      case 'origin': return HX_L.T('This copy of the game is not allowed to reach the ranked server.');
+      default: return HX_L.F('The server did not take the run. ({0})', reason);
     }
   }
 
   function openRankedResult(job, auto) {
     // The game told the same end twice: its card is already up.
     for (var k = 0; k < stack.length; k++) if (stack[k].job === job) return stack[k];
-    var scr = card('result', 'Ranked run');
+    var scr = card('result', HX_L.T('Ranked run'));
     scr.job = job;
-    scr.stat(num(job.score), 'Score');
-    scr.stat(String(job.wave), 'Wave');
-    var boardBtn = button('LEADERBOARD', '', function () { openBoard(true); });
-    var again = button('PLAY AGAIN', 'go', function () {
+    scr.again = function () { return openRankedResult(job, auto); };
+    scr.stat(num(job.score), HX_L.T('Score'));
+    scr.stat(String(job.wave), HX_L.T('Wave'));
+    var boardBtn = button(HX_L.T('LEADERBOARD'), '', function () { openBoard(true); });
+    var again = button(HX_L.T('PLAY AGAIN'), 'go', function () {
       var a = N.address();
       if (!a) { openRanked(); return; }
       again.disabled = true; note.hidden = false;
@@ -468,7 +484,7 @@
     });
     var note = el('p', 'hx-detail'); note.hidden = true; note.setAttribute('role', 'status');
     scr.body.appendChild(note);
-    var closeBtn = button('CLOSE', '', function () { scr.esc(); });
+    var closeBtn = button(HX_L.T('CLOSE'), '', function () { scr.esc(); });
     add(scr.foot, boardBtn, again, closeBtn);
     scr.x.hidden = true;                             // CLOSE sits with the other buttons here
     scr.locks = [closeBtn, boardBtn];
@@ -481,36 +497,36 @@
       again.disabled = job.state !== 'done' || scr.busy;
       if (was && !again.disabled) refocus(scr);
       if (job.state !== 'done') {
-        if (job.state === 'retry' || job.tries > 0) scr.say('No connection', 'warn', 'Your run is kept on this page and is sent again every few seconds. Do not close the page.');
-        else if (job.state === 'sending' && Date.now() - (job.since || Date.now()) > 9000) scr.say('Sending your run', '', 'Still sending: the connection is slow. Keep this page open.');
-        else scr.say('Sending your run', '', 'One moment.');
+        if (job.state === 'retry' || job.tries > 0) scr.say(HX_L.T('No connection'), 'warn', HX_L.T('Your run is kept on this page and is sent again every few seconds. Do not close the page.'));
+        else if (job.state === 'sending' && Date.now() - (job.since || Date.now()) > 9000) scr.say(HX_L.T('Sending your run'), '', HX_L.T('Still sending: the connection is slow. Keep this page open.'));
+        else scr.say(HX_L.T('Sending your run'), '', HX_L.T('One moment.'));
         return;
       }
       if (r.status === 'below') {
-        if (r.reason === 'own_best') scr.say('Not above your own best', '', 'This address has ' + num(r.cutoff) + ' this season. Only your best run counts.');
-        else if (r.reason === 'answer_lost') scr.say('Not high enough for the board', '', 'The run reached the server and was below the last place or your own best.');
-        else scr.say('Not high enough for the board', '', 'The last place has ' + num(r.cutoff) + '.');
+        if (r.reason === 'own_best') scr.say(HX_L.T('Not above your own best'), '', HX_L.F('This address has {0} this season. Only your best run counts.', num(r.cutoff)));
+        else if (r.reason === 'answer_lost') scr.say(HX_L.T('Not high enough for the board'), '', HX_L.T('The run reached the server and was below the last place or your own best.'));
+        else scr.say(HX_L.T('Not high enough for the board'), '', HX_L.F('The last place has {0}.', num(r.cutoff)));
       } else if (r.status === 'rejected') {
-        scr.say('Not counted', 'bad', notCounted(r.reason));
+        scr.say(HX_L.T('Not counted'), 'bad', notCounted(r.reason));
       } else {
         // 'pending', or 'sent' (it arrived, the answer was lost): the board says the rest.
         if (!watching) {
           watching = true;
-          if (r.run) scr.say('Waiting for the replay check', 'warn', 'The server plays your orders again before the score counts.');
-          else scr.say('Sent', 'warn', 'The answer was lost on the way. Looking for your run on the board.');
+          if (r.run) scr.say(HX_L.T('Waiting for the replay check'), 'warn', HX_L.T('The server plays your orders again before the score counts.'));
+          else scr.say(HX_L.T('Sent'), 'warn', HX_L.T('The answer was lost on the way. Looking for your run on the board.'));
           scr.stops.push(N.ranked.watch({ run: r.run, address: job.address, score: job.score, wave: job.wave }, judged));
         }
       }
     }
     function judged(w) {
       if (scr.dead) return;
-      if (w.state === 'pending') scr.say('Waiting for the replay check', 'warn', 'If it passes: place ' + num(w.place) + ' among the checked runs.');
-      else if (w.state === 'verified') scr.say('Verified, rank ' + num(w.rank), 'good', 'The replay matched. Your score stands.');
-      else if (w.state === 'verified_off') scr.say('Verified', 'good', 'The replay matched, but better runs keep this one off the board.');
-      else if (w.state === 'rejected') scr.say('Rejected by the replay check', 'bad', 'The server played your orders again and got a different result. The run does not count.');
+      if (w.state === 'pending') scr.say(HX_L.T('Waiting for the replay check'), 'warn', HX_L.F('If it passes: place {0} among the checked runs.', num(w.place)));
+      else if (w.state === 'verified') scr.say(HX_L.F('Verified, rank {0}', num(w.rank)), 'good', HX_L.T('The replay matched. Your score stands.'));
+      else if (w.state === 'verified_off') scr.say(HX_L.T('Verified'), 'good', HX_L.T('The replay matched, but better runs keep this one off the board.'));
+      else if (w.state === 'rejected') scr.say(HX_L.T('Rejected by the replay check'), 'bad', HX_L.T('The server played your orders again and got a different result. The run does not count.'));
       else if (w.state === 'looking') { /* the sentence already up says it */ }
-      else if (w.state === 'unknown') scr.say('Not on the board', 'warn', 'Its answer was lost on the way, and it is neither waiting nor on the board: turned down, or kept off by better runs.');
-      else scr.say('Still waiting for the replay check', 'warn', 'It is taking longer than five minutes. Look at the leaderboard later.');
+      else if (w.state === 'unknown') scr.say(HX_L.T('Not on the board'), 'warn', HX_L.T('Its answer was lost on the way, and it is neither waiting nor on the board: turned down, or kept off by better runs.'));
+      else scr.say(HX_L.T('Still waiting for the replay check'), 'warn', HX_L.T('It is taking longer than five minutes. Look at the leaderboard later.'));
     }
     scr.onEnd = show;
     scr.every(1000, function () { if (job.state === 'sending') show(); });
@@ -519,18 +535,18 @@
   }
   N.ranked.on(function (type, data) {
     if (type === 'end') { for (var i = 0; i < stack.length; i++) if (stack[i].onEnd) stack[i].onEnd(); }
-    else if (type === 'waves') notice('ranked-net', data.failing ? 'No connection' : '', true, 0);
-    else if (type === 'refused') notice('ranked-refused', 'Run not counted\n' + refusedShort(data.reason), true, 15000);
+    else if (type === 'waves') notice('ranked-net', data.failing ? HX_L.T('No connection') : '', true, 0);
+    else if (type === 'refused') notice('ranked-refused', HX_L.T('Run not counted') + '\n' + refusedShort(data.reason), true, 15000);
   });
   function refusedShort(reason) {
     switch (reason) {
-      case 'too_slow': return 'paused too long';
-      case 'too_fast': return 'clock mismatch';
-      case 'expired': return 'ticket ran out';
-      case 'ticket_abandoned': return 'newer run began';
-      case 'build_retired': return 'version retired';
-      case 'score_too_high': return 'score mismatch';
-      default: return 'report refused';
+      case 'too_slow': return HX_L.T('paused too long');
+      case 'too_fast': return HX_L.T('clock mismatch');
+      case 'expired': return HX_L.T('ticket ran out');
+      case 'ticket_abandoned': return HX_L.T('newer run began');
+      case 'build_retired': return HX_L.T('version retired');
+      case 'score_too_high': return HX_L.T('score mismatch');
+      default: return HX_L.T('report refused');
     }
   }
 
@@ -538,25 +554,26 @@
   // LEADERBOARD
   // =====================================================================================
   function openBoard(over) {
-    if (!N.on) return openOff('LEADERBOARD');
-    var scr = frame('board', 'LEADERBOARD');
+    if (!N.on) return openOff(HX_L.T('LEADERBOARD'), function () { return openBoard(over); });
+    var scr = frame('board', HX_L.T('LEADERBOARD'));
+    scr.again = function () { return openBoard(over); };
     scr.foot.hidden = true;
     scr.el.classList.add('tall');
     scr.body.classList.add('hx-board');
     var cols = el('div', 'hx-cols');
     var left = el('div', 'hx-col'), right = el('div', 'hx-col');
-    var box = el('div', 'hx-scroll hx-cut'), inner = el('div'); inner.tabIndex = 0; inner.setAttribute('aria-label', 'The board');
+    var box = el('div', 'hx-scroll hx-cut'), inner = el('div'); inner.tabIndex = 0; inner.setAttribute('aria-label', HX_L.T('The board'));
     var table = el('table', 'hx-table'), thead = el('thead'), tbody = el('tbody'), hr = el('tr');
-    [['#', 'n'], ['Address', ''], ['Score', 'n'], ['Wave', 'n'], ['When', 'n']].forEach(function (h) { var th = el('th', h[1], h[0]); th.scope = 'col'; hr.appendChild(th); });
+    [[HX_L.T('#'), 'n'], [HX_L.T('Address'), ''], [HX_L.T('Score'), 'n'], [HX_L.T('Wave'), 'n'], [HX_L.T('When'), 'n']].forEach(function (h) { var th = el('th', h[1], h[0]); th.scope = 'col'; hr.appendChild(th); });
     thead.appendChild(hr); add(table, thead, tbody);
     var empty = el('div', 'hx-empty');
     add(inner, table, empty); box.appendChild(inner); left.appendChild(box);
 
     var mine = el('div', 'hx-mine hx-cut');
-    var waitLabel = el('div', 'hx-label', 'Waiting for the replay check');
+    var waitLabel = el('div', 'hx-label', HX_L.T('Waiting for the replay check'));
     var wait = el('ul', 'hx-wait');
     var upd = el('div', 'hx-updated'), updText = el('span', '', '');
-    var refresh = button('REFRESH', 'small', function () { load(true); });
+    var refresh = button(HX_L.T('REFRESH'), 'small', function () { load(true); });
     add(upd, updText, refresh);
     add(right, mine, waitLabel, wait, upd);
     add(cols, left, right);
@@ -565,7 +582,7 @@
     var at = 0, season = null, failed = '';
     function tick() {
       if (season) scr.sideText(season.name, seasonLine(season));
-      updText.textContent = failed ? failed : at ? 'Updated ' + (Date.now() - at < 1500 ? 'just now' : span((Date.now() - at) / 1000) + ' ago') : 'Loading the board.';
+      updText.textContent = failed ? failed : at ? (Date.now() - at < 1500 ? HX_L.T('Updated just now') : HX_L.F('Updated {0} ago', span((Date.now() - at) / 1000))) : HX_L.T('Loading the board.');
       updText.style.color = failed ? 'var(--red)' : '';
     }
     function render(d) {
@@ -575,24 +592,24 @@
       for (i = 0; i < entries.length && i < 100; i++) {
         var e = entries[i], tr = el('tr', i < 3 ? 'top' : '');
         var who = el('td', '', e.address);
-        if (meShort && e.address === meShort) { tr.className += ' me'; who.appendChild(el('span', 'hx-tag', 'YOU')); if (!own) own = e; }
+        if (meShort && e.address === meShort) { tr.className += ' me'; who.appendChild(el('span', 'hx-tag', HX_L.T('YOU'))); if (!own) own = e; }
         add(tr, el('td', 'rank n', e.rank), who, el('td', 'score n', num(e.score)), el('td', 'n', e.wave), el('td', 'when n', ago(e.at)));
         tbody.appendChild(tr);
       }
       table.hidden = !entries.length;
       empty.hidden = !!entries.length;
-      empty.textContent = 'No verified runs yet. Be the first.';
+      empty.textContent = HX_L.T('No verified runs yet. Be the first.');
       clear(mine);
-      if (!me) add(mine, el('span', 'hx-dim', 'No address on this device yet. Enter one under RANKED to play for the board.'));
-      else if (own) add(mine, el('span', 'hx-dim', 'Your address ' + meShort), el('b', '', 'Rank ' + num(own.rank) + '  -  ' + num(own.score)));
-      else add(mine, el('span', 'hx-dim', 'Your address ' + meShort), el('b', '', 'Not on the board yet'));
+      if (!me) add(mine, el('span', 'hx-dim', HX_L.T('No address on this device yet. Enter one under RANKED to play for the board.')));
+      else if (own) add(mine, el('span', 'hx-dim', HX_L.F('Your address {0}', meShort)), el('b', '', HX_L.F('Rank {0}  -  {1}', num(own.rank), num(own.score))));
+      else add(mine, el('span', 'hx-dim', HX_L.F('Your address {0}', meShort)), el('b', '', HX_L.T('Not on the board yet')));
       clear(wait);
       for (i = 0; i < pending.length; i++) {
         var p = pending[i], li = el('li');
-        add(li, el('span', '', p.address + (meShort && p.address === meShort ? '  (you)' : '')), el('span', '', num(p.score)), el('span', '', 'wave ' + p.wave));
+        add(li, el('span', '', meShort && p.address === meShort ? HX_L.F('{0}  (you)', p.address) : p.address), el('span', '', num(p.score)), el('span', '', HX_L.F('wave {0}', p.wave)));
         wait.appendChild(li);
       }
-      if (!pending.length) wait.appendChild(el('li', 'hx-dim', 'Nothing is waiting.'));
+      if (!pending.length) wait.appendChild(el('li', 'hx-dim', HX_L.T('Nothing is waiting.')));
     }
     function load(force) {
       refresh.disabled = true;
@@ -601,7 +618,7 @@
         refresh.disabled = false;
         if (r.ok) { failed = ''; at = r.at; render(r.data); }
         else {
-          failed = r.reason === 'no_season' ? 'No season is running right now.' : r.reason === 'offline' ? 'No connection to the ranked server.' : r.reason === 'rate_limited' ? 'Asked too often. Wait a moment.' : 'The board could not be read. (' + r.reason + ')';
+          failed = r.reason === 'no_season' ? HX_L.T('No season is running right now.') : r.reason === 'offline' ? HX_L.T('No connection to the ranked server.') : r.reason === 'rate_limited' ? HX_L.T('Asked too often. Wait a moment.') : HX_L.F('The board could not be read. ({0})', r.reason);
           if (!at) { table.hidden = true; empty.hidden = false; empty.textContent = failed; }
         }
         tick();
@@ -619,56 +636,58 @@
   // =====================================================================================
   function coopSentence(code) {
     switch (code) {
-      case 'no-room': return 'No match has that code. Check the four letters with whoever sent them.';
-      case 'started': return 'That match has already started. Ask the host for a rematch, or host your own.';
-      case 'full': return 'That match is full: four players is the most.';
-      case 'build': return 'That match runs another version of the game. Reload the page so you both have the same one.';
-      case 'not-ready': return 'Not everyone is ready yet.';
-      case 'limit': return 'Too many tries, or the relay is full. Wait a minute and try again.';
-      case 'state': return 'That cannot be done right now.';
-      case 'offline': return 'No connection to the co-op relay. Check your connection; it is tried again every few seconds.';
-      default: return 'The relay did not take that. Check your name and the code.';
+      case 'no-room': return HX_L.T('No match has that code. Check the four letters with whoever sent them.');
+      case 'started': return HX_L.T('That match has already started. Ask the host for a rematch, or host your own.');
+      case 'full': return HX_L.T('That match is full: four players is the most.');
+      case 'build': return HX_L.T('That match runs another version of the game. Reload the page so you both have the same one.');
+      case 'not-ready': return HX_L.T('Not everyone is ready yet.');
+      case 'limit': return HX_L.T('Too many tries, or the relay is full. Wait a minute and try again.');
+      case 'state': return HX_L.T('That cannot be done right now.');
+      case 'offline': return HX_L.T('No connection to the co-op relay. Check your connection; it is tried again every few seconds.');
+      default: return HX_L.T('The relay did not take that. Check your name and the code.');
     }
   }
   var cleanCode = function (s) { return String(s || '').toUpperCase().replace(/[^A-HJ-NP-Z]/g, '').slice(0, 4); };
 
-  // Host or join. 'code' fills the JOIN field (a page opened from an invite link).
-  function openCoop(code, say) {
-    if (!N.on) return openOff('CO-OP');
+  // Host or join. 'code' fills the JOIN field (a page opened from an invite link). 'dropped': opened because
+  // the lobby seat was lost with the connection.
+  function openCoop(code, dropped) {
+    if (!N.on) return openOff(HX_L.T('CO-OP'), function () { return openCoop(code); });
     if (N.coop.state().room && N.coop.state().phase === 'lobby') return openLobby();
-    var scr = frame('coop', 'CO-OP');
-    scr.sideText('', 'Up to 4 players. One base, one army, one supply. Never counts for ranked.');
+    var scr = frame('coop', HX_L.T('CO-OP'));
+    scr.again = function () { return openCoop(code); };
+    scr.sideText('', HX_L.T('Up to 4 players. One base, one army, one supply. Never counts for ranked.'));
 
     var nameGroup = el('div', 'hx-group hx-namerow');
-    var name = field({ label: 'Your name', placeholder: 'What the others see', max: 16, caps: 'words', hint: 'done' });
+    var name = field({ label: HX_L.T('Your name'), placeholder: HX_L.T('What the others see'), max: 16, caps: 'words', hint: 'done' });
     name.input.value = N.name();
-    add(nameGroup, el('div', 'hx-label', 'Your name'), name.wrap);
+    add(nameGroup, el('div', 'hx-label', HX_L.T('Your name')), name.wrap);
     scr.body.appendChild(nameGroup);
 
     var cols = el('div', 'hx-cols even'); cols.style.alignItems = 'stretch';
     var host = el('div', 'hx-panel hx-cut hx-nokb'), join = el('div', 'hx-panel hx-cut');
-    add(host, el('h3', '', 'Host a match'), el('p', 'hx-dim', 'You get a four-letter code and a link to send.'));
+    add(host, el('h3', '', HX_L.T('Host a match')), el('p', 'hx-dim', HX_L.T('You get a four-letter code and a link to send.')));
     var open = el('button', 'hx-switch'); open.type = 'button'; open.setAttribute('role', 'switch'); open.setAttribute('aria-checked', 'false');
     var track = el('i', 'hx-cut'); track.appendChild(el('b'));
-    add(open, track, el('span', '', 'Open to anyone'));
+    add(open, track, el('span', '', HX_L.T('Open to anyone')));
     var openNote = el('p', 'hx-note');
-    function setOpen(on) { open.setAttribute('aria-checked', on ? 'true' : 'false'); openNote.textContent = on ? 'On: listed under JOIN A MATCH for everybody.' : 'Off: only people with the code or the link get in.'; }
+    function setOpen(on) { open.setAttribute('aria-checked', on ? 'true' : 'false'); openNote.textContent = on ? HX_L.T('On: listed under JOIN A MATCH for everybody.') : HX_L.T('Off: only people with the code or the link get in.'); }
     open.addEventListener('click', function () { setOpen(open.getAttribute('aria-checked') !== 'true'); });
     setOpen(false);
     // A tap on a button leaves the keyboard up on iOS, and the keyboard hides the line that answers: put it away.
     var unfocus = function () { if (isField(doc.activeElement)) doc.activeElement.blur(); };
-    var hostBtn = button('HOST', 'go wide', function () { unfocus(); if (who()) { wait('Opening a match.'); N.coop.host(who(), open.getAttribute('aria-checked') === 'true'); } });
+    var hostBtn = button(HX_L.T('HOST'), 'go wide', function () { unfocus(); if (who()) { wait(HX_L.T('Opening a match.')); N.coop.host(who(), open.getAttribute('aria-checked') === 'true'); } });
     add(host, open, openNote, hostBtn);
 
     var codeGroup = el('div', 'hx-group');
     var codeRow = el('div', 'hx-row');
-    var cf = field({ label: 'Match code', placeholder: 'CODE', max: 4, cls: 'code', caps: 'characters', hint: 'go' });
-    var joinBtn = button('JOIN', 'go', function () { unfocus(); joinCode(cf.input.value); });
+    var cf = field({ label: HX_L.T('Match code'), placeholder: HX_L.T('CODE'), max: 4, cls: 'code', caps: 'characters', hint: 'go' });
+    var joinBtn = button(HX_L.T('JOIN'), 'go', function () { unfocus(); joinCode(cf.input.value); });
     add(codeRow, cf.wrap, joinBtn);
-    add(codeGroup, el('h3', '', 'Join a match'), codeRow);
-    var roomsLabel = el('div', 'hx-label hx-nokb', 'Open matches'); roomsLabel.style.marginTop = '0.9em';
+    add(codeGroup, el('h3', '', HX_L.T('Join a match')), codeRow);
+    var roomsLabel = el('div', 'hx-label hx-nokb', HX_L.T('Open matches')); roomsLabel.style.marginTop = '0.9em';
     var rooms = el('ul', 'hx-rooms hx-nokb');
-    rooms.appendChild(el('li', 'hx-dim', 'Looking for open matches.'));
+    rooms.appendChild(el('li', 'hx-dim', HX_L.T('Looking for open matches.')));
     add(join, codeGroup, roomsLabel, rooms);
     add(cols, host, join);
     scr.body.appendChild(cols);
@@ -678,25 +697,25 @@
     function who() {
       var n = N.coop.cleanName(name.input.value);
       // On a touch screen the field is marked, not focused: the keyboard would cover the sentence.
-      if (!n) { scr.say('Enter a name first: it is what the other players see.', 'bad'); name.wrap.classList.add('bad'); if (!coarse.matches) name.input.focus(); return ''; }
+      if (!n) { scr.say(HX_L.T('Enter a name first: it is what the other players see.'), 'bad'); name.wrap.classList.add('bad'); if (!coarse.matches) name.input.focus(); return ''; }
       if (n.length > 16) n = n.slice(0, 16);
       N.setName(n);
       return n;
     }
-    var opened = !!say;       // opened with a sentence of its own
+    var opened = !!dropped;   // opened with a sentence of its own
     function wait(text) {
       opened = false;
       scr.say(text, '');
       hostBtn.disabled = joinBtn.disabled = true;
       clearTimeout(pending);
-      pending = setTimeout(function () { if (!scr.dead) { idle(); scr.say('No answer from the relay. Try again.', 'bad'); } }, 9000);
+      pending = setTimeout(function () { if (!scr.dead) { idle(); scr.say(HX_L.T('No answer from the relay. Try again.'), 'bad'); } }, 9000);
     }
     function idle() { clearTimeout(pending); hostBtn.disabled = false; joinBtn.disabled = cleanCode(cf.input.value).length !== 4; }
     function joinCode(c) {
       c = cleanCode(c);
-      if (c.length !== 4) { scr.say('A code is four letters.', 'bad'); cf.wrap.classList.add('bad'); if (!coarse.matches) cf.input.focus(); return; }
+      if (c.length !== 4) { scr.say(HX_L.T('A code is four letters.'), 'bad'); cf.wrap.classList.add('bad'); if (!coarse.matches) cf.input.focus(); return; }
       if (!who()) return;
-      wait('Joining ' + c + '.');
+      wait(HX_L.F('Joining {0}.', c));
       N.coop.join(c, who());
     }
     name.input.addEventListener('input', function () { name.wrap.classList.remove('bad'); if (scr.msg.className.indexOf('bad') >= 0) scr.say(''); });
@@ -712,11 +731,11 @@
         clear(rooms);
         data.rooms.forEach(function (r) {
           var li = el('li');
-          add(li, el('span', '', r.name), el('span', 'count', r.players + ' / ' + r.max), button('JOIN', 'small', function () { joinCode(r.code); }));
+          add(li, el('span', '', r.name), el('span', 'count', r.players + ' / ' + r.max), button(HX_L.T('JOIN'), 'small', function () { joinCode(r.code); }));
           if (r.players >= r.max) li.lastChild.disabled = true;
           rooms.appendChild(li);
         });
-        if (!data.rooms.length) rooms.appendChild(el('li', 'hx-dim', 'No open matches right now. Host one, or ask a friend for a code.'));
+        if (!data.rooms.length) rooms.appendChild(el('li', 'hx-dim', HX_L.T('No open matches right now. Host one, or ask a friend for a code.')));
       } else if (type === 'error') {
         idle();
         if (data.code !== 'offline' || !opened) scr.say(coopSentence(data.code), 'bad');
@@ -725,40 +744,41 @@
       else if (type === 'link') { if (data.up) { N.coop.list(); if (scr.msg.textContent === coopSentence('offline')) scr.say(''); } }
     };
     scr.every(3000, function () { N.coop.list(); });
-    if (say) scr.say(say.text, say.tone);
+    if (dropped) scr.say(HX_L.T('The connection dropped and your seat in the lobby was given up. Press JOIN to go back in.'), 'bad');
     N.coop.link(true);
     N.coop.list();
     return push(scr);
   }
 
   function openLobby() {
-    var scr = frame('lobby', 'CO-OP LOBBY', 'LEAVE');
+    var scr = frame('lobby', HX_L.T('CO-OP LOBBY'), HX_L.T('LEAVE'));
+    scr.again = openLobby;
     var cols = el('div', 'hx-cols even'), left = el('div', 'hx-col'), right = el('div', 'hx-col');
     var code = el('div', 'hx-code');
     var kind = el('p', 'hx-dim');
-    var link = field({ label: 'The invite link' }); link.input.readOnly = true; link.wrap.hidden = true; link.wrap.classList.add('hx-link');
+    var link = field({ label: HX_L.T('The invite link') }); link.input.readOnly = true; link.wrap.hidden = true; link.wrap.classList.add('hx-link');
     var copied = el('p', 'hx-note');
-    var copy = button('COPY LINK', 'small', function () {
+    var copy = button(HX_L.T('COPY LINK'), 'small', function () {
       var url = location.origin + location.pathname + '?room=' + encodeURIComponent(N.coop.state().room.code);
-      var ok = function () { copied.textContent = 'Link copied. Send it to the others.'; copied.className = 'hx-note good'; };
+      var ok = function () { copied.textContent = HX_L.T('Link copied. Send it to the others.'); copied.className = 'hx-note good'; };
       var byHand = function () {
         // No clipboard here: show the link so it can be copied by hand.
         link.wrap.hidden = false; link.input.value = url; link.input.focus(); link.input.select();
         var done = false;
         try { done = doc.execCommand('copy'); } catch (e) { done = false; }
-        if (done) ok(); else { copied.textContent = 'Copy the link above and send it to the others.'; copied.className = 'hx-note'; }
+        if (done) ok(); else { copied.textContent = HX_L.T('Copy the link above and send it to the others.'); copied.className = 'hx-note'; }
       };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, byHand); else byHand();
     });
     var copyRow = el('div', 'hx-row'); copyRow.appendChild(copy);
-    add(left, el('div', 'hx-label', 'Match code'), code, copyRow, link.wrap, copied, kind);
+    add(left, el('div', 'hx-label', HX_L.T('Match code')), code, copyRow, link.wrap, copied, kind);
     var playersLabel = el('div', 'hx-label');
     var players = el('ul', 'hx-players');
     add(right, playersLabel, players);
     add(cols, left, right);
     scr.body.appendChild(cols);
-    var ready = button('READY', 'go', function () { N.coop.ready(!iAmReady()); });
-    var start = button('START', 'go', function () { start.disabled = true; N.coop.start(); });
+    var ready = button(HX_L.T('READY'), 'go', function () { N.coop.ready(!iAmReady()); });
+    var start = button(HX_L.T('START'), 'go', function () { start.disabled = true; N.coop.start(); });
     add(scr.foot, ready, start);
 
     function me() { var r = N.coop.state().room; return r ? r.players.filter(function (p) { return p.id === r.you; })[0] : null; }
@@ -770,9 +790,9 @@
       if (seen) {
         var still = {}, left = [];
         r.players.forEach(function (p) { still[p.id] = true; });
-        seen.players.forEach(function (p) { if (!still[p.id]) left.push(p.name || 'A player'); });
+        seen.players.forEach(function (p) { if (!still[p.id]) left.push(p.name || HX_L.T('A player')); });
         if (left.length) {
-          news = left.join(', ') + ' left.' + (seen.host !== r.you && r.host === r.you ? ' You are the host now.' : '');
+          news = HX_L.F('{0} left.', left.join(', ')) + (seen.host !== r.you && r.host === r.you ? ' ' + HX_L.T('You are the host now.') : '');
           newsUntil = Date.now() + 10000;
           clearTimeout(newsTimer);
           newsTimer = setTimeout(function () { if (!scr.dead) render(); }, 10050);
@@ -786,24 +806,24 @@
       if (!r) return;
       var host = r.host === r.you, all = r.players.every(function (p) { return p.ready; }), lead = departures(r), wasOff = start.disabled;
       code.textContent = r.code;
-      kind.textContent = r.open ? 'Open to anyone: listed under JOIN A MATCH.' : 'Invite only: people need the code or the link.';
-      playersLabel.textContent = 'Players  ' + r.players.length + ' / ' + r.max;
+      kind.textContent = r.open ? HX_L.T('Open to anyone: listed under JOIN A MATCH.') : HX_L.T('Invite only: people need the code or the link.');
+      playersLabel.textContent = HX_L.F('Players  {0} / {1}', r.players.length, r.max);
       clear(players);
       r.players.forEach(function (p) {
         var li = el('li', 'hx-cut'), w = el('span', 'who', p.name);
         add(li, w);
-        if (p.id === r.host) li.appendChild(el('span', 'hx-tag', 'HOST'));
-        if (p.id === r.you) li.appendChild(el('span', 'hx-tag dim', 'YOU'));
-        li.appendChild(el('span', 'mark' + (p.ready ? ' ready' : ''), p.ready ? 'READY' : 'NOT READY'));
+        if (p.id === r.host) li.appendChild(el('span', 'hx-tag', HX_L.T('HOST')));
+        if (p.id === r.you) li.appendChild(el('span', 'hx-tag dim', HX_L.T('YOU')));
+        li.appendChild(el('span', 'mark' + (p.ready ? ' ready' : ''), p.ready ? HX_L.T('READY') : HX_L.T('NOT READY')));
         players.appendChild(li);
       });
-      for (var i = r.players.length; i < r.max; i++) players.appendChild(el('li', 'hx-cut open', 'Open seat'));
+      for (var i = r.players.length; i < r.max; i++) players.appendChild(el('li', 'hx-cut open', HX_L.T('Open seat')));
       ready.hidden = host; start.hidden = !host;
-      ready.textContent = iAmReady() ? 'NOT READY' : 'READY';
+      ready.textContent = iAmReady() ? HX_L.T('NOT READY') : HX_L.T('READY');
       ready.className = 'hx-btn hx-cut' + (iAmReady() ? '' : ' go');
       start.disabled = !all;
-      if (host) scr.say(lead + (r.players.length === 1 ? 'You are alone here. Send the link, or start by yourself.' : all ? 'Everyone is ready.' : 'START lights up when everyone is ready.'), all && r.players.length > 1 ? 'good' : '');
-      else scr.say(lead + (iAmReady() ? 'Waiting for the host to start.' : 'Press READY when you are set.'), '');
+      if (host) scr.say(lead + (r.players.length === 1 ? HX_L.T('You are alone here. Send the link, or start by yourself.') : all ? HX_L.T('Everyone is ready.') : HX_L.T('START lights up when everyone is ready.')), all && r.players.length > 1 ? 'good' : '');
+      else scr.say(lead + (iAmReady() ? HX_L.T('Waiting for the host to start.') : HX_L.T('Press READY when you are set.')), '');
       if (host && wasOff && !start.disabled) refocus(scr);
     }
     scr.esc = function () { N.coop.leave(); closeAll(); };
@@ -818,27 +838,29 @@
 
   // After a co-op run: the team's result, and what next.
   function openCoopResult(m) {
-    var scr = card('coop-result', 'Co-op run');
-    scr.stat(num(m.score), 'Team score');
-    scr.stat(String(m.wave | 0), 'Wave');
+    var scr = card('coop-result', HX_L.T('Co-op run'));
+    scr.again = function () { return openCoopResult(m); };
+    scr.stat(num(m.score), HX_L.T('Team score'));
+    scr.stat(String(m.wave | 0), HX_L.T('Wave'));
     var extra = '';          // a sentence about REMATCH that stays until the next press
-    var rematch = button('REMATCH', 'go', function () {
+    var rematch = button(HX_L.T('REMATCH'), 'go', function () {
       var sent = N.coop.rematch();
       rematch.disabled = !!sent;
-      extra = sent === true ? '' : sent === 'later' ? 'The connection is down. REMATCH goes out as soon as it is back.' : 'No connection to the co-op relay. Wait for it to come back, then press REMATCH again.';
+      extra = sent === true ? '' : sent === 'later' ? HX_L.T('The connection is down. REMATCH goes out as soon as it is back.') : HX_L.T('No connection to the co-op relay. Wait for it to come back, then press REMATCH again.');
       render();
     });
-    var leave = button('LEAVE', '', function () { N.coop.leave(); N.game('CoopEnd', ''); closeAll(); });
+    var leave = button(HX_L.T('LEAVE'), '', function () { N.coop.leave(); N.game('CoopEnd', ''); closeAll(); });
     add(scr.foot, rematch, leave);
     function render() {
       var s = N.coop.state(), r = s.room;
-      if (!r) { rematch.hidden = true; leave.hidden = true; scr.say('', '', 'You are no longer in the match.'); return; }
-      var host = r.host === r.you, names = r.players.map(function (p) { return p.name + (p.here ? '' : ' (away)'); }).join(', ');
+      if (!r) { rematch.hidden = true; leave.hidden = true; scr.say('', '', HX_L.T('You are no longer in the match.')); return; }
+      var host = r.host === r.you, names = r.players.map(function (p) { return p.here ? p.name : HX_L.F('{0} (away)', p.name); }).join(', ');
       // A match the relay stopped did not end at the post: say so, or it reads as an ordinary loss.
-      var stop = s.stop, why = !stop ? '' : stop.why === 'desync' ? 'The games went out of step' + (stop.tick ? ' at tick ' + stop.tick : '') + ', so the match was stopped. '
-        : stop.why === 'time' ? 'The match reached its three-hour limit. ' : stop.why === 'log' ? 'The match ran out of room for orders. ' : '';
+      var stop = s.stop, why = !stop ? '' : stop.why === 'desync'
+        ? (stop.tick ? HX_L.F('The games went out of step at tick {0}, so the match was stopped.', stop.tick) : HX_L.T('The games went out of step, so the match was stopped.')) + ' '
+        : stop.why === 'time' ? HX_L.T('The match reached its three-hour limit.') + ' ' : stop.why === 'log' ? HX_L.T('The match ran out of room for orders.') + ' ' : '';
       rematch.hidden = !host;
-      scr.say(host ? 'Go again?' : 'Waiting for the host', host ? '' : 'warn', extra || why + (host ? 'REMATCH takes everyone still here back to the lobby. Team: ' + names + '.' : 'The host can call a rematch. Team: ' + names + '.'));
+      scr.say(host ? HX_L.T('Go again?') : HX_L.T('Waiting for the host'), host ? '' : 'warn', extra || why + (host ? HX_L.F('REMATCH takes everyone still here back to the lobby. Team: {0}.', names) : HX_L.F('The host can call a rematch. Team: {0}.', names)));
     }
     scr.first = function () { return rematch.hidden ? leave : rematch; };
     scr.coop = function (type, data) {
@@ -849,9 +871,13 @@
     return push(scr, false, true);
   }
 
-  // A short message with one button.
-  function openNote(title, text) {
+  // A short message with one button: 'lost' (the seat in a match could not be got back) or 'taken' (another tab took it).
+  function openNote(kind) {
+    var title = kind === 'lost' ? HX_L.T('MATCH LOST') : HX_L.T('MATCH MOVED');
+    var text = kind === 'lost' ? HX_L.T('The connection to the match could not be brought back within a minute. The match goes on without you.')
+      : HX_L.T('This match was opened in another tab or window, which took your seat. Carry on there.');
     var scr = frame('note', title);
+    scr.again = function () { return openNote(kind); };
     scr.el.classList.add('narrow');
     scr.body.appendChild(el('p', 'hx-lead', text));
     scr.foot.hidden = true;
@@ -863,11 +889,11 @@
     if (type === 'link') renderStrip();
     if (type === 'room') { openLobby(); return; }
     if (type === 'start') { closeAll(); return; }
-    if (type === 'dropped') { if (scr && scr.name === 'lobby') { openCoop(data.code || '', { text: 'The connection dropped and your seat in the lobby was given up. Press JOIN to go back in.', tone: 'bad' }); } return; }
-    if (type === 'lost') { openNote('MATCH LOST', 'The connection to the match could not be brought back within a minute. The match goes on without you.'); return; }
-    if (type === 'taken') { openNote('MATCH MOVED', 'This match was opened in another tab or window, which took your seat. Carry on there.'); return; }
+    if (type === 'dropped') { if (scr && scr.name === 'lobby') { openCoop(data.code || '', true); } return; }
+    if (type === 'lost') { openNote('lost'); return; }
+    if (type === 'taken') { openNote('taken'); return; }
     if (type === 'error' && N.coop.state().phase === 'match' && !(scr && scr.coop)) {
-      notice('coop-error', data.code === 'limit' ? 'Paused too often\nwait a moment' : data.code === 'state' ? 'Not possible now' : '', true, 5000);
+      notice('coop-error', data.code === 'limit' ? HX_L.T('Paused too often') + '\n' + HX_L.T('wait a moment') : data.code === 'state' ? HX_L.T('Not possible now') : '', true, 5000);
       return;
     }
     for (var i = 0; i < stack.length; i++) if (stack[i].coop) stack[i].coop(type, data);
@@ -889,13 +915,45 @@
       if (notices[k].until && notices[k].until < t) { delete notices[k]; continue; }
       text = notices[k].text; warn = notices[k].warn; wide = !!notices[k].wide;
     }
-    if (s.reconnecting) { text = 'Reconnecting'; warn = true; wide = false; }
-    else if (!text && s.phase === 'match' && !s.over && s.up && s.rtt > 250) text = s.rtt + ' ms';
+    if (s.reconnecting) { text = HX_L.T('Reconnecting'); warn = true; wide = false; }
+    else if (!text && s.phase === 'match' && !s.over && s.up && s.rtt > 250) text = HX_L.F('{0} ms', s.rtt);
     clear(strip);
     text.split('\n').forEach(function (line) { if (line) strip.appendChild(el('div', '', line)); });
     strip.className = 'hx-strip' + (warn ? ' warn' : '') + (wide ? ' wide' : '');
     strip.hidden = !text;
   }
+
+  // =====================================================================================
+  // Another language: every open screen is drawn again from its own opener, in place
+  // =====================================================================================
+  // A screen waiting on the server (scr.busy) keeps its words until it is next opened. What was typed in a
+  // field is carried over; a sentence shown in the foot is not (the next event says it again).
+  function relang() {
+    renderStrip();
+    var n = stack.length;
+    for (var i = 0; i < stack.length; i++) {
+      var old = stack[i];
+      if (old.busy || !old.again) continue;
+      var vals = [].map.call(old.el.querySelectorAll('input'), function (x) { return x.value; });
+      drop(old);
+      old.job = null;                                  // or openRankedResult finds it and hands it back
+      var nu = null;
+      swap = i;
+      try { nu = old.again(); } catch (e) { console.error(e); } finally { swap = -1; }
+      if (stack[i] === old) { stack.splice(i, 1); i--; continue; }   // its opener drew nothing this time
+      var ins = nu ? nu.el.querySelectorAll('input') : [];
+      for (var k = 0; k < ins.length && k < vals.length; k++) {
+        if (ins[k].readOnly || !vals[k] || ins[k].value === vals[k]) continue;
+        ins[k].value = vals[k];
+        try { ins[k].dispatchEvent(new Event('input')); } catch (e) { /* an old browser: the value is there */ }
+      }
+    }
+    if (!stack.length) { if (n) hide(); return; }
+    top().el.hidden = false;
+    layout();
+    focusFirst(top());
+  }
+  HX_L.on(relang);
 
   // =====================================================================================
   // What the game calls
@@ -936,7 +994,7 @@
     if (!N.on) return;
     var job = N.ranked.job(), lost = N.ranked.lost();
     if (job && job.resumed) openRankedResult(job, true);
-    else if (lost) notice('ranked-lost', lost.ended ? 'Your last ranked run did not reach the server: not counted' : 'Your ranked run ended with the reload: not counted', true, 12000, true);
+    else if (lost) notice('ranked-lost', lost.ended ? HX_L.T('Your last ranked run did not reach the server: not counted') : HX_L.T('Your ranked run ended with the reload: not counted'), true, 12000, true);
     // An invite link is used once: the code leaves the address, so a later reload does not open CO-OP again.
     var m = /[?&]room=([A-Za-z]{4})(?:&|$)/.exec(location.search);
     if (m && window.history && history.replaceState) {

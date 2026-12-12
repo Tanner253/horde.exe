@@ -22,22 +22,22 @@ namespace Horde
 
         public static readonly TechSpec[] All =
         {
-            new TechSpec { id = Tech.Weapons, at = StructType.Armory, levels = true, name = "Infantry Weapons", tag = "WEAPONS", icon = 0, gain = "+dmg",
-                line = "Every soldier on foot does more damage: +12% a level to III, then +8% a level, up to X. Dearer each level past IV." },
-            new TechSpec { id = Tech.Armour, at = StructType.Armory, levels = true, name = "Body Armour", tag = "ARMOUR", icon = 16, gain = "+health",
-                line = "Every soldier on foot has more health: +12% a level to III, then +8% a level, up to X. Dearer each level past IV." },
-            new TechSpec { id = Tech.Incendiary, at = StructType.Armory, name = "Incendiary Rounds", tag = "INCENDIARY", cost = 200, time = 50, icon = 6, gain = "burn",
-                line = "Rifle and machine-gun hits set the infected burning for a second." },
-            new TechSpec { id = Tech.Piercing, at = StructType.Armory, name = "Armour-Piercing Rounds", tag = "AP ROUNDS", cost = 200, time = 50, icon = 4, gain = "vs armour",
-                line = "Rifle, machine-gun and sniper rounds go through armour: full damage to the armoured infected, and 25% more to brutes." },
-            new TechSpec { id = Tech.Plating, at = StructType.Motor, annex = true, name = "Armour Plating", tag = "PLATING", cost = 150, time = 40, icon = 7, gain = "+40% hp",
-                line = "Gun Trucks have 40% more health." },
-            new TechSpec { id = Tech.TwinGun, at = StructType.Motor, annex = true, name = "Twin Gun", tag = "TWIN GUN", cost = 175, time = 45, icon = 3, gain = "+50% fire",
-                line = "Gun Trucks fire 50% faster." },
-            new TechSpec { id = Tech.Gunship, at = StructType.Comms, name = "Gunship Support", tag = "GUNSHIP", cost = 200, time = 45, icon = 19, gain = "call",
-                line = "Unlocks the Gunship call on the SUPPORT tab: a helicopter hunts an area for half a minute." },
-            new TechSpec { id = Tech.Spectre, at = StructType.Comms, needs = StructType.Helipad, name = "AC-130 Support", tag = "AC-130", cost = 300, time = 60, icon = 20, gain = "call",
-                line = "Unlocks the AC-130 call on the SUPPORT tab: you take the gunner's seat for forty seconds." },
+            new TechSpec { id = Tech.Weapons, at = StructType.Armory, levels = true, name = L.N("Infantry Weapons"), tag = L.N("WEAPONS"), icon = 0, gain = L.N("+dmg"),
+                line = L.N("Every soldier on foot does more damage: +12% a level to III, then +8% a level, up to X. Dearer each level past IV.") },
+            new TechSpec { id = Tech.Armour, at = StructType.Armory, levels = true, name = L.N("Body Armour"), tag = L.N("ARMOUR"), icon = 16, gain = L.N("+health"),
+                line = L.N("Every soldier on foot has more health: +12% a level to III, then +8% a level, up to X. Dearer each level past IV.") },
+            new TechSpec { id = Tech.Incendiary, at = StructType.Armory, name = L.N("Incendiary Rounds"), tag = L.N("INCENDIARY"), cost = 200, time = 50, icon = 6, gain = L.N("burn"),
+                line = L.N("Rifle and machine-gun hits set the infected burning for a second.") },
+            new TechSpec { id = Tech.Piercing, at = StructType.Armory, name = L.N("Armour-Piercing Rounds"), tag = L.N("AP ROUNDS"), cost = 200, time = 50, icon = 4, gain = L.N("vs armour"),
+                line = L.N("Rifle, machine-gun and sniper rounds go through armour: full damage to the armoured infected, and 25% more to brutes.") },
+            new TechSpec { id = Tech.Plating, at = StructType.Motor, annex = true, name = L.N("Armour Plating"), tag = L.N("PLATING"), cost = 150, time = 40, icon = 7, gain = L.N("+40% hp"),
+                line = L.N("Gun Trucks have 40% more health.") },
+            new TechSpec { id = Tech.TwinGun, at = StructType.Motor, annex = true, name = L.N("Twin Gun"), tag = L.N("TWIN GUN"), cost = 175, time = 45, icon = 3, gain = L.N("+50% fire"),
+                line = L.N("Gun Trucks fire 50% faster.") },
+            new TechSpec { id = Tech.Gunship, at = StructType.Comms, name = L.N("Gunship Support"), tag = L.N("GUNSHIP"), cost = 200, time = 45, icon = 19, gain = L.N("call"),
+                line = L.N("Unlocks the Gunship call on the SUPPORT tab: a helicopter hunts an area for half a minute.") },
+            new TechSpec { id = Tech.Spectre, at = StructType.Comms, needs = StructType.Helipad, name = L.N("AC-130 Support"), tag = L.N("AC-130"), cost = 300, time = 60, icon = 20, gain = L.N("call"),
+                line = L.N("Unlocks the AC-130 call on the SUPPORT tab: you take the gunner's seat for forty seconds.") },
         };
 
         public static TechSpec Of(Tech t) { return All[(int)t]; }
@@ -105,10 +105,17 @@ namespace Horde
         public string TechLabel(Tech t, int level)
         {
             var sp = TechSpec.Of(t);
-            return sp.levels ? sp.tag + " " + TechSpec.Numeral(level) : sp.tag;
+            return sp.levels ? L.T(sp.tag) + " " + TechSpec.Numeral(level) : L.T(sp.tag);
         }
 
         public string TechName(Tech t, int level)
+        {
+            var sp = TechSpec.Of(t);
+            return sp.levels ? L.T(sp.name) + " " + TechSpec.Numeral(level) : L.T(sp.name);
+        }
+
+        // The same in English, for the run log.
+        public string TechId(Tech t, int level)
         {
             var sp = TechSpec.Of(t);
             return sp.levels ? sp.name + " " + TechSpec.Numeral(level) : sp.name;
@@ -129,7 +136,7 @@ namespace Horde
         public string TechGain(Tech t)
         {
             var sp = TechSpec.Of(t);
-            if (!sp.levels) return sp.gain;
+            if (!sp.levels) return L.T(sp.gain);
             int now = Level(t);
             return "+" + Mathf.RoundToInt((Step(now + 1) - Step(now)) * 100f) + "%";
         }
@@ -152,22 +159,22 @@ namespace Horde
         {
             var w = s.works;
             var sp = TechSpec.Of(t);
-            if (w == null || s.dead || s.type != sp.at) return brief ? "NO" : "Not researched here";
-            if (!w.Done) return brief ? "BUILDING" : w.spec.name + " is still being built";
-            if (!sp.levels && Researched(t)) return brief ? "DONE" : sp.name + " is done";
-            if (AtTop(t)) return brief ? "TOP" : sp.name + " is at its top level";
-            if (w.research == t) return brief ? Mathf.CeilToInt(ResearchLeft(w)) + " s" : TechName(t, w.researchLevel) + ": " + Mathf.CeilToInt(ResearchLeft(w)) + " s to go";
+            if (w == null || s.dead || s.type != sp.at) return brief ? L.T("NO") : L.T("Not researched here");
+            if (!w.Done) return brief ? L.T("BUILDING") : L.F("{0} is still being built", L.T(w.spec.name));
+            if (!sp.levels && Researched(t)) return brief ? L.T("DONE") : L.F("{0} is done", L.T(sp.name));
+            if (AtTop(t)) return brief ? L.T("TOP") : L.F("{0} is at its top level", L.T(sp.name));
+            if (w.research == t) return brief ? L.F("{0} s", Mathf.CeilToInt(ResearchLeft(w))) : L.F("{0}: {1} s to go", TechName(t, w.researchLevel), Mathf.CeilToInt(ResearchLeft(w)));
             var other = ResearchingAt(t);
-            if (other != null) return brief ? "ELSEWHERE" : sp.name + " is being researched at your other " + other.works.spec.name;
+            if (other != null) return brief ? L.T("ELSEWHERE") : L.F("{0} is being researched at your other {1}", L.T(sp.name), L.T(other.works.spec.name));
             if (sp.annex && !w.Has(AddOn.Annex))
             {
-                if (w.addon == AddOn.Annex && w.AddonRising) return brief ? "ANNEX " + Mathf.CeilToInt((1f - w.addonBuilt) * AddOnSpec.Annex.time) + "s" : "Tech Annex still being built: " + Mathf.CeilToInt((1f - w.addonBuilt) * AddOnSpec.Annex.time) + " s";
-                if (brief) return "ANNEX";
-                return w.addon == AddOn.Bay ? "Needs a Tech Annex: this one has a Double Bay (swap it on this card)" : "Needs a Tech Annex: add one on this card";
+                if (w.addon == AddOn.Annex && w.AddonRising) return brief ? L.F("ANNEX {0}s", Mathf.CeilToInt((1f - w.addonBuilt) * AddOnSpec.Annex.time)) : L.F("Tech Annex still being built: {0} s", Mathf.CeilToInt((1f - w.addonBuilt) * AddOnSpec.Annex.time));
+                if (brief) return L.T("ANNEX");
+                return w.addon == AddOn.Bay ? L.T("Needs a Tech Annex: this one has a Double Bay (swap it on this card)") : L.T("Needs a Tech Annex: add one on this card");
             }
             if (sp.needs != StructType.HQ && !Done(sp.needs))
                 return brief ? MissingSite(sp.needs, true) : Way(sp.needs);
-            if (w.Researching) return brief ? "BUSY" : "One research at a time here: " + TechName(w.research, w.researchLevel) + " has " + Mathf.CeilToInt(ResearchLeft(w)) + " s to go";
+            if (w.Researching) return brief ? L.T("BUSY") : L.F("One research at a time here: {0} has {1} s to go", TechName(w.research, w.researchLevel), Mathf.CeilToInt(ResearchLeft(w)));
             return null;
         }
 
@@ -186,7 +193,7 @@ namespace Horde
             didResearch++;
             startedTech[(int)t]++;
             sfx.Ui(sfx.buy, 0.5f, 1.05f);
-            hud.Toast("Researching " + TechName(t, level) + ": " + Mathf.RoundToInt(TechTime(t, level)) + " s");
+            hud.Toast(L.F("Researching {0}: {1} s", TechName(t, level), Mathf.RoundToInt(TechTime(t, level))));
             return true;
         }
 
@@ -201,7 +208,7 @@ namespace Horde
             w.researchT = 0;
             w.researchPaid = 0;
             sfx.Ui(sfx.click, 0.5f, 0.8f);
-            hud.Toast(name + " cancelled: " + "all back");
+            hud.Toast(L.F("{0} cancelled: all back", name));
         }
 
         // The building is lost, sold or its Annex swapped: what was paid for research there comes back.
@@ -214,7 +221,7 @@ namespace Horde
             w.research = Tech.None;
             w.researchT = 0;
             w.researchPaid = 0;
-            if (say) hud.Toast(name + " research stopped, all back: it needs the Tech Annex");
+            if (say) hud.Toast(L.F("{0} research stopped, all back: it needs the Tech Annex", name));
         }
 
         void TickResearch(Structure s, float dt)
@@ -229,7 +236,7 @@ namespace Horde
             w.researchT = 0;
             w.researchPaid = 0;
             sfx.Ui(sfx.buy, 0.55f, 1.3f);
-            hud.Toast("Research complete: " + TechName(t, level) + ". " + TechDone(t));
+            hud.Toast(L.F("Research complete: {0}. {1}", TechName(t, level), TechDone(t)));
             sfx.Say("researched", 4f, false);
             hud.Unlocked(s);
         }
@@ -239,12 +246,12 @@ namespace Horde
         {
             switch (t)
             {
-                case Tech.Weapons: return "Soldiers on foot +" + Mathf.RoundToInt((WeaponMult - 1f) * 100f) + "% damage";
-                case Tech.Armour: return "Soldiers on foot +" + Mathf.RoundToInt((ArmourMult - 1f) * 100f) + "% health";
-                case Tech.Gunship: return "The Gunship call is on the SUPPORT tab";
-                case Tech.Spectre: return "The AC-130 call is on the SUPPORT tab";
+                case Tech.Weapons: return L.F("Soldiers on foot +{0}% damage", Mathf.RoundToInt((WeaponMult - 1f) * 100f));
+                case Tech.Armour: return L.F("Soldiers on foot +{0}% health", Mathf.RoundToInt((ArmourMult - 1f) * 100f));
+                case Tech.Gunship: return L.T("The Gunship call is on the SUPPORT tab");
+                case Tech.Spectre: return L.T("The AC-130 call is on the SUPPORT tab");
             }
-            return TechSpec.Of(t).line;
+            return L.T(TechSpec.Of(t).line);
         }
 
         // ---- the support calls: what each one waits for -------------------------------------------
@@ -262,20 +269,20 @@ namespace Horde
             {
                 if (brief) return MissingSite(StructType.Comms, true);
                 if (Researched(t)) return Way(StructType.Comms);
-                return "Needs " + Missing(StructType.Comms, t == Tech.Spectre ? StructType.Helipad : StructType.Comms) + ", then " + sp.name + " research at the tower"
-                    + (!Done(StructType.Barracks) ? ". A Comms Tower needs a Barracks first"
-                    : t == Tech.Spectre && !Done(StructType.Motor) && !Done(StructType.Helipad) ? ". A Helipad needs a Motor Pool first" : "");
+                return L.F("Needs {0}, then {1} research at the tower", Missing(StructType.Comms, t == Tech.Spectre ? StructType.Helipad : StructType.Comms), L.T(sp.name))
+                    + (!Done(StructType.Barracks) ? L.T(". A Comms Tower needs a Barracks first")
+                    : t == Tech.Spectre && !Done(StructType.Motor) && !Done(StructType.Helipad) ? L.T(". A Helipad needs a Motor Pool first") : "");
             }
             if (Researched(t)) return null;
             var at = ResearchingAt(t);
             if (at != null)
             {
                 int left = Mathf.CeilToInt(ResearchLeft(at.works));
-                return brief ? "RES " + left + "s" : sp.name + " research: " + left + " s to go";
+                return brief ? L.F("RES {0}s", left) : L.F("{0} research: {1} s to go", L.T(sp.name), left);
             }
             if (t == Tech.Spectre && !Done(StructType.Helipad))
-                return brief ? MissingSite(StructType.Helipad, true) : Way(StructType.Helipad) + ", then AC-130 Support research at the Comms Tower";
-            return brief ? "RESEARCH" : "Research " + sp.name + " at the Comms Tower (" + sp.cost + " supply, " + Mathf.RoundToInt(sp.time) + " s)";
+                return brief ? MissingSite(StructType.Helipad, true) : L.F("{0}, then AC-130 Support research at the Comms Tower", Way(StructType.Helipad));
+            return brief ? L.T("RESEARCH") : L.F("Research {0} at the Comms Tower ({1} supply, {2} s)", L.T(sp.name), sp.cost, Mathf.RoundToInt(sp.time));
         }
 
         // "a Comms Tower and a Helipad (going up)": the ones of these not yet standing, with how they stand.
@@ -286,9 +293,10 @@ namespace Horde
             {
                 if (Done(t)) continue;
                 string n = SiteSpec.Of(t).name;
-                parts.Add((n.StartsWith("A") ? "an " : "a ") + n + (Rising(t) >= 0 ? " (going up)" : lostKind.Contains(t) ? " (yours was destroyed)" : ""));
+                string one = n.StartsWith("A") ? L.F("an {0}", L.T(n)) : L.F("a {0}", L.T(n));
+                parts.Add(Rising(t) >= 0 ? L.F("{0} (going up)", one) : lostKind.Contains(t) ? L.F("{0} (yours was destroyed)", one) : one);
             }
-            return string.Join(" and ", parts);
+            return parts.Count == 2 ? L.F("{0} and {1}", parts[0], parts[1]) : string.Join(" and ", parts);
         }
 
         // A finished building of a kind that does research and is idle, nearest the post, or else any of that kind.

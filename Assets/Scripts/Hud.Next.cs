@@ -41,10 +41,10 @@ namespace Horde
                 if (tipNow != null) { tipLeft = 0; refresh = 0; return; }
                 if (nextAct != null) { game.sfx.Ui(game.sfx.click, 0.5f); nextAct(); refresh = 0; }
             });
-            nextTag = Ui.Text(nextBtn, "NEXT", "next-tag name amber");
+            nextTag = Ui.Text(nextBtn, L.T("NEXT"), "next-tag name amber");
             nextText = Ui.Text(nextBtn, "", "coach-text");
             nextCost = Ui.Text(nextBtn, "", "next-cost name amber");
-            nextHide = Ui.Button(nextBtn, "HIDE", "coach-x", () =>
+            nextHide = Ui.Button(nextBtn, L.T("HIDE"), "coach-x", () =>
             {
                 if (Time.unscaledTime - lineAt < LineGuard) return;
                 if (tipNow != null) { tipLeft = 0; refresh = 0; return; }
@@ -53,9 +53,9 @@ namespace Horde
                 hideAsked = -9f;
                 PlayerPrefs.SetInt("nextline", 0);
                 PlayerPrefs.Save();
-                Toast("Goals and tips off: SETTINGS turns them back on");
+                Toast(L.T("Goals and tips off: SETTINGS turns them back on"));
             });
-            nextBtn.hold = on => { if (on) ShowInfo(tipNow != null ? "TIP" : "NEXT", null, tipNow ?? "What to do next, and what it gets you. Press it to start: it opens the building's card or starts placing the building. It moves on by itself when the step is done. HIDE turns it off; SETTINGS turns it back on.", null); else HideInfo(); };
+            nextBtn.hold = on => { if (on) ShowInfo(tipNow != null ? L.T("TIP") : L.T("NEXT"), null, tipNow ?? L.T("What to do next, and what it gets you. Press it to start: it opens the building's card or starts placing the building. It moves on by itself when the step is done. HIDE turns it off; SETTINGS turns it back on."), null); else HideInfo(); };
         }
 
         // A tip the first time something happens, and never again on this device.
@@ -135,13 +135,13 @@ namespace Horde
             {
                 case 0:
                     if (game.rifleOrders >= 2) return false;
-                    text = "Train 2 Riflemen: " + (t ? "RECRUIT, then RIFLEMAN" : "RIFLEMAN on the RECRUIT tab, or the 1 key") + (game.rifleOrders == 1 ? "  (1 of 2)" : "");
+                    text = (t ? L.T("Train 2 Riflemen: RECRUIT, then RIFLEMAN") : L.T("Train 2 Riflemen: RIFLEMAN on the RECRUIT tab, or the 1 key")) + (game.rifleOrders == 1 ? "  " + L.T("(1 of 2)") : "");
                     cost = game.ManPrice(UnitType.Rifle);
                     nextAct = () => PickSite(game.hq);
                     return true;
                 case 1:
                     if (Has(StructType.Barracks)) return false;
-                    text = "Build a Barracks: it trains Assault troopers and Medics";
+                    text = L.T("Build a Barracks: it trains Assault troopers and Medics");
                     cost = SiteSpec.Of(StructType.Barracks).cost;
                     nextAct = () => PlaceOrPick(StructType.Barracks);
                     return true;
@@ -153,16 +153,16 @@ namespace Horde
                     float rising = b.works.Done ? -1f : (1f - b.works.built) * b.works.spec.time;
                     int queued = 0;
                     foreach (var q in b.works.queue) if (q == UnitType.Assault) queued++;
-                    text = rising >= 0 ? "Barracks going up: " + Mathf.CeilToInt(rising) + " s. Then train an Assault trooper there"
-                        : queued > 0 ? "Assault trooper in training: he walks out soon"
-                        : "Train an Assault trooper at the Barracks";
+                    text = rising >= 0 ? L.F("Barracks going up: {0} s. Then train an Assault trooper there", Mathf.CeilToInt(rising))
+                        : queued > 0 ? L.T("Assault trooper in training: he walks out soon")
+                        : L.T("Train an Assault trooper at the Barracks");
                     cost = queued > 0 ? 0 : game.ManPrice(UnitType.Assault);
                     nextAct = () => PickSite(b);
                     return true;
                 }
                 case 3:
                     if (Has(StructType.Depot) || game.Population < game.PopCap - 4) return false;
-                    text = "Build a Depot: +8 force, room for eight more men";
+                    text = L.T("Build a Depot: +8 force, room for eight more men");
                     cost = SiteSpec.Of(StructType.Depot).cost;
                     nextAct = () => PlaceOrPick(StructType.Depot);
                     return true;
@@ -171,14 +171,14 @@ namespace Horde
                     if (game.annexPlaced > 0) return false;
                     var b = FirstOf(StructType.Barracks, true);
                     if (b == null) return false;
-                    text = "Add a Tech Annex to the Barracks: Breachers, Gunners, Snipers";
+                    text = L.T("Add a Tech Annex to the Barracks: Breachers, Gunners, Snipers");
                     cost = AddOnSpec.Annex.cost;
                     nextAct = () => PickSite(b);
                     return true;
                 }
                 case 5:
                     if (Has(StructType.Armory)) return false;
-                    text = "Build an Armory: weapon upgrades, Grenadiers, Flamers";
+                    text = L.T("Build an Armory: weapon upgrades, Grenadiers, Flamers");
                     cost = SiteSpec.Of(StructType.Armory).cost;
                     nextAct = () => PlaceOrPick(StructType.Armory);
                     return true;
@@ -187,7 +187,7 @@ namespace Horde
                     if (game.startedTech[(int)Tech.Weapons] > 0 || game.Level(Tech.Weapons) > 0) return false;
                     var a = FirstOf(StructType.Armory, false);
                     if (a == null) return false;
-                    text = a.works.Done ? "Research Infantry Weapons I at the Armory: +12% damage" : "Armory going up: " + Mathf.CeilToInt((1f - a.works.built) * a.works.spec.time) + " s. Then research Infantry Weapons I";
+                    text = a.works.Done ? L.T("Research Infantry Weapons I at the Armory: +12% damage") : L.F("Armory going up: {0} s. Then research Infantry Weapons I", Mathf.CeilToInt((1f - a.works.built) * a.works.spec.time));
                     cost = game.TechCost(Tech.Weapons, 1);
                     nextAct = () => PickSite(a);
                     return true;
@@ -197,7 +197,7 @@ namespace Horde
                     if (game.didDemolish > 0) return false;
                     var h = NearHouse();
                     if (h == null) return false;
-                    text = "Running out of room? Demolish the house by the park" + (game.freeCharge ? ": the first charge is free" : "");
+                    text = game.freeCharge ? L.T("Running out of room? Demolish the house by the park: the first charge is free") : L.T("Running out of room? Demolish the house by the park");
                     cost = game.DemolishPrice(h);
                     nextAct = () =>
                     {
@@ -211,13 +211,13 @@ namespace Horde
                 }
                 case 8:
                     if (Has(StructType.Comms)) return false;
-                    text = "Build a Comms Tower: it brings airstrikes";
+                    text = L.T("Build a Comms Tower: it brings airstrikes");
                     cost = SiteSpec.Of(StructType.Comms).cost;
                     nextAct = () => PlaceOrPick(StructType.Comms);
                     return true;
                 case 9:
                     if (Has(StructType.Motor)) return false;
-                    text = "Build a Motor Pool: it trains Gun Trucks";
+                    text = L.T("Build a Motor Pool: it trains Gun Trucks");
                     cost = SiteSpec.Of(StructType.Motor).cost;
                     nextAct = () => PlaceOrPick(StructType.Motor);
                     return true;
@@ -228,14 +228,14 @@ namespace Horde
                     Structure bare = null;
                     foreach (var s in game.structures)
                         if (s.type == StructType.Barracks && !s.dead) { n++; if (s.works.Done && s.works.addon == AddOn.None) bare = s; }
-                    text = n < 2 ? "A second Barracks with a Double Bay trains two men an order" : "Add a Double Bay to a Barracks: two men an order";
+                    text = n < 2 ? L.T("A second Barracks with a Double Bay trains two men an order") : L.T("Add a Double Bay to a Barracks: two men an order");
                     cost = n < 2 ? SiteSpec.Of(StructType.Barracks).cost : AddOnSpec.Bay.cost;
                     nextAct = () => { if (bare != null) PickSite(bare); else if (n < 2) PlaceOrPick(StructType.Barracks); else PickSite(FirstOf(StructType.Barracks, true)); };
                     return true;
                 }
                 case 11:
                     if (Has(StructType.Helipad)) return false;
-                    text = "Build a Helipad: helicopters, and the AC-130";
+                    text = L.T("Build a Helipad: helicopters, and the AC-130");
                     cost = SiteSpec.Of(StructType.Helipad).cost;
                     nextAct = () => PlaceOrPick(StructType.Helipad);
                     return true;
@@ -276,7 +276,7 @@ namespace Horde
             if (tipNow != null && !tipDrawn) { tipDrawn = true; PlayerPrefs.SetInt("tip_" + tipKey, 1); PlayerPrefs.Save(); }
             string line = tipNow ?? NextKey[nextAt];
             if (line != lineFor) { lineFor = line; lineAt = Time.unscaledTime; hideAsked = -9f; }
-            Ui.Set(nextTag, tipNow != null ? "TIP" : "NEXT");
+            Ui.Set(nextTag, tipNow != null ? L.T("TIP") : L.T("NEXT"));
             Ui.Set(nextText, tipNow ?? text);
             nextText.EnableInClassList("next-tip", tipNow != null);
             bool priced = tipNow == null && cost > 0;
@@ -287,7 +287,7 @@ namespace Horde
                 Ui.Set(nextCost, cost.ToString());
                 nextCost.style.color = game.supply >= cost ? Amber : Red;
             }
-            Ui.Set(nextHide.label, tipNow != null ? "OK" : Time.unscaledTime - hideAsked < 3f ? "SURE?" : "HIDE");
+            Ui.Set(nextHide.label, tipNow != null ? L.T("OK") : Time.unscaledTime - hideAsked < 3f ? L.T("SURE?") : L.T("HIDE"));
         }
 
         // ---- idle production ------------------------------------------------------------------------
@@ -314,7 +314,7 @@ namespace Horde
         {
             if (game.state != GameState.Playing || game.Held || game.Classic) return;
             FindIdleSites();
-            if (idleSites.Count == 0) { Toast("Every building is training"); return; }
+            if (idleSites.Count == 0) { Toast(L.T("Every building is training")); return; }
             idleSiteAt = (idleSiteAt + 1) % idleSites.Count;
             game.sfx.Ui(game.sfx.click, 0.5f, 1.2f);
             PickSite(idleSites[idleSiteAt]);
@@ -332,10 +332,10 @@ namespace Horde
             g.AddToClassList("idle-site-glyph");
             top.Add(g);
             idleSiteN = Ui.Text(top, "", "chip-n idle-site-n name");
-            Ui.Text(idleSite, "NOT TRAINING", "chip-word idle-site-word name");
-            idleSite.hold = on => { if (on) ShowInfo("NOT TRAINING", null, "Buildings that train troops and have nothing in their queue. Press to go to the next one and open its card." + (Ui.Touch ? "" : " Key: ` (left of 1)."), null); else HideInfo(); };
+            Ui.Text(idleSite, L.T("NOT TRAINING"), "chip-word idle-site-word name");
+            idleSite.hold = on => { if (on) ShowInfo(L.T("NOT TRAINING"), null, L.T("Buildings that train troops and have nothing in their queue. Press to go to the next one and open its card.") + (Ui.Touch ? "" : L.T(" Key: ` (left of 1).")), null); else HideInfo(); };
             // A mouse gets the same words while it is over it.
-            idleSite.hover = on => { if (Ui.Touch) return; if (on) ShowInfo("NOT TRAINING", null, "Buildings that train troops and have nothing in their queue. Click to go to the next one and open its card. Key: ` (left of 1).", null); else HideInfo(); };
+            idleSite.hover = on => { if (Ui.Touch) return; if (on) ShowInfo(L.T("NOT TRAINING"), null, L.T("Buildings that train troops and have nothing in their queue. Click to go to the next one and open its card. Key: ` (left of 1)."), null); else HideInfo(); };
             Ui.Show(idleSite, false);
         }
 

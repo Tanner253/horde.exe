@@ -92,6 +92,8 @@ namespace Horde
                 doc = gameObject.AddComponent<UIDocument>();
                 doc.panelSettings = settings;
             }
+            // Again after a change of language: its CJK face goes first.
+            settings.textSettings = LangFonts.Panel();
             Root = doc.rootVisualElement;
             Root.Clear();
             Root.AddToClassList("root");
@@ -289,7 +291,60 @@ namespace Horde
         {
             var e = new Label(text) { pickingMode = PickingMode.Ignore, enableRichText = true };
             Put(e, parent, classes);
+            if (Has(classes, "card-name") || Has(classes, "card-role") || Has(classes, "card-cost") || Has(classes, "hq-text") || Has(classes, "perk-text")) Fit(e, 7f);
             return e;
+        }
+
+        static bool Has(string classes, string c) { return (" " + classes + " ").Contains(" " + c + " "); }
+
+        // A one-line label whose words are wider than its box (a translation longer than the English) is drawn
+        // smaller until they fit, down to min; English fits at the style sheet's size and is left alone. The box is
+        // what the parent leaves it beside its other children. Checked a few times a second, measuring only when the
+        // text or the room changed.
+        public static void Fit(Label l, float min)
+        {
+            float nat = 0f, pw0 = -1f, lastS = -1f, lastAvail = -1f;
+            bool inline = false;
+            string lastText = null;
+            l.schedule.Execute(() =>
+            {
+                var p = l.parent;
+                if (p == null || l.panel == null) return;
+                float pw = p.contentRect.width;
+                if (float.IsNaN(pw) || pw <= 1f) return;
+                if (Mathf.Abs(pw - pw0) > 0.5f)
+                {
+                    // New room (resize, compact layout): go back to the style sheet's size and look again next time.
+                    pw0 = pw; lastText = null;
+                    if (inline) { l.style.fontSize = StyleKeyword.Null; inline = false; return; }
+                }
+                var rs = l.resolvedStyle;
+                if (rs.whiteSpace == WhiteSpace.Normal)
+                {
+                    // Wrapping text (a perk on a large screen) has room below: only one-line text is fitted.
+                    if (inline) { l.style.fontSize = StyleKeyword.Null; inline = false; }
+                    return;
+                }
+                if (!inline) nat = rs.fontSize;
+                if (nat <= 0f || string.IsNullOrEmpty(l.text)) return;
+                float avail = pw - rs.marginLeft - rs.marginRight - rs.paddingLeft - rs.paddingRight;
+                if (rs.position != Position.Absolute && p.resolvedStyle.flexDirection == FlexDirection.Row)
+                    foreach (var c in p.Children())
+                        if (c != l && c.resolvedStyle.display != DisplayStyle.None && c.resolvedStyle.position != Position.Absolute)
+                            avail -= c.layout.width + c.resolvedStyle.marginLeft + c.resolvedStyle.marginRight;
+                float s = rs.fontSize;
+                if (avail <= 1f || l.text == lastText && s == lastS && Mathf.Abs(avail - lastAvail) < 0.5f) return;
+                lastText = l.text; lastS = s; lastAvail = avail;
+                float w = l.MeasureTextSize(l.text, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+                if (w <= 0f) return;
+                float want = Mathf.Min(nat, Mathf.Max(min, Mathf.Floor(s * avail * 0.97f / w * 2f) / 2f));
+                bool over = w > avail + 0.5f;
+                if (over ? want < s - 0.01f : want > s + 0.75f)
+                {
+                    if (want >= nat - 0.01f) { l.style.fontSize = StyleKeyword.Null; inline = false; }
+                    else { l.style.fontSize = want; inline = true; }
+                }
+            }).Every(200);
         }
 
         public static VisualElement Icon(VisualElement parent, Texture2D tex, string classes)
@@ -303,6 +358,7 @@ namespace Horde
         {
             var e = new Btn(text, click);
             Put(e, parent, "btn " + classes);
+            if ((Has(classes, "tab") || Has(classes, "tool")) && !Has(classes, "depot-btn")) Fit(e.label, 7f);
             return e;
         }
 

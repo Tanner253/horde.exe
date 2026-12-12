@@ -45,12 +45,12 @@ namespace Horde
         const float Voice = 0.4f;
         static readonly (float at, string text)[] Lines =
         {
-            (0.0f, "Command, this is Sergeant Hale. The city's gone. We are the last cordon."),
-            (5.9f, "Air support is clearing the park. We're taking fire. Brace, brace, brace!"),
-            (11.6f, "Alright, we're down. That tent is your command post. Lose it and it's over."),
-            (17.7f, "Recruit squads from the panel below. Drag to select them, right-click to move."),
-            (23.7f, "Take buildings, search them for supplies, and grab the drops in the streets."),
-            (29.0f, "They come in waves, louder every time. Hold the cordon!"),
+            (0.0f, L.N("Command, this is Sergeant Hale. The city's gone. We are the last cordon.")),
+            (5.9f, L.N("Air support is clearing the park. We're taking fire. Brace, brace, brace!")),
+            (11.6f, L.N("Alright, we're down. That tent is your command post. Lose it and it's over.")),
+            (17.7f, L.N("Recruit squads from the panel below. Drag to select them, right-click to move.")),
+            (23.7f, L.N("Take buildings, search them for supplies, and grab the drops in the streets.")),
+            (29.0f, L.N("They come in waves, louder every time. Hold the cordon!")),
             (34.0f, "")
         };
         AudioSource voice;
@@ -148,6 +148,7 @@ namespace Horde
             rt.sizeDelta = box;
             var x = rt.gameObject.AddComponent<TextMeshProUGUI>();
             var f = Resources.Load<TMP_FontAsset>("Fonts/Roboto-Bold SDF");
+            LangFonts.Tmp(f);
             if (f != null) x.font = f;
             x.fontSize = size;
             x.alignment = TextAlignmentOptions.Center;
@@ -174,7 +175,7 @@ namespace Horde
             // Hold to skip, with a ring that fills: a tap never throws the film away by accident.
             skip = Text(root, 17, new Vector2(0.5f, 0), new Vector2(14, 14), new Vector2(420, 30));
             skip.color = new Color(0.66f, 0.64f, 0.57f);
-            skip.text = "HOLD SPACE TO SKIP";
+            skip.text = L.T("HOLD SPACE TO SKIP");
             var tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
             for (int y = 0; y < 64; y++)
             for (int x = 0; x < 64; x++)
@@ -227,7 +228,7 @@ namespace Horde
             while (line + 1 < Lines.Length && t - Voice >= Lines[line + 1].at)
             {
                 line++;
-                if (subtitle != null) subtitle.text = Lines[line].text;
+                if (subtitle != null) subtitle.text = L.T(Lines[line].text);
             }
             if (filmOver)
             {
@@ -252,7 +253,7 @@ namespace Horde
             float key = Screen.height * 7919f + Ui.Scale * 31f + Ui.Safe.w + (Ui.Compact ? 0.5f : 0f) + (Ui.Touch ? 0.25f : 0f);
             if (key == fitFor || skip == null) return;
             fitFor = key;
-            skip.text = Ui.Touch ? "HOLD ANYWHERE TO SKIP" : "HOLD SPACE TO SKIP";
+            skip.text = Ui.Touch ? L.T("HOLD ANYWHERE TO SKIP") : L.T("HOLD SPACE TO SKIP");
             if (!Ui.Compact)
             {
                 skip.fontSize = 17; subtitle.fontSize = 30;

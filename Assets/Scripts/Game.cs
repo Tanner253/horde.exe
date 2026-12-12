@@ -436,7 +436,7 @@ namespace Horde
             hud.OnStateChanged();
             if (film) { Intro.Play(this); return; }
             sfx.Say("start");
-            hud.Banner("HOLD THE CORDON", "Red marks show where they will come from. Dig in.", Palette.Accent, 3.5f);
+            hud.Banner(L.T("HOLD THE CORDON"), L.T("Red marks show where they will come from. Dig in."), Palette.Accent, 3.5f);
         }
 
         // The canonical start: everything the fight is decided from begins from the seed (and the perks and film
@@ -562,7 +562,7 @@ namespace Horde
             if (won) sfx.Ui(sfx.win, 0.9f);
             CloseLedger();
             runLog.Add("ENDED wave=" + wave + " t=" + (int)elapsed + "s kills=" + horde.kills + " lost=" + lost + " units=" + units.Count + " | wl=" + (lost - botLostAt) + " works=" + (botWorksLost - botWorksAt) + " bldg=" + (botSitesLost - botSitesAt) + " near=" + (int)botNear);
-            endCause = won ? "" : stopWhy ?? (gaveUp ? "Left the run at wave " + wave + "." : Cause());
+            endCause = won ? "" : stopWhy ?? (gaveUp ? L.F("Left the run at wave {0}.", wave) : Cause());
             Bank();
             Finale(won);
         }
@@ -725,13 +725,11 @@ namespace Horde
         // Where the counts stood when the wave began (BeginWave), for what it has cost.
         int waveLostAt, waveWorksAt, waveSitesAt;
 
-        static string Count(int n, string one, string many) { return n + " " + (n == 1 ? one : many); }
-
         // Why the post fell, in a line or two, from what is known at that moment: the side most of the infected round
         // the post are on, what the wave has cost, and supply that was never spent.
         string Cause()
         {
-            string[] side = { "NORTH", "EAST", "SOUTH", "WEST" };
+            string[] side = { L.N("NORTH"), L.N("EAST"), L.N("SOUTH"), L.N("WEST") };
             int[] by = new int[4];
             int near = 0;
             for (int i = 0; i < horde.count; i++)
@@ -746,32 +744,30 @@ namespace Horde
             for (int i = 1; i < 4; i++) if (by[i] > by[a]) a = i;
             for (int i = 0; i < 4; i++) if (i != a && (b < 0 || by[i] > by[b])) b = i;
             var sb = new System.Text.StringBuilder();
-            if (near == 0) sb.Append("The command post fell.");
-            else
-            {
-                sb.Append("Overrun from ");
-                if (by[a] >= near * 0.55f) sb.Append("the ").Append(side[a]);
-                else if (by[a] + by[b] >= near * 0.8f) sb.Append("the ").Append(side[a]).Append(" and ").Append(side[b]);
-                else sb.Append("every side");
-                sb.Append(": ").Append(near).Append(" infected at the post.");
-            }
+            if (near == 0) sb.Append(L.T("The command post fell."));
+            else if (by[a] >= near * 0.55f)
+                sb.Append(L.P(near, "Overrun from the {1}: {0} infected at the post.", "Overrun from the {1}: {0} infected at the post.", L.T(side[a])));
+            else if (by[a] + by[b] >= near * 0.8f)
+                sb.Append(L.P(near, "Overrun from the {1} and {2}: {0} infected at the post.", "Overrun from the {1} and {2}: {0} infected at the post.", L.T(side[a]), L.T(side[b])));
+            else sb.Append(L.P(near, "Overrun from every side: {0} infected at the post.", "Overrun from every side: {0} infected at the post."));
             if (wave > 0)
             {
                 // The post itself has just been counted with the buildings (or, a forward base standing in for it, with the works).
                 int men = lost - waveLostAt, works = botWorksLost - waveWorksAt - (hq.works == null ? 1 : 0), sites = botSitesLost - waveSitesAt - (hq.works != null ? 1 : 0);
                 var parts = new List<string>();
-                if (men > 0) parts.Add(Count(men, "soldier", "troops"));
-                if (works > 0) parts.Add(Count(works, "wall or gun", "walls and guns"));
-                if (sites > 0) parts.Add(Count(sites, "building", "buildings"));
-                if (parts.Count == 0) sb.Append("  Nothing else was lost in wave ").Append(wave).Append('.');
+                if (men > 0) parts.Add(L.P(men, "{0} soldier", "{0} troops"));
+                if (works > 0) parts.Add(L.P(works, "{0} wall or gun", "{0} walls and guns"));
+                if (sites > 0) parts.Add(L.P(sites, "{0} building", "{0} buildings"));
+                if (parts.Count == 0) sb.Append("  ").Append(L.F("Nothing else was lost in wave {0}.", wave));
                 else
                 {
-                    sb.Append(waveActive ? "  Wave " + wave + " cost you " : "  Since wave " + wave + " began you lost ");
-                    for (int i = 0; i < parts.Count; i++) sb.Append(i == 0 ? "" : i == parts.Count - 1 ? " and " : ", ").Append(parts[i]);
-                    sb.Append('.');
+                    // "a, b and c": the last two joined by the language's "and".
+                    string list = parts[parts.Count - 1];
+                    if (parts.Count > 1) list = L.F("{0} and {1}", string.Join(", ", parts.GetRange(0, parts.Count - 1)), list);
+                    sb.Append("  ").Append(waveActive ? L.F("Wave {0} cost you {1}.", wave, list) : L.F("Since wave {0} began you lost {1}.", wave, list));
                 }
             }
-            if (supply >= StartSupply / 2) sb.Append("  ").Append(supply.ToString("N0")).Append(" supply was never spent.");
+            if (supply >= StartSupply / 2) sb.Append("  ").Append(L.F("{0} supply was never spent.", supply.ToString("N0", L.Fmt)));
             return sb.ToString();
         }
 
@@ -791,7 +787,7 @@ namespace Horde
             {
                 sfx.Ui(sfx.deny, 0.5f);
                 sfx.Say("supply", 6f);
-                hud.Toast("Not enough supply");
+                hud.Toast(L.T("Not enough supply"));
                 return false;
             }
             Debit(cost, on);
@@ -903,7 +899,7 @@ namespace Horde
             if (i < 0 || i >= offers.Count) return;
             var o = offers[i];
             up.Take(o);
-            hud.Toast(o.name + ": " + o.text);
+            hud.Toast(L.T(o.name) + ": " + L.T(o.text));
             sfx.Ui(sfx.buy, 0.8f, 1.1f);
             planLog.Add("pick " + KeyName(owedKeys.Count > 0 ? owedKeys.Peek() : Vector2Int.zero) + ": " + o.name);
             offers.Clear();
@@ -998,7 +994,7 @@ namespace Horde
         {
             if (state != GameState.Playing || spectre != null) return false;
             // Rearming: it says when, not only a beep (the caller makes the beep). Not for the bots.
-            if (spectreReady > 0) { if (!autopilot && !Bench.Running) hud.Toast("AC-130 ready in " + Mathf.CeilToInt(spectreReady) + " s"); return false; }
+            if (spectreReady > 0) { if (!autopilot && !Bench.Running) hud.Toast(L.F("AC-130 ready in {0} s", Mathf.CeilToInt(spectreReady))); return false; }
             string why = CallNeeds(OrderMode.Spectre, false);
             if (why != null) { Refuse(why); return false; }
             if (!Spend(SpectrePrice, Sink.Calls)) return false;
@@ -1113,10 +1109,10 @@ namespace Horde
         public bool CallGunship(Vector3 at)
         {
             if (state != GameState.Playing) return false;
-            if (gunshipReady > 0) { if (!autopilot && !Bench.Running) hud.Toast("Gunship ready in " + Mathf.CeilToInt(gunshipReady) + " s"); return false; }
+            if (gunshipReady > 0) { if (!autopilot && !Bench.Running) hud.Toast(L.F("Gunship ready in {0} s", Mathf.CeilToInt(gunshipReady))); return false; }
             if (gunship != null)
             {
-                hud.Toast("The gunship is still on station");
+                hud.Toast(L.T("The gunship is still on station"));
                 return false;
             }
             string why = CallNeeds(OrderMode.Gunship, false);
@@ -1124,7 +1120,7 @@ namespace Horde
             if (!Spend(GunshipPrice, Sink.Calls)) return false;
             gunship = Gunship.Call(this, at);
             flying.Add(gunship);
-            hud.Toast("Gunship inbound");
+            hud.Toast(L.T("Gunship inbound"));
             sfx.Say("gunship", 2f);
             return true;
         }
@@ -1156,7 +1152,7 @@ namespace Horde
             if (units.Count + n > PopCap)
             {
                 sfx.Ui(sfx.deny, 0.5f);
-                hud.Toast("Force limit reached");
+                hud.Toast(L.T("Force limit reached"));
                 sfx.Say("force", 6f);
                 return;
             }
@@ -1212,13 +1208,13 @@ namespace Horde
             for (int i = 0; i < b.garrison.Count; i++) if (b.garrison[i].Sheltered) { held = true; break; }
             if (!held || b.destroyed) return false;
             if (dmg <= 0) return true;
-            if (b.door > Building.DoorHp * 0.5f && b.door - dmg <= Building.DoorHp * 0.5f) { hud.Toast("They are breaking down a door"); Raise(b.center, "DOOR"); }
+            if (b.door > Building.DoorHp * 0.5f && b.door - dmg <= Building.DoorHp * 0.5f) { hud.Toast(L.T("They are breaking down a door")); Raise(b.center, L.T("DOOR")); }
             b.door -= dmg * up.door;
             if (b.door > 0) return true;
-            hud.Toast("Building overrun");
+            hud.Toast(L.T("Building overrun"));
             if (b.secured && ledger.current != null) ledger.current.holdingsLost++;
             sfx.Say("overrun", 6f);
-            Raise(b.center, "OVERRUN");
+            Raise(b.center, L.T("OVERRUN"));
             sfx.Ui(sfx.deny, 0.8f, 0.7f);
             fx.Dust(MapGrid.Center(b.doorCell % MapGrid.N, b.doorCell / MapGrid.N) + Vector3.up, 1f, 8, 2f, 1.5f);
             foreach (var u in b.garrison.ToArray()) u.Evict(30f);
@@ -1250,12 +1246,12 @@ namespace Horde
             {
                 didOccupy = true;
                 sfx.Ack();
-                hud.Toast(n == 1 ? "One soldier moving in" : n + " soldiers moving in");
+                hud.Toast(n == 1 ? L.T("One soldier moving in") : L.P(n, "{0} soldier moving in", "{0} soldiers moving in"));
             }
             else
             {
                 sfx.Ui(sfx.deny, 0.5f);
-                hud.Toast(b.Charged ? "Charges are set on that building" : b.garrison.Count >= Building.MaxGarrison ? "That building is full" : "They cannot get in there");
+                hud.Toast(b.Charged ? L.T("Charges are set on that building") : b.garrison.Count >= Building.MaxGarrison ? L.T("That building is full") : L.T("They cannot get in there"));
             }
             return n;
         }
@@ -1398,9 +1394,9 @@ namespace Horde
             if (s == hq && hqAlarm <= 0)
             {
                 hqAlarm = 6f;
-                hud.Toast("Command post under attack");
+                hud.Toast(L.T("Command post under attack"));
                 sfx.Say("post", 20f);
-                Raise(hq.pos, "COMMAND POST");
+                Raise(hq.pos, L.T("COMMAND POST"));
                 sfx.Ui(sfx.deny, 0.6f, 0.7f);
             }
             if (s.hp > 0) return;
@@ -1424,7 +1420,7 @@ namespace Horde
             {
                 foreach (var b in city.buildings) if (b.fob == s) b.fob = null;
                 Blast(s.pos + Vector3.up * 2f, 7f);
-                hud.Toast("Forward base overrun");
+                hud.Toast(L.T("Forward base overrun"));
             }
             if (s == hq)
             {
@@ -1439,7 +1435,7 @@ namespace Horde
                     hq.hp = Mathf.Max(hq.hp, 2500);
                     arrival = next;
                     flowTimer = 0;
-                    hud.Banner("COMMAND POST LOST", "Falling back to the forward base. Hold it.", Palette.Danger, 5f);
+                    hud.Banner(L.T("COMMAND POST LOST"), L.T("Falling back to the forward base. Hold it."), Palette.Danger, 5f);
                     return;
                 }
                 End(false);
@@ -1513,7 +1509,7 @@ namespace Horde
             if (airstrikeReady > 0 || airstrikeBusy)
             {
                 sfx.Ui(sfx.deny, 0.5f);
-                hud.Toast(airstrikeBusy ? "Airstrike already inbound" : "Airstrike rearming");
+                hud.Toast(airstrikeBusy ? L.T("Airstrike already inbound") : L.T("Airstrike rearming"));
                 return false;
             }
             string why = CallNeeds(OrderMode.Airstrike, false);
@@ -1521,7 +1517,7 @@ namespace Horde
             if (!Spend(AirstrikePrice, Sink.Calls)) return false;
             airstrikeBusy = true;
             bombRuns.Add(new BombRun { at = at, axis = axis, wait = 1.9f });
-            hud.Toast("Airstrike inbound");
+            hud.Toast(L.T("Airstrike inbound"));
             sfx.Say("strike", 2f);
             return true;
         }
@@ -1844,14 +1840,14 @@ namespace Horde
             if (!UnitWithin(b.center, b.Radius + 22f))
             {
                 sfx.Ui(sfx.deny, 0.5f);
-                hud.Toast("Move troops next to the building first");
+                hud.Toast(L.T("Move troops next to the building first"));
                 return false;
             }
             if (!Spend(CostSecure, Sink.Holdings)) return false;
             b.secured = true;
             Flag(b.go.transform, new Vector3(0, b.height, 0), Palette.Accent);
             sfx.Ui(sfx.buy, 0.7f);
-            hud.Toast("Building secured: +1.5 supply per second");
+            hud.Toast(L.T("Building secured: +1.5 supply per second"));
             return true;
         }
 
@@ -1927,7 +1923,7 @@ namespace Horde
             flowTimer = 0;
             fx.Dust(b.center, b.Radius * 0.6f, 14, 4f, 2f);
             sfx.Ui(sfx.buy, 0.8f, 0.7f);
-            hud.Banner("FORWARD BASE ESTABLISHED", "+2 supply per second. Troops heal here and reinforcements can arrive here.", Palette.Good, 3f);
+            hud.Banner(L.T("FORWARD BASE ESTABLISHED"), L.T("+2 supply per second. Troops heal here and reinforcements can arrive here."), Palette.Good, 3f);
             return true;
         }
 
@@ -2568,7 +2564,7 @@ namespace Horde
                     dropLife.Add(80f);
                     dropWave.Add(waveActive ? wave : 0);
                     sfx.Ui(sfx.buy, 0.7f, 1.3f);
-                    hud.Toast("Supply drop on the streets. Reach it for +" + CratePay);
+                    hud.Toast(L.F("Supply drop on the streets. Reach it for +{0}", CratePay));
                     break;
                 }
             }
@@ -2583,9 +2579,9 @@ namespace Horde
                     if (waveActive && dropWave[i] == wave && cratesWave < scCrateWave) { cratesWave++; ScoreFieldWork(scCrate); }
                     Earn(CratePay, Source.Crates);
                     sfx.Ui(sfx.buy, 0.8f);
-                    hud.Toast("Supply drop recovered: +" + CratePay);
+                    hud.Toast(L.F("Supply drop recovered: +{0}", CratePay));
                 }
-                else hud.Toast("Supply drop lost");
+                else hud.Toast(L.T("Supply drop lost"));
                 Destroy(dropObjects[i]);
                 dropPoints.RemoveAt(i);
                 dropObjects.RemoveAt(i);
@@ -2860,7 +2856,7 @@ namespace Horde
                     if (horde.Spawn(p.x + Rng.Sim.Range(-0.95f, 0.95f), p.z + Rng.Sim.Range(-0.95f, 0.95f), brute ? health * 16f : health, brute ? 1.7f : Rng.Sim.Range(2.0f, 2.5f), brute ? 1.65f : 1f)) placed++;
                 }
             }
-            hud.Toast("Wave " + target + ": " + horde.count + " hostiles on the map");
+            hud.Toast(L.P(horde.count, "Wave {1}: {0} hostile on the map", "Wave {1}: {0} hostiles on the map", target));
         }
 
         public void CallNextWave()

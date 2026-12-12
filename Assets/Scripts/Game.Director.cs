@@ -12,20 +12,20 @@ namespace Horde
     {
         public enum Twist { None, Runners, Brutes, Bloaters, Screamers, Encircle, Fog, Night, Rising, Tide }
 
-        static readonly string[] TwistName = { "", "RUNNERS", "BRUTES", "BLOATERS", "SCREAMERS", "ENCIRCLED", "FOG", "NIGHT", "THE DEAD RISE", "THE TIDE" };
+        static readonly string[] TwistName = { "", L.N("RUNNERS"), L.N("BRUTES"), L.N("BLOATERS"), L.N("SCREAMERS"), L.N("ENCIRCLED"), L.N("FOG"), L.N("NIGHT"), L.N("THE DEAD RISE"), L.N("THE TIDE") };
         static readonly string[] TwistLine = { "", "runners", "brutes", "bloaters", "screamers", "encircled", "fog", "night", "rising", "tide" };
         static readonly string[] TwistNote =
         {
             "",
-            "Most of them sprint. Fewer, but they close fast.",
-            "A pack of brutes leads them. Heavy weapons, or fall back.",
-            "Bloaters in the crowd. Shoot them before they reach your line.",
-            "Screamers drive the rest on. Kill them first.",
-            "They come from every side at once.",
-            "Fog: everyone sees less. Hold close.",
-            "Night: everyone sees less, and they are hungry.",
-            "Anyone who falls this wave gets back up.",
-            "One enormous slow mass. Do not let it reach you."
+            L.N("Most of them sprint. Fewer, but they close fast."),
+            L.N("A pack of brutes leads them. Heavy weapons, or fall back."),
+            L.N("Bloaters in the crowd. Shoot them before they reach your line."),
+            L.N("Screamers drive the rest on. Kill them first."),
+            L.N("They come from every side at once."),
+            L.N("Fog: everyone sees less. Hold close."),
+            L.N("Night: everyone sees less, and they are hungry."),
+            L.N("Anyone who falls this wave gets back up."),
+            L.N("One enormous slow mass. Do not let it reach you.")
         };
 
         public class Push
@@ -44,8 +44,8 @@ namespace Horde
         public Twist twist, nextTwist;
         Twist lastTwist;
         public float waveClock;
-        public string TwistLabel { get { return TwistName[(int)twist]; } }
-        public string NextTwistLabel { get { return TwistName[(int)nextTwist]; } }
+        public string TwistLabel { get { return L.T(TwistName[(int)twist]); } }
+        public string NextTwistLabel { get { return L.T(TwistName[(int)nextTwist]); } }
         // How far everyone can see: lowered by fog and night.
         public float sight = 1f;
 
@@ -152,9 +152,9 @@ namespace Horde
 
         static string SideOf(Vector3 to)
         {
-            if (to.z > Mathf.Abs(to.x) * 0.9f) return "NORTH";
-            if (to.z < -Mathf.Abs(to.x) * 0.9f) return "SOUTH";
-            return to.x > 0 ? "EAST" : "WEST";
+            if (to.z > Mathf.Abs(to.x) * 0.9f) return L.N("NORTH");
+            if (to.z < -Mathf.Abs(to.x) * 0.9f) return L.N("SOUTH");
+            return to.x > 0 ? L.N("EAST") : L.N("WEST");
         }
 
         void PlanWave()
@@ -220,11 +220,11 @@ namespace Horde
             var plan = new System.Text.StringBuilder("plan w" + next + " twist=" + nextTwist + " pushes=");
             foreach (var p in pushes) plan.Append(p.side).Append(':').Append(p.count).Append('@').Append(Mathf.RoundToInt(p.start)).Append('(').Append(MapGrid.CX(p.at.x)).Append(',').Append(MapGrid.CY(p.at.z)).Append(") ");
             planLog.Add(plan.ToString().TrimEnd());
-            nextNote = next == 3 ? "Spitters next wave: they throw over walls. Snipers pick them off."
-                : next == 4 ? "Brutes next wave: they lead the pushes and break walls."
-                : next == pairFrom && next == southFrom ? "Next wave: pushes two at a time, and the south opens."
-                : next == pairFrom ? "Next wave: pushes come two at a time."
-                : next == southFrom ? "Next wave: the south opens."
+            nextNote = next == 3 ? L.N("Spitters next wave: they throw over walls. Snipers pick them off.")
+                : next == 4 ? L.N("Brutes next wave: they lead the pushes and break walls.")
+                : next == pairFrom && next == southFrom ? L.N("Next wave: pushes two at a time, and the south opens.")
+                : next == pairFrom ? L.N("Next wave: pushes come two at a time.")
+                : next == southFrom ? L.N("Next wave: the south opens.")
                 : "";
         }
 
@@ -233,11 +233,11 @@ namespace Horde
         void TellNext()
         {
             if (nextNote.Length == 0) return;
-            hud.Toast(nextNote);
+            hud.Toast(L.T(nextNote));
             int next = wave + 1;
-            if (next == 3) hud.Tip("spitters", "Spitters stand off and throw stones over your walls at men in the open and at MG nests. Snipers pick them out first; men on a roof take far less.");
-            else if (next == 4) hud.Tip("breakers", "Brutes now lead each push and break sandbags in a few blows. Grenadiers and snipers kill them on the way in; barriers (Armory) hold them; a second wall buys time.");
-            else if (next == pairFrom) hud.Tip("pairs", "From now on pushes leave two at a time, from different sides. Split the army, or wall one side heavily and hold the other.");
+            if (next == 3) hud.Tip("spitters", L.T("Spitters stand off and throw stones over your walls at men in the open and at MG nests. Snipers pick them out first; men on a roof take far less."));
+            else if (next == 4) hud.Tip("breakers", L.T("Brutes now lead each push and break sandbags in a few blows. Grenadiers and snipers kill them on the way in; barriers (Armory) hold them; a second wall buys time."));
+            else if (next == pairFrom) hud.Tip("pairs", L.T("From now on pushes leave two at a time, from different sides. Split the army, or wall one side heavily and hold the other."));
         }
 
         void BeginWave()
@@ -261,9 +261,18 @@ namespace Horde
             sfx.Say(twist != Twist.None ? TwistLine[(int)twist] : "incoming", 0f);
             var first = new List<string>();
             foreach (var p in pushes) if (p.start < 1f && !first.Contains(p.side)) first.Add(p.side);
-            string from = (first.Count > 0 ? "First from the " + string.Join(" and ", first) : "Coming") + (pushes.Count > first.Count ? ", more to follow." : ".");
-            string title = "WAVE " + wave + (twist != Twist.None ? "  ·  " + TwistName[(int)twist] : "");
-            hud.Banner(title, toSpawn.ToString("N0") + " hostiles, " + Mathf.RoundToInt(WaveHealth) + " health each. " + from + (twist != Twist.None ? "  " + TwistNote[(int)twist] : ""), Palette.Danger, 4.5f);
+            bool more = pushes.Count > first.Count;
+            string from;
+            if (first.Count > 0)
+            {
+                var named = new List<string>();
+                foreach (var s in first) named.Add(L.T(s));
+                string sides = string.Join(L.T(" and "), named);
+                from = more ? L.F("First from the {0}, more to follow.", sides) : L.F("First from the {0}.", sides);
+            }
+            else from = more ? L.T("Coming, more to follow.") : L.T("Coming.");
+            string title = L.F("WAVE {0}", wave) + (twist != Twist.None ? "  ·  " + L.T(TwistName[(int)twist]) : "");
+            hud.Banner(title, L.F("{0} hostiles, {1} health each.", toSpawn.ToString("N0", L.Fmt), Mathf.RoundToInt(WaveHealth)) + " " + from + (twist != Twist.None ? "  " + L.T(TwistNote[(int)twist]) : ""), Palette.Danger, 4.5f);
         }
 
         void EndWave(bool killed)
@@ -284,10 +293,10 @@ namespace Horde
             twist = Twist.None;
             PlanWave();
             sfx.Say("cleared", 0f);
-            string next = nextTwist != Twist.None ? "  Next: " + TwistName[(int)nextTwist] + "." : "";
+            string next = nextTwist != Twist.None ? "  " + L.F("Next: {0}.", L.T(TwistName[(int)nextTwist])) : "";
             // A wave is called off with some still on their feet: the line counts them, so REPELLED is not read as all clear.
-            string left = horde.awake > 10 ? horde.awake + " stragglers still inside the cordon." : "Choose an upgrade.";
-            hud.Banner("WAVE " + wave + " REPELLED", "+" + bonus + " supply. " + left + next, Palette.Good, 3.2f);
+            string left = horde.awake > 10 ? L.P(horde.awake, "{0} straggler still inside the cordon.", "{0} stragglers still inside the cordon.") : L.T("Choose an upgrade.");
+            hud.Banner(L.F("WAVE {0} REPELLED", wave), L.F("+{0} supply.", bonus) + " " + left + next, Palette.Good, 3.2f);
             TellNext();
             if (wave >= 1 && rescue == null && Rng.Field.Value() < 0.8f) StartRescue();
         }
@@ -320,7 +329,7 @@ namespace Horde
                 if (!p.told && waveClock >= p.start - 10f)
                 {
                     p.told = true;
-                    hud.Toast("Horde from the " + p.side + " in 10 seconds" + (p.brutes > 0 ? ", brutes leading" : ""));
+                    hud.Toast(p.brutes > 0 ? L.F("Horde from the {0} in 10 seconds, brutes leading", L.T(p.side)) : L.F("Horde from the {0} in 10 seconds", L.T(p.side)));
                     sfx.Ui(sfx.alert, 0.5f);
                     sfx.Say(p.side.ToLowerInvariant(), 4f);
                 }
@@ -374,7 +383,7 @@ namespace Horde
                 p.rate = p.count / Mathf.Clamp(6f + p.count / 110f, 6f, 26f);
                 if (nextTwist == Twist.Tide) p.rate *= 0.6f;
             }
-            hud.Toast(carry > 0 ? "Out of time: " + carry.ToString("N0") + " more come with the next wave" : "Out of time: the next wave is here");
+            hud.Toast(carry > 0 ? L.F("Out of time: {0} more come with the next wave", carry.ToString("N0", L.Fmt)) : L.T("Out of time: the next wave is here"));
             sfx.Say("incoming", 0f);
             BeginWave();
         }
@@ -543,9 +552,9 @@ namespace Horde
                         for (int i = 0; i < b.infested; i++)
                             horde.Spawn(door.x + Rng.Sim.Range(-1.5f, 1.5f), door.z + Rng.Sim.Range(-1.5f, 1.5f), 30f + wave * 5f, Rng.Sim.Range(3.2f, 4.2f));
                         b.infested = 0;
-                        hud.Toast("Infected inside! They are coming out");
+                        hud.Toast(L.T("Infected inside! They are coming out"));
                         sfx.Say("inside", 6f);
-                        Raise(door, "INFECTED");
+                        Raise(door, L.T("INFECTED"));
                         sfx.Scream(door);
                     }
                 }
@@ -562,10 +571,10 @@ namespace Horde
                 if (b.cache)
                 {
                     OweOffer(false);
-                    hud.Toast("Searched: +" + b.loot + " supply and a weapons cache. Pick an upgrade");
+                    hud.Toast(L.F("Searched: +{0} supply and a weapons cache. Pick an upgrade", b.loot));
                     sfx.Say("cache", 3f);
                 }
-                else { hud.Toast("Searched: +" + b.loot + " supply"); sfx.Say("searched", 5f); }
+                else { hud.Toast(L.F("Searched: +{0} supply", b.loot)); sfx.Say("searched", 5f); }
             }
             TickRescue(0.25f);
         }
@@ -595,7 +604,7 @@ namespace Horde
                 Vector3 q = door + new Vector3(Rng.Sim.Range(-14f, 14f), 0, Rng.Sim.Range(-14f, 14f));
                 if ((q - door).magnitude > 6f && grid.solid[MapGrid.CY(q.z) * MapGrid.N + MapGrid.CX(q.x)] == MapGrid.Open) horde.SpawnSleeper(q.x, q.z, 30f + wave * 5f);
             }
-            hud.Toast("Survivors signalling from a building. Send men in to bring them back");
+            hud.Toast(L.T("Survivors signalling from a building. Send men in to bring them back"));
             sfx.Ui(sfx.alert, 0.5f);
             sfx.Say("survivors", 0f);
         }
@@ -628,14 +637,14 @@ namespace Horde
                 int paid = (rescue.people - joined) * 60;
                 ScoreFieldWork(scSurvivor * rescue.people);
                 Earn(paid, Source.Survivors);
-                hud.Toast(joined > 0 ? joined + " survivors join your force" + (paid > 0 ? ", the rest bring +" + paid + " supply" : "") : "Survivors rescued: +" + paid + " supply");
+                hud.Toast(joined > 0 ? (paid > 0 ? L.P(joined, "{0} survivor joins your force, the rest bring +{1} supply", "{0} survivors join your force, the rest bring +{1} supply", paid) : L.P(joined, "{0} survivor joins your force", "{0} survivors join your force")) : L.F("Survivors rescued: +{0} supply", paid));
                 sfx.Say("saved", 0f);
                 rescue = null;
                 return;
             }
             if (rescue.life <= 0 || b.destroyed)
             {
-                hud.Toast("The survivors were overrun");
+                hud.Toast(L.T("The survivors were overrun"));
                 sfx.Say("lost", 0f);
                 rescue = null;
             }
@@ -662,9 +671,9 @@ namespace Horde
                 if (r.z > 0) { risen[i] = r; continue; }
                 risen.RemoveAt(i);
                 horde.Spawn(r.x, r.y, (30f + wave * 5f) * 2f, Rng.Sim.Range(3.4f, 4.2f));
-                hud.Toast("A fallen soldier has risen");
+                hud.Toast(L.T("A fallen soldier has risen"));
                 sfx.Say("turned", 10f);
-                Raise(new Vector3(r.x, 0, r.y), "RISEN");
+                Raise(new Vector3(r.x, 0, r.y), L.T("RISEN"));
             }
         }
 

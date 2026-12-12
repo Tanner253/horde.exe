@@ -97,8 +97,8 @@ namespace Horde
             Ui.Icon(left, icons[16], "force-icon dim");
             forceText = Ui.Text(left, "", "force num sh");
             // Close to the force limit: one press starts placing a Depot.
-            depotBtn = Ui.Button(left, "BUILD DEPOT", "tool depot-btn", () => { if (game.state == GameState.Playing && !game.Held) ctrl.Place(StructType.Depot); });
-            depotBtn.hold = on => { if (on) ShowInfo("BUILD DEPOT", SiteSpec.Of(StructType.Depot).cost + " supply", "Your force is at or near its limit, so nobody more can be trained. Each Depot adds to the limit. Press to place one.", null); else HideInfo(); };
+            depotBtn = Ui.Button(left, L.T("BUILD DEPOT"), "tool depot-btn", () => { if (game.state == GameState.Playing && !game.Held) ctrl.Place(StructType.Depot); });
+            depotBtn.hold = on => { if (on) ShowInfo(L.T("BUILD DEPOT"), L.F("{0} supply", SiteSpec.Of(StructType.Depot).cost), L.T("Your force is at or near its limit, so nobody more can be trained. Each Depot adds to the limit. Press to place one."), null); else HideInfo(); };
             Ui.Show(depotBtn, false);
 
             topGap = Ui.Box(top, "top-mid top-gap");
@@ -110,20 +110,20 @@ namespace Horde
             waveFill = Ui.Box(Ui.Box(waveBlock, "wave-bar"), "wave-fill");
             waveSub = Ui.Text(waveBlock, "", "wave-sub sh");
             callRow = Ui.Box(centre, "row call-row");
-            callBtn = Ui.Button(callRow, "CALL WAVE", "call go", () => { game.didCall = true; game.Do(Op.Wave); });
+            callBtn = Ui.Button(callRow, L.T("CALL WAVE"), "call go", () => { game.didCall = true; game.Do(Op.Wave); });
             callBtn.hold = on =>
             {
                 if (!on) { HideInfo(); return; }
                 int n = Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f));
-                ShowInfo(Ui.Compact ? "CALL NOW" : "CALL WAVE", "+" + n + " supply", "Starts the next wave now. +" + n + " supply for the seconds skipped: one for each, 60 at most." + (Ui.Touch ? "" : " Key: Space."), null);
+                ShowInfo(Ui.Compact ? L.T("CALL NOW") : L.T("CALL WAVE"), L.F("+{0} supply", n), L.F("Starts the next wave now. +{0} supply for the seconds skipped: one for each, 60 at most.", n) + (Ui.Touch ? "" : L.T(" Key: Space.")), null);
             };
-            draftBtn = Ui.Button(callRow, "UPGRADE", "call draft-btn", () => game.OpenDraft(true));
+            draftBtn = Ui.Button(callRow, L.T("UPGRADE"), "call draft-btn", () => game.OpenDraft(true));
 
             var right = Ui.Box(top, "top-side top-right");
             // The score, its multiplier and the meter to the next step (Game.Score).
             var sc = Ui.Box(right, "score");
             var scRow = Ui.Box(sc, "score-row");
-            Ui.Text(scRow, "SCORE", "score-l dim sh");
+            Ui.Text(scRow, L.T("SCORE"), "score-l dim sh");
             scoreText = Ui.Text(scRow, "0", "score-n num sh");
             multText = Ui.Text(scRow, "x1", "score-x num amber sh");
             meterFill = Ui.Box(Ui.Box(sc, "score-bar"), "score-fill");
@@ -134,16 +134,16 @@ namespace Horde
             hqText = Ui.Text(hqRow, "", "hq-text dim sh");
             hqFill = Ui.Box(Ui.Box(hq, "hq-bar"), "hq-fill");
             speedBtn = Ui.Button(right, "1x", "tool", () => game.CycleSpeed());
-            speedBtn.hold = on => { if (on) ShowInfo("GAME SPEED", game.speed.ToString("0") + "x", "How fast the fight runs: 1x, 2x or 3x. Each press goes to the next." + (Ui.Touch ? "" : " Key: L."), null); else HideInfo(); };
+            speedBtn.hold = on => { if (on) ShowInfo(L.T("GAME SPEED"), game.speed.ToString("0") + "x", L.T("How fast the fight runs: 1x, 2x or 3x. Each press goes to the next.") + (Ui.Touch ? "" : L.T(" Key: L.")), null); else HideInfo(); };
             fullBtn = Ui.Button(right, "", "tool desk-only", Ui.Fullscreen);
             fullBtn.Add(new Glyph("full", 18));
-            fullBtn.hold = on => { if (on) ShowInfo("FULL SCREEN", null, "Fills the screen with the game, or goes back to a window.", null); else HideInfo(); };
+            fullBtn.hold = on => { if (on) ShowInfo(L.T("FULL SCREEN"), null, L.T("Fills the screen with the game, or goes back to a window."), null); else HideInfo(); };
             Ui.Show(fullBtn, Ui.CanFullscreen);
-            var stats = Ui.Button(right, "STATS", "tool desk-only", ToggleStats);
-            stats.hold = on => { if (on) ShowInfo("RUN STATS", null, "Shows or hides what this run's upgrades have changed: every number that differs from the start. Key: I.", null); else HideInfo(); };
+            var stats = Ui.Button(right, L.T("STATS"), "tool desk-only", ToggleStats);
+            stats.hold = on => { if (on) ShowInfo(L.T("RUN STATS"), null, L.T("Shows or hides what this run's upgrades have changed: every number that differs from the start. Key: I."), null); else HideInfo(); };
             var pause = Ui.Button(right, "", "tool", () => game.AskPause());
             pause.Add(new Glyph("pause", 16));
-            pause.hold = on => { if (on) ShowInfo("PAUSE", null, "Stops the fight and opens the menu: this run so far, how to play, settings." + (Ui.Touch ? "" : " Keys: P or Esc."), null); else HideInfo(); };
+            pause.hold = on => { if (on) ShowInfo(L.T("PAUSE"), null, L.T("Stops the fight and opens the menu: this run so far, how to play, settings.") + (Ui.Touch ? "" : L.T(" Keys: P or Esc.")), null); else HideInfo(); };
 
             toasts = Ui.Box(play, "toasts");
             for (int i = 0; i < 4; i++)
@@ -169,7 +169,7 @@ namespace Horde
             map.Add(minimap);
             mid = Ui.Plate(bottom, "mid");
             idle = Ui.Box(mid, "idle");
-            Ui.Text(idle, "NOTHING PICKED", "info-name name");
+            Ui.Text(idle, L.T("NOTHING PICKED"), "info-name name");
             idleText = Ui.Text(idle, "", "idle-text dim");
             BuildInfo();
             BuildOrders();
@@ -181,10 +181,10 @@ namespace Horde
             modeBar = Ui.Box(play, "modebar");
             var mb = modeBox = Ui.Plate(modeBar, "mode-box");
             modeText = Ui.Text(mb, "", "mode-text");
-            modeTurn = Ui.Button(mb, "TURN", "mode-btn", () => ctrl.Turn());
-            modeUndo = Ui.Button(mb, "UNDO", "mode-btn", () => ctrl.UndoLast());
-            modeOk = Ui.Button(mb, "CONFIRM", "mode-btn go", () => ctrl.Confirm());
-            modeEnd = Ui.Button(mb, "DONE", "mode-btn", () => ctrl.Cancel());
+            modeTurn = Ui.Button(mb, L.T("TURN"), "mode-btn", () => ctrl.Turn());
+            modeUndo = Ui.Button(mb, L.T("UNDO"), "mode-btn", () => ctrl.UndoLast());
+            modeOk = Ui.Button(mb, L.T("CONFIRM"), "mode-btn go", () => ctrl.Confirm());
+            modeEnd = Ui.Button(mb, L.T("DONE"), "mode-btn", () => ctrl.Cancel());
             Ui.Show(modeBar, false);
 
             statPanel = Ui.Plate(play, "stat-panel");
@@ -251,20 +251,20 @@ namespace Horde
         Label tipName, tipCost, tipText;
         Btn restoreBtn;
 
-        static readonly string[] Short = { "RIFLEMAN", "ASSAULT", "BREACHER", "GUNNER", "SNIPER", "GRENADIER", "FLAMER", "MEDIC", "GUN TRUCK", "HELICOPTER" };
-        static readonly string[] Role = { "All-round", "Fast, close in", "Close, tough", "Holds a line", "Long range", "Blasts crowds", "Burns crowds", "Heals", "Armoured, fast", "Flies anywhere" };
+        static readonly string[] Short = { L.N("RIFLEMAN"), L.N("ASSAULT"), L.N("BREACHER"), L.N("GUNNER"), L.N("SNIPER"), L.N("GRENADIER"), L.N("FLAMER"), L.N("MEDIC"), L.N("GUN TRUCK"), L.N("HELICOPTER") };
+        static readonly string[] Role = { L.N("All-round"), L.N("Fast, close in"), L.N("Close, tough"), L.N("Holds a line"), L.N("Long range"), L.N("Blasts crowds"), L.N("Burns crowds"), L.N("Heals"), L.N("Armoured, fast"), L.N("Flies anywhere") };
         static string RoleOf(StructType t)
         {
             switch (t)
             {
-                case StructType.Sandbag: return "Cheap wall";
-                case StructType.Barrier: return "Strong wall";
-                case StructType.Wire: return "Slows them";
-                case StructType.Barrel: return "Fire trap";
-                case StructType.Nest: return "Fires by itself";
-                case StructType.Mortar: return "Long range";
+                case StructType.Sandbag: return L.T("Cheap wall");
+                case StructType.Barrier: return L.T("Strong wall");
+                case StructType.Wire: return L.T("Slows them");
+                case StructType.Barrel: return L.T("Fire trap");
+                case StructType.Nest: return L.T("Fires by itself");
+                case StructType.Mortar: return L.T("Long range");
             }
-            return "A second post";
+            return L.T("A second post");
         }
         static readonly int[] UnitIcon = { 0, 1, 2, 3, 4, 5, 6, 17, 7, 18 };
 
@@ -277,11 +277,11 @@ namespace Horde
             tipText = Ui.Text(deckTip, "", "deck-tip-text dim");
             Ui.Show(deckTip, false);
             restoreBtn = Ui.Button(deck, " ", "restore go", () => game.Do(Op.Restore));
-            restoreBtn.hold = on => { if (on) ShowInfo(restoreBtn.label.text, null, "Puts back every wall and gun the horde knocked down, where it stood, and repairs every damaged one, for the price shown.", null); else HideInfo(); };
+            restoreBtn.hold = on => { if (on) ShowInfo(restoreBtn.label.text, null, L.T("Puts back every wall and gun the horde knocked down, where it stood, and repairs every damaged one, for the price shown."), null); else HideInfo(); };
             Ui.Show(restoreBtn, false);
 
             tabs = Ui.Box(deck, "tabs");
-            string[] names = { "RECRUIT", "BUILD", "SUPPORT" }, keys = { "R", "B", "V" };
+            string[] names = { L.T("RECRUIT"), L.T("BUILD"), L.T("SUPPORT") }, keys = { "R", "B", "V" };
             int[] pics = { 16, 8, 12 };
             for (int i = 0; i < 3; i++)
             {
@@ -291,7 +291,7 @@ namespace Horde
                 Ui.Text(tab[i], keys[i], "key name dim");
             }
             // The tech tree sits by the deck: what each building unlocks.
-            techTab = Ui.Button(tabs, "TECH", "tab tab-tech", () => OpenTech(!game.techOpen));
+            techTab = Ui.Button(tabs, L.T("TECH"),"tab tab-tech", () => OpenTech(!game.techOpen));
             var tg = new Glyph("tree", 0);
             tg.AddToClassList("tab-glyph");
             techTab.Insert(0, tg);
@@ -308,9 +308,9 @@ namespace Horde
                 var t = (UnitType)i;
                 var s = UnitSpec.All[i];
                 // Trained one man at a time at whichever building that makes them is least busy.
-                var c = AddCard(0, Short[i], Role[i], icons[UnitIcon[i]], null, s.name, s.text, () => game.Classic ? game.CostOf(t) : game.ManPrice(t) * game.DeckOrder(t), () => game.OrderTrainAny(t));
+                var c = AddCard(0, L.T(Short[i]), L.T(Role[i]), icons[UnitIcon[i]], null, L.T(s.name), L.T(s.text), () => game.Classic ? game.CostOf(t) : game.ManPrice(t) * game.DeckOrder(t), () => game.OrderTrainAny(t));
                 c.needs = () => game.Classic ? null : game.Needs(t, true);
-                c.facts = () => game.ManPrice(t) * game.DeckOrder(t) + " supply   ·   " + Mathf.RoundToInt(Game.TrainTime(game.BestTrainer(t)?.works, t)) + " s to train   ·   force " + s.force * game.DeckOrder(t);
+                c.facts = () => L.F("{0} supply", game.ManPrice(t) * game.DeckOrder(t)) + "   ·   " + L.F("{0} s to train", Mathf.RoundToInt(Game.TrainTime(game.BestTrainer(t)?.works, t))) + "   ·   " + L.F("force {0}", s.force * game.DeckOrder(t));
                 c.needsLong = () => game.Classic ? null : game.Needs(t, false);
                 c.tech = TechFor(t);
                 c.count = Ui.Text(c.el, "", "card-count name amber");
@@ -327,11 +327,11 @@ namespace Horde
             {
                 var sp = SiteSpec.Of(t);
                 var type = t;
-                var c = AddCard(1, sp.name.ToUpperInvariant(), sp.role, null, SiteGlyph(t), sp.name,
-                    sp.line + " Takes " + sp.time + " s to build.", () => sp.cost, () => ctrl.Place(type));
-                if (sp.tag != null) { c.label = sp.name.ToUpperInvariant(); c.shortLabel = sp.tag; }
+                var c = AddCard(1, L.Up(L.T(sp.name)), L.T(sp.role), null, SiteGlyph(t), L.T(sp.name),
+                    L.T(sp.line) + L.F(" Takes {0} s to build.", sp.time), () => sp.cost, () => ctrl.Place(type));
+                if (sp.tag != null) { c.label = L.Up(L.T(sp.name)); c.shortLabel = L.T(sp.tag); }
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
-                c.facts = () => sp.cost + " supply   ·   " + sp.time + " s to build" + (sp.force > 0 ? "   ·   force +" + sp.force : "");
+                c.facts = () => L.F("{0} supply", sp.cost) + "   ·   " + L.F("{0} s to build", sp.time) + (sp.force > 0 ? "   ·   " + L.F("force +{0}", sp.force) : "");
                 if (sp.needs != StructType.HQ) Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), TechFor(type));
             }
             foreach (var t in new[] { StructType.Sandbag, StructType.Barrier, StructType.Wire, StructType.Barrel, StructType.Nest, StructType.Mortar })
@@ -339,22 +339,22 @@ namespace Horde
                 var s = StructSpec.Of(t);
                 var type = t;
                 string glyph = t == StructType.Barrier ? "barrier" : t == StructType.Mortar ? "mortar" : t == StructType.Barrel ? "barrel" : null;
-                var c = AddCard(1, s.name.ToUpperInvariant(), RoleOf(t), glyph == null ? icons[s.icon] : null, glyph, s.name, s.text, () => Game.PriceOf(type), () => ctrl.Place(type));
+                var c = AddCard(1, L.Up(L.T(s.name)), RoleOf(t), glyph == null ? icons[s.icon] : null, glyph, L.T(s.name), L.T(s.text), () => Game.PriceOf(type), () => ctrl.Place(type));
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
                 if (t == StructType.Mortar || t == StructType.Barrier || t == StructType.Nest)
                     Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), t == StructType.Nest ? "barracks" : "armory");
             }
-            var a = AddCard(2, "AIRSTRIKE", "Bombs a line", icons[12], null, "Airstrike", "A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear.", () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
-            a.facts = () => game.AirstrikePrice + " supply   ·   ready again " + Mathf.RoundToInt(Game.AirstrikeCooldown * game.up.strikeCd) + " s after";
+            var a = AddCard(2, L.T("AIRSTRIKE"), L.T("Bombs a line"), icons[12], null, L.T("Airstrike"), L.T("A line of bombs that leaves the ground burning. Drag to turn the line. Keep your own troops clear."), () => game.AirstrikePrice, () => ctrl.SetMode(OrderMode.Airstrike));
+            a.facts = () => L.F("{0} supply", game.AirstrikePrice) + "   ·   " + L.F("ready again {0} s after", Mathf.RoundToInt(Game.AirstrikeCooldown * game.up.strikeCd));
             a.wait = () => game.airstrikeReady; a.full = () => Game.AirstrikeCooldown * game.up.strikeCd; a.busy = () => game.airstrikeBusy; a.active = () => ctrl.mode == OrderMode.Airstrike;
             // Calls come with the Comms Tower and its research: locked until then, saying what is missing.
             Lock(a, () => game.CallNeeds(OrderMode.Airstrike, true), () => game.CallNeeds(OrderMode.Airstrike, false), "comms");
-            a = AddCard(2, "GUNSHIP", "Hunts an area", icons[19], null, "Gunship", "A helicopter hunts the whole area for half a minute with cannon and rockets.", () => game.GunshipPrice, () => ctrl.SetMode(OrderMode.Gunship));
-            a.facts = () => game.GunshipPrice + " supply   ·   ready again " + Mathf.RoundToInt(Game.GunshipCooldown * game.up.strikeCd) + " s after";
+            a = AddCard(2, L.T("GUNSHIP"), L.T("Hunts an area"), icons[19], null, L.T("Gunship"), L.T("A helicopter hunts the whole area for half a minute with cannon and rockets."), () => game.GunshipPrice, () => ctrl.SetMode(OrderMode.Gunship));
+            a.facts = () => L.F("{0} supply", game.GunshipPrice) + "   ·   " + L.F("ready again {0} s after", Mathf.RoundToInt(Game.GunshipCooldown * game.up.strikeCd));
             a.wait = () => game.gunshipReady; a.full = () => Game.GunshipCooldown * game.up.strikeCd; a.busy = () => game.gunship != null; a.active = () => ctrl.mode == OrderMode.Gunship;
             Lock(a, () => game.CallNeeds(OrderMode.Gunship, true), () => game.CallNeeds(OrderMode.Gunship, false), "comms");
-            a = AddCard(2, "AC-130", "You take the guns", icons[20], null, "AC-130", "Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm. Sight moves anywhere.", () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
-            a.facts = () => game.SpectrePrice + " supply   ·   ready again " + Mathf.RoundToInt(Game.SpectreCooldown * game.up.strikeCd) + " s after";
+            a = AddCard(2, "AC-130", L.T("You take the guns"), icons[20], null, "AC-130", L.T("Take the gunner's seat for forty seconds: thermal sight, 25 mm, 40 mm and 105 mm. Sight moves anywhere."), () => game.SpectrePrice, () => ctrl.SetMode(OrderMode.Spectre));
+            a.facts = () => L.F("{0} supply", game.SpectrePrice) + "   ·   " + L.F("ready again {0} s after", Mathf.RoundToInt(Game.SpectreCooldown * game.up.strikeCd));
             a.wait = () => game.spectreReady; a.full = () => Game.SpectreCooldown * game.up.strikeCd; a.busy = () => game.spectre != null; a.active = () => ctrl.mode == OrderMode.Spectre;
             Lock(a, () => game.CallNeeds(OrderMode.Spectre, true), () => game.CallNeeds(OrderMode.Spectre, false), "comms helipad");
             foreach (var c in decks[2]) c.el.AddToClassList("wide3");
@@ -407,7 +407,7 @@ namespace Horde
             {
                 game.sfx.Ui(game.sfx.deny, 0.5f);
                 Toast(locked);
-                Tip("locked", "A padlock means something has to be built first, and it says what. TECH (Y) shows the whole tree and the way there.");
+                Tip("locked", L.T("A padlock means something has to be built first, and it says what. TECH (Y) shows the whole tree and the way there."));
                 if (c.tech != null) OpenTech(true, c.tech);
                 return;
             }
@@ -472,20 +472,20 @@ namespace Horde
             selFill = Ui.Box(Ui.Box(selBox, "sel-bar"), "sel-fill");
             var row = Ui.Box(orders, "acts");
             // Fingers have no right button: LINE UP arms the next drag to draw a line of men, DESELECT lets go.
-            oLine = NewAct(row, "Line up", "then drag a line", () => { ctrl.SetTool(TouchTool.Line); refresh = 0; });
+            oLine = NewAct(row, L.T("Line up"), L.T("then drag a line"), () => { ctrl.SetTool(TouchTool.Line); refresh = 0; });
             oLine.el.AddToClassList("touch-only");
-            oOccupy = NewAct(row, "Take a building", "the nearest roof", () => ctrl.OccupyNearest());
-            oOut = NewAct(row, "Come out", "back to the street", () => ctrl.ComeOut());
-            oBack = NewAct(row, "Fall back", "to your base", () => ctrl.FallBack());
-            oStop = NewAct(row, "Stop", "stay where they are", () => ctrl.StopAll());
-            oClear = NewAct(row, "Deselect", "pick nobody", () => { ctrl.ClearAll(); refresh = 0; });
+            oOccupy = NewAct(row, L.T("Take a building"), L.T("the nearest roof"), () => ctrl.OccupyNearest());
+            oOut = NewAct(row, L.T("Come out"), L.T("back to the street"), () => ctrl.ComeOut());
+            oBack = NewAct(row, L.T("Fall back"), L.T("to your base"), () => ctrl.FallBack());
+            oStop = NewAct(row, L.T("Stop"), L.T("stay where they are"), () => ctrl.StopAll());
+            oClear = NewAct(row, L.T("Deselect"), L.T("pick nobody"), () => { ctrl.ClearAll(); refresh = 0; });
             oClear.el.AddToClassList("touch-only");
-            OrderInfo(oLine, "LINE UP", "Then drag on the ground: the picked troops form a line along it, facing away from your base. Press again to put it away.");
-            OrderInfo(oOccupy, "TAKE ROOF", "The picked foot soldiers go into the nearest building with room and fight from its roof.");
-            OrderInfo(oOut, "COME OUT", "Everyone picked who is inside a building or on its roof comes back down to the street.");
-            OrderInfo(oBack, "FALL BACK", "The picked troops run back to the nearest post.");
-            OrderInfo(oStop, "STOP", "The picked troops stop where they are. They keep firing at what comes into reach.");
-            OrderInfo(oClear, "DESELECT", "Lets go of the picked troops, so a tap on the ground sends nobody.");
+            OrderInfo(oLine, L.T("LINE UP"), L.T("Then drag on the ground: the picked troops form a line along it, facing away from your base. Press again to put it away."));
+            OrderInfo(oOccupy, L.T("TAKE ROOF"), L.T("The picked foot soldiers go into the nearest building with room and fight from its roof."));
+            OrderInfo(oOut, L.T("COME OUT"), L.T("Everyone picked who is inside a building or on its roof comes back down to the street."));
+            OrderInfo(oBack, L.T("FALL BACK"), L.T("The picked troops run back to the nearest post."));
+            OrderInfo(oStop, L.T("STOP"), L.T("The picked troops stop where they are. They keep firing at what comes into reach."));
+            OrderInfo(oClear, L.T("DESELECT"), L.T("Lets go of the picked troops, so a tap on the ground sends nobody."));
             army = Ui.Box(null, "army");
             BuildArmyFront();
             for (int i = 0; i < chips.Length; i++)
@@ -530,10 +530,10 @@ namespace Horde
             infoSub = Ui.Text(head, "", "info-sub dim");
             infoFill = Ui.Box(Ui.Box(infoLeft, "info-bar"), "info-fill");
             repeatBtn = Ui.Button(infoTop, " ", "card-repeat", ToggleRepeat);
-            const string repeatWords = "While it is on, this building trains the last troop ordered here again whenever its queue is empty, if there is supply and room in the force. On a mouse, right-click a troop's button to repeat that one.";
-            repeatBtn.hold = on => { if (on) ShowInfo("REPEAT", "", repeatWords, null); else HideInfo(); };
-            repeatBtn.hover = on => { if (Ui.Touch) return; if (on) ShowInfo("REPEAT", "", repeatWords, null); else HideInfo(); };
-            closeBtn = Ui.Button(infoTop, "CLOSE", "card-close phone-only", () => { ctrl.Unpick(); refresh = 0; });
+            string repeatWords = L.T("While it is on, this building trains the last troop ordered here again whenever its queue is empty, if there is supply and room in the force. On a mouse, right-click a troop's button to repeat that one.");
+            repeatBtn.hold = on => { if (on) ShowInfo(L.T("REPEAT"), "", repeatWords, null); else HideInfo(); };
+            repeatBtn.hover = on => { if (Ui.Touch) return; if (on) ShowInfo(L.T("REPEAT"), "", repeatWords, null); else HideInfo(); };
+            closeBtn = Ui.Button(infoTop, L.T("CLOSE"),"card-close phone-only", () => { ctrl.Unpick(); refresh = 0; });
             BuildWorksCard();
             var row = Ui.Box(info, "acts");
             for (int i = 0; i < infoBtn.Length; i++)
@@ -559,7 +559,7 @@ namespace Horde
             Ui.Set(b.sub, sub);
             b.el.EnableInClassList("off", !able);
             b.el.EnableInClassList("bad", bad);
-            infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(deny ?? "Not enough supply"); };
+            infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(deny ?? L.T("Not enough supply")); };
             b.el.EnableInClassList("confirm", false);
             b.el.EnableInClassList("fixed", false);
             Ui.Show(b.el, true);
@@ -590,57 +590,57 @@ namespace Horde
                 float hp = 0, max = 0;
                 foreach (var r in run) { hp += r.hp; max += r.maxHp; }
                 f = Mathf.Clamp01(hp / Mathf.Max(1, max));
-                Ui.Set(infoName, (Ui.Compact ? spec.plural.ToUpperInvariant() : spec.plural) + (run.Count > 1 ? "  x" + run.Count : "") + (s.level > 1 ? "  II" : ""));
-                Ui.Set(infoSub, (Ui.Compact ? "HEALTH " : "") + Mathf.CeilToInt(f * 100) + "%");
+                Ui.Set(infoName, (Ui.Compact ? L.Up(L.T(spec.plural)) : L.T(spec.plural)) + (run.Count > 1 ? "  x" + run.Count : "") + (s.level > 1 ? "  II" : ""));
+                Ui.Set(infoSub, Ui.Compact ? L.F("HEALTH {0}%", Mathf.CeilToInt(f * 100)) : Mathf.CeilToInt(f * 100) + "%");
                 if (post && game.Classic)
                 {
                     bool here = game.arrival == s || (game.arrival == null && s == game.hq);
-                    if (!here) Offer("Reinforce here", "recruits arrive here", true, () => game.Do(Op.Arrive, s == game.hq ? 0 : s.id));
-                    Offer(game.hasRally ? "Move rally point" : "Set rally point", "where recruits walk to", true, () => ctrl.SetMode(OrderMode.Rally));
+                    if (!here) Offer(L.T("Reinforce here"), L.T("recruits arrive here"), true, () => game.Do(Op.Arrive, s == game.hq ? 0 : s.id));
+                    Offer(game.hasRally ? L.T("Move rally point") : L.T("Set rally point"), L.T("where recruits walk to"), true, () => ctrl.SetMode(OrderMode.Rally));
                 }
                 int up = game.UpgradePrice(run), fix = game.RepairPrice(run);
                 // A run is mended (worst first) or improved as far as the supply goes: when that is not all of it,
                 // the button gives the price of what a press will buy and how many pieces, not the price of the lot.
                 int fixNow = game.RepairNow(run, out int fixN, out int fixOf), upNow = game.UpgradeNow(run, out int upN, out int upOf);
                 bool fixPart = fixN > 0 && fixN < fixOf, upPart = upN > 0 && upN < upOf;
-                if (fix > 0) Offer("Repair", fixPart ? fixNow + " supply: " + fixN + " of " + fixOf : fix + " supply", game.supply > 0, () => game.OrderPieces(Op.Repair, run));
-                if (up > 0) Offer(spec.upName + "   " + (upPart ? upNow : up), upPart ? upN + " of " + upOf + ": all you can pay for" : spec.upText.Split(',')[0].ToLowerInvariant(), game.supply >= spec.upCost, () => game.OrderPieces(Op.Improve, run));
+                if (fix > 0) Offer(L.T("Repair"), fixPart ? L.F("{0} supply: {1} of {2}", fixNow, fixN, fixOf) : L.F("{0} supply", fix), game.supply > 0, () => game.OrderPieces(Op.Repair, run));
+                if (up > 0) Offer(L.T(spec.upName) + "   " + (upPart ? upNow : up), upPart ? L.F("{0} of {1}: all you can pay for", upN, upOf) : L.Lead(L.T(spec.upText)), game.supply >= spec.upCost, () => game.OrderPieces(Op.Improve, run));
                 if (!post)
                 {
                     // A whole run asks twice, as Demolish does; the button keeps its width so the second press lands on it.
                     bool sure = ctrl.RemoveArmed;
-                    Offer(sure ? (Ui.Touch ? "TAP AGAIN: REMOVE " + run.Count : "Press again: remove " + run.Count) : "Remove", "get " + game.SalvageValue(run) + " back", true, () => ctrl.RemovePicked(), sure);
+                    Offer(sure ? (Ui.Touch ? L.F("TAP AGAIN: REMOVE {0}", run.Count) : L.F("Press again: remove {0}", run.Count)) : L.T("Remove"), L.F("get {0} back", game.SalvageValue(run)), true, () => ctrl.RemovePicked(), sure);
                     if (run.Count > 1) Fixed();
                 }
             }
             else if (b.rubble)
             {
-                Ui.Set(infoName, Ui.Compact ? "RUBBLE" : "Rubble");
-                Ui.Set(infoSub, "Flat enough to build on");
-                if (game.Classic) Offer("Forward base   " + Game.CostFob, "a second post here", game.supply >= Game.CostFob, () => { game.Do(Op.Fob, b.id); ctrl.Unpick(); });
+                Ui.Set(infoName, Ui.Compact ? L.T("RUBBLE") : L.T("Rubble"));
+                Ui.Set(infoSub, L.T("Flat enough to build on"));
+                if (game.Classic) Offer(L.T("Forward base") + "   " + Game.CostFob, L.T("a second post here"), game.supply >= Game.CostFob, () => { game.Do(Op.Fob, b.id); ctrl.Unpick(); });
             }
             else if (b.Charged)
             {
                 f = b.fuse / Game.ChargeFuse;
-                Ui.Set(infoName, Ui.Compact ? "BUILDING" : "Building");
+                Ui.Set(infoName, Ui.Compact ? L.T("BUILDING") : L.T("Building"));
                 // Short, so it stays on one line beside the name; the red line and the toast say keep clear.
-                Ui.Set(infoSub, "CHARGES SET   " + Mathf.CeilToInt(b.fuse) + " s");
-                Offer("Disarm", b.chargeFree ? "keep the free charge" : "all " + b.chargePaid + " back", true, () => game.Do(Op.Disarm, b.id));
+                Ui.Set(infoSub, L.F("CHARGES SET   {0} s", Mathf.CeilToInt(b.fuse)));
+                Offer(L.T("Disarm"), b.chargeFree ? L.T("keep the free charge") : L.F("all {0} back", b.chargePaid), true, () => game.Do(Op.Disarm, b.id));
             }
             else
             {
                 f = Mathf.Clamp01(b.door / Building.DoorHp);
-                Ui.Set(infoName, Ui.Compact ? "BUILDING" : "Building");
-                Ui.Set(infoSub, b.garrison.Count + " / " + Building.MaxGarrison + " on the roof" + (b.secured ? "   Depot +1.5 / s" : "") + (Ui.Compact && f < 0.98f ? "   DOOR " + Mathf.CeilToInt(f * 100) + "%" : ""));
+                Ui.Set(infoName, Ui.Compact ? L.T("BUILDING") : L.T("Building"));
+                Ui.Set(infoSub, L.F("{0} / {1} on the roof", b.garrison.Count, Building.MaxGarrison) + (b.secured ? "   " + L.T("Depot +1.5 / s") : "") + (Ui.Compact && f < 0.98f ? "   " + L.F("DOOR {0}%", Mathf.CeilToInt(f * 100)) : ""));
                 int foot = ctrl.Foot;
                 if (b.garrison.Count < Building.MaxGarrison)
-                    Offer(foot > 0 ? "Send " + foot + " in" : "Send a squad in", foot > 0 ? "fight from the roof" : "the nearest one", true, () => game.SendIn(b, foot > 0 ? ctrl.selected : game.NearestSquad(b.center, true)));
+                    Offer(foot > 0 ? L.F("Send {0} in", foot) : L.T("Send a squad in"), foot > 0 ? L.T("fight from the roof") : L.T("the nearest one"), true, () => game.SendIn(b, foot > 0 ? ctrl.selected : game.NearestSquad(b.center, true)));
                 if (b.garrison.Count > 0)
                 {
-                    Offer("Pick them", "everyone inside", true, () => ctrl.SelectOnly(new List<Unit>(b.garrison)));
-                    Offer("Everyone out", "back to the street", true, () => game.Do(Op.Empty, b.id));
+                    Offer(L.T("Pick them"), L.T("everyone inside"), true, () => ctrl.SelectOnly(new List<Unit>(b.garrison)));
+                    Offer(L.T("Everyone out"), L.T("back to the street"), true, () => game.Do(Op.Empty, b.id));
                 }
-                if (!b.secured && game.Classic) Offer("Make depot   " + Game.CostSecure, "+1.5 supply a second", game.supply >= Game.CostSecure, () => game.Do(Op.Secure, b.id));
+                if (!b.secured && game.Classic) Offer(L.T("Make depot") + "   " + Game.CostSecure, L.T("+1.5 supply a second"),game.supply >= Game.CostSecure, () => game.Do(Op.Secure, b.id));
                 DemolishOffer(b);
             }
             infoFill.style.width = Length.Percent(f * 100f);
@@ -936,26 +936,28 @@ namespace Horde
             bool tight = !game.Classic && pop >= cap - 2;
             forceText.style.color = pop >= cap ? Red : tight ? Amber : Bone;
             Ui.Show(depotBtn, tight && ctrl.mode == OrderMode.None && !(Ui.Compact && Ui.Shown(info)));
-            if (tight && !wasTight) { game.sfx.Say("force", 45f); Tip("force", "Your force is nearly at its limit: nobody more can be trained past it. Each Depot adds 8. Press BUILD DEPOT."); }
+            if (tight && !wasTight) { game.sfx.Say("force", 45f); Tip("force", L.T("Your force is nearly at its limit: nobody more can be trained past it. Each Depot adds 8. Press BUILD DEPOT.")); }
             wasTight = tight;
-            Ui.Set(scoreText, game.Score().ToString("N0"));
+            Ui.Set(scoreText, game.Score().ToString("N0", L.Fmt));
             Ui.Set(multText, "x" + game.mult);
-            Ui.Set(incomeText, game.incomeRate > 0 ? "+" + game.incomeRate.ToString("0.#") + "/s" : "");
-            Ui.Set(hqText, (Ui.Compact || Ui.Size.x < 1200f ? "POST  " : "COMMAND POST  ") + Mathf.RoundToInt(hq * 100) + "%");
+            Ui.Set(incomeText, game.incomeRate > 0 ? L.F("+{0}/s", game.incomeRate.ToString("0.#")) : "");
+            Ui.Set(hqText, Ui.Compact || Ui.Size.x < 1200f ? L.F("POST  {0}%", Mathf.RoundToInt(hq * 100)) : L.F("COMMAND POST  {0}%", Mathf.RoundToInt(hq * 100)));
             if (game.waveActive)
             {
                 int left = game.horde.awake + game.toSpawn;
-                Ui.Set(waveText, "WAVE " + game.wave + (game.twist != Game.Twist.None ? "  ·  " + game.TwistLabel : ""));
+                Ui.Set(waveText, L.F("WAVE {0}", game.wave) + (game.twist != Game.Twist.None ? "  ·  " + game.TwistLabel : ""));
                 // The wave clock: under a minute left, the next wave's countdown, and a word once.
                 float cl = game.ClockLeft;
                 bool late = cl < Game.clockWarn;
                 if (late && clockTold != game.wave)
                 {
                     clockTold = game.wave;
-                    Toast("Next wave in " + Mathf.CeilToInt(cl) + " s, ready or not");
+                    Toast(L.F("Next wave in {0} s, ready or not", Mathf.CeilToInt(cl)));
                     game.sfx.Ui(game.sfx.alert, 0.5f);
                 }
-                Ui.Set(waveSub, late ? left.ToString("N0") + (Ui.Compact ? " left  ·  next in " : " hostiles  ·  next wave in ") + Mathf.CeilToInt(Mathf.Max(0, cl)) + " s" : left.ToString("N0") + " hostiles");
+                Ui.Set(waveSub, late ? (Ui.Compact ? L.F("{0} left  ·  next in {1} s", left.ToString("N0", L.Fmt), Mathf.CeilToInt(Mathf.Max(0, cl)))
+                        : L.P(left, "{0:N0} hostile  ·  next wave in {1} s", "{0:N0} hostiles  ·  next wave in {1} s", Mathf.CeilToInt(Mathf.Max(0, cl))))
+                    : L.P(left, "{0:N0} hostile", "{0:N0} hostiles"));
                 waveSub.style.color = late ? Amber : Red;
                 waveFill.style.backgroundColor = Red;
                 waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(left / Mathf.Max(1f, game.WaveTotal)));
@@ -963,15 +965,15 @@ namespace Horde
             else
             {
                 float tl = Mathf.Max(0, game.waveTimer);
-                Ui.Set(waveText, game.wave == 0 ? "PREPARE" : "WAVE " + game.wave + " CLEARED");
+                Ui.Set(waveText, game.wave == 0 ? L.T("PREPARE") : L.F("WAVE {0} CLEARED", game.wave));
                 string nt = game.nextTwist != Game.Twist.None ? "  ·  " + game.NextTwistLabel : "";
-                Ui.Set(waveSub, tl > 600 ? "" : "Wave " + (game.wave + 1) + " in " + Mathf.CeilToInt(tl) + " s" + nt + "  ·  bounty " + game.NextBounty);
+                Ui.Set(waveSub, tl > 600 ? "" : L.F("Wave {0} in {1} s", game.wave + 1, Mathf.CeilToInt(tl)) + nt + "  ·  " + L.F("bounty {0}", game.NextBounty));
                 waveSub.style.color = Dim;
                 waveFill.style.backgroundColor = Amber;
                 waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(tl / (game.wave == 0 ? 45f : 30f)));
             }
             Ui.Show(callBtn, !game.waveActive && game.waveTimer > 1.5f);
-            Ui.Set(callBtn.label, (Ui.Compact ? "CALL NOW  +" : "CALL WAVE  +") + Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f)));
+            Ui.Set(callBtn.label, Ui.Compact ? L.F("CALL NOW  +{0}", Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f))) : L.F("CALL WAVE  +{0}", Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f))));
             Ui.Show(draftBtn, game.offers.Count > 0 && !game.draftOpen && !game.autopilot);
             Ui.Set(speedBtn.label, game.speed.ToString("0") + "x");
             // Amber while time runs fast in a break, red when a wave is being fought at that speed.
@@ -1023,15 +1025,15 @@ namespace Horde
             }
             UpdateArmyFront(n, idleN);
             // The old coach taught moving and roofs; the NEXT line is about the base, so the first pick gets it as a tip.
-            if (n > 0) Tip("orders", Ui.Touch ? "Tap the ground to send them there, or a building to put them on its roof. Tap a soldier or ALL to pick others."
-                : "Right-click the ground to send them; hold and drag to form a line. Right-click a building to put them on its roof.");
+            if (n > 0) Tip("orders", Ui.Touch ? L.T("Tap the ground to send them there, or a building to put them on its roof. Tap a soldier or ALL to pick others.")
+                : L.T("Right-click the ground to send them; hold and drag to form a line. Right-click a building to put them on its roof."));
             bool act = n > 0 && ctrl.mode == OrderMode.None;
             bool thing = ctrl.picked.Count > 0 || ctrl.house != null;
             Ui.Show(orders, act && !thing && !(Ui.Compact && open >= 0));
             Ui.Show(idle, !Ui.Compact && n == 0 && !thing && ctrl.mode == OrderMode.None);
-            Ui.Set(idleText, Ui.Touch ? "Tap a soldier to pick his squad, or a kind of troop below.\nTap a building, wall or gun to see what can be done with it."
-                : "Click a soldier to pick his squad, or a kind of troop below.\nClick a building, wall or gun to see what can be done with it.");
-            Ui.Set(selText, Ui.Compact ? n + " " + (mixed ? "TROOPS" : n == 1 ? Short[(int)kind] : Plural[(int)kind]) : n + (n == 1 ? " soldier picked" : " troops picked"));
+            Ui.Set(idleText, Ui.Touch ? L.T("Tap a soldier to pick his squad, or a kind of troop below.\nTap a building, wall or gun to see what can be done with it.")
+                : L.T("Click a soldier to pick his squad, or a kind of troop below.\nClick a building, wall or gun to see what can be done with it."));
+            Ui.Set(selText, Ui.Compact ? (mixed ? L.P(n, "{0} TROOP", "{0} TROOPS") : n + " " + (n == 1 ? L.T(Short[(int)kind]) : L.T(Plural[(int)kind]))) : L.P(n, "{0} soldier picked", "{0} troops picked"));
             float sf = n > 0 ? selHp / n : 0;
             selFill.style.width = Length.Percent(100f * sf);
             selFill.style.backgroundColor = Color.Lerp(Red, Green, sf);
@@ -1061,7 +1063,7 @@ namespace Horde
                     if (c.shortLabel != null) Ui.Set(c.name, Ui.Compact ? c.shortLabel : c.label);
                     if (c.count != null) Ui.Set(c.count, c.countText());
                     // A call still in the air shows UP and a full ring; it starts to rearm when it is over.
-                    Ui.Set(c.cost, locked ?? (busy ? "UP" : wait > 0 ? Mathf.CeilToInt(wait) + " s" : price.ToString()));
+                    Ui.Set(c.cost, locked ?? (busy ? L.T("UP") : wait > 0 ? L.F("{0} s", Mathf.CeilToInt(wait)) : price.ToString()));
                     c.cost.EnableInClassList("locked-cost", locked != null);
                     c.cost.style.color = locked != null ? Dim : poor && wait <= 0 && !busy ? Red : Amber;
                     c.cool.style.height = Length.Percent(busy ? 100f : wait > 0 ? 100f * Mathf.Clamp01(wait / c.full()) : 0);
@@ -1069,17 +1071,17 @@ namespace Horde
             int fix = game.RestorePrice();
             bool restore = fix > 0 && (game.lostWorks.Count > 0 || fix >= 12) && (open == 1 || !game.waveActive) && !(Ui.Compact && (Ui.Shown(info) || ctrl.mode != OrderMode.None));
             Ui.Show(restoreBtn, restore);
-            if (restore) Ui.Set(restoreBtn.label, (game.lostWorks.Count > 0 ? (Ui.Compact ? "REBUILD ALL   " : "REBUILD AND REPAIR ALL   ") : "REPAIR ALL   ") + fix);
+            if (restore) Ui.Set(restoreBtn.label, (game.lostWorks.Count > 0 ? (Ui.Compact ? L.T("REBUILD ALL") : L.T("REBUILD AND REPAIR ALL")) : L.T("REPAIR ALL")) + "   " + fix);
             // Greyed while the bank cannot pay for all of it: it never spends on part.
             restoreBtn.EnableInClassList("off", restore && game.supply < fix);
-            Ui.Set(depotBtn.label, Ui.Compact ? "FORCE FULL: BUILD DEPOT" : "BUILD DEPOT");
+            Ui.Set(depotBtn.label, Ui.Compact ? L.T("FORCE FULL: BUILD DEPOT") : L.T("BUILD DEPOT"));
             bool tip = hoverCard != null && !Ui.Touch;
             Ui.Show(deckTip, tip);
             if (tip)
             {
                 string why = hoverCard.needsLong != null ? hoverCard.needsLong() : null;
                 Ui.Set(tipName, hoverCard.title);
-                Ui.Set(tipCost, why != null ? "LOCKED" : hoverCard.price() + " supply");
+                Ui.Set(tipCost, why != null ? L.T("LOCKED") : L.F("{0} supply", hoverCard.price()));
                 Ui.Set(tipText, why != null ? why + ".  " + hoverCard.text : hoverCard.text);
             }
 
@@ -1090,8 +1092,9 @@ namespace Horde
             {
                 // On a phone the bar sits right under the ghost, so it carries the reason a spot is refused, in red.
                 bool refused = Ui.Compact && ctrl.Siting && ctrl.siteShown && ctrl.siteBad;
-                if (ctrl.Siting && ctrl.siteShown && ctrl.siteBad && ctrl.siteNote != null && ctrl.siteNote.StartsWith("Blocked by a building"))
-                    Tip("demolish", "City buildings can be knocked down for room. Pick one and press Demolish: the first charge is free, and it leaves open ground.");
+                if (ctrl.Siting && ctrl.siteShown && ctrl.siteBad && ctrl.siteNote != null
+                    && (ctrl.siteNote.StartsWith("Blocked by a building") || ctrl.siteNote == L.T("Blocked by a building") || ctrl.siteNote == L.T("Blocked by a building: demolish it to build here")))
+                    Tip("demolish", L.T("City buildings can be knocked down for room. Pick one and press Demolish: the first charge is free, and it leaves open ground."));
                 Ui.Set(modeText, refused ? ctrl.siteNote : ctrl.Prompt);
                 modeText.style.color = refused ? Red : Bone;
                 Ui.Show(modeTurn, ctrl.CanTurn);
@@ -1100,11 +1103,11 @@ namespace Horde
                 // used to appear where TURN had been the moment one was, under a thumb going for TURN. It carries the price.
                 bool call = ctrl.IsCall;
                 Ui.Show(modeOk, ctrl.NeedsConfirm || call && Ui.Touch);
-                Ui.Set(modeOk.label, ctrl.Siting ? "BUILD" : call ? "CONFIRM   " + ctrl.CallPrice : "CONFIRM");
+                Ui.Set(modeOk.label, ctrl.Siting ? L.T("BUILD") : call ? L.T("CONFIRM") + "   " + ctrl.CallPrice : L.T("CONFIRM"));
                 // Dimmed while the spot is refused or cannot be paid for; pressing it still says why.
                 modeOk.EnableInClassList("off", ctrl.Siting ? ctrl.siteShown && ctrl.siteBad : call && !(ctrl.Aimed && ctrl.CallReady));
-                Ui.Set(modeTurn.label, ctrl.Siting ? "ROTATE" : "TURN");
-                Ui.Set(modeEnd.label, ctrl.Siting ? (Ui.Touch && ctrl.placing == StructType.Depot ? "DONE" : "CANCEL") : ctrl.mode == OrderMode.Build ? "DONE" : "CANCEL");
+                Ui.Set(modeTurn.label, ctrl.Siting ? L.T("ROTATE") : L.T("TURN"));
+                Ui.Set(modeEnd.label, ctrl.Siting ? (Ui.Touch && ctrl.placing == StructType.Depot ? L.T("DONE") : L.T("CANCEL")) : ctrl.mode == OrderMode.Build ? L.T("DONE") : L.T("CANCEL"));
                 if (!Ui.Compact) modeBar.style.bottom = 266;
             }
             // On a phone the bottom edge holds one thing at a time: the army and the tabs, a placing prompt, or a card.

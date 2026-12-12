@@ -120,8 +120,8 @@ namespace Horde
             get
             {
                 var s = SiteSpec.Of(placing);
-                string head = s.name + "  " + s.cost + "  ·  " + s.time + " s.  " + (Ui.Compact ? s.role + "." : s.line);
-                return head + (Ui.Touch ? "  Tap the ground to move it, drag it to adjust, then BUILD." : "  Click to build. R turns it. Shift-click builds another.");
+                string head = L.T(s.name) + "  " + s.cost + "  ·  " + L.F("{0} s.", s.time) + "  " + (Ui.Compact ? L.T(s.role) + "." : L.T(s.line));
+                return head + "  " + (Ui.Touch ? L.T("Tap the ground to move it, drag it to adjust, then BUILD.") : L.T("Click to build. R turns it. Shift-click builds another."));
             }
         }
 
@@ -177,7 +177,7 @@ namespace Horde
             // Checked here as the simulation will check it, then sent: the order runs at the next tick.
             var spec = SiteSpec.Of(t);
             string why = spec == null ? "" : game.SiteProblem(spec, siteCell.x, siteCell.y, siteRot, null, null, out bool poor);
-            if (why == null && game.supply < spec.cost) why = "Not enough supply";
+            if (why == null && game.supply < spec.cost) why = L.T("Not enough supply");
             if (why != null) { game.sfx.Ui(game.sfx.deny, 0.5f); if (why.Length > 0) game.hud.Toast(why); return; }
             game.OrderSite(t, siteCell.x, siteCell.y, siteRot);
             if (more || Ui.Touch && t == StructType.Depot)
@@ -185,7 +185,7 @@ namespace Horde
                 siteAimed = !Ui.Touch;
                 siteDirty = true;
                 reachT = 0;
-                if (Ui.Touch) game.hud.Toast("Depot placed. Tap for another, or DONE");
+                if (Ui.Touch) game.hud.Toast(L.T("Depot placed. Tap for another, or DONE"));
             }
             else Cancel();
         }
@@ -270,7 +270,7 @@ namespace Horde
             siteAt = centre - f * (Mathf.Max(w, h) * 0.5f * MapGrid.Cell + 1.5f);
             siteShown = true;
             siteBad = bad || sitePoor;
-            siteNote = bad ? siteWhy : sitePoor ? s.name.ToUpperInvariant() + "  " + s.cost + "   not enough supply" : s.name.ToUpperInvariant() + "  " + s.cost + "  ·  " + s.time + " s";
+            siteNote = bad ? siteWhy : sitePoor ? L.Up(L.T(s.name)) + "  " + L.F("{0}   not enough supply", s.cost) : L.Up(L.T(s.name)) + "  " + s.cost + "  ·  " + L.F("{0} s", s.time);
         }
 
         public void HideSite()

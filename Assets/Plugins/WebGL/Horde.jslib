@@ -20,5 +20,19 @@ mergeInto(LibraryManager.library, {
   HordeCoopSend: function (c) { try { if (window.hordeCoopSend) window.hordeCoopSend(UTF8ToString(c)); } catch (e) { console.error(e); } },
   HordeCoopHash: function (t, h) { try { if (window.hordeCoopHash) window.hordeCoopHash(t, UTF8ToString(h)); } catch (e) { console.error(e); } },
   HordeCoopAsk: function (w) { try { if (window.hordeCoopAsk) window.hordeCoopAsk(UTF8ToString(w)); } catch (e) { console.error(e); } },
+  // The language: the page and the game agree on localStorage 'horde.lang' (a choice made in SETTINGS), else the
+  // browser's languages. HordeLang gives the game the candidates in order; HordeSetLang tells the page the one in use.
+  HordeLang: function () {
+    var s = '';
+    try { s = window.hordeLangTags ? window.hordeLangTags() : (',' + (localStorage.getItem('horde.lang') || '') + ',' + (navigator.languages || [navigator.language || '']).join(',')); } catch (e) { }
+    var n = lengthBytesUTF8(s) + 1, b = _malloc(n);
+    stringToUTF8(s, b, n);
+    return b;
+  },
+  HordeSetLang: function (c, keep) {
+    var code = UTF8ToString(c);
+    try { if (keep) localStorage.setItem('horde.lang', code); } catch (e) { }
+    try { if (window.hordeLang) window.hordeLang(code); } catch (e) { console.error(e); }
+  },
   HordeReplayResult: function (j) { try { if (window.hordeReplayResult) window.hordeReplayResult(UTF8ToString(j)); } catch (e) { console.error(e); } }
 });

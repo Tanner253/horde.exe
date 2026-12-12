@@ -214,7 +214,7 @@ namespace Horde
             seatPaths[p] = used;
             if (used + n > PathBurst)
             {
-                if (!Bench.Running && mode != Mode.Replay) hud.Toast("Too many orders at once");
+                if (!Bench.Running && mode != Mode.Replay) hud.Toast(L.T("Too many orders at once"));
                 return false;
             }
             seatPaths[p] = used + n;
@@ -246,7 +246,7 @@ namespace Horde
                 if (LogLines >= LogCap)
                 {
                     LogFull = true;
-                    if (mode == Mode.Ranked) hud.Toast("Order log full: this run no longer counts for ranked");
+                    if (mode == Mode.Ranked) hud.Toast(L.T("Order log full: this run no longer counts for ranked"));
                 }
                 else
                 {
@@ -424,7 +424,7 @@ namespace Horde
                     {
                         rally = at;
                         hasRally = true;
-                        hud.Toast("New troops will go here");
+                        hud.Toast(L.T("New troops will go here"));
                         sfx.Ui(sfx.click, 0.6f);
                         return true;
                     }
@@ -437,7 +437,7 @@ namespace Horde
                     if (s == null || s.dead || s != hq && s.type != StructType.Fob) return false;
                     arrival = s == hq ? null : s;
                     hasRally = false;
-                    hud.Toast("Reinforcements will arrive here");
+                    hud.Toast(L.T("Reinforcements will arrive here"));
                     return true;
                 // Only the buildings the deck offers: never a second post.
                 case Op.Site: return o.a0 >= 0 && o.a0 <= (int)StructType.Helipad && SiteSpec.Placeable((StructType)o.a0) && o.a3 >= 0 && o.a3 < 4 && MapGrid.In(o.a1, o.a2) && PlaceSite((StructType)o.a0, o.a1, o.a2, o.a3) != null;
@@ -1019,26 +1019,26 @@ namespace Horde
         public string RosterText()
         {
             var sb = new StringBuilder();
-            foreach (var p in players) sb.Append(p.id == you ? "> " : "").Append(Name(p.id)).Append(p.here ? "" : "   GONE").Append('\n');
+            foreach (var p in players) sb.Append(p.id == you ? "> " : "").Append(Name(p.id)).Append(p.here ? "" : "   " + L.T("GONE")).Append('\n');
             return sb.ToString().TrimEnd();
         }
 
         public static string Name(int id)
         {
-            foreach (var p in players) if (p.id == id) return string.IsNullOrEmpty(p.name) ? "PLAYER " + (id + 1) : p.name.ToUpperInvariant();
-            return "PLAYER " + (id + 1);
+            foreach (var p in players) if (p.id == id) return string.IsNullOrEmpty(p.name) ? L.F("PLAYER {0}", id + 1) : L.Up(p.name);
+            return L.F("PLAYER {0}", id + 1);
         }
 
         public void CoopDesync(string tick)
         {
             if (mode != Mode.Coop || state == GameState.Title || state == GameState.Ended) return;
-            Stopped("Out of step with the other players at tick " + tick + ". The match cannot go on.");
+            Stopped(L.F("Out of step with the other players at tick {0}. The match cannot go on.", tick));
         }
 
         public void CoopEnd(string unused)
         {
             if (mode != Mode.Coop || state == GameState.Title || state == GameState.Ended) return;
-            Stopped("The match is over.");
+            Stopped(L.T("The match is over."));
         }
 
         // A co-op run stopped from outside the fight: the end screen with the reason.
@@ -1069,8 +1069,8 @@ namespace Horde
         public string DraftNote()
         {
             if (mode != Mode.Coop) return null;
-            if (Picker == you) return "Your pick.";
-            return MayTake ? Name(Picker) + " has not chosen: anyone may pick." : Name(Picker) + " picks this one. Anyone may in " + Mathf.CeilToInt((600 - (Tick - offersTick)) * TickDt) + " s.";
+            if (Picker == you) return L.T("Your pick.");
+            return MayTake ? L.F("{0} has not chosen: anyone may pick.", Name(Picker)) : L.F("{0} picks this one. Anyone may in {1} s.", Name(Picker), Mathf.CeilToInt((600 - (Tick - offersTick)) * TickDt));
         }
 
         // A mark on the ground with a name, for three seconds.
@@ -1078,7 +1078,7 @@ namespace Horde
         {
             if (Bench.Running) return;
             fx.Ping(at);
-            string who = mode == Mode.Coop ? Name(p) : "PING";
+            string who = mode == Mode.Coop ? Name(p) : L.T("PING");
             Raise(at, who, null, true);
             foreach (var a in alarms) if (a.text == who && (a.pos - at).sqrMagnitude < 1f) a.life = 3f;
             sfx.Ui(sfx.click, 0.6f, 1.4f);

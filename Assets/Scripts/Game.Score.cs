@@ -66,7 +66,7 @@ namespace Horde
             "nest", "mortar", "post gun", "airstrike", "gunship", "ac-130", "barrel", "charge", "wire", "other" };
 
         public enum Part { Kills, Waves, Multi, Brutes, Clean, Sealed, Untouched, Fast, Arsenal, Early, Field, Count }
-        public static readonly string[] PartName = { "KILLS", "WAVES CLEARED", "MULTIKILLS", "BRUTES STOPPED", "CLEAN WAVES", "SEALED WAVES", "POST UNTOUCHED", "FAST CLEARS", "ARSENAL", "EARLY CALLS", "FIELD WORK" };
+        public static readonly string[] PartName = { L.N("KILLS"), L.N("WAVES CLEARED"), L.N("MULTIKILLS"), L.N("BRUTES STOPPED"), L.N("CLEAN WAVES"), L.N("SEALED WAVES"), L.N("POST UNTOUCHED"), L.N("FAST CLEARS"), L.N("ARSENAL"), L.N("EARLY CALLS"), L.N("FIELD WORK") };
         static readonly string[] PartTag = { "kills", "waves", "multi", "brutes", "clean", "sealed", "untouched", "fast", "arsenal", "early", "field" };
 
         int score;
@@ -181,7 +181,7 @@ namespace Horde
             if (sort != ZombieHorde.Brute || touched || scBruteFar > 0 && (NearestBase(new Vector3(x, 0, z)) - new Vector3(x, 0, z)).sqrMagnitude < scBruteFar * scBruteFar) return;
             Gain(Part.Brutes, scBruteStop);
             Fill(scFillBrute);
-            Pop(new Vector3(x, 2.5f, z), scBruteStop, "BRUTE DOWN");
+            Pop(new Vector3(x, 2.5f, z), scBruteStop, L.T("BRUTE DOWN"));
         }
 
         // For an area blast: the wave's kills before it, then after it, Multi with the first.
@@ -195,7 +195,7 @@ namespace Horde
             int pts = scMulti * n;
             Gain(Part.Multi, pts);
             Fill(scFillMulti);
-            Pop(at + Vector3.up * 3f, pts, n + " IN ONE");
+            Pop(at + Vector3.up * 3f, pts, L.F("{0} IN ONE", n));
         }
 
         // The post took a hit: no "untouched" this wave, and a whole step off the multiplier (once in scPostGap).
@@ -259,7 +259,7 @@ namespace Horde
         {
             int w = Mathf.Max(1, wave);
             Gain(Part.Waves, scWave * w);
-            if (lost == waveLostAt) { Gain(Part.Clean, scClean * w); Fill(scFillClean); Pop(hq.pos + Vector3.up * 8f, scClean * w, "CLEAN WAVE"); }
+            if (lost == waveLostAt) { Gain(Part.Clean, scClean * w); Fill(scFillClean); Pop(hq.pos + Vector3.up * 8f, scClean * w, L.T("CLEAN WAVE")); }
             if (worksBitten && worksLostWave == 0) { Gain(Part.Sealed, scSealed * w); Fill(scFillSealed); }
             if (!postHurt) Gain(Part.Untouched, scUntouched * w);
             float took = WaveAge;
@@ -309,9 +309,9 @@ namespace Horde
             {
                 if (scoreBy[i] <= 0) continue;
                 if (sb.Length > 0) sb.Append("     ");
-                sb.Append("<color=#A8A496>").Append(PartName[i]).Append("</color>  ").Append(scoreBy[i].ToString("N0"));
+                sb.Append("<color=#A8A496>").Append(L.T(PartName[i])).Append("</color>  ").Append(scoreBy[i].ToString("N0", L.Fmt));
             }
-            if (sb.Length > 0) sb.Append("     <color=#A8A496>TOTAL</color>  <color=#F0AC42>").Append(score.ToString("N0")).Append("</color>");
+            if (sb.Length > 0) sb.Append("     <color=#A8A496>").Append(L.T("TOTAL")).Append("</color>  <color=#F0AC42>").Append(score.ToString("N0", L.Fmt)).Append("</color>");
             return sb.ToString();
         }
 
