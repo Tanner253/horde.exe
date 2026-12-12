@@ -16,15 +16,24 @@ namespace Horde
         Transform vcamT;
         public float distance = 75f, minDistance = 24f, maxDistance = 240f;
         public bool inputEnabled;
-        public bool drift;
+        // The title screen's slow shot over the city (TitleShot). Turned off when a run starts: the view is put back
+        // to the run's own angle at once, a cut rather than a swing.
+        public bool drift
+        {
+            get { return drifting; }
+            set
+            {
+                if (drifting && !value) EndTitleShot();
+                drifting = value;
+            }
+        }
+        bool drifting;
 
         Game game;
         CinemachineCamera vcam;
         CinemachineFollow follow;
         CinemachineImpulseSource impulse;
         float targetDistance;
-        Vector3 driftCenter;
-        float driftAngle;
         bool dragging;
         Vector3 dragAnchor;
 
@@ -94,7 +103,6 @@ namespace Horde
         {
             transform.position = new Vector3(p.x, 0, p.z);
             targetDistance = dist;
-            driftCenter = transform.position;
         }
 
         // Street view: a low, close camera for watching the fight from ground level.
@@ -145,11 +153,7 @@ namespace Horde
         {
             if (game == null) return;
             float dt = Time.unscaledDeltaTime;
-            if (drift)
-            {
-                driftAngle += dt * 0.05f;
-                transform.position = driftCenter + new Vector3(Mathf.Cos(driftAngle) * 26f, 0, Mathf.Sin(driftAngle) * 18f);
-            }
+            if (drifting) TitleShot(dt);
             else if (inputEnabled && !Game.Covered)
             {
                 var k = Keyboard.current;
@@ -216,6 +220,71 @@ namespace Horde
             vcam.Lens = lens;
             follow.FollowOffset = Offset();
             Clear(dt);
+        }
+
+        // ---- the title screen's shot ------------------------------------------------------------------
+        //
+        // Behind the title the camera creeps over the city like a long take: a slow push in toward the post and back
+        // out, the view turning a few degrees either way, a little lower than in play and drifting sideways. It starts
+        // from wherever the camera already is (every term of the path is zero at the start) and every part of it is
+        // eased in critically damped, so nothing jumps. Its clock takes at most a twentieth of a second from a frame:
+        // a browser that stalls for half a second (a tab switch, a collection) leaves it where it was, not further on.
+        const float TitlePitch = 44f, TitleCycle = 140f, TitleEase = 1.6f, EntryEase = 0.75f, EntryFor = 2.6f;
+        // The first title of a visit opens with a crane shot: from high and wide, turned away, down onto the city
+        // (Hud.Title's entry). Set before the title's first frame.
+        public bool entry;
+        bool titleOn;
+        float titleT, titleYaw0, titleDist0, titleYawV, titleDistV, titlePitchV;
+        Vector3 titleFrom, titleVel;
+
+        void TitleShot(float rawDt)
+        {
+            float dt = Mathf.Min(rawDt, 0.05f);
+            if (!titleOn)
+            {
+                titleOn = true;
+                titleT = 0f;
+                titleFrom = transform.position;
+                titleYaw0 = yaw;
+                titleDist0 = targetDistance;
+                titleVel = Vector3.zero;
+                titleYawV = titleDistV = titlePitchV = 0f;
+                if (entry)
+                {
+                    distance = 235f;
+                    pitch = 74f;
+                    yaw = titleYaw0 - 38f;
+                    transform.position = titleFrom - q0() * new Vector3(0, 0, 30f);
+                }
+            }
+            // Held where it starts while the page's loading screen is still up.
+            if (WebWarm.Busy) { targetDistance = distance; pitchTarget = pitch; return; }
+            titleT += dt;
+            float ease = entry && titleT < EntryFor ? EntryEase : TitleEase;
+            float a = titleT * (Mathf.PI * 2f / TitleCycle);
+            float push = (1f - Mathf.Cos(a)) * 0.5f;
+            Quaternion q = Quaternion.Euler(0, titleYaw0, 0);
+            // In along the street the view looks down, toward the post, with a slow sideways weave.
+            Vector3 to = titleFrom + q * new Vector3(Mathf.Sin(a * 0.63f) * 9f, 0, push * 12f);
+            float yawTo = titleYaw0 + Mathf.Sin(a * 0.5f) * 15f;
+            float distTo = titleDist0 - push * 20f;
+            float pitchTo = TitlePitch + Mathf.Sin(a * 0.71f) * 3f;
+            transform.position = Vector3.SmoothDamp(transform.position, to, ref titleVel, ease, Mathf.Infinity, dt);
+            yaw = Mathf.SmoothDampAngle(yaw, yawTo, ref titleYawV, ease, Mathf.Infinity, dt);
+            distance = targetDistance = Mathf.SmoothDamp(distance, distTo, ref titleDistV, ease, Mathf.Infinity, dt);
+            pitch = pitchTarget = Mathf.SmoothDamp(pitch, pitchTo, ref titlePitchV, ease, Mathf.Infinity, dt);
+        }
+
+        Quaternion q0() { return Quaternion.Euler(0, titleYaw0, 0); }
+
+        // A run begins: back to the angle play is laid out for (north up), and the camera cuts there.
+        void EndTitleShot()
+        {
+            if (!titleOn) return;
+            titleOn = false;
+            yaw = titleYaw0;
+            pitch = pitchTarget = street ? 17f : 56f;
+            if (vcam != null) vcam.PreviousStateIsValid = false;
         }
 
         // ---- street view: your own works between the camera and what it looks at are hidden ----------------

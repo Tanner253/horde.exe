@@ -467,11 +467,12 @@
     }
   }
 
-  function openRankedResult(job, auto) {
+  function openRankedResult(job, auto, restart) {
     // The game told the same end twice: its card is already up.
     for (var k = 0; k < stack.length; k++) if (stack[k].job === job) return stack[k];
     var scr = card('result', HX_L.T('Ranked run'));
     scr.job = job;
+    scr.restart = !!restart;                         // RESTART RUN in the game: a new ticket as soon as this run is in
     scr.again = function () { return openRankedResult(job, auto); };
     scr.stat(num(job.score), HX_L.T('Score'));
     scr.stat(String(job.wave), HX_L.T('Wave'));
@@ -496,6 +497,7 @@
       var r = job.result, was = again.disabled;
       again.disabled = job.state !== 'done' || scr.busy;
       if (was && !again.disabled) refocus(scr);
+      if (scr.restart && !again.disabled) { scr.restart = false; setTimeout(function () { if (!scr.dead && !again.disabled) again.click(); }, 0); }
       if (job.state !== 'done') {
         if (job.state === 'retry' || job.tries > 0) scr.say(HX_L.T('No connection'), 'warn', HX_L.T('Your run is kept on this page and is sent again every few seconds. Do not close the page.'));
         else if (job.state === 'sending' && Date.now() - (job.since || Date.now()) > 9000) scr.say(HX_L.T('Sending your run'), '', HX_L.T('Still sending: the connection is slow. Keep this page open.'));
@@ -967,7 +969,7 @@
     var m;
     try { m = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { m = null; }
     if (!m || !N.on) return;
-    if (m.mode === 'ranked') openRankedResult(N.ranked.end(m), true);
+    if (m.mode === 'ranked') openRankedResult(N.ranked.end(m), true, m.again === true);
     else if (m.mode === 'coop') {
       // Back in the lobby already (a rematch was called while the match ran): that is where the player belongs.
       if (N.coop.state().phase === 'lobby') return;

@@ -34,6 +34,8 @@ namespace Horde
             public readonly List<VisualElement> pages = new List<VisualElement>();
             public readonly List<Action> acts = new List<Action>();
             public int at = -1, open = -1;
+            // Each two-press item's way to take its question back (Risky).
+            public readonly List<Action> risky = new List<Action>();
         }
 
         Menu titleMenu, pauseMenu, endMenu;
@@ -62,6 +64,7 @@ namespace Horde
             {
                 game.sfx.Ui(game.sfx.click, 0.6f);
                 m.at = k;
+                foreach (var r in m.risky) r();
                 if (page != null) OpenPage(m, k);
                 else act();
                 Light(m);
@@ -75,17 +78,23 @@ namespace Horde
         }
 
         // The ones that throw something away ask once more (in their own words, when there is more to say than SURE?).
+        // The question stands for a while, so the second press counts whether it comes at once or after a pause, a
+        // look at the page or the pointer gone and back; pressing another item takes it back.
+        const float RiskyFor = 8f;
         Btn Risky(Menu m, string label, Action act, Func<string> ask = null)
         {
-            float asked = -9f;
+            float asked = -99f;
             Btn b = null;
+            int k = m.items.Count;
             b = Item(m, label, "", () =>
             {
-                if (Time.unscaledTime - asked < 3f) { act(); return; }
-                asked = Time.unscaledTime;
+                if (Time.unscaledTime - asked < RiskyFor) { asked = -99f; b.label.text = label; act(); return; }
+                float at = asked = Time.unscaledTime;
                 b.label.text = ask != null ? ask() : L.T("SURE?");
-                b.schedule.Execute(() => b.label.text = label).StartingIn(3000);
+                b.schedule.Execute(() => { if (asked == at) { asked = -99f; b.label.text = label; } }).StartingIn((long)(RiskyFor * 1000f));
             });
+            // Another item pressed: the question is taken back.
+            m.risky.Add(() => { if (asked > -99f && m.at != k) { asked = -99f; b.label.text = label; } });
             return b;
         }
 
@@ -321,6 +330,7 @@ namespace Horde
             reopenSettings = false;
             titleMenu.at = 0;
             Light(titleMenu);
+            DressTitle();
         }
 
         void Deploy()
@@ -473,7 +483,15 @@ namespace Horde
             Item(pauseMenu, L.T("SETTINGS"), "", null, SettingsPage(false));
             // Leaving a run keeps what it has earned so far: the second press says how much, and banks it on the way out.
             Func<string> keeps = () => { int n = Meta.Worth(game); return n > 0 ? L.F("SURE? +{0} EARNED", n) : L.T("SURE?"); };
-            againBtn = Risky(pauseMenu, L.T("START AGAIN"), () => { game.Bank(); Game.Again = true; StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
+            // Restart: the run is left as QUIT leaves it, and a new one starts. A ranked run is ended and reported as a
+            // quit, marked again so the page asks for a new ticket itself.
+            againBtn = Risky(pauseMenu, Tx("RESTART RUN"), () =>
+            {
+                if (game.mode == Mode.Ranked) { game.again = true; game.LeaveRun(); return; }
+                game.Bank();
+                Game.Again = true;
+                StartCoroutine(FadeThen(() => game.Restart()));
+            }, () => game.mode == Mode.Ranked ? L.T("SURE?") : keeps());
             // A ranked run ends where it stands (its result goes to the server); co-op leaves the match.
             Risky(pauseMenu, L.T("QUIT TO TITLE"), () => { if (game.LeaveRun()) return; game.Bank(); StartCoroutine(FadeThen(() => game.Restart())); }, keeps);
             OpenPage(pauseMenu, 1);
@@ -488,7 +506,9 @@ namespace Horde
         void UpdatePause()
         {
             bool ranked = game.mode == Mode.Ranked;
-            Ui.Show(againBtn, game.mode == Mode.Solo);
+            Ui.Show(againBtn, game.mode == Mode.Solo || game.mode == Mode.Ranked);
+            // Ranked has its note as well as every item: on a phone the column is pressed together to fit.
+            pauseMenu.list.EnableInClassList("long", ranked);
             Ui.Show(pausedNote, ranked || game.mode == Mode.Coop);
             if (ranked)
             {

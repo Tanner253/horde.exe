@@ -242,6 +242,94 @@ namespace Horde
         // Hud "0" hides the interface for clean pictures, "1" brings it back.
         public void Hud(string on) { if (Ui.Root != null) Ui.Root.style.display = on == "1" ? UnityEngine.UIElements.DisplayStyle.Flex : UnityEngine.UIElements.DisplayStyle.None; }
 
+        // Long "1": the top bar's numbers at their longest (supply 12,345, force 120 / 120, score 1,234,567 x5, wave 25)
+        // and every word on screen two fifths longer, as a translation might make them. For pictures of the layout.
+        public void Long(string on) { stretch = on == "1"; }
+        bool stretch;
+        readonly System.Collections.Generic.Dictionary<UnityEngine.UIElements.Label, string> stretched = new System.Collections.Generic.Dictionary<UnityEngine.UIElements.Label, string>();
+
+        // Seen: the opening film counts as seen, so the next run starts on the field.
+        public void Seen() { PlayerPrefs.SetInt("introSeen", 1); PlayerPrefs.Save(); }
+
+        // Cam "n": the camera over the next n frames: how far it moved each frame against the frame's length, the worst
+        // jump, the longest frame, and how often the picture's settings or a building's height changed.
+        public void Cam(string n) { camLeft = int.Parse(n, CultureInfo.InvariantCulture); camN = 0; camMax = camSum = camDtMax = camJerk = 0f; camCuts = camSteps = 0; camHas = false; }
+        int camLeft, camN, camCuts, camSteps;
+        float camMax, camSum, camDtMax, camJerk, camSpeedWas, camScaleWas, camHeightWas;
+        Vector3 camWas;
+        bool camHas;
+
+        void TrackCam()
+        {
+            if (camLeft <= 0 || Camera.main == null) return;
+            float dt = Time.unscaledDeltaTime;
+            Vector3 p = Camera.main.transform.position;
+            var urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+            float scale = urp != null ? urp.renderScale * 10 + urp.msaaSampleCount + urp.shadowDistance : 0f;
+            float heights = 0f;
+            foreach (var b in game.city.buildings) if (b.go != null) heights += b.go.transform.localScale.y;
+            if (camHas)
+            {
+                float d = (p - camWas).magnitude, v = d / Mathf.Max(1e-4f, dt);
+                camN++;
+                camSum += d;
+                camMax = Mathf.Max(camMax, d);
+                camDtMax = Mathf.Max(camDtMax, dt);
+                if (camN > 1) camJerk = Mathf.Max(camJerk, Mathf.Abs(v - camSpeedWas));
+                camSpeedWas = v;
+                if (Mathf.Abs(scale - camScaleWas) > 1e-3f) camSteps++;
+                if (Mathf.Abs(heights - camHeightWas) > 1e-3f) camCuts++;
+            }
+            camHas = true;
+            camWas = p;
+            camScaleWas = scale;
+            camHeightWas = heights;
+            if (--camLeft == 0)
+                Say("cam frames " + camN + " meanStep " + (camSum / Mathf.Max(1, camN)).ToString("F3") + "m maxStep " + camMax.ToString("F3") + "m maxDt " + (camDtMax * 1000f).ToString("F0")
+                    + "ms speedJump " + camJerk.ToString("F2") + "m/s qualityChanges " + camSteps + " roofFrames " + camCuts + " state " + game.state);
+        }
+
+        void LateUpdate()
+        {
+            if (game == null) return;
+            TrackCam();
+            if (!stretch || Ui.Root == null) return;
+            UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Label>(Ui.Root).ForEach(l =>
+            {
+                string t = l.text;
+                if (string.IsNullOrEmpty(t)) return;
+                if (stretched.TryGetValue(l, out string done) && done == t) return;
+                if (l.ClassListContains("supply")) t = "12,345";
+                else if (l.ClassListContains("force")) t = "120 / 120";
+                else if (l.ClassListContains("score-n")) t = "1,234,567";
+                else if (l.ClassListContains("score-x")) t = "x5";
+                else if (l.ClassListContains("income")) t = "+12.5/s";
+                t = System.Text.RegularExpressions.Regex.Replace(t, "WAVE \\d+", "WAVE 25");
+                t = Longer(t);
+                l.text = t;
+                stretched[l] = t;
+            });
+        }
+
+        // Each word of two letters or more, two fifths longer (its own first letters again); tags left alone.
+        static string Longer(string s)
+        {
+            var sb = new System.Text.StringBuilder();
+            int i = 0;
+            while (i < s.Length)
+            {
+                if (s[i] == '<') { int e = s.IndexOf('>', i); if (e < 0) e = s.Length - 1; sb.Append(s, i, e - i + 1); i = e + 1; continue; }
+                if (!char.IsLetter(s[i])) { sb.Append(s[i]); i++; continue; }
+                int j = i;
+                while (j < s.Length && char.IsLetter(s[j])) j++;
+                string w = s.Substring(i, j - i);
+                sb.Append(w);
+                if (w.Length >= 2) sb.Append(w, 0, Mathf.CeilToInt(w.Length * 0.4f));
+                i = j;
+            }
+            return sb.ToString();
+        }
+
         public void Report()
         {
             int n = Mathf.Max(1, frames);

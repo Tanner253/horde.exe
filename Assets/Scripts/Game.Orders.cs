@@ -740,6 +740,9 @@ namespace Horde
         }
 
         bool gaveUp;
+        // The run was left by RESTART RUN (Hud.BuildPause): the page is told, so a ranked one asks for a new ticket by
+        // itself. Only on the end report; the run log and the hash know it as a quit.
+        public bool again;
 
         // ---- the run's reports ----------------------------------------------------------------------
         // The score (Game.Score) is the one number ranked, the bench and a replay agree on. doneWave: the wave that
@@ -776,6 +779,7 @@ namespace Horde
                 for (int i = 0; i < orderLog.Length; i++) { char c = orderLog[i]; if (c == '\n') json.Append("\\n"); else json.Append(c); }
                 json.Append('"');
             }
+            if (again) json.Append(",\"again\":true");
             json.Append('}');
             HordeRunEnd(json.ToString());
         }
