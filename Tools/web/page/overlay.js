@@ -402,7 +402,6 @@
 
     left.appendChild(el('p', 'hx-lead hx-nokb', HX_L.T('Each day the top 10 share the prize, paid by hand in SOL to the address you enter.')));
     var prize = prizeBox();
-    left.appendChild(prize.el);
     var group = el('div', 'hx-group');
     group.appendChild(el('div', 'hx-label', HX_L.T('Your Solana address')));
     var row = el('div', 'hx-row'), hint = el('div', 'hx-note');
@@ -417,6 +416,7 @@
     add(group, row, hint);
     left.appendChild(group);
 
+    right.appendChild(prize.el);           // the right column scrolls: on a phone the left one has no room
     right.appendChild(el('div', 'hx-label', HX_L.T('Ranked rules')));
     var rules = el('ul', 'hx-rules');
     [HX_L.T('A fresh map every run.'), HX_L.T('Fixed rules: no perks, no opening film.'), HX_L.T('Speed up to 3x.'), HX_L.T('10 minutes of pause in total.'), HX_L.T('One try at a time, ten a day.')]
