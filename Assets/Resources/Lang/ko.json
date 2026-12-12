@@ -1221,5 +1221,8 @@
  "Click a building, wall or gun to see what can be done with it.": "건물, 벽, 화기를 누르면 할 수 있는 일을 보여줘요.",
  "Hostiles down": "처치한 적",
  "MULTIPLIER x{0}": "배율 x{0}",
- "Every kill scores more": "처치마다 점수가 더 올라요"
+ "Every kill scores more": "처치마다 점수가 더 올라요",
+ "{0:N0} down|{0:N0} down": [
+  "처치 {0:N0}"
+ ]
 }

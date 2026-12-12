@@ -1221,5 +1221,8 @@
  "Click a building, wall or gun to see what can be done with it.": "点击建筑、墙体或火力点查看可执行的操作。",
  "Hostiles down": "击倒敌人",
  "MULTIPLIER x{0}": "倍率 x{0}",
- "Every kill scores more": "每次击杀得分更多"
+ "Every kill scores more": "每次击杀得分更多",
+ "{0:N0} down|{0:N0} down": [
+  "击杀 {0:N0}"
+ ]
 }

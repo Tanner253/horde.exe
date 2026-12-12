@@ -642,6 +642,69 @@ namespace Horde
             hud.Tip("attack", L.T("A red pin at the screen's edge points to a building under attack. Press it to go there; REPAIR on its card mends it, 1 supply for 8 health."));
         }
 
+        // ---- on guard ------------------------------------------------------------------------------
+
+        // A building of ours being bitten (Works.hitT, set by every bite) draws the men on foot standing idle within
+        // GuardReach of its walls towards it: each closes from where he stands on the body biting it, only until it is
+        // well inside his own gun's reach, so he comes up behind his fire and never walks through the crowd (a rifle
+        // does not fire on the move). Part of the fight, so part of the tick: three times a second, from the tick's own
+        // state, the buildings and the men in their lists' order, no dice.
+        public const float GuardReach = 25f;
+
+        void TickGuard()
+        {
+            if (Tick % 10 != 0 || film != null) return;
+            for (int i = 0; i < structures.Count; i++)
+            {
+                var s = structures[i];
+                var w = s.works;
+                if (w == null || s.dead || s == hq || w.hitT <= 0f || s.cells.Count == 0) continue;
+                // The footprint from its cells, whichever way it is turned.
+                int x0 = MapGrid.N, x1 = -1, y0 = MapGrid.N, y1 = -1;
+                for (int k = 0; k < s.cells.Count; k++)
+                {
+                    int c = s.cells[k], cx = c % MapGrid.N, cy = c / MapGrid.N;
+                    if (cx < x0) x0 = cx;
+                    if (cx > x1) x1 = cx;
+                    if (cy < y0) y0 = cy;
+                    if (cy > y1) y1 = cy;
+                }
+                Vector3 lo = MapGrid.Center(x0, y0), hi = MapGrid.Center(x1, y1);
+                float mx = (lo.x + hi.x) * 0.5f, mz = (lo.z + hi.z) * 0.5f;
+                float hx = (hi.x - lo.x + MapGrid.Cell) * 0.5f, hz = (hi.z - lo.z + MapGrid.Cell) * 0.5f;
+                // What is biting it: the body nearest its middle (found once, and only if anyone answers).
+                int z = -2;
+                for (int j = 0; j < units.Count; j++)
+                {
+                    var u = units[j];
+                    if (u.dead || !u.Infantry || !u.Idle) continue;
+                    Vector3 p = u.transform.position;
+                    float ox = Mathf.Max(0f, Mathf.Abs(p.x - mx) - hx), oz = Mathf.Max(0f, Mathf.Abs(p.z - mz) - hz);
+                    if (ox * ox + oz * oz > GuardReach * GuardReach) continue;
+                    if (z == -2) z = horde.FindNearest(mx, mz, Mathf.Max(hx, hz) + 4f, false);
+                    if (z < 0) break;
+                    float bx = horde.px[z], bz = horde.pz[z];
+                    float dx = p.x - bx, dz = p.z - bz, d = Mathf.Sqrt(dx * dx + dz * dz);
+                    // Well inside his reach already: he has it, or the building is between them and going closer
+                    // on this line would not help.
+                    float stand = Mathf.Clamp(u.range * 0.6f, 6f, 15f);
+                    if (d < stand + 4f) continue;
+                    float nx = dx / d, nz = dz / d;
+                    // His own place along the line's side, by his number, so a squad stands as a line and not a heap.
+                    float along = (u.id % 5 - 2) * 1.4f;
+                    float gx = bx + nx * stand - nz * along, gz = bz + nz * stand + nx * along;
+                    // A place inside the walls is moved out through the nearest wall, a few metres clear of it.
+                    float qx = gx - mx, qz = gz - mz;
+                    if (Mathf.Abs(qx) < hx + 2f && Mathf.Abs(qz) < hz + 2f)
+                    {
+                        if (hx + 2f - Mathf.Abs(qx) < hz + 2f - Mathf.Abs(qz)) gx = mx + (qx < 0f ? -1f : 1f) * (hx + 3f);
+                        else gz = mz + (qz < 0f ? -1f : 1f) * (hz + 3f);
+                    }
+                    u.MoveTo(new Vector3(gx, 0f, gz));
+                }
+            }
+        }
+
         // The nearest squad not already indoors.
         public List<Unit> NearestSquad(Vector3 p, bool footOnly)
         {

@@ -1241,5 +1241,9 @@
  "Click a building, wall or gun to see what can be done with it.": "Clique num prédio, muro ou arma para ver o que dá para fazer.",
  "Hostiles down": "Hostis abatidos",
  "MULTIPLIER x{0}": "MULTIPLICADOR x{0}",
- "Every kill scores more": "Cada abate vale mais pontos"
+ "Every kill scores more": "Cada abate vale mais pontos",
+ "{0:N0} down|{0:N0} down": [
+  "{0:N0} abatido",
+  "{0:N0} abatidos"
+ ]
 }

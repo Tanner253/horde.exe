@@ -1241,5 +1241,9 @@
  "Click a building, wall or gun to see what can be done with it.": "Sélectionnez un bâtiment, un mur ou une arme pour voir les actions possibles.",
  "Hostiles down": "Hostiles abattus",
  "MULTIPLIER x{0}": "MULTIPLICATEUR x{0}",
- "Every kill scores more": "Chaque élimination rapporte plus"
+ "Every kill scores more": "Chaque élimination rapporte plus",
+ "{0:N0} down|{0:N0} down": [
+  "{0:N0} abattu",
+  "{0:N0} abattus"
+ ]
 }

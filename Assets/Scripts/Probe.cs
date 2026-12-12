@@ -189,6 +189,34 @@ namespace Horde
             Say("spawned " + made + ", horde " + game.horde.count);
         }
 
+        // Brutes "dx dz n hp": n brutes in a small disc at an offset from the post, with that much health each.
+        public void Brutes(string a)
+        { Touch();
+            var p = Args(a);
+            Vector3 c = At(p[0], p[1]);
+            int want = int.Parse(p[2], CultureInfo.InvariantCulture), made = 0;
+            for (int k = 0; k < want * 6 && made < want; k++)
+            {
+                Vector2 o = Random.insideUnitCircle * 4f;
+                Vector3 q = c + new Vector3(o.x, 0, o.y);
+                if (game.grid.solid[MapGrid.CY(q.z) * MapGrid.N + MapGrid.CX(q.x)] != MapGrid.Open) continue;
+                if (game.horde.Spawn(q.x, q.z, F(p[3]), 1.4f, 1.55f)) made++;
+            }
+            Say("brutes " + made + ", horde " + game.horde.count);
+        }
+
+        // Twist "Runners": the next wave's twist, with its countdown on (for the line under the wave).
+        public void Twist(string t) { Touch(); game.nextTwist = (Game.Twist)System.Enum.Parse(typeof(Game.Twist), t); game.waveTimer = 29.5f; }
+
+        // Toasts: four of the game's own lines at once, for the column they stack in.
+        public void Toasts()
+        {
+            game.hud.Toast(L.T("Not enough supply"));
+            game.hud.Toast(L.F("Group {0} set", 2));
+            game.hud.Toast(L.F("{0} under attack: press the red pin to go there", L.T("Barracks")));
+            game.hud.Toast(L.T("Goals and tips off: SETTINGS turns them back on"));
+        }
+
         // Move "Humvee dx dz": every unit of a type walks or drives to an offset from the post.
         public void Move(string a)
         { Touch();

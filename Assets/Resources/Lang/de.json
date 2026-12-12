@@ -1241,5 +1241,9 @@
  "Click a building, wall or gun to see what can be done with it.": "Wähle ein Gebäude, einen Wall oder ein Geschütz, um zu sehen, was damit geht.",
  "Hostiles down": "Feinde erledigt",
  "MULTIPLIER x{0}": "MULTIPLIKATOR x{0}",
- "Every kill scores more": "Jeder Abschuss bringt mehr Punkte"
+ "Every kill scores more": "Jeder Abschuss bringt mehr Punkte",
+ "{0:N0} down|{0:N0} down": [
+  "{0:N0} erledigt",
+  "{0:N0} erledigt"
+ ]
 }

@@ -1261,5 +1261,10 @@
  "Click a building, wall or gun to see what can be done with it.": "Wybierz budynek, mur lub działo, by zobaczyć, co można z nim zrobić.",
  "Hostiles down": "Zabici wrogowie",
  "MULTIPLIER x{0}": "MNOŻNIK x{0}",
- "Every kill scores more": "Każde zabójstwo daje więcej punktów"
+ "Every kill scores more": "Każde zabójstwo daje więcej punktów",
+ "{0:N0} down|{0:N0} down": [
+  "Zabici: {0:N0}",
+  "Zabici: {0:N0}",
+  "Zabici: {0:N0}"
+ ]
 }

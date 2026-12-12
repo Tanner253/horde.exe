@@ -1715,16 +1715,18 @@ namespace Horde
             // What stood is gone into the ground: a model sunk part-way shows its open insides and stray posts, so it is
             // hidden whole (the men who fell with it stay) and a heap of its own sheets and boards lies in its place.
             Rubble(root, debris, hx, hz);
-            string[] junk = { "junk_heap", "old_tyre", "cardboard_box_01", "wooden_military_crate", "junk_heap", "cardboard_box_01", "old_tyre" };
-            int count = Mathf.Clamp(Mathf.RoundToInt(hx * hz / 8f), 3, junk.Length);
+            // A little junk on the heap, sooted like it (a clean box reads as a light spot from the play camera).
+            string[] junk = { "junk_heap", "old_tyre", "wooden_military_crate", "old_tyre" };
+            int count = Mathf.Clamp(Mathf.RoundToInt(hx * hz / 14f), 2, junk.Length);
             for (int i = 0; i < count; i++)
             {
                 var pf = EnvLibrary.Model(junk[i]);
                 if (pf == null) continue;
                 var o = Instantiate(pf, debris);
-                o.transform.localPosition = new Vector3(Random.Range(-hx, hx) * 0.7f, 0, Random.Range(-hz, hz) * 0.7f);
+                o.transform.localPosition = new Vector3(Random.Range(-hx, hx) * 0.45f, 0, Random.Range(-hz, hz) * 0.45f);
                 o.transform.localRotation = Quaternion.Euler(junk[i] == "wooden_military_crate" ? Random.Range(10f, 25f) : 0f, Random.Range(0f, 360f), 0);
-                o.transform.localScale = Vector3.one * Random.Range(1f, 1.3f);
+                o.transform.localScale = Vector3.one * Random.Range(0.8f, 1f);
+                Darken(o, 0.45f, 0.7f);
             }
             for (int i = 0; i < 2; i++) game.fx.Scorch(s.pos + new Vector3(Random.Range(-hx, hx) * 0.5f, 0, Random.Range(-hz, hz) * 0.5f), Mathf.Max(hx, hz) * 0.9f);
             wrecks.Add(new Wreck { go = root.gameObject, debris = debris.gameObject, pos = s.pos, hx = hx, hz = hz, until = Now + 30f, wave = game.wave, sink = h, big = true });
@@ -1759,8 +1761,9 @@ namespace Horde
             use.Add(ChunkMat ?? (ChunkMat = EnvLibrary.Surface("dirty_concrete", new Color(0.52f, 0.5f, 0.47f), 1.5f, 0.2f)));
             mb.Reserve(use.Count);
             int wall = 0, roof = own > 1 ? 1 : 0, bits = own > 2 ? 2 : roof;
-            // Inside the footprint, half a metre in from its edge all round: it never lies over open street.
-            float ex = Mathf.Min(hx * 0.82f, hx - 0.6f), ez = Mathf.Min(hz * 0.82f, hz - 0.6f);
+            // Well inside the footprint, a metre in from its edge all round: a heap on the site, never boards strewn over
+            // open street.
+            float ex = Mathf.Min(hx * 0.7f, hx - 0.9f), ez = Mathf.Min(hz * 0.7f, hz - 0.9f);
             ex = Mathf.Max(ex, 0.6f); ez = Mathf.Max(ez, 0.6f);
             // Wall stubs: each side in runs of about two metres, a third of them gone, the rest broken off at
             // different heights, leaning a little out or in.
@@ -1795,27 +1798,28 @@ namespace Horde
             // rather than spokes from a hub.
             bool longX = ex >= ez;
             float run = longX ? ex : ez, span = longX ? ez : ex;
-            int panels = Mathf.Clamp(Mathf.RoundToInt(2f * run / 1.7f), 2, 8);
+            // Few of them, and narrower than the rows they hang in: from above a handful of broad boards read as litter.
+            int panels = Mathf.Clamp(Mathf.RoundToInt(2f * run / 2.4f), 2, 5);
             float pw = 2f * run / panels;
             for (int i = 0; i < panels; i++)
             for (int sd = -1; sd <= 1; sd += 2)
             {
-                if (Random.value < 0.22f) continue;
+                if (Random.value < 0.45f) continue;
                 float u = -run + (i + 0.5f) * pw + Random.Range(-0.12f, 0.12f) * pw;
                 float shift = Random.Range(-0.35f, 0.35f) * pw;
                 // Held up off the ground on what is under it, so the dead who fell there lie beneath it, not on top.
                 Vector3 edge = new Vector3(u, Random.Range(0.5f, 0.8f), sd * span * Random.Range(0.78f, 0.92f));
                 Vector3 mid = new Vector3(u + shift, Random.Range(0.3f, 0.48f), sd * span * Random.Range(0.02f, 0.25f));
                 if (!longX) { edge = new Vector3(edge.z, edge.y, edge.x); mid = new Vector3(mid.z, mid.y, mid.x); }
-                float wide = pw * Random.Range(0.85f, 1.1f);
-                // Knocked askew (turned and rolled up to 25 degrees), overlapping, about four in ten rusted through.
+                float wide = pw * Random.Range(0.6f, 0.85f);
+                // Knocked askew (turned and rolled up to 25 degrees), about one in eight rusted through.
                 float twist = Random.Range(-25f, 25f) * (i == 0 || i == panels - 1 ? 0.45f : 1f), roll = Random.Range(-14f, 14f);
-                int sheet = Random.value < 0.4f ? rust : roof;
+                int sheet = Random.value < 0.12f ? rust : roof;
                 if (Random.value < 0.35f)
                 {
                     Vector3 knee = Vector3.Lerp(edge, mid, Random.Range(0.4f, 0.6f)) + Vector3.down * Random.Range(0.05f, 0.15f);
                     Slab(mb, edge, knee, wide, sheet, 0.1f, twist, roll);
-                    Slab(mb, knee, mid, wide * Random.Range(0.85f, 1f), Random.value < 0.4f ? rust : roof, 0.1f, twist + Random.Range(-10f, 10f), -roll);
+                    Slab(mb, knee, mid, wide * Random.Range(0.85f, 1f), sheet, 0.1f, twist + Random.Range(-10f, 10f), -roll);
                 }
                 else Slab(mb, edge, mid, wide, sheet, 0.1f, twist, roll);
             }
@@ -1838,12 +1842,11 @@ namespace Horde
                 Vector3 tip = foot + new Vector3(Mathf.Cos(a) * Random.Range(0.8f, 1.6f), Random.Range(0.45f, 0.8f), Mathf.Sin(a) * Random.Range(0.8f, 1.6f));
                 Slab(mb, foot, tip, 0.14f, bits, 0.14f);
             }
-            // A few loose sheets near the edge, still inside the footprint.
-            for (int i = 0; i < 3; i++)
+            // One loose sheet near the edge, still inside the footprint.
             {
                 float a = Random.Range(0f, Mathf.PI * 2f);
                 Vector3 at = new Vector3(Mathf.Cos(a) * (ex - Random.Range(0.4f, 0.9f)), 0.04f, Mathf.Sin(a) * (ez - Random.Range(0.4f, 0.9f)));
-                mb.Box(at, new Vector3(Random.Range(0.8f, 1.3f), 0.05f, Random.Range(0.5f, 0.9f)), Quaternion.Euler(Random.Range(-6f, 6f), Random.Range(0f, 360f), Random.Range(-6f, 6f)), Random.value < 0.5f ? rust : roof);
+                mb.Box(at, new Vector3(Random.Range(0.6f, 0.9f), 0.05f, Random.Range(0.4f, 0.6f)), Quaternion.Euler(Random.Range(-6f, 6f), Random.Range(0f, 360f), Random.Range(-6f, 6f)), roof);
             }
             var go = new GameObject("Rubble");
             go.transform.SetParent(debris, false);
@@ -1851,11 +1854,9 @@ namespace Horde
             var mr = go.AddComponent<MeshRenderer>();
             mr.sharedMaterials = use.ToArray();
             go.AddComponent<RubbleMesh>();
-            // Scorched, but still its own colours: black all over reads as a hole in the ground from above. The rust and
-            // the concrete are their own colours already.
-            Darken(go, 0.62f, 0.62f);
-            mr.SetPropertyBlock(clear, rust);
-            mr.SetPropertyBlock(clear, stone);
+            // Burnt: dark and greyed, the rust and the concrete with the rest, so the heap reads as one burnt-out ruin
+            // under its smoke and not as coloured boards; still its own textures (flat black reads as a hole).
+            Darken(go, 0.42f, 0.75f);
         }
 
         static Material RustMat, ChunkMat;
@@ -1888,14 +1889,18 @@ namespace Horde
             {
                 var w = wrecks[i];
                 if (w.go == null && w.debris == null) { wrecks.RemoveAt(i); continue; }
-                if (w.big && !w.going && dt > 0f && Now < w.until - 18f)
+                if (w.big && !w.going && dt > 0f)
                 {
+                    // One dark column off the heap's middle, leaning with the wind, thick at first and thinning out over
+                    // the wreck's stay: from the play camera it says "a building burned here" before the heap is read.
+                    float left = Mathf.Clamp01((w.until - Now) / 30f);
                     w.smokeT -= dt;
                     if (w.smokeT <= 0f && smokeTokens >= 1f)
                     {
                         smokeTokens -= 1f;
-                        w.smokeT = Random.Range(1.2f, 2f);
-                        game.fx.Smoke(w.pos + new Vector3(Random.Range(-w.hx, w.hx) * 0.5f, 1f, Random.Range(-w.hz, w.hz) * 0.5f), 5f, 5f);
+                        w.smokeT = Mathf.Lerp(0.9f, 0.3f, left);
+                        float size = Mathf.Lerp(2.6f, 4.6f, left) * Mathf.Clamp(Mathf.Max(w.hx, w.hz) / 5f, 0.8f, 1.3f);
+                        game.fx.Column(w.pos + new Vector3(Random.Range(-0.6f, 0.6f), 0.9f, Random.Range(-0.6f, 0.6f)), size, Mathf.Lerp(4.5f, 6.5f, left));
                     }
                 }
                 if (!w.going && (Now > w.until || game.wave != w.wave)) w.going = true;

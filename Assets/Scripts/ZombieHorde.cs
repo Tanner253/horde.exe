@@ -1727,6 +1727,48 @@ namespace Horde
             sawWave = on;
         }
 
+        // ---- a brute's health bar ----------------------------------------------------------------------
+
+        // Over a hurt brute, a bar facing the camera like a soldier's: what a burst did to it shows. Drawn only, from
+        // the tick's health: two instanced draws (the dark back, the red that is left), gathered as the crowd is.
+        const int MaxBars = 256;
+        const float BarW = 1.7f, BarH = 0.2f;
+        static readonly Matrix4x4[] barBack = new Matrix4x4[MaxBars], barFill = new Matrix4x4[MaxBars];
+        static Material barBackMat, barFillMat;
+        int bars;
+        Quaternion barFace;
+        Vector3 barRight, barToward;
+
+        void BruteBar(float x, float y, float z, float s, float k)
+        {
+            if (bars >= MaxBars) return;
+            if (bars == 0)
+            {
+                var ct = game.cam.transform;
+                barFace = ct.rotation;
+                barRight = ct.right;
+                barToward = -ct.forward;
+            }
+            // Above the head: a brute stands about two metres tall at size 1.
+            var at = new Vector3(x, y + 2.15f * s + 0.45f, z);
+            float w = BarW * Mathf.Clamp01(k);
+            barBack[bars] = Matrix4x4.TRS(at - barToward * 0.02f, barFace, new Vector3(BarW + 0.1f, BarH + 0.08f, 0.02f));
+            barFill[bars] = Matrix4x4.TRS(at - barRight * ((BarW - w) * 0.5f), barFace, new Vector3(Mathf.Max(0.001f, w), BarH, 0.02f));
+            bars++;
+        }
+
+        void DrawBruteBars()
+        {
+            int n = bars;
+            bars = 0;
+            if (n == 0 || game.meshCube == null) return;
+            if (barBackMat == null) { barBackMat = Mats.Unlit(Palette.Shadow); barFillMat = Mats.Unlit(new Color(0.92f, 0.22f, 0.14f), 1.1f); }
+            var rp = new RenderParams(barBackMat) { worldBounds = world, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            Graphics.RenderMeshInstanced(rp, game.meshCube, 0, barBack, n);
+            rp.material = barFillMat;
+            Graphics.RenderMeshInstanced(rp, game.meshCube, 0, barFill, n);
+        }
+
         // Clips a body travels in (walks and runs), for the walk on after the end.
         bool[] clipMoves;
         // The picture's own clock once the post has fallen (scaled time, so the slow motion slows it too); 0 before.
@@ -1887,7 +1929,9 @@ namespace Horde
                     }
                     if (lean > 0.5f) AddLean(body[i], lod, x, y, z, yaw, lean, size[i], anim, tint);
                     else Add(body[i], lod, x, z, yaw, size[i], anim, tint, y);
+                    if (sort[i] == Brute && hp[i] < maxHp[i] && endClock <= 0f && game.spectre == null) BruteBar(x, y, z, size[i], hp[i] / maxHp[i]);
                 }
+                DrawBruteBars();
 
                 // The dead fall and sink on the game's clock, so they hold still with it (and play on after the end).
                 float now = game.elapsed - back + endClock;

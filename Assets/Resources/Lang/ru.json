@@ -1261,5 +1261,10 @@
  "Click a building, wall or gun to see what can be done with it.": "Нажмите на здание, стену или орудие, чтобы увидеть, что с ним можно сделать.",
  "Hostiles down": "Убито врагов",
  "MULTIPLIER x{0}": "МНОЖИТЕЛЬ x{0}",
- "Every kill scores more": "Каждое убийство даёт больше очков"
+ "Every kill scores more": "Каждое убийство даёт больше очков",
+ "{0:N0} down|{0:N0} down": [
+  "{0:N0} убит",
+  "{0:N0} убито",
+  "{0:N0} убито"
+ ]
 }

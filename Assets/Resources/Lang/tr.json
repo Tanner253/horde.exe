@@ -1221,5 +1221,8 @@
  "Click a building, wall or gun to see what can be done with it.": "Ne yapılabileceğini görmek için bir binaya, duvara ya da silaha bas.",
  "Hostiles down": "Düşen düşman",
  "MULTIPLIER x{0}": "ÇARPAN x{0}",
- "Every kill scores more": "Her leş daha çok puan getirir"
+ "Every kill scores more": "Her leş daha çok puan getirir",
+ "{0:N0} down|{0:N0} down": [
+  "{0:N0} leş"
+ ]
 }

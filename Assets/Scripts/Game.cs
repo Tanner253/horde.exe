@@ -2459,6 +2459,8 @@ namespace Horde
             horde.Tick(dt);
             if (ledger.current != null && horde.count > ledger.current.livePeak) ledger.current.livePeak = horde.count;
             if (up.lastMan) LastStand = FieldForce() <= 10;
+            // Idle men near a building being bitten go to it (after the bites, before the men's own steps).
+            TickGuard();
             for (int i = 0; i < units.Count; i++)
             {
                 var u = units[i];

@@ -1221,5 +1221,8 @@
  "Click a building, wall or gun to see what can be done with it.": "建物、壁、銃をクリックでできることを表示。",
  "Hostiles down": "撃破数",
  "MULTIPLIER x{0}": "倍率 x{0}",
- "Every kill scores more": "撃破ごとのスコアが増える"
+ "Every kill scores more": "撃破ごとのスコアが増える",
+ "{0:N0} down|{0:N0} down": [
+  "撃破 {0:N0}"
+ ]
 }

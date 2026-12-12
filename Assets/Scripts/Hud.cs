@@ -68,7 +68,7 @@ namespace Horde
 
         // ---- play ------------------------------------------------------------------------------
 
-        Label supplyText, incomeText, forceText, waveText, waveSub, scoreText, multText, hqText, bannerTitle, bannerSub, tipLabel, modeText;
+        Label supplyText, incomeText, forceText, waveText, waveSub, scoreText, multText, downText, hqText, bannerTitle, bannerSub, tipLabel, modeText;
         VisualElement waveFill, hqFill, banner, toasts, coach, modeBar, meterFill;
         // The multiplier flashes as it steps (green up, red down); the meter under it eases to where it is.
         float multFlash, shownMeter;
@@ -128,6 +128,8 @@ namespace Horde
             scoreText = Ui.Text(scRow, "0", "score-n num sh");
             multText = Ui.Text(scRow, "x1", "score-x num amber sh");
             meterFill = Ui.Box(Ui.Box(sc, "score-bar"), "score-fill");
+            // How many are down this run (the end screen's HOSTILES DOWN), small under the score; not on a phone.
+            downText = Ui.Text(sc, "", "score-down dim sh");
             var hq = Ui.Box(right, "hq");
             hq.pickingMode = PickingMode.Position;
             hq.RegisterCallback<PointerDownEvent>(e => { game.rig.MoveTo(game.hq.pos); ctrl.Pick(game.hq); e.StopPropagation(); });
@@ -149,7 +151,10 @@ namespace Horde
             toasts = Ui.Box(play, "toasts");
             for (int i = 0; i < 4; i++)
             {
-                toast.Add(Ui.Text(toasts, "", "toast sh"));
+                var t = Ui.Text(toasts, "", "toast sh");
+                // One line each: a long one (or a long translation) is drawn smaller, then cut short.
+                Ui.Fit(t, 12f);
+                toast.Add(t);
                 toastLife.Add(0);
             }
             banner = Ui.Box(stack, "banner");
@@ -837,6 +842,24 @@ namespace Horde
             Ui.Show(banner, false);
         }
 
+        // The toasts take one line each, as wide as the room left of the middle column and of the NEXT box under it
+        // (a phone keeps its own narrow wrapping column, Hud.uss).
+        void FitToasts()
+        {
+            if (Ui.Compact) { toasts.style.width = StyleKeyword.Null; return; }
+            Rect pl = play.worldBound, mid = centre.worldBound;
+            if (float.IsNaN(pl.x) || float.IsNaN(mid.x) || mid.width <= 1f) return;
+            float right = mid.xMin;
+            if (Ui.Shown(coach))
+            {
+                Rect cb = coach.worldBound;
+                if (!float.IsNaN(cb.x) && cb.width > 1f) right = Mathf.Min(right, cb.xMin);
+            }
+            float w = Mathf.Clamp(right - pl.xMin - 16f - toasts.layout.x, 300f, 640f);
+            if (float.IsNaN(w) || Mathf.Abs(toasts.resolvedStyle.width - w) < 1f) return;
+            toasts.style.width = w;
+        }
+
         // Newest first, fading after a few seconds. The same thing said twice is said once.
         public void Toast(string text)
         {
@@ -953,6 +976,8 @@ namespace Horde
             wasTight = tight;
             Ui.Set(scoreText, game.Score().ToString("N0", L.Fmt));
             Ui.Set(multText, "x" + game.mult);
+            if (!Ui.Compact) Ui.Set(downText, L.P(game.horde.kills, "{0:N0} down", "{0:N0} down"));
+            FitToasts();
             Ui.Set(incomeText, game.incomeRate > 0 ? L.F("+{0}/s", game.incomeRate.ToString("0.#")) : "");
             Ui.Set(hqText, Ui.Compact || Ui.Size.x < 1200f ? L.F("POST  {0}%", Mathf.RoundToInt(hq * 100)) : L.F("COMMAND POST  {0}%", Mathf.RoundToInt(hq * 100)));
             if (game.waveActive)
@@ -979,8 +1004,9 @@ namespace Horde
             {
                 float tl = Mathf.Max(0, game.waveTimer);
                 Ui.Set(waveText, game.wave == 0 ? L.T("PREPARE") : L.F("WAVE {0} CLEARED", game.wave));
-                string nt = game.nextTwist != Game.Twist.None ? "  ·  " + game.NextTwistLabel : "";
-                Ui.Set(waveSub, tl > 600 ? "" : L.F("Wave {0} in {1} s", game.wave + 1, Mathf.CeilToInt(tl)) + nt + "  ·  " + L.F("bounty {0}", game.NextBounty));
+                // The twist coming says more than the bounty, and the two together do not fit the middle: one or the other.
+                string nt = game.nextTwist != Game.Twist.None ? game.NextTwistLabel : L.F("bounty {0}", game.NextBounty);
+                Ui.Set(waveSub, tl > 600 ? "" : L.F("Wave {0} in {1} s", game.wave + 1, Mathf.CeilToInt(tl)) + "  ·  " + nt);
                 waveSub.style.color = Dim;
                 waveFill.style.backgroundColor = Amber;
                 waveFill.style.width = Length.Percent(100f * Mathf.Clamp01(tl / (game.wave == 0 ? 45f : 30f)));

@@ -78,6 +78,10 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .score-x { font-size: 12px; margin-left: 4px; min-width: 16px; }
 .compact .score-bar { min-width: 40px; height: 2px; }
 .compact .score-pop { font-size: 15px; }
+/* how many are down, small under the score (off the bar's own height); a phone's bar has no room for it */
+.score-down { position: absolute; right: 0; top: 100%; margin-top: 2px; font-size: 14px; letter-spacing: 1px; white-space: nowrap; -unity-text-align: upper-right; }
+.wide .score .score-down { right: 12px; }
+.compact .score-down { display: none; }
 /* streaks, a multiplier step, a building lost (Hud.Juice): big words a moment, under the bar's middle */
 .callout { position: absolute; left: 0; right: 0; top: 27%; align-items: center; transform-origin: center; }
 .callout-title { font-size: 46px; letter-spacing: 7px; -unity-text-align: middle-center; white-space: nowrap; }
@@ -795,8 +799,10 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 /* review B5: the line wraps instead of running wide, and the toasts under the supply wrap at 330, so the two no
    longer print over each other (a wide tip and three toasts did) */
 .next-box .coach-text { white-space: normal; max-width: 480px; flex-shrink: 1; }
-.toast { max-width: 330px; white-space: normal; }
-.compact .toast { max-width: none; }
+/* the toasts are one line each, the column as wide as the room left of the middle (Hud.FitToasts); a long one is
+   drawn smaller (Ui.Fit), then cut short. A phone keeps its narrow column of two wrapped lines. */
+.toast { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compact .toast { max-width: none; white-space: normal; text-overflow: clip; }
 .next-box .coach-x { flex-shrink: 0; }
 .compact .next-box { padding-left: 8px; max-width: 560px; }
 .compact .next-tag { font-size: 11px; margin-right: 6px; }
