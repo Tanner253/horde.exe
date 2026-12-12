@@ -250,8 +250,21 @@ namespace Horde
         public float Pace(int i) { return attacking[i] || flinch[i] > 0 ? 0f : spd[i]; }
 
         public bool hidden, shadows = true;   // for measuring
+        // The title screen's crowd (Hud.Title): bodies put down before a run walk in on the post on the picture's own
+        // clock, as after the end, and stop in a wide ring short of it. Drawn only; the run's start clears them.
+        public bool parade;
 
         public bool Asleep(int i) { return sleep[i]; }
+
+        // Where body i was last drawn, if it was (the title's tracers aim at it). Drawn only.
+        public bool ShownAt(int i, out Vector3 p)
+        {
+            p = Vector3.zero;
+            if (i < 0 || i >= count || i >= seen.Length || !seen[i]) return false;
+            float ex = i < endX.Length ? endX[i] : 0f, ez = i < endZ.Length ? endZ[i] : 0f;
+            p = new Vector3(drX[i] + offX[i] + ex, 0f, drZ[i] + offZ[i] + ez);
+            return true;
+        }
 
         // Back to wandering: after the opening, nothing is coming for you until something wakes it.
         public void SleepAll() { for (int i = 0; i < count; i++) sleep[i] = true; }
@@ -333,6 +346,7 @@ namespace Horde
         public void Reset()
         {
             count = kills = corpseCount = corpseHead = 0;
+            parade = false;   // drawn only: the title's crowd is gone with the rest
             for (int k = 0; k < bloodCount.Length; k++) bloodCount[k] = 0;
             // And its counters and lists, so a run starts from the same horde whatever was shown before it.
             tickNo = awake = dormant = hunters = unstuck = dozed = culled = src = 0;
@@ -1783,7 +1797,7 @@ namespace Horde
             // This frame's moment: a of the way through the last tick, so `back` seconds before where the tick left things.
             float a = game.Alpha, back = (1f - a) * Game.TickDt;
             // The run is over and the ticks have stopped, but the crowd does not freeze: it plays on, on its own clock.
-            bool over = game.state == GameState.Ended;
+            bool over = game.state == GameState.Ended || parade && game.state == GameState.Title;
             float endDt = over ? Time.deltaTime : 0f;
             bool endFirst = over && endClock == 0f;
             if (endFirst)
@@ -1854,8 +1868,9 @@ namespace Horde
                         if (endFirst) endYaw[i] = yaw;
                         if (endHold[i] == 0f && clipMoves[clipA[i]] && !attacking[i])
                         {
-                            float u = seed[i] * (1f / 255f), ang = (seed[i] * 2.39996f + i * 0.7f);
-                            float rr = 4f + ((u * 7.13f + i * 0.0137f) % 1f) * ringSpread;
+                            // The title's crowd comes straight in from where it stands, to its own side of the ring.
+                            float u = seed[i] * (1f / 255f), ang = parade ? Mathf.Atan2(pz[i] - postZ, px[i] - postX) + (u - 0.5f) * 0.6f : (seed[i] * 2.39996f + i * 0.7f);
+                            float rr = (parade ? 26f : 4f) + ((u * 7.13f + i * 0.0137f) % 1f) * (parade ? 12f : ringSpread);
                             float cx = x + endX[i], cz = z + endZ[i];
                             float tx = postX + Mathf.Cos(ang) * rr - cx, tz = postZ + Mathf.Sin(ang) * rr - cz;
                             if (tx * tx + tz * tz < 0.5f) endHold[i] = endClock;
@@ -1867,6 +1882,13 @@ namespace Horde
                                 if (grid.solid[MapGrid.CY(nz) * N + MapGrid.CX(nx)] == MapGrid.Open) { endX[i] += nx - cx; endZ[i] += nz - cz; }
                                 else endHold[i] = endClock;
                             }
+                        }
+                        // On the title a body that has clawed at the ring a while, and came from out of sight, sets off
+                        // again from there (out of sight, so far out), and the street keeps filling.
+                        if (parade && endHold[i] > 0f && endClock - endHold[i] > 14f)
+                        {
+                            float fx = px[i] - postX, fz = pz[i] - postZ;
+                            if (fx * fx + fz * fz > 95f * 95f) { endX[i] = endZ[i] = endHold[i] = 0f; endYaw[i] = Mathf.Atan2(-fx, -fz) * Mathf.Rad2Deg; }
                         }
                         if (clipMoves[clipA[i]] && !attacking[i]) yaw = endYaw[i];
                         x += endX[i];

@@ -897,3 +897,62 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .t-flash { right: -20px; width: 40px; height: 40px; margin-top: -20px; }
 .t-streak { position: absolute; height: 4px; width: 0; }
 .t-wipe { background-color: rgb(8, 8, 7); border-top-width: 2px; border-bottom-width: 2px; border-color: rgb(240, 172, 66); }
+
+/* ---- the title's front (Hud.Front): PLAY first, the prize on RANKED ---- */
+/* the title column under the bigger PLAY: the rest a little shorter, so SETTINGS clears the radio line */
+.long .menu-item { min-height: 52px; height: 52px; margin-bottom: 8px; }
+.menu-item.t-play { width: 384px; min-height: 86px; height: 86px; margin-bottom: 14px; }
+.t-play .btn-text { font-size: 44px; letter-spacing: 5px; }
+.t-play-sub { position: absolute; right: 18px; bottom: 9px; font-size: 13px; letter-spacing: 2px; color: rgba(18, 14, 6, 0.78); white-space: nowrap; }
+.t-glint { position: absolute; left: 0; top: 4px; bottom: 4px; width: 60px; opacity: 0; }
+.t-stripe { width: 312px; height: 7px; margin: -6px 0 12px 6px; }
+.t-prize { position: absolute; left: 100%; top: 50%; margin-left: 16px; translate: 0 -50%; align-items: flex-start; }
+.t-prize-tag { font-size: 15px; letter-spacing: 2px; color: rgb(18, 14, 6); background-color: rgb(240, 172, 66); padding: 2px 9px 1px 9px; white-space: nowrap; }
+.t-prize-time { font-size: 14px; letter-spacing: 1px; color: rgba(222, 214, 194, 0.9); margin-top: 4px; white-space: nowrap; }
+.t-prize-table { position: absolute; left: 0; top: 100%; margin-top: 10px; width: 220px; padding: 10px 14px 10px 14px; --fill: rgba(10, 11, 10, 0.95); --edge: rgba(240, 172, 66, 0.7); }
+.t-prize-head { font-size: 15px; letter-spacing: 2px; margin-bottom: 4px; }
+.t-prize-row { flex-direction: row; justify-content: space-between; }
+.t-prize-place { font-size: 15px; color: rgb(222, 214, 194); }
+.t-prize-sol { font-size: 15px; color: rgb(240, 172, 66); }
+.t-prize-foot { font-size: 12px; margin-top: 5px; white-space: normal; }
+.t-board-tag { position: absolute; right: 16px; top: 50%; translate: 0 -50%; font-size: 13px; letter-spacing: 3px; color: rgb(232, 88, 66); }
+.compact .menu-item.t-play, .compact .long .menu-item.t-play { width: 214px; min-height: 50px; height: 50px; margin-bottom: 6px; }
+.compact .t-play .btn-text { font-size: 28px; letter-spacing: 3px; }
+.compact .t-play-sub { right: 10px; bottom: 4px; font-size: 11px; letter-spacing: 1px; }
+.compact .t-stripe { width: 150px; height: 4px; margin: -3px 0 6px 3px; }
+.compact .t-prize { margin-left: 10px; }
+.compact .t-prize-tag { font-size: 12px; letter-spacing: 1px; padding: 1px 6px 0 6px; }
+.compact .t-prize-time { font-size: 11px; margin-top: 2px; }
+.compact .t-prize-table { width: 176px; padding: 6px 10px; margin-top: 6px; }
+.compact .t-prize-head, .compact .t-prize-place, .compact .t-prize-sol { font-size: 12px; }
+.compact .t-prize-foot { font-size: 11px; }
+.compact .t-board-tag { right: 10px; font-size: 11px; letter-spacing: 2px; }
+/* a phone held sideways: PLAY's own line says the best wave, so the line under the column goes, and the rest of
+   the column gives up two units each to PLAY */
+.compact .long .menu-item { height: 36px; min-height: 36px; }
+.compact .long .best { display: none; }
+
+/* ---- where troops and upgrades come from (Hud.Guide, Hud.Next) ---- */
+/* what the words name, blinking: the RECRUIT tab, a card, a chip, an upgrade button */
+.nudge { --edge: rgb(240, 172, 66); --line: 2; }
+.nudge-on { --edge: rgb(255, 232, 150); --line: 3.4; }
+.nudge-on .btn-text, .nudge-on .card-name { color: rgb(255, 226, 160); }
+/* "You can afford ...": under the supply counter, where the notices are; they step down while it is up */
+.afford { position: absolute; top: 62px; min-height: 32px; height: 32px; padding: 0 14px; --fill: rgba(28, 40, 20, 0.94); --edge: rgb(146, 190, 106); --cut: 6; }
+.afford-text { font-size: 15px; letter-spacing: 1px; color: rgb(214, 240, 186); white-space: nowrap; }
+.compact .afford { top: 132px; min-height: 26px; height: 26px; padding: 0 10px; }
+.compact .afford-text { font-size: 12px; }
+/* a card short of supply: the missing amount, and a bar filling toward the price */
+.card-role.red { opacity: 1; color: rgb(232, 110, 92); }
+.card.poor .card-role.red { opacity: 1; }
+.card-save { position: absolute; left: 6px; right: 6px; bottom: 2px; height: 3px; background-color: rgba(222, 214, 194, 0.14); }
+.card-save-fill { height: 100%; width: 0; background-color: rgb(240, 172, 66); }
+.compact .card-save { left: 4px; right: 4px; bottom: 1px; height: 3px; }
+/* a button that makes a wall or a building better */
+.act.up { --edge: rgba(146, 190, 106, 0.85); }
+.act.up .act-name { color: rgb(196, 232, 160); }
+.act.up.off .act-name { color: rgba(196, 232, 160, 0.6); }
+.up-act { --edge: rgba(146, 190, 106, 0.85); }
+.up-act .act-name { color: rgb(196, 232, 160); }
+/* the first steps' line */
+.next-box.first { --edge: rgb(240, 172, 66); --line: 2; }

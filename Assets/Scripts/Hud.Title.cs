@@ -87,8 +87,9 @@ namespace Horde
             }
 
             foreach (var b in titleMenu.items) b.AddToClassList("t-item");
-            // The entry, and the choices as rounds (Hud.Entry).
+            // The entry, and the choices as rounds (Hud.Entry); PLAY, the prize and the crowd (Hud.Front).
             DressEntry();
+            BuildFront();
         }
 
         Label Ghost(string cls)
@@ -113,6 +114,7 @@ namespace Horde
             if (tShownAt < 0f) tShownAt = t;
             dt = Mathf.Min(dt, 0.1f);
             UpdateEntry(dt);
+            UpdateFront(dt);
 
             // Grain: the noise jumps a few times a second; the sweep rolls down the picture every nine seconds.
             if ((tJitterT -= dt) <= 0f)

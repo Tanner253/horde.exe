@@ -65,7 +65,7 @@ namespace Horde
                 game.sfx.Ui(game.sfx.click, 0.6f);
                 m.at = k;
                 foreach (var r in m.risky) r();
-                if (page != null) OpenPage(m, k);
+                if (page != null) OpenPage(m, m.open == k && m == titleMenu ? -1 : k);
                 else act();
                 Light(m);
             };
@@ -317,8 +317,10 @@ namespace Horde
             {
                 // Seven items: on a phone held sideways the column is pressed together to fit (Hud.uss .long).
                 titleMenu.list.AddToClassList("long");
+                rankedItem = titleMenu.items.Count;
                 Item(titleMenu, L.T("RANKED"), "", () => Game.Menu("ranked"));
                 Item(titleMenu, L.T("CO-OP"), "", () => Game.Menu("coop"));
+                boardItem = titleMenu.items.Count;
                 Item(titleMenu, L.T("LEADERBOARD"), "", () => Game.Menu("board"));
             }
             int upgrades = titleMenu.items.Count;
@@ -326,7 +328,9 @@ namespace Horde
             Item(titleMenu, L.T("HOW TO PLAY"), "", null, HowTo());
             Item(titleMenu, L.T("SETTINGS"), "", null, SettingsPage(true));
             bestText = Ui.Text(titleMenu.list, "", "best dim");
-            OpenPage(titleMenu, reopenSettings ? upgrades + 2 : upgrades + (PlayerPrefs.GetInt("coached", 0) == 0 && Meta.BestWave == 0 ? 1 : 0));
+            // The title opens on the city and PLAY, no page over it (a first visit too: the run teaches as it goes, and
+            // HOW TO PLAY is one press away). Back from SETTINGS (a language change reloads) it opens there again.
+            OpenPage(titleMenu, reopenSettings ? upgrades + 2 : -1);
             reopenSettings = false;
             titleMenu.at = 0;
             Light(titleMenu);

@@ -20,6 +20,9 @@ namespace Horde
         readonly List<string> tipQueue = new List<string>(), tipKeys = new List<string>();
         readonly HashSet<string> tipSeen = new HashSet<string>();
         string tipNow, tipKey;
+        // The tip on the line now: none while the first steps run, so a tip never covers the step being taught (it waits
+        // in its place and comes up once the steps are done or skipped).
+        string TipShown { get { return firstNow >= 0 ? null : tipNow; } }
         float tipLeft;
         // Whether the tip up now has been on screen yet (it is saved as seen then, not when it was asked for), whether
         // the line was on screen at the last look, and when that was: a tip's seconds run only while it can be read.
@@ -33,12 +36,169 @@ namespace Horde
 
         static bool NextOn { get { return PlayerPrefs.GetInt("nextline", 1) != 0; } }
 
+        // ---- the first steps: recruit, move, build, upgrade, once on this device ---------------------------
+        //
+        // A player new to the game (no run of theirs has reached wave 2 here) is walked through the four things the
+        // rest is made of, one at a time in the NEXT line, the control each names blinking: train a Rifleman, send
+        // troops somewhere, put up a wall, make something better. Each moves on when it is done, SKIP ends them, and
+        // they are not shown again once finished or skipped. They only point and open: what is bought is bought with
+        // the same presses as ever.
+        static readonly string[] FirstKey = { "f-recruit", "f-move", "f-build", "f-upgrade" };
+        bool firstOn, firstRead;
+        int firstNow = -1, firstUpBase = -1;
+        Card sandbagCard;
+
+        // The step shown now, or -1 (none, or all done).
+        int FirstStep { get { return firstNow; } }
+
+        bool FirstWanted
+        {
+            get
+            {
+                if (!firstRead)
+                {
+                    firstRead = true;
+                    firstOn = PlayerPrefs.GetInt("firststeps", 0) == 0 && PlayerPrefs.GetInt("coached", 0) == 0;
+                }
+                return firstOn && !game.Classic && !game.autopilot && !Bench.Running && game.mode == Mode.Solo && NextOn;
+            }
+        }
+
+        void FirstDone(bool finished)
+        {
+            firstOn = false;
+            firstNow = -1;
+            PlayerPrefs.SetInt("firststeps", 1);
+            PlayerPrefs.Save();
+            game.sfx.Ui(game.sfx.buy, 0.5f, finished ? 1.2f : 0.9f);
+            Toast(finished ? L.T("First steps done: the NEXT line keeps showing what to build") : L.T("First steps skipped: HOW TO PLAY in the pause menu has every control"));
+        }
+
+        // A wall of yours that can still be made better, nearest the post.
+        Structure UpgradableWall()
+        {
+            Structure best = null;
+            float bd = float.MaxValue;
+            foreach (var s in game.structures)
+            {
+                if (s.dead || s.level > 1 || s.works != null) continue;
+                var sp = StructSpec.Of(s.type);
+                if (!sp.wall || sp.upCost <= 0) continue;
+                float d = (s.pos - game.hq.pos).sqrMagnitude;
+                if (d < bd) { bd = d; best = s; }
+            }
+            return best;
+        }
+
+        bool FirstStepDone(int i)
+        {
+            switch (i)
+            {
+                case 0: return game.rifleOrders > 0;
+                case 1: return ctrl.didMove;
+                case 2: return game.didFortify;
+                case 3:
+                    if (game.up.list.Count > firstUpBase) return true;
+                    foreach (var s in game.structures) if (!s.dead && s.level > 1) return true;
+                    for (int k = 0; k < game.startedTech.Length; k++) if (game.startedTech[k] > 0) return true;
+                    return false;
+            }
+            return true;
+        }
+
+        // Which step is up, its words, price and press, and what blinks. Every refresh, whatever else covers the line.
+        void UpdateFirst()
+        {
+            firstNow = -1;
+            if (!FirstWanted || game.state != GameState.Playing || Intro.Running) return;
+            // The cards held as the steps begin (perks from between runs come in as cards too): one more is an upgrade.
+            if (firstUpBase < 0) firstUpBase = game.up.list.Count;
+            int i = 0;
+            while (i < FirstKey.Length && FirstStepDone(i)) i++;
+            if (i >= FirstKey.Length) { FirstDone(true); return; }
+            firstNow = i;
+            bool t = Ui.Touch;
+            switch (i)
+            {
+                case 0:
+                    if (open != 0) Nudge(tab[0]);
+                    else if (decks[0].Count > 0) Nudge(decks[0][0].el);
+                    break;
+                case 1:
+                    if (ctrl.selected.Count == 0 && t) Nudge(allChip);
+                    break;
+                case 2:
+                    if (ctrl.mode == OrderMode.None)
+                    {
+                        if (open != 1) Nudge(tab[1]);
+                        else if (sandbagCard != null) Nudge(sandbagCard.el);
+                    }
+                    break;
+                case 3:
+                    for (int k = 0; k < infoN; k++)
+                        if (infoBtn[k].el.ClassListContains("up") && Ui.Shown(info)) { Nudge(infoBtn[k].el); break; }
+                    break;
+            }
+        }
+
+        // The NEXT line for the step up now.
+        bool FirstLine(out string text, out int cost)
+        {
+            text = null; cost = 0; nextAct = null;
+            bool t = Ui.Touch;
+            switch (firstNow)
+            {
+                case 0:
+                    text = t ? L.T("Get troops: tap RECRUIT, then RIFLEMAN") : L.T("Get troops: RECRUIT tab, then RIFLEMAN (key 1)");
+                    cost = game.ManPrice(UnitType.Rifle) * Mathf.Max(1, game.DeckOrder(UnitType.Rifle));
+                    nextAct = () => { if (open != 0) OpenDeck(0, false); };
+                    return true;
+                case 1:
+                    bool some = ctrl.selected.Count > 0;
+                    text = some ? (t ? L.T("Move them: tap the ground where they should go") : L.T("Move them: right-click the ground where they should go"))
+                        : t ? L.T("Move troops: tap a soldier (or ALL), then tap the ground") : L.T("Move troops: click a soldier, then right-click the ground");
+                    nextAct = () => { ctrl.SelectAll(); refresh = 0; };
+                    return true;
+                case 2:
+                    text = t ? L.T("Build a wall: BUILD, then SANDBAGS, then drag a line") : L.T("Build a wall: BUILD tab, then SANDBAGS, then drag a line");
+                    cost = Game.PriceOf(StructType.Sandbag);
+                    nextAct = () =>
+                    {
+                        ctrl.Unpick();
+                        ctrl.Place(StructType.Sandbag);
+                        if (Ui.Compact && ctrl.mode != OrderMode.None) { open = -1; ShowDeck(); }
+                    };
+                    return true;
+                case 3:
+                {
+                    var w = UpgradableWall();
+                    var sp = w != null ? StructSpec.Of(w.type) : StructSpec.Of(StructType.Sandbag);
+                    string up = L.Up(L.T(sp.upName));
+                    bool on = w != null && ctrl.picked.Contains(w);
+                    text = w == null ? L.T("Upgrade: take a card after the wave, or build a wall to improve")
+                        : on ? L.F("Upgrade: press {0} on the card", up)
+                        : t ? L.F("Upgrade: tap your wall, then {0}", up) : L.F("Upgrade: click your wall, then {0}", up);
+                    cost = w != null ? sp.upCost : 0;
+                    nextAct = () =>
+                    {
+                        var wall = UpgradableWall();
+                        if (wall == null) return;
+                        game.rig.MoveTo(wall.pos);
+                        ctrl.ClearSelection();
+                        ctrl.Pick(wall);
+                    };
+                    return true;
+                }
+            }
+            return false;
+        }
+
         void BuildNext()
         {
             nextBtn = Ui.Button(coach, "", "coach-box next-box", () =>
             {
                 if (Time.unscaledTime - lineAt < LineGuard) return;
-                if (tipNow != null) { tipLeft = 0; refresh = 0; return; }
+                if (TipShown != null) { tipLeft = 0; refresh = 0; return; }
                 if (nextAct != null) { game.sfx.Ui(game.sfx.click, 0.5f); nextAct(); refresh = 0; }
             });
             nextTag = Ui.Text(nextBtn, L.T("NEXT"), "next-tag name amber");
@@ -47,7 +207,9 @@ namespace Horde
             nextHide = Ui.Button(nextBtn, L.T("HIDE"), "coach-x", () =>
             {
                 if (Time.unscaledTime - lineAt < LineGuard) return;
-                if (tipNow != null) { tipLeft = 0; refresh = 0; return; }
+                if (TipShown != null) { tipLeft = 0; refresh = 0; return; }
+                // During the first steps the button is SKIP: they end, and the NEXT line goes on.
+                if (firstNow >= 0) { FirstDone(false); refresh = 0; return; }
                 // Turning the whole line off asks once more: SURE? for three seconds.
                 if (Time.unscaledTime - hideAsked > 3f) { hideAsked = Time.unscaledTime; game.sfx.Ui(game.sfx.click, 0.5f); refresh = 0; return; }
                 hideAsked = -9f;
@@ -55,7 +217,7 @@ namespace Horde
                 PlayerPrefs.Save();
                 Toast(L.T("Goals and tips off: SETTINGS turns them back on"));
             });
-            nextBtn.hold = on => { if (on) ShowInfo(tipNow != null ? L.T("TIP") : L.T("NEXT"), null, tipNow ?? L.T("What to do next, and what it gets you. Press it to start: it opens the building's card or starts placing the building. It moves on by itself when the step is done. HIDE turns it off; SETTINGS turns it back on."), null); else HideInfo(); };
+            nextBtn.hold = on => { if (on) ShowInfo(TipShown != null ? L.T("TIP") : L.T("NEXT"), null, TipShown ?? L.T("What to do next, and what it gets you. Press it to start: it opens the building's card or starts placing the building. It moves on by itself when the step is done. HIDE turns it off; SETTINGS turns it back on."), null); else HideInfo(); };
         }
 
         // A tip the first time something happens, and never again on this device.
@@ -251,7 +413,7 @@ namespace Horde
             // is not called at all and the gap since the last look is long.
             float since = Time.unscaledTime - nextT;
             nextT = Time.unscaledTime;
-            if (tipNow != null && coachUp && since < 0.5f) tipLeft -= since;
+            if (TipShown != null && coachUp && since < 0.5f) tipLeft -= since;
             if (tipNow != null && tipLeft <= 0)
             {
                 tipNow = null;
@@ -260,26 +422,30 @@ namespace Horde
             string text = null;
             int cost = 0;
             nextAt = -1;
+            UpdateFirst();
+            string tip = TipShown;
             if (game.Classic || !NextOn) { tipNow = null; tipQueue.Clear(); tipKeys.Clear(); }
-            else if (tipNow == null)
+            else if (firstNow >= 0) { FirstLine(out text, out cost); nextAt = 0; }
+            else if (tip == null)
                 for (int i = 0; i < NextKey.Length; i++)
                     if (NextStep(i, out text, out cost)) { nextAt = i; break; }
-            bool any = tipNow != null || nextAt >= 0;
+            bool any = tip != null || nextAt >= 0;
             // Not over a banner, a card on a phone, the tree or a draft; a step waits while something is being placed,
             // a tip does not (one of them is about placing). From wave 2 a step also waits while the main body of a wave
             // is coming in: the line sits over the top of the field, where pushes arrive, and the fight is what matters then.
             bool fighting = game.waveActive && game.wave >= 2 && !game.Straggling;
-            bool show = any && !game.autopilot && !Intro.Running && !Ui.Shown(banner) && !game.Held && !(Ui.Compact && Ui.Shown(info)) && (tipNow != null || ctrl.mode == OrderMode.None && !fighting);
+            bool show = any && !game.autopilot && !Intro.Running && !Ui.Shown(banner) && !game.Held && !(Ui.Compact && Ui.Shown(info)) && (tip != null || ctrl.mode == OrderMode.None && !fighting);
             Ui.Show(coach, show);
             coachUp = show;
             if (!show) return;
-            if (tipNow != null && !tipDrawn) { tipDrawn = true; PlayerPrefs.SetInt("tip_" + tipKey, 1); PlayerPrefs.Save(); }
-            string line = tipNow ?? NextKey[nextAt];
+            if (tip != null && !tipDrawn) { tipDrawn = true; PlayerPrefs.SetInt("tip_" + tipKey, 1); PlayerPrefs.Save(); }
+            string line = tip ?? (firstNow >= 0 ? FirstKey[firstNow] : NextKey[nextAt]);
             if (line != lineFor) { lineFor = line; lineAt = Time.unscaledTime; hideAsked = -9f; }
-            Ui.Set(nextTag, tipNow != null ? L.T("TIP") : L.T("NEXT"));
-            Ui.Set(nextText, tipNow ?? text);
-            nextText.EnableInClassList("next-tip", tipNow != null);
-            bool priced = tipNow == null && cost > 0;
+            Ui.Set(nextTag, tip != null ? L.T("TIP") : firstNow >= 0 ? L.F("STEP {0}/{1}", firstNow + 1, FirstKey.Length) : L.T("NEXT"));
+            nextBtn.EnableInClassList("first", tip == null && firstNow >= 0);
+            Ui.Set(nextText, tip ?? text);
+            nextText.EnableInClassList("next-tip", tip != null);
+            bool priced = tip == null && cost > 0;
             Ui.Show(nextCost, priced);
             if (priced)
             {
@@ -287,7 +453,7 @@ namespace Horde
                 Ui.Set(nextCost, cost.ToString());
                 nextCost.style.color = game.supply >= cost ? Amber : Red;
             }
-            Ui.Set(nextHide.label, tipNow != null ? L.T("OK") : Time.unscaledTime - hideAsked < 3f ? L.T("SURE?") : L.T("HIDE"));
+            Ui.Set(nextHide.label, tip != null ? L.T("OK") : firstNow >= 0 ? L.T("SKIP") : Time.unscaledTime - hideAsked < 3f ? L.T("SURE?") : L.T("HIDE"));
         }
 
         // ---- idle production ------------------------------------------------------------------------

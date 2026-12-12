@@ -203,6 +203,7 @@ namespace Horde
             tipLabel = Ui.Text(play, "", "tip");
             Ui.Show(tipLabel, false);
             BuildPhone();
+            BuildGuide();
         }
 
         Plate map, statPanel;
@@ -237,8 +238,11 @@ namespace Horde
             public Action act;
             // A kind of soldier not yet trainable: what is missing, in a word and in full.
             public Func<string> needs, needsLong, countText, facts;
-            public Label count;
+            public Label count, role;
             public Glyph padlock;
+            // What it is for, and a bar along its foot filling toward its price while the bank is short of it.
+            public string roleText;
+            public VisualElement save, saveFill;
             // The whole cooldown, so the ring empties exactly as the timer runs out.
             public Func<float> full;
             public string title, text;
@@ -346,6 +350,7 @@ namespace Horde
                 var type = t;
                 string glyph = t == StructType.Barrier ? "barrier" : t == StructType.Mortar ? "mortar" : t == StructType.Barrel ? "barrel" : null;
                 var c = AddCard(1, L.Up(L.T(s.name)), RoleOf(t), glyph == null ? icons[s.icon] : null, glyph, L.T(s.name), L.T(s.text), () => Game.PriceOf(type), () => ctrl.Place(type));
+                if (t == StructType.Sandbag) sandbagCard = c;
                 c.active = () => ctrl.mode == OrderMode.Build && ctrl.placing == type;
                 if (t == StructType.Mortar || t == StructType.Barrier || t == StructType.Nest)
                     Lock(c, () => game.SiteNeeds(type, true), () => game.SiteNeeds(type, false), t == StructType.Nest ? "barracks" : "armory");
@@ -391,8 +396,12 @@ namespace Horde
                 c.el.Add(g);
             }
             c.name = Ui.Text(c.el, label, "card-name name dim");
-            Ui.Text(c.el, role, "card-role dim");
+            c.roleText = role;
+            c.role = Ui.Text(c.el, role, "card-role dim");
             c.cost = Ui.Text(c.el, "", "card-cost name amber");
+            c.save = Ui.Box(c.el, "card-save");
+            c.saveFill = Ui.Box(c.save, "card-save-fill");
+            Ui.Show(c.save, false);
             c.cool = Ui.Box(c.el, "card-cool");
             // Keys 1 to 9 and 0 press the first ten, - and = the next two.
             int at = decks[where].Count;
@@ -484,6 +493,7 @@ namespace Horde
             oOut = NewAct(row, L.T("Come out"), L.T("back to the street"), () => ctrl.ComeOut());
             oBack = NewAct(row, L.T("Fall back"), L.T("to your base"), () => ctrl.FallBack());
             oStop = NewAct(row, L.T("Stop"), L.T("stay where they are"), () => ctrl.StopAll());
+            BuildUpgradeAct(row);
             oClear = NewAct(row, L.T("Deselect"), L.T("pick nobody"), () => { ctrl.ClearAll(); refresh = 0; });
             oClear.el.AddToClassList("touch-only");
             OrderInfo(oLine, L.T("LINE UP"), L.T("Then drag on the ground: the picked troops form a line along it, facing away from your base. Press again to put it away."));
@@ -557,7 +567,7 @@ namespace Horde
 
         int infoN;
         // A button on the card. One that cannot be used says why when pressed: deny, or else that supply is short.
-        void Offer(string text, string sub, bool able, Action act, bool bad = false, string deny = null)
+        void Offer(string text, string sub, bool able, Action act, bool bad = false, string deny = null, bool upgrade = false)
         {
             if (infoN >= infoBtn.Length) return;
             var b = infoBtn[infoN];
@@ -568,6 +578,8 @@ namespace Horde
             infoAct[infoN] = able ? act : () => { game.sfx.Ui(game.sfx.deny, 0.5f); Toast(deny ?? L.T("Not enough supply")); };
             b.el.EnableInClassList("confirm", false);
             b.el.EnableInClassList("fixed", false);
+            // One that makes the thing better reads as an upgrade, affordable or not.
+            b.el.EnableInClassList("up", upgrade);
             Ui.Show(b.el, true);
             infoN++;
         }
@@ -610,7 +622,8 @@ namespace Horde
                 int fixNow = game.RepairNow(run, out int fixN, out int fixOf), upNow = game.UpgradeNow(run, out int upN, out int upOf);
                 bool fixPart = fixN > 0 && fixN < fixOf, upPart = upN > 0 && upN < upOf;
                 if (fix > 0) Offer(L.T("Repair"), fixPart ? L.F("{0} supply: {1} of {2}", fixNow, fixN, fixOf) : L.F("{0} supply", fix), game.supply > 0, () => game.OrderPieces(Op.Repair, run));
-                if (up > 0) Offer(L.T(spec.upName) + "   " + (upPart ? upNow : up), upPart ? L.F("{0} of {1}: all you can pay for", upN, upOf) : L.Lead(L.T(spec.upText)), game.supply >= spec.upCost, () => game.OrderPieces(Op.Improve, run));
+                if (up > 0) Offer(L.T(spec.upName) + "   " + (upPart ? upNow : up), upPart ? L.F("{0} of {1}: all you can pay for", upN, upOf) : L.Lead(L.T(spec.upText)), game.supply >= spec.upCost, () => game.OrderPieces(Op.Improve, run), upgrade: true,
+                    deny: L.F("Not enough supply: {0} more for {1}", spec.upCost - game.supply, L.T(spec.upName)));
                 if (!post)
                 {
                     // A whole run asks twice, as Demolish does; the button keeps its width so the second press lands on it.
@@ -1063,6 +1076,7 @@ namespace Horde
                 if (u.Moving) moving++;
             }
             UpdateArmyFront(n, idleN);
+            UpdateUpgradeAct(n);
             // The old coach taught moving and roofs; the NEXT line is about the base, so the first pick gets it as a tip.
             if (n > 0) Tip("orders", Ui.Touch ? L.T("Tap the ground to send them there, or a building to put them on its roof. Tap a soldier or ALL to pick others.")
                 : L.T("Right-click the ground to send them; hold and drag to form a line. Right-click a building to put them on its roof."));
@@ -1105,6 +1119,13 @@ namespace Horde
                     c.cost.EnableInClassList("locked-cost", locked != null);
                     c.cost.style.color = locked != null ? Dim : poor && wait <= 0 && !busy ? Red : Amber;
                     c.cool.style.height = Length.Percent(busy ? 100f : wait > 0 ? 100f * Mathf.Clamp01(wait / c.full()) : 0);
+                    // Short of it: how much more, in words where there is room, and a bar filling toward it.
+                    bool shortOf = poor && wait <= 0 && !busy && locked == null && price > 0;
+                    Ui.Show(c.save, shortOf);
+                    if (shortOf) c.saveFill.style.width = Length.Percent(100f * Mathf.Clamp01((float)game.supply / price));
+                    Ui.Set(c.role, shortOf ? L.F("need {0} more", price - game.supply) : c.roleText);
+                    c.role.EnableInClassList("red", shortOf);
+                    c.role.EnableInClassList("dim", !shortOf);
                 }
             int fix = game.RestorePrice();
             bool restore = fix > 0 && (game.lostWorks.Count > 0 || fix >= 12) && (open == 1 || !game.waveActive) && !(Ui.Compact && (Ui.Shown(info) || ctrl.mode != OrderMode.None));
@@ -1151,6 +1172,8 @@ namespace Horde
             // On a phone the bottom edge holds one thing at a time: the army and the tabs, a placing prompt, or a card.
             Ui.Show(baseRow, !(Ui.Compact && (Ui.Shown(info) || mode && !game.Held)));
             RefreshPhone();
+            UpdateAfford();
+            ApplyNudges();
         }
     }
 
