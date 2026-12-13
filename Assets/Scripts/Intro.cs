@@ -353,7 +353,7 @@ namespace Horde
             float spin = now * (hit ? 900f : 1100f);
             if (disc != null) disc.localRotation = Quaternion.Euler(0, spin, 0);
             if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, spin * 1.7f, 0);
-            if (rotor != null) rotor.volume = Sfx.Master * 0.7f * Mathf.Clamp01((now - 1.5f) / 2f);
+            if (rotor != null) rotor.volume = Sfx.Master * 0.35f * Mathf.Clamp01((now - 1.5f) / 2f);
             if (hit) frame.localRotation = Quaternion.Euler(12f + Mathf.Sin(now * 6f) * 6f, 0, Mathf.Sin(now * 4.3f) * 14f);
             else frame.localRotation = Quaternion.Euler(Mathf.Lerp(14f, 6f, Mathf.Clamp01((now - 1.5f) / 7.8f)), 0, Mathf.Sin(now * 1.3f) * 3f);
         }

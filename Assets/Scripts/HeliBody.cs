@@ -154,7 +154,7 @@ namespace Horde
             if (voice != null)
             {
                 float far = (p - game.rig.transform.position).magnitude;
-                voice.volume = Sfx.Master * 0.45f * Mathf.Clamp01(1.1f - far / 130f);
+                voice.volume = Sfx.Master * 0.225f * Mathf.Clamp01(1.1f - far / 130f);
             }
         }
 
