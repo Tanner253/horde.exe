@@ -1134,7 +1134,9 @@ namespace Horde
             // Greyed while the bank cannot pay for all of it: it never spends on part.
             restoreBtn.EnableInClassList("off", restore && game.supply < fix);
             Ui.Set(depotBtn.label, Ui.Compact ? L.T("FORCE FULL: BUILD DEPOT") : L.T("BUILD DEPOT"));
-            bool tip = hoverCard != null && !Ui.Touch;
+            // Gone the moment a card is picked: while placing or aiming, the prompt bar is the guide and the tip
+            // used to sit over it until the pointer left the card.
+            bool tip = hoverCard != null && !Ui.Touch && ctrl.mode == OrderMode.None;
             Ui.Show(deckTip, tip);
             if (tip)
             {
