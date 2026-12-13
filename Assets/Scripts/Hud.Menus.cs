@@ -309,7 +309,7 @@ namespace Horde
             for (int x = 0; x < 64; x++) side.SetPixel(x, 0, new Color(0.012f, 0.012f, 0.012f, Mathf.SmoothStep(0.92f, 0.25f, x / 63f)));
             side.Apply();
             titleRoot.style.backgroundImage = side;
-            Ui.Text(titleMenu.list, "HORDE.EXE", "logo display");
+            Ui.Text(titleMenu.list, "SWARMED", "logo display");
             Ui.Text(titleMenu.list, L.T("Hold the cordon. They do not stop coming."), "tag dim");
             Item(titleMenu, L.T("PLAY"), "go", Deploy);
             // The page's own screens, where there is a page to show them (the browser build with its scripts).

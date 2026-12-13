@@ -1,4 +1,4 @@
-# HORDE.EXE - Phone UX: audit and spec
+# SWARMED - Phone UX: audit and spec
 
 Status: a spec to build from. It covers landscape phones from 812x375 CSS px up (812x375, 844x390, 915x412, 1024x600), touch only. Desktop is not redesigned here; section 10 lists what must not change there.
 

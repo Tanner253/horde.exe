@@ -1,10 +1,10 @@
-# HORDE.EXE - Quality-of-life benchmark
+# SWARMED - Quality-of-life benchmark
 
 Tree: `ui-touch-rework` at `12bdb02`, read on 2026-12-09. Nothing was run for this document: no Editor, no build, no browser. Every "does now" cell comes from reading the code and carries a file and line, or says what was searched for. Paths are under `Assets/Scripts` unless they start with another folder. `Ui.cs` has uncommitted changes in the working tree; its line numbers here are from that copy.
 
 ## 1. What this is
 
-The owner's bar: a player who comes from the leading games should find nothing missing and nothing clunky. Five researchers collected 132 practices from those games and from published standards. This document sets each one against what HORDE.EXE does today and says what to build.
+The owner's bar: a player who comes from the leading games should find nothing missing and nothing clunky. Five researchers collected 132 practices from those games and from published standards. This document sets each one against what SWARMED does today and says what to build.
 
 Benchmarked against:
 
@@ -42,7 +42,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.1 Speed controls and pause
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | A1 | Named speed steps on one button with the step printed on it, and one key (BTD6 3x toggle on Space; Diplomacy is Not an Option F1/F2/F3; GAG lists game speed as a basic option). | 1x, 2x, 3x on one cycling button that shows the step (`Game.cs:537-542`, `Hud.cs:120`, `Hud.cs:915`); key L (`RtsController.cs:409`). The key is only in How to Play (`Hud.Menus.cs:18`): the button has no hover text. | small | Print L on the button for a mouse and give it a tooltip (row K4). | P2 | S |
 | A2 | Speed never changes the result. BTD6 ranks on simulation time; CrazyGames requires the same behaviour at 144 Hz and 165 Hz. | The step is the frame time cut into at most six sub-steps of at most 0.05 s (`Game.cs:1646-1648`). Guns fire at most once a step, so fire rate falls at 3x and at low frame rates (worked table in `audit-code-rules.md` A1). | large | One constant step (1/60 s) run from an accumulator in `Game.Update`; the gunship and AC-130 use the same clock. | P0 | M |
@@ -60,7 +60,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.2 Placement previews, range rings, undo and sell refunds
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | B1 | The ghost shows legal or not, and says why at the cursor, with a cue besides colour (XAG 115 and 103; BTD6 placement circle). | Buildings: green and red cells, a red frame and the reason in words (`RtsController.Site.cs:188-200`, `RtsController.Site.cs:244-268`); on a phone the strip carries the reason in red (`Hud.cs:1029-1033`). Walls and guns: a tinted ghost and "Blocked" with no reason (`RtsController.cs:1199-1214`). Cell colour is the only per-cell cue (`RtsController.Site.cs:224-227`). | small | Give "Blocked" its reason. Hatch or cross the refused cells. | P1 | S |
 | B2 | A range ring on every ghost and every selected defender (Kingdom Rush, BTD6). | Nests and mortars: a circle on the ghost (`RtsController.cs:1211`) and when picked (`RtsController.cs:1375-1376`); the gunship's area (`RtsController.cs:1161`). Troops: no ring anywhere. | small | A reach ring for the picked troop kind on demand (hold Alt, or a chip on touch). | P2 | S |
@@ -78,7 +78,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.3 Upgrade paths and readable stats
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | C1 | A card prints only what changes, as before and after, signed and coloured, never behind a hover (Brotato, Kingdom Rush, XAG 114). BTD6 does not, which is the place to beat it. | Every draft card lists its changed stats as "name  now > then" (`Upgrades.cs:149-164`, `Hud.Menus.cs:355-357`), always printed. The values are percentages from the run's start ("+0% > +25%"), not real numbers, with no colour or arrow on the gain and no word on who it reaches. Research lines read "+12% damage. Now +N%." (`Hud.Works.cs:141-152`). | small | Add the real number for the main stat ("Rifle damage 12 > 15") and a count ("6 riflemen"). Gain in green with an up arrow, loss in red with a down arrow. | P1 | M |
 | C2 | Rarity reads from the frame and from a second cue; a repeat shows its level (Brotato, Vampire Survivors). | Rank word (STANDARD, RARE, ELITE, BARGAIN) and a coloured edge (`Hud.Menus.cs:12-13`, `Hud.Menus.cs:360-363`); a repeat shows II, III (`Hud.Menus.cs:358-359`). | none | - | - | - |
@@ -94,7 +94,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.4 Wave previews and what is coming next
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | D1 | A marker at each entrance the next wave will use, with its time, readable without hover (Kingdom Rush skulls; They Are Billions panel). | Red pins for every push: side and countdown, held at the screen edge when out of sight, pressable to go there (`Hud.Marks.cs:129-136`, `Hud.Marks.cs:172-219`); planned a whole break ahead (`Game.Director.cs:186-196`). The same on the minimap (`Minimap.cs:64-97`). | none | - | - | - |
 | D2 | What is coming and how many: types and counts per entrance, a NEW tag, and the same forecast on the draft screen (Kingdom Rush, Mindustry, Brotato, Slay the Spire intents; XAG 109). | Before the wave: "Wave N in X s", the twist name and the bounty (`Hud.cs:904-907`). A push's size is not shown until it starts (`Hud.Marks.cs:134`). When it starts a banner gives the total, health each and first sides for 4.5 s (`Game.Director.cs:228-232`). No kinds or counts of special infected anywhere. The draft screen has only the cards (`Hud.Menus.cs:307-332`). | large | A next-wave card: total, count per push, and an icon and count for each special kind, on the wave line (hover or tap), on each pin, and as a strip on the draft screen. The special mix is rolled at spawn with unseeded dice (`Game.Director.cs:301-335`; `audit-code-rules.md` B7): fix it per wave first so the card is true. | P0 | M |
@@ -106,7 +106,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.5 Run summaries and stats screens
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | E1 | The summary always shows, including after Quit (Vampire Survivors changed quit to show it). | CORDON LOST with waves survived, kills, troops lost, time, commendations, cards taken, supply in and out, banked and the seed (`Hud.Menus.cs:392-433`). START AGAIN and QUIT TO TITLE reload the scene with no summary and no award (`Hud.Menus.cs:382-383`, `Game.cs:405-409`, `Game.cs:422`). Three different wave numbers describe one run: `wave - 1` here (`Hud.Menus.cs:422`), the wave reached for the best (`Meta.cs:59`). | small | Quit and restart go through `End`. One wave number everywhere. | P1 | S |
 | E2 | Say why the run ended. No survivors game does; They Are Billions players and XAG 115 ask for it. A defence game has a clear story to tell. | not found: nothing on the end screen (`Hud.Menus.cs:418-433`) and nothing recorded about which side broke or what was hitting the post (searched `Game.cs`, `Ledger.cs` for `breach`, `cause`). Also `Docs/PLAYTEST.md` item 15. | large | Record the first wall lost each wave (side, time, what broke it) and damage to the post by kind over its last seconds. One sentence on the end screen, and a button that moves the view there. | P0 | M |
@@ -120,7 +120,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.6 Settings
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | F1 | Reachable from the title and from pause, applied live, always saved (GAG basic; settings checklist). | SETTINGS on both menus (`Hud.Menus.cs:283`, `Hud.Menus.cs:381`), applied on press. Values are written with `PlayerPrefs.Set...` and no `Save()` (`Hud.Menus.cs:229-233`, `Ui.cs:179`, `Ui.cs:188`); `Save()` is called only in `Meta.cs:38` and `Meta.cs:60` and `Intro.cs:67`, so a setting changed before the tab closes may be lost (not tested). Cut roofs and Street view are not saved (`Hud.Menus.cs:237-238`). | small | `PlayerPrefs.Save()` after every change. | P1 | S |
 | F2 | Master, music, effects and voice or alert volumes, with a sample while dragging (BTD6, Mindustry, GAG basic). | One "Sound" row: OFF, LOW, MEDIUM, FULL on a single gain (`Hud.Menus.cs:226-230`, `Sfx.cs:11`). Separate gains exist as constants and are not exposed (`Sfx.cs:287` screams, `Sfx.cs:318` voice). No music in the game (searched `Sfx.cs` for `music`). The default 0.8 lights MEDIUM (`Hud.Menus.cs:226`). | large | Sliders for Master, Effects, Announcer and Screams (the owner's 20% scream level becomes the default, not a constant). Play a sample on release. | P1 | S |
@@ -138,7 +138,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.7 Mobile touch conventions
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | G1 | Hit areas of 44 pt (Apple) or 48 dp (Android) with 8 px between; XAG asks more for games; WCAG's floor is 24 px. | The phone rule is 40 units with 4 between (`Docs/MOBILE_UX.md:54-56`); a unit is 1.0 CSS px at 812 x 375 (`Ui.cs:113`). Top-bar tools 40 x 40, chips 52 x 44, tabs 64 x 44, cards 64 x 60, strip buttons 44 high, queue slots 38 x 40, compass 40 x 40, settings options 42 high (`Assets/Resources/UI/Hud.uss:554`, `591`, `586`, `619`, `632`, `648`, `559`, `460`). | small | Raise the floor to 44 units, and to 48 for pause, speed, CALL NOW, the order row and the strip. Queue slots to 44. Check in CSS px on a real phone. | P1 | M |
 | G2 | Switch on pointer type, not window width (web.dev; CrazyGames). | `(pointer: coarse)` decides the phone layout (`Assets/Plugins/WebGL/Horde.jslib:11`, `Ui.cs:33`, `Ui.cs:108-110`); the last input used decides the wording (`Ui.cs:201-214`). | none | - | - | - |
@@ -156,7 +156,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.8 Onboarding without text walls
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | H1 | Into play in one press, no menu tour (CrazyGames, Poki, Clash Royale; George Fan: do, not read). | A first-time player's title opens on the HOW TO PLAY page, a goal line and three columns of keys (`Hud.Menus.cs:285`, `Hud.Menus.cs:160-171`). PLAY then runs the opening film, skippable by holding (`Game.cs:385`, `Intro.cs:233`), then 45 s to wave 1. | small | Open on PLAY with the goal line under it; keys stay one press away. | P1 | S |
 | H2 | The download is small enough that most visitors reach play (Poki: 40 MB loaded in 29.5 s and half the visitors left; CrazyGames caps the first download at 50 MB). | The web build on disk (`Builds/Web/Build`, 8 December): `Web.data.br` 63.3 MB and `Web.wasm.br` 7.9 MB, about 71 MB before the title. A name, a real bar and a note show while it loads (`index.html:26`, `index.html:39`, `index.html:72`). The deployed copy was not measured. | large | Measure click to title on a mid phone. Then cut: audio and texture compression, strip unused engine modules, load later content after the first wave. | P1 | L |
@@ -170,7 +170,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.9 Hit feedback, screen shake, damage numbers and other juice
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | J1 | Every shot and kill registers: muzzle flash, tracer, impact, flinch, bodies and marks that stay (Nijman). | Tracers, muzzle flashes, blood, blasts, scorch marks (`Fx.cs:192-240`, `Fx.cs:296-377`); infected flinch when hit (`ZombieHorde.cs:484`); bodies lie 18 s (`ZombieHorde.cs:14-16`). | none | - | - | - |
 | J2 | Shake only for big events, capped so many small ones cannot stack (Eiserloh's trauma model). | Only blasts and demolitions shake, scaled by size and distance (`Fx.cs:377`, `CameraRig.cs:132-138`). Each adds its own impulse with no cap (`CameraRig.cs:137`), so a mortar ring or an airstrike stacks. | small | One trauma value, clamped, squared, times the setting of F6. | P1 | S |
@@ -184,7 +184,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 ### 2.10 Menu polish and transitions
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | K1 | Play is one press from the title; the home screen has few, fixed entries (BTD6, Clash Royale). | PLAY, UPGRADES, HOW TO PLAY, SETTINGS and the best wave (`Hud.Menus.cs:270-288`). | none | A RANKED entry joins it later (section 2.12). | - | - |
 | K2 | Back closes exactly one layer; menus work by keys; the place in the menu is lit (XAG 112; settings checklist). | Esc closes the draft, the tree, a placing mode, a card, then pauses (`RtsController.cs:385-394`). Arrows, W and S, and Enter work the menus with the item lit (`Hud.Menus.cs:98-105`, `Hud.Menus.cs:435-453`). With a building picked, Esc first cancels its last queued man (`RtsController.cs:391`). No gamepad (searched for `Gamepad`). | small | Esc closes the card before it touches the queue. | P2 | S |
@@ -199,7 +199,7 @@ Ranked presentation is a separate piece of work: there is no score, board, seaso
 
 The owner's topic list has no row for these, but 14 of the practices are about them and RTS players judge a game on them in the first minute.
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | T1 | One key selects the whole army; a chip does it on touch (They Are Billions F2, Mindustry). | F (`RtsController.cs:416`); ALL chip, double tap centres (`Hud.Phone.cs:26-27`). | none | - | - | - |
 | T2 | Control groups: assign, recall, double-press to centre (They Are Billions, StarCraft II). | Shift or Ctrl + 1 to 9 sets, Alt + 1 to 9 recalls, twice centres (`RtsController.cs:428-456`); digits alone press cards. Touch has group chips (`Hud.Phone.cs:38-70`); a mouse has none (`Hud.Phone.cs:44`, touch-only) and the keys are not in the list (`Hud.Menus.cs:14-19`). | small | Show the group chips for a mouse too; list the keys. | P1 | S |
@@ -217,7 +217,7 @@ The owner's topic list has no row for these, but 14 of the practices are about t
 
 Nothing in this group exists yet. Searched `Assets/Scripts` for `ranked`, `leaderboard`, `season`, `score`: one comment (`Game.cs:126`) and bot code. `Docs/GAME_DESIGN.md` 3.17 describes the rules; `research-backend.md` proposes the server. The rows say what the screens must show when it is built.
 
-| # | What leaders do | What HORDE.EXE does now | Gap | Fix | Pri | Eff |
+| # | What leaders do | What SWARMED does now | Gap | Fix | Pri | Eff |
 |---|---|---|---|---|---|---|
 | L1 | Ranked is a switch before the run, with a card that lists what changes: no bought power, the seed rule, the pause and speed rule, the attempt count (BTD6, They Are Billions, Slay the Spire). | not found. Permanent perks apply to every run (`Meta.cs:42-51`); web and desktop run different limits (`Game.cs:123-124`). | large | `Game.ranked` and one `Meta.Off`; a RANKED entry on the title that opens the rule card; a RANKED tag and live score on the HUD. | P0 | M |
 | L2 | Everyone plays the same run: shared seed, same drafts, a stated attempt limit (They Are Billions weekly challenge, Slay the Spire Daily Climb). | A fresh seed each run (`Game.cs:126-127`). The seed fixes the city, pushes and drafts only (`Rng.cs:3-4`); the fight uses unseeded dice, and three bench runs on one seed gave three results (`audit-determinism.md` section 2). | large | The determinism work in `audit-determinism.md` section 4.2. Until then call a board "same conditions", not "same run". | P0 | L |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HORDE.EXE string tables: find every translatable string, check the tables, bundle the page's.
+"""SWARMED string tables: find every translatable string, check the tables, bundle the page's.
 
     python Tools/lang/extract.py            list the strings (Tools/lang/strings.json) and check every table
     python Tools/lang/extract.py --bundle   also write Tools/web/page/lang-data.js from Tools/lang/page/*.json

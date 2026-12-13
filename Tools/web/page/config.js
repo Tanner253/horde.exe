@@ -1,4 +1,4 @@
-// config.js - where this copy of HORDE.EXE finds its server. A deploy edits this one file.
+// config.js - where this copy of SWARMED finds its server. A deploy edits this one file.
 //
 //   api    Where the ranked API is: the page calls api + '/api/...'.
 //          ''    the same origin as the page

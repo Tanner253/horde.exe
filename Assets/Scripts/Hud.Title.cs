@@ -80,7 +80,8 @@ namespace Horde
                 titleMenu.list.Insert(titleMenu.list.IndexOf(tLogo), tKicker);
                 tLogoText = tLogo.text;
                 int dot = tLogoText.LastIndexOf('.');
-                // The program's own name, in the colour of the program.
+                // The program's own name, in the colour of the program: the part from the last dot (a name without
+                // one, such as SWARMED, is drawn in a single colour).
                 if (dot > 0) tLogo.text = tLogoText.Substring(0, dot) + "<color=#F0AC42>" + tLogoText.Substring(dot) + "</color>";
                 tGhostA = Ghost("t-ghost-a");
                 tGhostB = Ghost("t-ghost-b");

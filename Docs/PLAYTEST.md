@@ -1,4 +1,4 @@
-# HORDE.EXE - Playtests
+# SWARMED - Playtests
 
 ## 2026-12-08: "the game seems too easy..."
 

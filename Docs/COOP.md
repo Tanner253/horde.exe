@@ -1,12 +1,12 @@
-# HORDE.EXE - Co-op and the quick loop
+# SWARMED - Co-op and the quick loop
 
 Status: design 2026-12-09; built, and tested with two real game clients on this machine on 2026-12-10 (section 7). Hosting the relay still needs the owner's yes (section 4). The owner asked for a co-op mode "where players can play together" and named Yet Another Zombie Defense HD as the game that "nails this quick loop". Research and sources: `Docs/audits/COOP_RESEARCH.md`. Co-op is its own game mode: a player hosts a match and friends join, as in the reference game. **It never counts for ranked. Ranked is solo and rigid; co-op is for playing together.** It is built on the same deterministic simulation and command layer as ranked (`Docs/RANKED.md` section 7), so it comes after those.
 
-## 1. What the quick loop is, and where HORDE.EXE stands
+## 1. What the quick loop is, and where SWARMED stands
 
 Yet Another Zombie Defense HD drops the player into night 1 with a pistol and no setup. Kill the wave, spend the night's cash in the shop, repeat until dead. Enemy numbers, health and speed grow every night and the player's power is capped, so every run ends. Reviews praise exactly that: quick, readable, "one more go".
 
-| The loop's rule | HORDE.EXE today | Change |
+| The loop's rule | SWARMED today | Change |
 |---|---|---|
 | Seconds from PLAY to the first shot | A film on the first run, then 45 s before wave 1 | The film only on the very first visit and skippable at once; the first wave's countdown short (15 s) with CALL WAVE lit; the starting riflemen already on the line |
 | No dead time between fights | 30 s breaks, the draft holds the fight still | Keep 30 s as the ceiling; READY (the existing CALL WAVE) ends the break at once and pays for the seconds skipped; in co-op the break ends when every player is ready |

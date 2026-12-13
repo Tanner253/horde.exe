@@ -1,4 +1,4 @@
-# HORDE.EXE front-end: FIELD KIT
+# SWARMED front-end: FIELD KIT
 
 Build spec for the title, pause, settings and end-of-run screens. Written from reading the code on
 `ui-touch-rework`; nothing here has been built or run. Numbers marked (tune) are starting values.
@@ -66,7 +66,7 @@ city that differs every seed, and screen captures on WebGL: too many ways to loo
 ## 2. What the player gets
 
 1. The loader clears. The city drifts below; a couple of hundred infected shuffle in the streets.
-2. A tac-pad bezel draws on at the right. `HORDE.EXE` stamps in. A magazine slides up at the left
+2. A tac-pad bezel draws on at the right. `SWARMED` stamps in. A magazine slides up at the left
    and seats; four rounds drop in. The DEPLOY round pushes out of the feed lips. 1.4 s, skippable.
 3. Moving the selection seats the old round and pushes out the new one. The pad swaps page, its
    heading decoding in.
@@ -336,7 +336,7 @@ click (not when passed over faster than 50 ms).
 |---|---|
 | 0.00 | `fade` from black, 400 ms |
 | 0.10 | Pad brackets `arm` 0 to 24, 260 ms out-cubic |
-| 0.20 | Logo: 9 characters as separate labels, each 160 ms (opacity, 8 units of rise), 40 ms stagger |
+| 0.20 | Logo: 7 characters as separate labels, each 160 ms (opacity, 8 units of rise), 40 ms stagger |
 | 0.45 | Magazine `translate` y 120% to 0, 420 ms `Ease.Spring`; `place` at pitch 1.3, vol 0.35 on seat |
 | 0.80 | Four rounds drop in, 55 ms stagger, 180 ms out-back |
 | 1.15 | DEPLOY round pushes out (200 ms); pad content `Reveal` after 80 ms; status strip `Decode` |

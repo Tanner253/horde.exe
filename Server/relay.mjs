@@ -560,7 +560,7 @@ export function attach(httpServer, opts = {}) {
 export function start(port = 0, opts = {}) {
   const server = http.createServer((req, res) => {
     const ok = req.method === 'GET' && req.url === '/health';
-    const body = ok ? JSON.stringify({ ok: true, ...relay.stats() }) : 'HORDE.EXE co-op relay: WebSocket on /relay\n';
+    const body = ok ? JSON.stringify({ ok: true, ...relay.stats() }) : 'SWARMED co-op relay: WebSocket on /relay\n';
     res.writeHead(ok ? 200 : 404, { 'Content-Type': ok ? 'application/json' : 'text/plain; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' });
     res.end(body);
   });
@@ -576,5 +576,5 @@ export function start(port = 0, opts = {}) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number.parseInt(process.env.HORDE_RELAY_PORT ?? process.env.PORT ?? '8790', 10);
   const s = await start(port);
-  console.log(`HORDE.EXE relay on ws://${s.host}:${s.port}/relay`);
+  console.log(`SWARMED relay on ws://${s.host}:${s.port}/relay`);
 }

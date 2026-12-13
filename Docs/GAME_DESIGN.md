@@ -1,4 +1,4 @@
-# HORDE.EXE - Game Design: Ground Held
+# SWARMED - Game Design: Ground Held
 
 Status: the one design the game follows. Spine: "Ground Held" (the map is the economy). Grafted: threat budget and flat late health curve, push roles, seeded runs and ledger (from "The Reading Enemy"); munitions grade, intermission windows, Reckoning waves, locked cards that name their building, the end-screen sentence, bench grant flags (from "Strongpoints and Sorties"); ammunition types against infected classes, the forecast panel, spitters that hit roofs (owner decision pending, section 7), draft gates (from "Arsenal").
 

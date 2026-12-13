@@ -83,6 +83,8 @@ namespace Horde.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
 
+            // Kept from before the game was SWARMED: the product name places the saves of the Windows build and
+            // the Editor (PlayerPrefs under Horde\HORDE.EXE) and is never shown on the web, where the page names it.
             PlayerSettings.productName = "HORDE.EXE";
             PlayerSettings.companyName = "Horde";
             PlayerSettings.bundleVersion = "0.1.0";
@@ -182,7 +184,7 @@ namespace Horde.EditorTools
 <head>
 <meta charset=""utf-8"">
 <meta name=""viewport"" content=""width=device-width, initial-scale=1.0, user-scalable=no"">
-<title>HORDE.EXE</title>
+<title>SWARMED</title>
 <style>
 html,body{margin:0;height:100%;background:#0B0F15;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
 #unity-canvas{width:100vw;height:100vh;display:block;background:#0B0F15;outline:none}
@@ -193,7 +195,7 @@ html,body{margin:0;height:100%;background:#0B0F15;overflow:hidden;font-family:Ar
 </head>
 <body>
 <canvas id=""unity-canvas"" tabindex=""-1""></canvas>
-<div id=""load""><div>HORDE.EXE</div><div id=""bar""><div id=""fill""></div></div></div>
+<div id=""load""><div>SWARMED</div><div id=""bar""><div id=""fill""></div></div></div>
 <script src=""Build/Web.loader.js""></script>
 <script>
 createUnityInstance(document.querySelector('#unity-canvas'), {
@@ -202,7 +204,7 @@ createUnityInstance(document.querySelector('#unity-canvas'), {
   codeUrl: 'Build/Web.wasm',
   streamingAssetsUrl: 'StreamingAssets',
   companyName: 'Horde',
-  productName: 'HORDE.EXE',
+  productName: 'HORDE.EXE', // the loader's cache name, not shown: kept from before the game was SWARMED
   productVersion: '0.1.0',
   devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25)
 }, function (p) { document.querySelector('#fill').style.width = (p * 100) + '%'; })

@@ -1,4 +1,4 @@
-# HORDE.EXE - Base building and production
+# SWARMED - Base building and production
 
 Status: replaces the landmark, district, outpost and Arsenal parts of GAME_DESIGN.md (sections 3.2-3.6 and the M2-M6 build steps that depend on them). Everything else in GAME_DESIGN.md (ledger, seed, crates, threat budget, push roles, Reckoning, checkpoint) still stands, with one exception written in 3.7 below: kill pay stays as the code has it today.
 

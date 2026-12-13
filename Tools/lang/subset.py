@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HORDE.EXE fonts for the translations: rerun after the string tables change.
+"""SWARMED fonts for the translations: rerun after the string tables change.
 
     python Tools/lang/subset.py <folder with the downloaded fonts>
 

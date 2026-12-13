@@ -1,4 +1,4 @@
-# HORDE.EXE - Making it hard
+# SWARMED - Making it hard
 
 Status: findings and a plan, no balance change yet. The owner plays the live build (base building B1-B5, the old wave curve) and says "the game seems too easy...". This file is the brief for the designer who makes it hard. Section 1 says why it is easy, with the numbers; section 2 is the plan to make it hard; a later section will hold the bench checks.
 
@@ -628,7 +628,7 @@ These are the same as K within noise. The mortar change touches nothing before t
 
 ### 4.7 Verdict, and what is left
 
-- **Conceded, apart from the mortar pit.** At K a top player's cheap tricks do not trivialise HORDE.EXE: every line but the pit died at or below the baseline. The pit is fixed above.
+- **Conceded, apart from the mortar pit.** At K a top player's cheap tricks do not trivialise SWARMED: every line but the pit died at or below the baseline. The pit is fixed above.
 - **If anything K is too hard for the bench.** The 2.1 targets for build (6-8) and skilled (median 12) are still not met (3.6). A careful human is not measured. The owner's own runs (wave of first loss, wave of death) are the missing number.
 - **Not checked:**
   - gunship and AC-130 calls;

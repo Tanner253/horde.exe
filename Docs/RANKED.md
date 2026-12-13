@@ -1,4 +1,4 @@
-# HORDE.EXE - Ranked mode, leaderboard and anticheat
+# SWARMED - Ranked mode, leaderboard and anticheat
 
 Status: **approved by the owner on 2026-12-09 ("build everything"), with two changes already folded in: identity is a typed Solana address with nothing to sign, and no legal section.** The build and local end-to-end test go ahead. **2026-12-10: built and tested end to end on this machine, then red-teamed. Sections 12 to 14 say what was built where it differs from this design, what the anticheat catches and what it cannot, and what the owner must check by hand before paying.** Hosted accounts (section 10, items 4 to 6) are still asked for one by one when the local flow works. Ranked is solo only. Co-op play, asked for the same day, is a separate mode that never counts for ranked; it is designed in `Docs/COOP.md` and reuses the deterministic simulation and the command layer described here.
 

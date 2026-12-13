@@ -1,4 +1,4 @@
-// net.js - HORDE.EXE: everything the page says to the server.
+// net.js - SWARMED: everything the page says to the server.
 //
 //   Ranked   fetch to the API of Server/README.md: ticket, wave reports (queued, in order, retried),
 //            submit, season and leaderboard.

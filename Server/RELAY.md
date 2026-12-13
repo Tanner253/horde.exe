@@ -1,4 +1,4 @@
-# HORDE.EXE - the co-op relay
+# SWARMED - the co-op relay
 
 Design: `Docs/COOP.md` section 3. Every browser runs the same simulation at 30 ticks a second and sends its orders to the relay. The relay owns the clock, puts the orders in one sequence and says which tick they run at. It never simulates. It knows nothing about ranked: no addresses, no tickets, no board. It has no secrets and reads none.
 

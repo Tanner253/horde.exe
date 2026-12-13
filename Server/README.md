@@ -1,4 +1,4 @@
-# HORDE.EXE server
+# SWARMED server
 
 Design: `Docs/RANKED.md` (sections 5.1 and 6 to 9) and `Docs/COOP.md`. Node 22, ES modules, no packages: only Node's own `http`, `crypto`, `sqlite`, `test`, and the global `fetch` and `WebSocket`.
 

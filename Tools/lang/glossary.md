@@ -1,9 +1,11 @@
-# HORDE.EXE glossary
+# SWARMED glossary
 
 The words the game uses for its own things, fixed per language so every screen says the same. Translators keep to
 these; a new term goes here first. Tone: terse, military radio, no jokes added, no exclamation marks the English does
 not have. Titles and buttons that are upper case in English are upper case in the translation (Turkish i -> İ,
 German ß -> SS, written out in the table, not left to code).
+
+The game's name, SWARMED, is never translated or transliterated: the same Latin capitals in every language.
 
 How the tables work, how to add a string or a language: the header comments of Assets/Scripts/L.cs,
 Tools/lang/extract.py and Tools/lang/subset.py.
