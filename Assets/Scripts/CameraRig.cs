@@ -157,6 +157,8 @@ namespace Horde
 
         public void Shake(float force, Vector3 at)
         {
+            // Reduce motion and flashing: a nudge where there was a jolt.
+            if (Ui.Calm) force *= 0.2f;
             float d = Vector3.Distance(at, transform.position);
             float k = Mathf.Clamp01(1f - d / (90f + distance));
             if (k <= 0.01f) return;

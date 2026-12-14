@@ -217,17 +217,18 @@ namespace Horde
         void LateUpdate()
         {
             if (game == null) return;
-            // The briefing waits out a pause with the subtitles (they run on the film's clock), and comes back at
-            // the Sound setting of the moment.
+            // The briefing waits out a pause with the subtitles (they run on the film's clock), and follows the Voice
+            // and Master levels as they are moved, in the pause's SETTINGS too.
             bool paused = game.state == GameState.Paused;
             if (voice != null && paused && voice.isPlaying) { voice.Pause(); voiceHeld = true; }
-            else if (voice != null && !paused && voiceHeld) { voice.volume = Sfx.Master * Sfx.VoiceGain; voice.UnPause(); voiceHeld = false; }
+            else if (voice != null && !paused && voiceHeld) { voice.UnPause(); voiceHeld = false; }
+            if (voice != null) voice.volume = Sfx.Speech;
             if (paused) return;
             if (voice == null && t >= Voice)
             {
                 voice = gameObject.AddComponent<AudioSource>();
                 voice.clip = Resources.Load<AudioClip>("Audio/Announcer/briefing");
-                voice.volume = Sfx.Master * Sfx.VoiceGain;
+                voice.volume = Sfx.Speech;
                 if (voice.clip != null) voice.Play();
             }
             Talking = voice != null && voice.isPlaying;
@@ -359,7 +360,7 @@ namespace Horde
             float spin = now * (hit ? 900f : 1100f);
             if (disc != null) disc.localRotation = Quaternion.Euler(0, spin, 0);
             if (tailDisc != null) tailDisc.localRotation = Quaternion.Euler(0, spin * 1.7f, 0);
-            if (rotor != null) rotor.volume = Sfx.Master * 0.35f * Mathf.Clamp01((now - 1.5f) / 2f);
+            if (rotor != null) rotor.volume = Sfx.World * 0.35f * Mathf.Clamp01((now - 1.5f) / 2f);
             if (hit) frame.localRotation = Quaternion.Euler(12f + Mathf.Sin(now * 6f) * 6f, 0, Mathf.Sin(now * 4.3f) * 14f);
             else frame.localRotation = Quaternion.Euler(Mathf.Lerp(14f, 6f, Mathf.Clamp01((now - 1.5f) / 7.8f)), 0, Mathf.Sin(now * 1.3f) * 3f);
         }

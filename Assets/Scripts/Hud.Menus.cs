@@ -11,12 +11,13 @@ namespace Horde
     {
         static readonly string[] Ranks = { L.N("STANDARD"), L.N("RARE"), L.N("ELITE"), L.N("BARGAIN") };
         static readonly Color[] RankInk = { new Color(0.66f, 0.66f, 0.62f), new Color(0.48f, 0.71f, 0.97f), new Color(1f, 0.74f, 0.32f), new Color(0.95f, 0.40f, 0.32f) };
-        // Every key RtsController.Keys handles is here (but the two test keys, F9 and F10), and I, which the HUD reads.
+        // Every key RtsController.Keys handles is here (but the two test keys, F9 and F10), and I, which the HUD reads,
+        // and N, which the sound reads (Sfx.Update).
         static readonly string[][] MouseKeys =
         {
             new[] { L.N("TROOPS"), L.N("Click"), L.N("pick a squad"), L.N("Drag"), L.N("pick everyone in the box"), L.N("Right-click"), L.N("send them there"), L.N("Right-click building"), L.N("put them on its roof"), L.N("Right-drag"), L.N("form a line"), "F", L.N("pick everyone"), "C", L.N("pick idle troops and go to them"), "X   G", L.N("stop   fall back"), L.N("Shift+1 to 9"), L.N("keep those picked as a group"), L.N("Alt+1 to 9"), L.N("pick that group (twice: go to it)") },
             new[] { L.N("BUY AND BUILD"), "R   B   V", L.N("recruit, build, support"), L.N("1 to 0   -   ="), L.N("take a card (1 2 3 in a draft)"), L.N("Right-click   Esc"), L.N("put it away"), "Z", L.N("undo what you built"), L.N("Click a wall or gun"), L.N("repair, improve, remove"), "Delete", L.N("remove the picked wall or gun"), L.N("Click your building"), L.N("its card: train, research, add-on"), L.N("Right-click a troop's button"), L.N("keep training that troop"), L.N("`  (left of 1)"), L.N("next building with nothing to train"), "Y", L.N("tech tree: what each building unlocks") },
-            new[] { L.N("VIEW AND TIME"), "W A S D", L.N("move the view"), L.N("Middle-drag"), L.N("pull the ground along"), L.N("Wheel"), L.N("zoom"), "Q   E", L.N("turn"), "H", L.N("back to the post"), "Space", L.N("call the next wave"), "L", L.N("game speed"), "P", L.N("pause (Esc too, with nothing open)"), "Tab   T", L.N("street view   see through"), "I", L.N("this run's stats"), "M", L.N("mark the ground for the others") }
+            new[] { L.N("VIEW AND TIME"), "W A S D", L.N("move the view"), L.N("Middle-drag"), L.N("pull the ground along"), L.N("Wheel"), L.N("zoom"), "Q   E", L.N("turn"), "H", L.N("back to the post"), "Space", L.N("call the next wave"), "L", L.N("game speed"), "P", L.N("pause (Esc too, with nothing open)"), "Tab   T", L.N("street view   see through"), "I", L.N("this run's stats"), "M", L.N("mark the ground for the others"), "N", L.N("sound off or on") }
         };
         static readonly string[][] TouchKeys =
         {
@@ -299,6 +300,17 @@ namespace Horde
             return row;
         }
 
+        static readonly string[] OffOn = { L.N("OFF"), L.N("ON") };
+        // A volume: OFF, then 20 to 100 in steps of 20, few enough for one row on a phone on its side. The four are
+        // saved together (Sfx.SavePrefs); Choice writes them out at once.
+        static readonly string[] Steps = { L.N("OFF"), "20", "40", "60", "80", "100" };
+
+        void Level(VisualElement p, string name, Func<float> get, Action<float> set)
+        {
+            var row = Choice(p, name, Steps, () => Mathf.RoundToInt(get() * 5f), k => { set(k / 5f); Sfx.SavePrefs(); });
+            row.AddToClassList("set-level");
+        }
+
         // Set before the scene is loaded again for a new language: the title opens on SETTINGS.
         static bool reopenSettings;
 
@@ -323,12 +335,15 @@ namespace Horde
                 });
                 lang.AddToClassList("set-lang");
             }
-            Choice(p, L.N("Sound"), new[] { L.N("OFF"), L.N("LOW"), L.N("MEDIUM"), L.N("FULL") }, () => Mathf.RoundToInt(Sfx.Master * 3f), k =>
-            {
-                Sfx.Master = k / 3f;
-                PlayerPrefs.SetFloat("volume", Sfx.Master);
-            });
-            Choice(p, L.N("Music"), new[] { L.N("OFF"), L.N("LOW"), L.N("MEDIUM"), L.N("FULL") }, () => Mathf.RoundToInt(Music.Volume * 3f), k => { Music.Volume = k / 3f; PlayerPrefs.SetFloat(Music.Pref, Music.Volume); });
+            // Sound off keeps the levels (the same as N, or the speaker on the HUD); the levels are each kind of sound.
+            Choice(p, L.N("Sound"), OffOn, () => Sfx.Muted ? 0 : 1, k => game.sfx.SetMuted(k == 0));
+            Level(p, L.N("Master"), () => Sfx.Master, v => Sfx.Master = v);
+            Level(p, L.N("Effects"), () => Sfx.Effects, v => Sfx.Effects = v);
+            Level(p, L.N("Music"), () => Music.Volume, v => Music.Volume = v);
+            Level(p, L.N("Voice"), () => Sfx.Voice, v => Sfx.Voice = v);
+            Choice(p, L.N("Captions"), OffOn, () => Sfx.Captions ? 1 : 0, k => { Sfx.Captions = k == 1; PlayerPrefs.SetInt("captions", k); });
+            Choice(p, L.N("Reduce motion and flashing"), OffOn, () => Ui.Calm ? 1 : 0, k => { Ui.Calm = k == 1; PlayerPrefs.SetInt("calm", k); });
+            Choice(p, L.N("Half speed (solo)"), OffOn, () => PlayerPrefs.GetInt("slow", 0), k => { PlayerPrefs.SetInt("slow", k); if (k == 0 && game.speed < 1f) game.SetSpeed(1f); });
             Choice(p, L.N("Graphics"), new[] { L.N("AUTO"), L.N("HIGH"), L.N("MEDIUM"), L.N("LOW") }, () => Ui.Graphics, Ui.SetGraphics);
             Choice(p, L.N("Goals and tips"), new[] { L.N("OFF"), L.N("ON") }, () => PlayerPrefs.GetInt("nextline", 1), k => PlayerPrefs.SetInt("nextline", k));
             Choice(p, L.N("Opening film"), new[] { L.N("FIRST RUN ONLY"), L.N("EVERY RUN") }, () => PlayerPrefs.GetInt("intro", 0), k => { PlayerPrefs.SetInt("intro", k); if (k == 1) PlayerPrefs.SetInt("introSeen", 0); });
@@ -550,7 +565,6 @@ namespace Horde
 
         void BuildPause()
         {
-            Sfx.Master = PlayerPrefs.GetFloat("volume", Sfx.Master);
             pauseMenu = NewMenu("pause");
             pauseRoot = pauseMenu.root;
             pausedTitle = Ui.Text(pauseMenu.list, L.T("PAUSED"), "menu-title display");

@@ -97,7 +97,8 @@ namespace Horde
                 if (WebWarm.Busy) return;
                 if (entryT < 0f) entryT = 0f;
                 else entryT += Mathf.Min(dt, 0.05f);
-                if (AnyPress()) entryT = Mathf.Max(entryT, EntryEnd);
+                // Skipped by a press, and with Reduce motion and flashing never played: its blasts, jolt and flashes.
+                if (AnyPress() || Ui.Calm) entryT = Mathf.Max(entryT, EntryEnd);
                 EntryField(dt);
                 ApplyEntry(entryT);
                 if (entryT >= EntryEnd) EndEntry();

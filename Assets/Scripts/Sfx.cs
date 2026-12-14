@@ -1,14 +1,66 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Horde
 {
     // Every sound is synthesised at startup, so the game ships with no audio files.
-    // Volumes run through one gain layer (Master) that the settings buttons control.
+    // Volumes run through the SETTINGS levels: Master over everything, and under it Effects (the world, the guns,
+    // the interface), Music (Music.Volume) and Voice (the announcer and the opening film's briefing).
     public class Sfx : MonoBehaviour
     {
         const int Rate = 22050;
-        public static float Master = 0.8f;
+        // Each level runs OFF, then 20 to 100 in steps of 20 (Hud.Level), so every default is one of the steps.
+        public static float Master = 0.8f, Effects = 1f, Voice = 1f;
+        // What a sound in the world (or the interface) and a line of the announcer are played at.
+        public static float World { get { return Master * Effects; } }
+        public static float Speech { get { return Master * Voice * VoiceGain; } }
+        // Sound off (N, the speaker on the HUD, or SETTINGS): the levels are kept, the game is just not heard (Game.Listen).
+        public static bool Muted;
+        // What the announcer says is also written in a notice.
+        public static bool Captions;
+
+        // The levels as saved, read once when the game starts (Ui.Boot): before anything plays, and before WebWarm
+        // borrows Master to warm up in silence. Before these four there were two rows, Sound ("volume") and Music
+        // ("music"), each in thirds; Sound was everything but the music, so it carries over as Effects and Voice
+        // under a full Master, and both are put on the nearest step. Written back at once, so this runs only once.
+        public static void LoadPrefs()
+        {
+            Muted = PlayerPrefs.GetInt("muted", 0) == 1;
+            Captions = PlayerPrefs.GetInt("captions", 0) == 1;
+            if (PlayerPrefs.HasKey("vol_master"))
+            {
+                Master = PlayerPrefs.GetFloat("vol_master", Master);
+                Effects = PlayerPrefs.GetFloat("vol_fx", Effects);
+                Voice = PlayerPrefs.GetFloat("vol_voice", Voice);
+                Music.Volume = PlayerPrefs.GetFloat("vol_music", Music.Volume);
+                return;
+            }
+            if (PlayerPrefs.HasKey("volume")) { Master = 1f; Effects = Voice = Step(PlayerPrefs.GetFloat("volume")); }
+            if (PlayerPrefs.HasKey("music")) Music.Volume = Step(PlayerPrefs.GetFloat("music"));
+            if (PlayerPrefs.HasKey("volume") || PlayerPrefs.HasKey("music")) { SavePrefs(); PlayerPrefs.Save(); }
+        }
+
+        // All four together, so a later start never mistakes a half-saved set for the old two rows.
+        public static void SavePrefs()
+        {
+            PlayerPrefs.SetFloat("vol_master", Master);
+            PlayerPrefs.SetFloat("vol_fx", Effects);
+            PlayerPrefs.SetFloat("vol_voice", Voice);
+            PlayerPrefs.SetFloat("vol_music", Music.Volume);
+        }
+
+        static float Step(float v) { return Mathf.Round(Mathf.Clamp01(v) * 5f) / 5f; }
+
+        public void SetMuted(bool on)
+        {
+            Muted = on;
+            PlayerPrefs.SetInt("muted", on ? 1 : 0);
+            PlayerPrefs.Save();
+            if (game == null) return;
+            game.Listen();
+            if (game.hud != null) game.hud.Toast(on ? L.T("Sound off") : L.T("Sound on"));
+        }
 
         public AudioClip shot, mg, explosion, collapse, click, place, horn, win, lose, deny, jet, beep, death, buy, rotor, boom, drone, alert, squelch;
         AudioClip[] groans, dies, attacks, crackle;
@@ -330,7 +382,7 @@ namespace Horde
             if (k == lastScream) k = (k + 1) % screams.Length;
             lastScream = k;
             var s = Free(worldPool, screams[k], Random.Range(0.94f, 1.06f));
-            s.volume = ScreamGain * Mathf.Lerp(0.45f, 1f, att) * Master;
+            s.volume = ScreamGain * Mathf.Lerp(0.45f, 1f, att) * World;
             s.panStereo = Pan(pos);
             s.Play();
         }
@@ -339,7 +391,7 @@ namespace Horde
 
         readonly Dictionary<string, AudioClip> lines = new Dictionary<string, AudioClip>();
         readonly Dictionary<string, float> saidAt = new Dictionary<string, float>();
-        struct Line { public AudioClip clip; public int rank; }
+        struct Line { public AudioClip clip; public int rank; public string key; }
         readonly List<Line> sayQueue = new List<Line>();
         AudioSource voice;
         public static float VoiceGain = 0.85f;
@@ -370,6 +422,28 @@ namespace Horde
             { "offstation", L.N("Gunship off station") }, { "trained", L.N("Training complete") }
         };
 
+        // The recorded lines in words (ArtSource/voice/lines.txt), shown as the line starts when Captions is on.
+        static readonly Dictionary<string, string> Spoken = new Dictionary<string, string>
+        {
+            { "start", L.N("Alright, listen up! Hold the cordon!") }, { "incoming", L.N("Contacts inbound! Weapons up!") },
+            { "north", L.N("Horde coming in from the north!") }, { "east", L.N("Horde coming in from the east!") },
+            { "south", L.N("Horde coming in from the south!") }, { "west", L.N("Horde coming in from the west!") },
+            { "cleared", L.N("Wave repelled. Good work, soldiers.") }, { "upgrade", L.N("Upgrade ready. Make it count.") },
+            { "survivors", L.N("Survivors spotted! Get a squad over there and bring them home!") },
+            { "saved", L.N("Survivors are with us. Nice work.") }, { "lost", L.N("We lost the survivors.") },
+            { "searched", L.N("Building's clear. Grab what you can.") }, { "cache", L.N("Weapons cache! Now we're talking.") },
+            { "inside", L.N("Contact! They're inside the building!") }, { "post", L.N("Command post is under attack!") },
+            { "overrun", L.N("We've been overrun! Fall back!") }, { "night", L.N("Night's coming. Stay sharp.") },
+            { "fog", L.N("Fog's rolling in. Watch your sectors.") }, { "rising", L.N("Heads up! The dead are getting back up!") },
+            { "brutes", L.N("Brutes in the horde! Bring the heavy guns!") }, { "tide", L.N("That's a big one. Here comes the tide!") },
+            { "encircled", L.N("They're coming from every side!") }, { "runners", L.N("Runners! Fast movers inbound!") },
+            { "bloaters", L.N("Bloaters! Drop them before they get close!") }, { "screamers", L.N("Screamers! Take them out first!") },
+            { "turned", L.N("We lost one. He's turned.") }, { "strike", L.N("Airstrike inbound! Keep your heads down!") },
+            { "gunship", L.N("Gunship on station.") }, { "spectre", L.N("Spectre's overhead. Light them up.") },
+            { "supply", L.N("Not enough supply") }, { "force", L.N("We're at full strength. No more room.") },
+            { "fallen", L.N("The cordon has fallen.") }, { "reinforce", L.N("Reinforcements are here.") }
+        };
+
         // Says a line once, unless it was said in the last few seconds; lines wait their turn, the most urgent first.
         public void Say(string key, float again = 8f, bool toast = true)
         {
@@ -397,18 +471,23 @@ namespace Horde
                 if (drop < 0) return;
                 sayQueue.RemoveAt(drop);
             }
-            sayQueue.Add(new Line { clip = clip, rank = rank });
+            sayQueue.Add(new Line { clip = clip, rank = rank, key = key });
         }
 
         void TickVoice()
         {
-            if (voice == null || voice.isPlaying || sayQueue.Count == 0) return;
+            if (voice == null) return;
+            // A line already going follows the Voice and Master levels as they are moved.
+            if (voice.isPlaying) { voice.volume = Speech; return; }
+            if (sayQueue.Count == 0) return;
             int next = 0;
             for (int i = 1; i < sayQueue.Count; i++) if (sayQueue[i].rank > sayQueue[next].rank) next = i;
             voice.clip = sayQueue[next].clip;
+            string key = sayQueue[next].key;
             sayQueue.RemoveAt(next);
-            voice.volume = Master * VoiceGain;
+            voice.volume = Speech;
             voice.Play();
+            if (Captions && game != null && game.hud != null && Spoken.TryGetValue(key, out string words)) game.hud.Toast(L.T(words));
         }
 
         float[] Tick(float dur, float hz, float decay)
@@ -525,7 +604,7 @@ namespace Horde
             if (att < 0.02f) return;
             lastPlayed[key] = now;
             var s = Free(worldPool, clip, pitch, KinOf(clip));
-            s.volume = vol * att * Master;
+            s.volume = vol * att * World;
             s.panStereo = Pan(pos);
             s.Play();
         }
@@ -611,7 +690,7 @@ namespace Horde
             if (jetHeld[i]) { s.UnPause(); jetHeld[i] = false; }
             Vector3 to = game.rig.transform.position - pos;
             float d = to.magnitude, reach = 160f + game.rig.distance * 1.5f;
-            s.volume = 0.5f * Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(1f - d / reach)) * Master;
+            s.volume = 0.5f * Mathf.Lerp(0.4f, 1f, Mathf.Clamp01(1f - d / reach)) * World;
             s.panStereo = Pan(pos);
             s.pitch = 1f + 0.12f * Vector3.Dot(way, to / Mathf.Max(d, 1f));
         }
@@ -658,7 +737,7 @@ namespace Horde
         {
             if (clip == null) return;
             var s = Free(worldPool, clip, pitch, 0);
-            s.volume = vol * Master;
+            s.volume = vol * World;
             s.panStereo = Mathf.Clamp(pan, -1f, 1f);
             s.Play();
         }
@@ -684,7 +763,7 @@ namespace Horde
         {
             if (clip == null) return;
             var s = Free(uiPool, clip, pitch, 0);
-            s.volume = vol * Master * UiGain;
+            s.volume = vol * World * UiGain;
             s.panStereo = 0;
             s.Play();
         }
@@ -741,12 +820,16 @@ namespace Horde
 
         void Update()
         {
+            // N: sound off and on, on every screen (the title too, where RtsController.Keys does not run). Not with
+            // Ctrl, which belongs to the browser, nor while the page's own screen has the keys.
+            var k = Keyboard.current;
+            if (k != null && k.nKey.wasPressedThisFrame && !k.ctrlKey.isPressed && !Game.Covered && !Bench.Running) SetMuted(!Muted);
             TickVoice();
             if (ambient == null) return;
             // The wind's drone sits lower under the music, whose own drone takes its place.
-            ambient.volume = Mathf.MoveTowards(ambient.volume, 0.5f * Master * (1f - 0.45f * Music.Volume), Time.unscaledDeltaTime * 0.3f);
+            ambient.volume = Mathf.MoveTowards(ambient.volume, 0.5f * World * (1f - 0.45f * Music.Volume), Time.unscaledDeltaTime * 0.3f);
             flameHeat = Mathf.MoveTowards(flameHeat, 0, Time.unscaledDeltaTime * 4f);
-            flame.volume = flameHeat * 0.45f * Master;
+            flame.volume = flameHeat * 0.45f * World;
         }
     }
 }

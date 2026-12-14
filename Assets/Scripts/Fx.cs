@@ -413,7 +413,8 @@ namespace Horde
         public void Explosion(Vector3 p, float radius, bool light)
         {
             float k = radius / 3.0f;
-            float hot = light ? 0.55f : 1f, sm = light ? 0.5f : 1f, sa = light ? 0.5f : 1f;
+            // Reduce motion and flashing takes the flash and its light down to a light round's, whatever the blast.
+            float hot = light || Ui.Calm ? 0.55f : 1f, sm = light ? 0.5f : 1f, sa = light ? 0.5f : 1f;
             Vector3 foot = new Vector3(p.x, 0.05f, p.z);
             System.Func<Vector3> any = () => Random.onUnitSphere;
 

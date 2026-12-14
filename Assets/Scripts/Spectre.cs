@@ -285,7 +285,7 @@ namespace Horde
             float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (!run) Cursor.visible = true;
             else if (Ui.Touch) Cursor.visible = false;
-            drone.volume = run ? Sfx.Master * 0.5f * Mathf.Clamp01(t * 0.8f) * Mathf.Clamp01((stay - t) * 0.8f) : 0f;
+            drone.volume = run ? Sfx.World * 0.5f * Mathf.Clamp01(t * 0.8f) * Mathf.Clamp01((stay - t) * 0.8f) : 0f;
             if (run && !Game.Covered) Hands(real);
             if (ending) return;
             game.fogScale = game.twist == Game.Twist.Fog ? 0.2f : 0.35f;
@@ -651,7 +651,9 @@ namespace Horde
         {
             chainT -= real; hitT -= real; shout -= real;
             flash = Mathf.Max(0, flash - real * 2.2f);
-            snow.color = new Color(1, 1, 1, 0.02f + flash * 0.5f);
+            // The heavy gun's white-out, held to a faint one with Reduce motion and flashing. Its kick is kept: the
+            // sight moves with it, so taking it away would steady the aim.
+            snow.color = new Color(1, 1, 1, 0.02f + (Ui.Calm ? Mathf.Min(flash, 0.2f) : flash) * 0.5f);
             snow.uvRect = new Rect(Random.value, Random.value, Screen.width / 384f, Screen.height / 384f);
             lines.uvRect = new Rect(0, Time.unscaledTime * 0.6f, 1, Screen.height / 4f);
             if (negative != null && negative.gameObject.activeSelf != black) negative.gameObject.SetActive(black);

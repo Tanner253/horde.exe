@@ -38,13 +38,24 @@ namespace Horde
         [DllImport("__Internal")] static extern int HordeCoarse();
         [DllImport("__Internal")] static extern int HordeCanFull();
         [DllImport("__Internal")] static extern void HordeFull();
+        [DllImport("__Internal")] static extern int HordeCalm();
+        [DllImport("__Internal")] static extern void HordeHush(int on);
 #else
         static float HordeDpr() { return 1f; }
         static float HordeInset(int side) { return 0f; }
         static int HordeCoarse() { return 0; }
         static int HordeCanFull() { return 1; }
         static void HordeFull() { Screen.fullScreen = !Screen.fullScreen; }
+        static int HordeCalm() { return 0; }
+        static void HordeHush(int on) { }
 #endif
+
+        // Reduce motion and flashing (SETTINGS): camera shake, screen flashes and the title's flicker toned down.
+        // Until it is chosen it follows the system's own reduce-motion setting.
+        public static bool Calm;
+        // The tab is hidden: the page draws no frames then, so the game cannot turn down the sounds already
+        // playing; the browser's audio is held instead, and let go on return (Game.Away).
+        public static void Hush(bool on) { HordeHush(on ? 1 : 0); }
 
         public static bool CanFullscreen { get { return HordeCanFull() != 0; } }
         // When full screen was last asked for: a window that blinks out of focus while it changes is not the player leaving.
@@ -80,6 +91,10 @@ namespace Horde
             I = go.AddComponent<Ui>();
             Graphics = PlayerPrefs.GetInt("graphics", 0);
             SizeChoice = PlayerPrefs.GetInt("uisize", 1);
+            Calm = PlayerPrefs.HasKey("calm") ? PlayerPrefs.GetInt("calm") == 1 : HordeCalm() != 0;
+            // Here, before the Sfx and the HUD are made and before WebWarm borrows Master: the levels are never
+            // read late, nor in the wrong order.
+            Sfx.LoadPrefs();
             Touch = HordeCoarse() != 0;
             I.step = I.First();
             I.Make();

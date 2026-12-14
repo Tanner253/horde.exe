@@ -52,9 +52,9 @@ namespace Horde
             calloutAge += dt;
             // Hidden under a draft or the tech screen, and gone with the HUD.
             if (calloutLife <= 0f || game.Held) { calloutLife = 0f; Ui.Show(callout, false); return; }
-            // Punches in large and settles, then fades.
+            // Punches in large and settles, then fades; with Reduce motion and flashing it only fades.
             float k = Mathf.Clamp01(calloutAge / 0.22f);
-            callout.style.scale = new Scale(Vector2.one * Mathf.LerpUnclamped(1.6f, 1f, Ease.OutBack(k)));
+            callout.style.scale = new Scale(Vector2.one * Mathf.LerpUnclamped(Ui.Calm ? 1f : 1.6f, 1f, Ease.OutBack(k)));
             callout.style.opacity = Mathf.Min(Mathf.Clamp01(calloutAge / 0.06f), Mathf.Clamp01(calloutLife / CalloutFade));
         }
 

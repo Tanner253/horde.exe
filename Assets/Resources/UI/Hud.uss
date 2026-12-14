@@ -467,6 +467,8 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .set-option .btn-text { font-size: 17px; }
 .set-lang .set-option { min-width: 0; min-height: 36px; padding: 0 10px; }
 .set-lang .set-option .btn-text { font-size: 15px; }
+/* a volume: OFF and five steps on one row */
+.set-level .set-option { min-width: 64px; padding: 0 8px; }
 .stats { flex-direction: row; justify-content: center; margin-bottom: 14px; flex-wrap: wrap; }
 .stat { align-items: center; margin: 0 24px; }
 .stat-n { font-size: 52px; }
@@ -523,9 +525,9 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .how-tip-text { font-size: 12px; }
 .compact .set-row { margin-bottom: 8px; }
 .compact .set-name { font-size: 15px; width: 102px; }
-.compact .set-option { min-height: 42px; min-width: 64px; padding: 0 8px; margin: 0 5px 3px 0; }
+.compact .set-option { min-height: 44px; min-width: 64px; padding: 0 8px; margin: 0 5px 3px 0; }
 .compact .set-option .btn-text { font-size: 14px; }
-.compact .set-lang .set-option { min-width: 0; min-height: 30px; height: 30px; padding: 0 6px; margin: 0 4px 3px 0; }
+.compact .set-lang .set-option { min-width: 0; min-height: 36px; height: 36px; padding: 0 6px; margin: 0 4px 3px 0; }
 .compact .set-lang .set-option .btn-text { font-size: 12px; }
 .compact .stat { margin: 0 14px; }
 .compact .stat-n { font-size: 30px; }
@@ -784,10 +786,11 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .key-k { font-size: 12px; }
 .compact .key-t { font-size: 12px; }
 
-/* settings on a phone: six rows of 40 high buttons fit the page */
+/* settings on a phone: rows of 44 high buttons, as a finger needs, in a page that scrolls; a volume's six fit one row */
 .compact .set-name { font-size: 14px; width: 112px; }
 .compact .set-row { margin-bottom: 4px; }
-.compact .set-option { min-height: 40px; height: 40px; margin: 0 5px 0 0; }
+.compact .set-option { min-height: 44px; height: 44px; margin: 0 5px 0 0; }
+.compact .set-level .set-option { min-width: 44px; padding: 0 4px; margin: 0 4px 0 0; }
 
 /* 7.4: menus and the end screen on a phone */
 .end-slide { flex-shrink: 1; min-height: 0; }

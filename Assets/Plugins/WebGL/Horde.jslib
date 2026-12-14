@@ -11,6 +11,20 @@ mergeInto(LibraryManager.library, {
   HordeCoarse: function () { return window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 0; },
   HordeCanFull: function () { var d = document.documentElement; return d.requestFullscreen || d.webkitRequestFullscreen ? 1 : 0; },
   HordeFull: function () { if (window.hordeFull) window.hordeFull(); },
+  // The system's reduce-motion setting: the first-run default of Reduce motion and flashing (Ui.Calm).
+  HordeCalm: function () { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0; },
+  // The tab hidden (Game.Away): no frames are drawn, so a volume the game sets would not reach the sounds already
+  // playing. The audio context is held instead (Unity's own handler pauses its sounds and picks them up again), and
+  // let go on return, but only when it was held here: one the browser has not allowed yet is left alone.
+  HordeHush__deps: ['$WEBAudio'],
+  HordeHush: function (on) {
+    try {
+      var c = WEBAudio.audioContext;
+      if (!c) return;
+      if (on) { if (c.state === 'running') { Module.hordeHushed = true; c.suspend().catch(function () { }); } }
+      else if (Module.hordeHushed) { Module.hordeHushed = false; c.resume().catch(function () { }); }
+    } catch (e) { }
+  },
   // The ranked, co-op and replay bridge (Game.Orders.cs). Each calls the page's function when there is one; a
   // page that throws does not take the game down with it.
   HordePage: function () { return typeof window.hordeMenu === 'function' ? 1 : 0; },

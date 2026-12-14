@@ -14,9 +14,8 @@ namespace Horde
     // so a restart crossfades instead of cutting.
     public class Music : MonoBehaviour
     {
-        // The Music setting (0 to 1), under the Sound setting.
-        public static float Volume = 0.67f;
-        public const string Pref = "music";
+        // The Music level (0 to 1), under Master (Sfx.Master); read and saved with the others (Sfx.LoadPrefs).
+        public static float Volume = 0.6f;
         // How loud the score sits against the game's sounds.
         const float Mix = 0.65f;
 
@@ -38,7 +37,6 @@ namespace Horde
                 var go = new GameObject("Music");
                 DontDestroyOnLoad(go);
                 I = go.AddComponent<Music>();
-                Volume = PlayerPrefs.GetFloat(Pref, Volume);
                 I.menuSrc = I.Source("Menu", true);
                 I.bedSrc = I.Source("Bed", true);
                 I.pulseSrc = I.Source("Pulse", true);

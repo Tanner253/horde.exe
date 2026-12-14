@@ -75,6 +75,7 @@ namespace Horde
         bool multUp;
         int clockTold;
         Btn callBtn, draftBtn, speedBtn, fullBtn, modeOk, modeTurn, modeUndo, modeEnd, depotBtn;
+        Glyph muteGlyph;
         Plate modeBox;
         readonly List<Label> toast = new List<Label>();
         readonly List<float> toastLife = new List<float>();
@@ -137,13 +138,18 @@ namespace Horde
             hqText = Ui.Text(hqRow, "", "hq-text dim sh");
             hqFill = Ui.Box(Ui.Box(hq, "hq-bar"), "hq-fill");
             speedBtn = Ui.Button(right, "1x", "tool", () => game.CycleSpeed());
-            speedBtn.hold = on => { if (on) ShowInfo(L.T("GAME SPEED"), game.speed.ToString("0") + "x", L.T("How fast the fight runs: 1x, 2x or 3x. Each press goes to the next.") + (Ui.Touch ? "" : L.T(" Key: L.")), null); else HideInfo(); };
+            speedBtn.hold = on => { if (on) ShowInfo(L.T("GAME SPEED"), game.speed.ToString("0.#") + "x", (game.SlowAllowed ? L.T("How fast the fight runs: 0.5x, 1x, 2x or 3x. Each press goes to the next.") : L.T("How fast the fight runs: 1x, 2x or 3x. Each press goes to the next.")) + (Ui.Touch ? "" : L.T(" Key: L.")), null); else HideInfo(); };
             fullBtn = Ui.Button(right, "", "tool desk-only", Ui.Fullscreen);
             fullBtn.Add(new Glyph("full", 18));
             fullBtn.hold = on => { if (on) ShowInfo(L.T("FULL SCREEN"), null, L.T("Fills the screen with the game, or goes back to a window."), null); else HideInfo(); };
             Ui.Show(fullBtn, Ui.CanFullscreen);
             var stats = Ui.Button(right, L.T("STATS"), "tool desk-only", ToggleStats);
             stats.hold = on => { if (on) ShowInfo(L.T("RUN STATS"), null, L.T("Shows or hides what this run's upgrades have changed: every number that differs from the start. Key: I."), null); else HideInfo(); };
+            // Sound off and on, the levels kept. Not on a phone, whose bar has no room: there it is in SETTINGS.
+            var mute = Ui.Button(right, "", "tool desk-only", () => game.sfx.SetMuted(!Sfx.Muted));
+            muteGlyph = new Glyph("sound", 18);
+            mute.Add(muteGlyph);
+            mute.hold = on => { if (on) ShowInfo(L.T("SOUND"), null, L.T("Turns all sound off or back on. Each kind has its own level in SETTINGS.") + (Ui.Touch ? "" : L.T(" Key: N.")), null); else HideInfo(); };
             var pause = Ui.Button(right, "", "tool", () => game.AskPause());
             pause.Add(new Glyph("pause", 16));
             pause.hold = on => { if (on) ShowInfo(L.T("PAUSE"), null, L.T("Stops the fight and opens the menu: this run so far, how to play, settings.") + (Ui.Touch ? "" : L.T(" Keys: P or Esc.")), null); else HideInfo(); };
@@ -819,6 +825,8 @@ namespace Horde
 
         IEnumerator Pulse(VisualElement e, Color c, float peak, float dur)
         {
+            // A colour over the whole screen is the flash Reduce motion and flashing tones down (not the fade to dark).
+            if (Ui.Calm && e == flash) peak *= 0.25f;
             yield return Ease.Tween(dur, k => { c.a = Mathf.Lerp(peak, 0, k); e.style.backgroundColor = c; }, Ease.OutCubic);
         }
 
@@ -1027,7 +1035,8 @@ namespace Horde
             Ui.Show(callBtn, !game.waveActive && game.waveTimer > 1.5f);
             Ui.Set(callBtn.label, Ui.Compact ? L.F("CALL NOW  +{0}", Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f))) : L.F("CALL WAVE  +{0}", Mathf.RoundToInt(Mathf.Min(game.waveTimer, 60f))));
             Ui.Show(draftBtn, game.offers.Count > 0 && !game.draftOpen && !game.autopilot);
-            Ui.Set(speedBtn.label, game.speed.ToString("0") + "x");
+            Ui.Set(speedBtn.label, game.speed.ToString("0.#") + "x");
+            muteGlyph.SetKind(Sfx.Muted ? "mute" : "sound");
             // Amber while time runs fast in a break, red when a wave is being fought at that speed.
             speedBtn.EnableInClassList("on", game.speed > 1f && !game.waveActive);
             speedBtn.EnableInClassList("bad", game.speed > 1f && game.waveActive);
@@ -1229,6 +1238,21 @@ namespace Horde
                 case "pause":
                     poly(new[] { 0.16f, 0.05f, 0.4f, 0.05f, 0.4f, 0.95f, 0.16f, 0.95f });
                     poly(new[] { 0.6f, 0.05f, 0.84f, 0.05f, 0.84f, 0.95f, 0.6f, 0.95f });
+                    break;
+                // A speaker with its sound coming out, or crossed out when the sound is off.
+                case "sound":
+                case "mute":
+                    poly(new[] { 0.04f, 0.36f, 0.24f, 0.36f, 0.5f, 0.1f, 0.5f, 0.9f, 0.24f, 0.64f, 0.04f, 0.64f });
+                    if (kind == "sound")
+                    {
+                        line(new[] { 0.64f, 0.34f, 0.72f, 0.5f, 0.64f, 0.66f });
+                        line(new[] { 0.78f, 0.18f, 0.94f, 0.5f, 0.78f, 0.82f });
+                    }
+                    else
+                    {
+                        line(new[] { 0.62f, 0.34f, 0.94f, 0.66f });
+                        line(new[] { 0.62f, 0.66f, 0.94f, 0.34f });
+                    }
                     break;
                 case "full":
                     line(new[] { 0.06f, 0.36f, 0.06f, 0.06f, 0.36f, 0.06f });

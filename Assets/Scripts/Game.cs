@@ -206,6 +206,7 @@ namespace Horde
             RebuildFlow();
             ComputeView();
             WebWarm.Begin(this);
+            Listen();
             // A replay draws nothing: the camera is off. In software WebGL (SwiftShader, the verifier's fallback on a
             // machine without a GPU) one drawn frame took longer than the ticks run in it, and a replay crawled at a few
             // ticks a second, far under the server's budget. Nothing in the fight reads what the camera drew.
@@ -526,20 +527,29 @@ namespace Horde
 
         void Gone()
         {
+            Listen();
             if (Unattended) return;
-            bool away = awayTab || awayFocus || awaySleep;
-            AudioListener.volume = away ? 0f : 1f;
-            if (away) PauseIfPlaying();
+            if (awayTab || awayFocus || awaySleep) PauseIfPlaying();
         }
 
         void Back()
         {
             awayTab = awayFocus = awaySleep = false;
-            if (!Bench.On && !Bench.Running) AudioListener.volume = 1f;
+            Listen();
+        }
+
+        // Heard or not, in one place: quiet while the player is away (but in the runs nobody watches) or has turned
+        // the sound off (Sfx.Muted). A replay and the bench are never heard.
+        public void Listen()
+        {
+            if (mode == Mode.Replay || Bench.On || Bench.Running) return;
+            bool away = !Unattended && (awayTab || awayFocus || awaySleep);
+            AudioListener.volume = away || Sfx.Muted ? 0f : 1f;
         }
 
         // From the page (Tools/web/page/index.html): "1" when the tab is hidden or the phone is turned on its end, "0" when back.
-        public void Away(string on) { awayTab = on == "1"; Gone(); }
+        // Hushed whoever plays, co-op too: a hidden tab draws no frames, so the volume above would not reach what is playing.
+        public void Away(string on) { awayTab = on == "1"; Ui.Hush(awayTab); Gone(); }
 
         void OnApplicationFocus(bool has)
         {
@@ -860,7 +870,8 @@ namespace Horde
 
         public int CostOf(UnitType t) { return Mathf.RoundToInt(UnitSpec.Of(t).cost * up.cost); }
 
-        // Game speed: 1, 2 or 3 times. Back to 1 whenever the run stops.
+        // Game speed: 1, 2 or 3 times, and half in a solo run with Half speed on. Back to 1 whenever the run stops.
+        public bool SlowAllowed { get { return mode == Mode.Solo && PlayerPrefs.GetInt("slow", 0) == 1; } }
         public void SetSpeed(float s)
         {
             speed = s;
@@ -903,7 +914,9 @@ namespace Horde
         {
             // In co-op the relay keeps the time.
             if (state != GameState.Playing || mode == Mode.Coop) return;
-            SetSpeed(speed >= 3f ? 1f : speed + 1f);
+            // Half speed comes after 3x in a solo run when SETTINGS allows it: more time to think, and the same fight,
+            // as every tick is the same at any speed. Not in ranked, whose server counts a clock slower than 1x as pause.
+            SetSpeed(speed >= 3f ? (SlowAllowed ? 0.5f : 1f) : speed < 1f ? 1f : speed + 1f);
             sfx.Ui(sfx.click, 0.5f, 0.8f + speed * 0.2f);
         }
 

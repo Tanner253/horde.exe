@@ -174,7 +174,8 @@ namespace Horde
                 }
                 else if ((tGlitchStep -= dt) <= 0f) Glitch();
             }
-            else if ((tGlitchIn -= dt) <= 0f)
+            // Its flicker runs at over 20 a second: never with Reduce motion and flashing.
+            else if (!Ui.Calm && (tGlitchIn -= dt) <= 0f)
             {
                 tGlitchLeft = 0.12f + (float)tDice.NextDouble() * 0.16f;
                 Ui.Show(tGhostA, true);

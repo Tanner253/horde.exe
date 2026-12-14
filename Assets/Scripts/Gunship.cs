@@ -128,7 +128,7 @@ namespace Horde
             if (game.state == GameState.Ended) voice.volume = Mathf.MoveTowards(voice.volume, 0f, Time.unscaledDeltaTime);
             if (!playing) return;
             float d = (transform.position - game.rig.transform.position).magnitude;
-            voice.volume = Sfx.Master * 0.375f * Mathf.Clamp01(1.15f - d / 190f);
+            voice.volume = Sfx.World * 0.375f * Mathf.Clamp01(1.15f - d / 190f);
             voice.panStereo = Mathf.Clamp(game.cam.transform.InverseTransformPoint(transform.position).x / 80f, -0.8f, 0.8f);
         }
 
