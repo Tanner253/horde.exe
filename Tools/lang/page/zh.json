@@ -238,5 +238,9 @@
  "TODAY": "今天",
  "YESTERDAY": "昨天",
  "day over: runs still coming in": "当日已结束：对局仍在提交",
- "day over: final": "当日已结束：最终结果"
+ "day over: final": "当日已结束：最终结果",
+ "day over": "当日已结束",
+ "Not taken": "无人占据",
+ "Waiting for a player": "等待玩家",
+ "No verified runs that day.": "当天没有已校验的对局。"
 }

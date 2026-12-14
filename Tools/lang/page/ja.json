@@ -238,5 +238,9 @@
  "TODAY": "今日",
  "YESTERDAY": "昨日",
  "day over: runs still coming in": "本日終了：記録の受付中",
- "day over: final": "本日終了：確定"
+ "day over: final": "本日終了：確定",
+ "day over": "本日終了",
+ "Not taken": "空き",
+ "Waiting for a player": "プレイヤー待ち",
+ "No verified runs that day.": "その日の検証済みランはありません。"
 }

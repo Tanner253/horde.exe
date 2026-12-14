@@ -238,5 +238,9 @@
  "TODAY": "오늘",
  "YESTERDAY": "어제",
  "day over: runs still coming in": "하루 종료: 기록 접수 중",
- "day over: final": "하루 종료: 확정"
+ "day over: final": "하루 종료: 확정",
+ "day over": "하루 종료",
+ "Not taken": "비어 있음",
+ "Waiting for a player": "플레이어 대기 중",
+ "No verified runs that day.": "그날 검증된 판이 없어요."
 }

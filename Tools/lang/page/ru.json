@@ -244,5 +244,9 @@
  "TODAY": "СЕГОДНЯ",
  "YESTERDAY": "ВЧЕРА",
  "day over: runs still coming in": "день окончен: забеги ещё поступают",
- "day over: final": "день окончен: итог"
+ "day over: final": "день окончен: итог",
+ "day over": "день окончен",
+ "Not taken": "Не занято",
+ "Waiting for a player": "Ждёт игрока",
+ "No verified runs that day.": "В тот день проверенных забегов нет."
 }

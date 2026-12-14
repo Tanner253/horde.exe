@@ -238,5 +238,9 @@
  "TODAY": "BUGÜN",
  "YESTERDAY": "DÜN",
  "day over: runs still coming in": "gün bitti: oyunlar hâlâ geliyor",
- "day over: final": "gün bitti: kesin"
+ "day over: final": "gün bitti: kesin",
+ "day over": "gün bitti",
+ "Not taken": "Boş",
+ "Waiting for a player": "Oyuncu bekleniyor",
+ "No verified runs that day.": "O gün doğrulanmış tur yok."
 }

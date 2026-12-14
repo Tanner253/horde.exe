@@ -241,5 +241,9 @@
  "TODAY": "HEUTE",
  "YESTERDAY": "GESTERN",
  "day over: runs still coming in": "Tag vorbei: Läufe kommen noch",
- "day over: final": "Tag vorbei: endgültig"
+ "day over: final": "Tag vorbei: endgültig",
+ "day over": "Tag vorbei",
+ "Not taken": "Nicht vergeben",
+ "Waiting for a player": "Wartet auf einen Spieler",
+ "No verified runs that day.": "An dem Tag keine bestätigten Einsätze."
 }

@@ -241,5 +241,9 @@
  "TODAY": "AUJOURD’HUI",
  "YESTERDAY": "HIER",
  "day over: runs still coming in": "journée finie : des parties arrivent encore",
- "day over: final": "journée finie : définitif"
+ "day over: final": "journée finie : définitif",
+ "day over": "journée finie",
+ "Not taken": "Libre",
+ "Waiting for a player": "En attente d'un joueur",
+ "No verified runs that day.": "Aucune partie vérifiée ce jour-là."
 }
