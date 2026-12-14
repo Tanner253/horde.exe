@@ -138,7 +138,15 @@ namespace Horde.EditorTools
             if (r.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded)
             {
                 foreach (var old in new[] { "Web.data", "Web.framework.js", "Web.wasm" }) if (File.Exists(Out + "/Build/" + old)) File.Delete(Out + "/Build/" + old);
-                foreach (var f in Directory.GetFiles("Tools/web/page")) File.Copy(f, Path.Combine(Out, Path.GetFileName(f)), true);
+                foreach (var f in Directory.GetFiles("Tools/web/page"))
+                {
+                    string to = Path.Combine(Out, Path.GetFileName(f));
+                    // config.js holds the deploy's server, relay and build id (see its header): keep the
+                    // one already in the output, or every build would ship the 'dev' id and the live
+                    // server would refuse ranked tickets.
+                    if (Path.GetFileName(f) == "config.js" && File.Exists(to)) continue;
+                    File.Copy(f, to, true);
+                }
             }
             string line = r.summary.result + " " + r.summary.totalErrors + " errors, " + (r.summary.totalSize >> 20) + " MB in " + (int)r.summary.totalTime.TotalSeconds + " s";
             File.WriteAllText("Builds/web_result.txt", line);
