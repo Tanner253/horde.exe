@@ -379,6 +379,17 @@ namespace Horde
                 }
             }
         }
-        public void Off() { if (voice != null) voice.Stop(); }
+        public void Off() { if (voice != null) voice.Stop(); hushed = false; }
+
+        // The rotor's loop is set from the game's tick, which stops in a pause or a draft: it waits there too,
+        // rather than droning on at its last volume.
+        bool hushed;
+        void LateUpdate()
+        {
+            if (voice == null || game == null) return;
+            bool hold = game.state == GameState.Paused || game.Held;
+            if (hold && !hushed && voice.isPlaying) { voice.Pause(); hushed = true; }
+            else if (!hold && hushed) { voice.UnPause(); hushed = false; }
+        }
     }
 }

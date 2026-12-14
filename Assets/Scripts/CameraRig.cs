@@ -52,6 +52,10 @@ namespace Horde
         {
             glideFrom = transform.position;
             glideTo = transform.position + new Vector3(d.x, 0, d.z);
+            // Held to the map like every other move: the glide runs after the clamp and would carry the view past it.
+            float lim = MapGrid.Half - 6f;
+            glideTo.x = Mathf.Clamp(glideTo.x, -lim, lim);
+            glideTo.z = Mathf.Clamp(glideTo.z, -lim, lim);
             glide = 0;
             glideTime = Mathf.Max(0.01f, time);
         }
@@ -131,9 +135,19 @@ namespace Horde
         public void TurnBy(float degrees) { yaw -= degrees; yawTo = float.NaN; }
         public void PanBy(Vector2 from, Vector2 to)
         {
-            if (!inputEnabled || !game.GroundPoint(from, out Vector3 a) || !game.GroundPoint(to, out Vector3 b)) return;
-            Vector3 d = Vector3.ClampMagnitude(a - b, distance);
+            if (!inputEnabled || !game.GroundPoint(from, out Vector3 a) || !game.GroundPoint(to, out Vector3 b) || !Near(a) || !Near(b)) return;
+            Vector3 d = Vector3.ClampMagnitude(a - b, distance * PanStep);
             transform.position += new Vector3(d.x, 0, d.z);
+        }
+
+        // Near the horizon a few pixels are tens of metres of ground, so a drag there would fling the view across the
+        // city: ground far out is not taken hold of, and a frame moves the view by at most a quarter of its distance.
+        const float PanStep = 0.25f;
+        bool Near(Vector3 p)
+        {
+            Vector3 d = p - transform.position;
+            d.y = 0;
+            return d.magnitude < distance * 8f;
         }
 
         public void MoveTo(Vector3 p)
@@ -185,10 +199,10 @@ namespace Horde
                         targetDistance = Mathf.Clamp(targetDistance * (scroll > 0 ? 0.86f : 1.16f), minDistance, street ? 80f : maxDistance);
 
                     // Middle mouse: grab the ground and drag it.
-                    if (m.middleButton.wasPressedThisFrame && game.GroundPoint(mp, out dragAnchor)) dragging = true;
+                    if (m.middleButton.wasPressedThisFrame && game.GroundPoint(mp, out dragAnchor) && Near(dragAnchor)) dragging = true;
                     if (!m.middleButton.isPressed) dragging = false;
-                    if (dragging && game.GroundPoint(mp, out Vector3 now))
-                        transform.position += dragAnchor - now;
+                    if (dragging && game.GroundPoint(mp, out Vector3 now) && Near(now))
+                        transform.position += Vector3.ClampMagnitude(dragAnchor - now, distance * PanStep);
                 }
                 if (move != Vector2.zero)
                 {

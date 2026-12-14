@@ -94,7 +94,8 @@
   }
   function seasonLine(s) {
     if (!s) return '';
-    if (s.daily && !s.ended && !s.frozen) return HX_L.F('ends in {0}', span(Math.max(0, (s.endsAt - Date.now()) / 1000)));
+    // Past midnight before the server has been asked again: the day is over, not 'ends in 0 s'.
+    if (s.daily && !s.ended && !s.frozen) return s.endsAt > Date.now() ? HX_L.F('ends in {0}', span((s.endsAt - Date.now()) / 1000)) : HX_L.T('day over');
     if (s.ended || Date.now() >= s.endsAt) return HX_L.T('season over');
     if (s.frozen) return HX_L.T('board closed');
     return HX_L.F('ends in {0}', span((s.endsAt - Date.now()) / 1000));
@@ -375,6 +376,7 @@
       if (t.ok) {
         closeAll();
         N.ranked.lostSeen();
+        notice('ranked-net', '');
         N.game('RankedStart', JSON.stringify({ seed: t.seed, ticket: t.ticket, expiresAt: t.expiresAt }));
         return;
       }
@@ -461,8 +463,16 @@
     scr.first = function () { return editing ? f.input : play; };
 
     // The season: its name and the time left, counted down while the screen is open.
-    var season = null;
-    function tick() { if (season) scr.sideText(seasonName(season), seasonLine(season)); prize.tick(); }
+    // Once the day has ended the next one is asked for, at most every 30 s, so the line moves on to it.
+    var season = null, asked = 0;
+    function tick() {
+      if (season && season.daily && Date.now() >= season.endsAt && Date.now() - asked >= 30000) {
+        asked = Date.now();
+        N.ranked.season(true).then(function (r) { if (!scr.dead && r.ok && r.data.season) { season = r.data.season; tick(); } });
+      }
+      if (season) scr.sideText(seasonName(season), seasonLine(season));
+      prize.tick();
+    }
     N.ranked.season().then(function (r) {
       if (scr.dead) return;
       if (r.ok) {
@@ -595,9 +605,13 @@
     return push(scr, false, auto);
   }
   N.ranked.on(function (type, data) {
-    if (type === 'end') { for (var i = 0; i < stack.length; i++) if (stack[i].onEnd) stack[i].onEnd(); }
+    // 'No connection' goes once the run is over one way or another, or it would stay up for the whole visit.
+    if (type === 'end') {
+      if (data && data.state === 'done') notice('ranked-net', '');
+      for (var i = 0; i < stack.length; i++) if (stack[i].onEnd) stack[i].onEnd();
+    }
     else if (type === 'waves') notice('ranked-net', data.failing ? HX_L.T('No connection') : '', true, 0);
-    else if (type === 'refused') notice('ranked-refused', HX_L.T('Run not counted') + '\n' + refusedShort(data.reason), true, 15000);
+    else if (type === 'refused') { notice('ranked-net', ''); notice('ranked-refused', HX_L.T('Run not counted') + '\n' + refusedShort(data.reason), true, 15000); }
   });
   function refusedShort(reason) {
     switch (reason) {
@@ -699,10 +713,13 @@
       }
       if (!pending.length) wait.appendChild(el('li', 'hx-dim', HX_L.T('Nothing is waiting.')));
     }
+    // Only the latest ask is drawn: an older answer (the other day's, or a slow reload) arriving late is dropped.
+    var loads = 0;
     function load(force) {
+      var want = view, mine = ++loads;
       refresh.disabled = true;
-      N.ranked.board(force, view).then(function (r) {
-        if (scr.dead) return;
+      N.ranked.board(force, want).then(function (r) {
+        if (scr.dead || mine !== loads || want !== view) return;
         refresh.disabled = false;
         if (r.ok) { failed = ''; at = r.at; render(r.data); }
         else {
@@ -742,6 +759,9 @@
   function openCoop(code, dropped) {
     if (!N.on) return openOff(HX_L.T('CO-OP'), function () { return openCoop(code); });
     if (N.coop.state().room && N.coop.state().phase === 'lobby') return openLobby();
+    // Still seated in a match that has ended (CO-OP ROOM on the end screen): back to its result card and REMATCH.
+    var cs = N.coop.state();
+    if (!code && lastCoop && cs.room && (cs.phase === 'ended' || (cs.phase === 'match' && cs.over))) return openCoopResult(lastCoop);
     var scr = frame('coop', HX_L.T('CO-OP'));
     scr.again = function () { return openCoop(code); };
     scr.sideText('', HX_L.T('Up to 4 players. One base, one army, one supply. Never counts for ranked.'));
@@ -924,7 +944,8 @@
     return push(scr);
   }
 
-  // After a co-op run: the team's result, and what next.
+  // After a co-op run: the team's result, and what next. The last one is kept for CO-OP ROOM on the end screen.
+  var lastCoop = null;
   function openCoopResult(m) {
     var scr = card('coop-result', HX_L.T('Co-op run'));
     scr.again = function () { return openCoopResult(m); };
@@ -1057,6 +1078,7 @@
     if (!m || !N.on) return;
     if (m.mode === 'ranked') openRankedResult(N.ranked.end(m), true, m.again === true);
     else if (m.mode === 'coop') {
+      lastCoop = m;
       // Back in the lobby already (a rematch was called while the match ran): that is where the player belongs.
       if (N.coop.state().phase === 'lobby') return;
       N.coop.over(); openCoopResult(m);

@@ -54,6 +54,7 @@ namespace Horde
             (34.0f, "")
         };
         AudioSource voice;
+        bool voiceHeld;
         int line = -1;
 
         public static void Play(Game g)
@@ -216,7 +217,12 @@ namespace Horde
         void LateUpdate()
         {
             if (game == null) return;
-            if (game.state == GameState.Paused) return;
+            // The briefing waits out a pause with the subtitles (they run on the film's clock), and comes back at
+            // the Sound setting of the moment.
+            bool paused = game.state == GameState.Paused;
+            if (voice != null && paused && voice.isPlaying) { voice.Pause(); voiceHeld = true; }
+            else if (voice != null && !paused && voiceHeld) { voice.volume = Sfx.Master * Sfx.VoiceGain; voice.UnPause(); voiceHeld = false; }
+            if (paused) return;
             if (voice == null && t >= Voice)
             {
                 voice = gameObject.AddComponent<AudioSource>();
@@ -508,6 +514,7 @@ namespace Horde
             if (brain != null) brain.enabled = true;
             // The same view a run starts with when there is no film: on a phone closer in, the post mid-field.
             game.rig.Focus(game.hq.pos + new Vector3(0, 0, 4f), Ui.Compact ? 72f : 118f);
+            game.StreetPref();
             game.rig.inputEnabled = game.state == GameState.Playing;
             game.hud.ShowHud(true);
             game.hq.hp = game.hq.maxHp;

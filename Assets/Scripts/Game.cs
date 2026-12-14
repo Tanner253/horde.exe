@@ -393,6 +393,10 @@ namespace Horde
             return true;
         }
 
+        // Whether a ground point is on the map, not on the apron or the skyline past its edge. The pointer's test
+        // only: the simulation never calls it.
+        public static bool OnMap(Vector3 p) { return Mathf.Abs(p.x) < MapGrid.Half - 1f && Mathf.Abs(p.z) < MapGrid.Half - 1f; }
+
         void ComputeView()
         {
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
@@ -431,12 +435,21 @@ namespace Horde
             rig.inputEnabled = true;
             // A phone starts closer in, so a soldier is more than a speck, with the post in the clear middle of the screen.
             rig.Focus(hq.pos + new Vector3(0, 0, 4f), Ui.Compact ? 72f : 118f);
+            // The view as the settings page left it (a phone has no T or Tab). Drawing only, nothing the fight reads.
+            cutawayAll = PlayerPrefs.GetInt("cutaway", 0) == 1;
+            if (!film) StreetPref();
             PlanWave();
             if (!Bench.On) SeedCity();
             hud.OnStateChanged();
             if (film) { Intro.Play(this); return; }
             sfx.Say("start");
             hud.Banner(L.T("HOLD THE CORDON"), L.T("Red marks show where they will come from. Dig in."), Palette.Accent, 3.5f);
+        }
+
+        // Street view, if the settings page has it on, once the run's own view is set (after the opening film).
+        public void StreetPref()
+        {
+            if (!Bench.On && PlayerPrefs.GetInt("street", 0) == 1 && !rig.street) rig.ToggleStreet();
         }
 
         // The canonical start: everything the fight is decided from begins from the seed (and the perks and film

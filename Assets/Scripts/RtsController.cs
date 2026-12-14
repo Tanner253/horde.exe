@@ -413,13 +413,14 @@ namespace Horde
             if (game == null) return;
             var k = Keyboard.current;
             // The page's own screen over the game (Overlay "1"): its keys and clicks are not ours.
-            if (game.state == GameState.Title || game.spectre != null || Game.Covered) { Stale(); return; }
+            if (game.state == GameState.Title || game.spectre != null || Game.Covered) { DropDrags(); Stale(); return; }
             tip = null;
             tipBad = false;
             if (k != null) Keys(k);
             // The opening film too: a finger held to skip it would otherwise land on whatever the film's camera shows.
             if (game.state != GameState.Playing || game.Held || Intro.Running)
             {
+                DropDrags();
                 HideGhosts();
                 ShowSlots(false);
                 fingers.Clear();
@@ -572,15 +573,30 @@ namespace Horde
 
         // ---- the mouse ---------------------------------------------------------------------------
 
-        bool boxing, lining, rightDown, laying;
+        bool boxing, lining, rightDown, laying, offMap;
         Vector2 downAt, rightAt;
         Vector3 lineFrom;
+
+        // A drag cut off by a pause, a draft or a screen over the game is dropped (what was being placed stays in
+        // hand): otherwise it would go off when play comes back, from where it began to wherever the pointer is then.
+        void DropDrags()
+        {
+            if (!boxing && !rightDown && !laying && gesture != Gesture.Box) return;
+            boxing = rightDown = laying = false;
+            if (gesture == Gesture.Box) gesture = Gesture.Dead;
+            game.hud.SetSelectionBox(false, Vector2.zero, Vector2.zero);
+            HideGhosts();
+            ShowSlots(false);
+        }
 
         void UpdateMouse(Mouse m, Keyboard k)
         {
             Vector2 mp = pointer = m.position.ReadValue();
             bool overUi = Ui.Over(mp), shift = k != null && k.shiftKey.isPressed, alt = k != null && k.altKey.isPressed;
-            bool hasGround = game.GroundPoint(mp, out Vector3 gp);
+            // Ground past the edge of the map is no ground: an order or a call aimed there would only land on the edge.
+            bool ground = game.GroundPoint(mp, out Vector3 gp);
+            bool hasGround = ground && Game.OnMap(gp);
+            offMap = ground && !hasGround && !overUi;
             if (mode != OrderMode.None)
             {
                 Outline(null);
@@ -769,7 +785,7 @@ namespace Horde
         void One(Finger f)
         {
             pointer = f.pos;
-            bool hasGround = game.GroundPoint(f.pos, out Vector3 gp);
+            bool hasGround = game.GroundPoint(f.pos, out Vector3 gp) && Game.OnMap(gp);
             bool up = !f.live;
             if (gesture == Gesture.None)
             {
@@ -778,7 +794,8 @@ namespace Horde
                 if (Siting) { if (siteAimed && hasGround && OnGhost(gp)) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); } else gesture = Gesture.Wait; }
                 else if (mode != OrderMode.None) { gesture = Gesture.Aim; Aim(gp, hasGround, true, true, false, false); }
                 // LINE UP was pressed: this drag is the line.
-                else if (tool == TouchTool.Line && selected.Count > 0) { gesture = Gesture.Line; lineFrom = gp; }
+                // It keeps hold of the ground it started on, so the view can be pushed along under it.
+                else if (tool == TouchTool.Line && selected.Count > 0) { gesture = hasGround ? Gesture.Line : Gesture.Dead; lineFrom = gp; }
                 else { gesture = Gesture.Wait; downUnit = UnitAt(f.start, 26f); }
             }
             float moved = (f.pos - f.start).magnitude, slop = Ui.Px(10f), held = Time.unscaledTime - f.t;
@@ -819,9 +836,7 @@ namespace Horde
                     break;
                 case Gesture.Line:
                 {
-                    if (!game.GroundPoint(f.start, out Vector3 ls)) break;
                     if (!up) EdgePush(f.pos);
-                    lineFrom = ls;
                     bool line = moved > slop && hasGround;
                     if (line) PlanLine(lineFrom, gp);
                     ShowSlots(line && !up);
@@ -1171,6 +1186,7 @@ namespace Horde
             bool busy = mode == OrderMode.Airstrike ? game.airstrikeBusy : mode == OrderMode.Gunship ? game.gunship != null : game.spectre != null;
             tipBad = wait > 0 || busy || game.supply < price;
             tip = busy ? L.T("Still on station") : wait > 0 ? L.F("Ready in {0} s", Mathf.CeilToInt(wait)) : price.ToString();
+            if (mouse && offMap && !laying) { tipBad = true; tip = L.T("Off the map"); }
             if (mouse)
             {
                 if (!hasGround && !laying) { HideGhosts(); return; }
@@ -1291,7 +1307,11 @@ namespace Horde
             float yaw = Mathf.Atan2(-sy, sx) * Mathf.Rad2Deg;
             for (int i = 0; i <= n; i++)
             {
-                cells.Add(new Vector2Int(a.x + sx * i, a.y + sy * i));
+                // A diagonal can run past the edge on one axis: it stops there, as a cell off the grid would be sent
+                // as one on the far side of the map.
+                var c = new Vector2Int(a.x + sx * i, a.y + sy * i);
+                if (!MapGrid.In(c.x, c.y)) break;
+                cells.Add(c);
                 yaws.Add(yaw);
             }
             wallYaw = Mathf.Repeat(yaw, 180f);

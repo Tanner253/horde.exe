@@ -16,7 +16,7 @@ namespace Horde
         {
             new[] { L.N("TROOPS"), L.N("Click"), L.N("pick a squad"), L.N("Drag"), L.N("pick everyone in the box"), L.N("Right-click"), L.N("send them there"), L.N("Right-click building"), L.N("put them on its roof"), L.N("Right-drag"), L.N("form a line"), "F", L.N("pick everyone"), "C", L.N("pick idle troops and go to them"), "X   G", L.N("stop   fall back"), L.N("Shift+1 to 9"), L.N("keep those picked as a group"), L.N("Alt+1 to 9"), L.N("pick that group (twice: go to it)") },
             new[] { L.N("BUY AND BUILD"), "R   B   V", L.N("recruit, build, support"), L.N("1 to 0   -   ="), L.N("take a card (1 2 3 in a draft)"), L.N("Right-click   Esc"), L.N("put it away"), "Z", L.N("undo what you built"), L.N("Click a wall or gun"), L.N("repair, improve, remove"), "Delete", L.N("remove the picked wall or gun"), L.N("Click your building"), L.N("its card: train, research, add-on"), L.N("Right-click a troop's button"), L.N("keep training that troop"), L.N("`  (left of 1)"), L.N("next building with nothing to train"), "Y", L.N("tech tree: what each building unlocks") },
-            new[] { L.N("VIEW AND TIME"), "W A S D", L.N("move the view"), L.N("Middle-drag"), L.N("pull the ground along"), L.N("Wheel"), L.N("zoom"), "Q   E", L.N("turn"), "H", L.N("back to the post"), "Space", L.N("call the next wave"), "L", L.N("game speed"), "P", L.N("pause (Esc too, with nothing open)"), "Tab   T", L.N("street view   see through"), "I", L.N("this run's stats") }
+            new[] { L.N("VIEW AND TIME"), "W A S D", L.N("move the view"), L.N("Middle-drag"), L.N("pull the ground along"), L.N("Wheel"), L.N("zoom"), "Q   E", L.N("turn"), "H", L.N("back to the post"), "Space", L.N("call the next wave"), "L", L.N("game speed"), "P", L.N("pause (Esc too, with nothing open)"), "Tab   T", L.N("street view   see through"), "I", L.N("this run's stats"), "M", L.N("mark the ground for the others") }
         };
         static readonly string[][] TouchKeys =
         {
@@ -335,8 +335,15 @@ namespace Horde
             // On a phone the interface is sized to the screen, so this does nothing there and is not shown.
             var size = Choice(p, L.N("Interface size"), new[] { L.N("SMALL"), L.N("NORMAL"), L.N("LARGE") }, () => Ui.SizeChoice, Ui.SetSize);
             // A phone has no T or Tab: seeing inside buildings and the street view are switched here.
-            var cut = Choice(p, L.N("Cut roofs away"), new[] { L.N("OFF"), L.N("ON") }, () => game.cutawayAll ? 1 : 0, k => game.cutawayAll = k == 1);
-            var street = Choice(p, L.N("Street view"), new[] { L.N("OFF"), L.N("ON") }, () => game.rig.street ? 1 : 0, k => { if (game.rig.street != (k == 1)) game.rig.ToggleStreet(); });
+            // Both kept for the next run (Game.StartRun). Street view is only saved on the title and in the opening
+            // film, whose cameras are not the run's, and put on when the run's own view begins.
+            var cut = Choice(p, L.N("Cut roofs away"), new[] { L.N("OFF"), L.N("ON") }, () => game.cutawayAll ? 1 : 0, k => { game.cutawayAll = k == 1; PlayerPrefs.SetInt("cutaway", k); });
+            bool later() => game.state == GameState.Title || Intro.Running;
+            var street = Choice(p, L.N("Street view"), new[] { L.N("OFF"), L.N("ON") }, () => later() ? PlayerPrefs.GetInt("street", 0) : game.rig.street ? 1 : 0, k =>
+            {
+                PlayerPrefs.SetInt("street", k);
+                if (!later() && game.rig.street != (k == 1)) game.rig.ToggleStreet();
+            });
             shown.Add(() => { Ui.Show(size, !Ui.Compact); Ui.Show(cut, Ui.Touch); Ui.Show(street, Ui.Touch); });
             if (Ui.CanFullscreen) Choice(p, L.N("Full screen"), new[] { L.N("TURN ON OR OFF") }, () => -1, k => Ui.Fullscreen());
             return page;
@@ -741,6 +748,8 @@ namespace Horde
                 game.sfx.Ui(game.sfx.click, 0.3f, 1.2f);
             }
             else if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && m.at >= 0) m.acts[m.at]();
+            // Esc puts away the page open on the title, as it closes everything else.
+            else if (k.escapeKey.wasPressedThisFrame && m == titleMenu && m.open >= 0) { OpenPage(m, -1); game.sfx.Ui(game.sfx.click, 0.3f); }
         }
 
         // ---- the gunner's screen -------------------------------------------------------------
