@@ -217,8 +217,7 @@ namespace Horde
             var s = new Slide(false, true);
             s.AddToClassList("page-slide");
             p.Add(s);
-            // The goal before the rest, scrolling with it: what ends the run and where the threat comes from.
-            Ui.Text(s.inner, L.T("Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings."), "page-note dim");
+            // The goal is the first lesson: what ends the run and where the threat comes from.
             // The basics, each with a little film (HowDemo), and the way to do it for the mouse or the finger in use.
             Ui.Text(s.inner, L.T("THE BASICS"), "how-head name amber");
             var grid = Ui.Box(s.inner, "how-grid");

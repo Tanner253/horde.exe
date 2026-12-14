@@ -449,10 +449,10 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .key-k { font-size: 16px; }
 .key-t { font-size: 15px; }
 /* HOW TO PLAY: lessons with a little film each, tips, then the controls */
-.how-head { font-size: 18px; letter-spacing: 2px; margin: 12px 0 8px 0; }
+.how-head { font-size: 18px; letter-spacing: 2px; margin: 4px 0 8px 0; }
 .how-grid { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
 .how-card { width: 49%; flex-direction: row; align-items: flex-start; padding: 8px; margin-bottom: 10px; --fill: rgba(22, 23, 20, 0.92); --edge: rgba(222, 214, 194, 0.14); --cut: 8; }
-.how-demo { width: 156px; height: 98px; flex-shrink: 0; margin-right: 10px; border-width: 1px; border-color: rgba(222, 214, 194, 0.16); }
+.how-demo { width: 156px; height: 98px; flex-shrink: 0; margin-right: 10px; border-width: 1px; border-color: rgba(222, 214, 194, 0.28); }
 .how-text { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .how-title { font-size: 16px; letter-spacing: 1px; color: rgb(240, 172, 66); margin-bottom: 3px; white-space: normal; }
 .how-body { font-size: 14px; color: rgb(222, 214, 194); }

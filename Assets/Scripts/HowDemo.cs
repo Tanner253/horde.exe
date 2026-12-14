@@ -11,8 +11,8 @@ namespace Horde
     {
         public enum Kind { Goal, Move, Train, Roof, Wall, Wave, Cards, Field }
 
-        static readonly Color Ground = new Color(0.075f, 0.08f, 0.07f, 1f), Road = new Color(0.13f, 0.135f, 0.12f, 1f),
-            Block = new Color(0.24f, 0.25f, 0.22f, 1f), RoofEdge = new Color(0.36f, 0.37f, 0.33f, 1f),
+        static readonly Color Ground = new Color(0.13f, 0.14f, 0.12f, 1f), Road = new Color(0.22f, 0.23f, 0.2f, 1f),
+            Block = new Color(0.34f, 0.35f, 0.31f, 1f), RoofEdge = new Color(0.52f, 0.52f, 0.47f, 1f),
             Friend = new Color(0.45f, 0.74f, 0.98f, 1f), Foe = new Color(0.9f, 0.32f, 0.24f, 1f),
             Amber = new Color(0.94f, 0.67f, 0.26f, 1f), Bone = new Color(0.87f, 0.84f, 0.76f, 1f),
             Sand = new Color(0.7f, 0.6f, 0.4f, 1f), Tracer = new Color(1f, 0.86f, 0.5f, 0.9f);
@@ -383,7 +383,7 @@ namespace Horde
         // After a wave: three cards; take one.
         void Cards(float f)
         {
-            Rect(0f, 0f, 1f, 1f, new Color(0.05f, 0.05f, 0.045f, 1f));
+            Rect(0f, 0f, 1f, 1f, Ground);
             Color[] edge = { new Color(0.66f, 0.66f, 0.62f, 1f), new Color(0.48f, 0.71f, 0.97f, 1f), new Color(1f, 0.74f, 0.32f, 1f) };
             float rise = Ramp(f, 0f, 0.2f), pick = Ramp(f, 0.55f, 0.62f), away = Ramp(f, 0.85f, 0.97f);
             for (int i = 0; i < 3; i++)
@@ -391,7 +391,7 @@ namespace Horde
                 bool chosen = i == 1;
                 float a = chosen ? 1f - away : (1f - pick * 0.75f) * (1f - away);
                 float u = 0.1f + i * 0.29f, v = Lerp(1.05f, 0.2f, Ramp(f, i * 0.05f, 0.2f + i * 0.05f)) - (chosen ? 0.05f * pick : 0f);
-                Rect(u, v, 0.22f, 0.62f, A(new Color(0.12f, 0.12f, 0.11f, 1f), a));
+                Rect(u, v, 0.22f, 0.62f, A(new Color(0.07f, 0.07f, 0.065f, 1f), a));
                 Rect(u, v, 0.22f, 0.05f, A(edge[i], a));
                 Square(u + 0.11f, v + 0.24f, 0.18f, A(edge[i], 0.5f * a));
                 Rect(u + 0.03f, v + 0.42f, 0.16f, 0.04f, A(Bone, 0.4f * a));
