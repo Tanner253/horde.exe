@@ -674,9 +674,19 @@
         add(tr, el('td', 'rank n', e.rank), who, el('td', 'score n', num(e.score)), el('td', 'n', e.wave), el('td', 'prize n', e.rank <= rw.length ? sol(rw[e.rank - 1]) : ''), el('td', 'when n', ago(e.at)));
         tbody.appendChild(tr);
       }
-      table.hidden = !entries.length;
+      // The paid places nobody holds yet are shown too, with what they pay: on today's board they are open, on a
+      // finished day nobody took them.
+      var taken = 0;
+      for (i = 0; i < entries.length; i++) taken = Math.max(taken, entries[i].rank || 0);
+      for (i = taken + 1; i <= rw.length; i++) {
+        var otr = el('tr', 'open paid' + (i <= 3 ? ' top' : ''));
+        add(otr, el('td', 'rank n', i), el('td', 'hx-open-slot', view ? HX_L.T('Not taken') : HX_L.T('Waiting for a player')),
+          el('td', 'score n', '-'), el('td', 'n', '-'), el('td', 'prize n', sol(rw[i - 1])), el('td', 'when n', ''));
+        tbody.appendChild(otr);
+      }
+      table.hidden = !entries.length && taken >= rw.length;
       empty.hidden = !!entries.length;
-      empty.textContent = HX_L.T('No verified runs yet. Be the first.');
+      empty.textContent = view ? HX_L.T('No verified runs that day.') : HX_L.T('No verified runs yet. Be the first.');
       clear(mine);
       if (!me) add(mine, el('span', 'hx-dim', HX_L.T('No address on this device yet. Enter one under RANKED to play for the board.')));
       else if (own) add(mine, el('span', 'hx-dim', HX_L.F('Your address {0}', meShort)), el('b', '', HX_L.F('Rank {0}  -  {1}', num(own.rank), num(own.score))));

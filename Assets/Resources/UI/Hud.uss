@@ -448,6 +448,18 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .key-row { margin-bottom: 9px; }
 .key-k { font-size: 16px; }
 .key-t { font-size: 15px; }
+/* HOW TO PLAY: lessons with a little film each, tips, then the controls */
+.how-head { font-size: 18px; letter-spacing: 2px; margin: 12px 0 8px 0; }
+.how-grid { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+.how-card { width: 49%; flex-direction: row; align-items: flex-start; padding: 8px; margin-bottom: 10px; --fill: rgba(22, 23, 20, 0.92); --edge: rgba(222, 214, 194, 0.14); --cut: 8; }
+.how-demo { width: 156px; height: 98px; flex-shrink: 0; margin-right: 10px; border-width: 1px; border-color: rgba(222, 214, 194, 0.16); }
+.how-text { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.how-title { font-size: 16px; letter-spacing: 1px; color: rgb(240, 172, 66); margin-bottom: 3px; white-space: normal; }
+.how-body { font-size: 14px; color: rgb(222, 214, 194); }
+.how-ctl { font-size: 13px; margin-top: 5px; }
+.how-tip { flex-direction: row; margin-bottom: 7px; }
+.how-dash { width: 18px; flex-shrink: 0; font-size: 15px; }
+.how-tip-text { font-size: 15px; flex-shrink: 1; flex-grow: 1; color: rgb(222, 214, 194); }
 .set-row { flex-direction: row; align-items: center; margin-bottom: 14px; }
 .set-name { font-size: 19px; width: 160px; flex-shrink: 0; }
 .set-options { flex-direction: row; flex-wrap: wrap; flex-grow: 1; flex-shrink: 1; }
@@ -500,6 +512,15 @@ Plate { --fill: rgba(10, 11, 10, 0.80); --edge: rgba(222, 214, 194, 0.20); --cut
 .compact .key-row { margin-bottom: 5px; }
 .compact .key-k { font-size: 13px; }
 .compact .key-t { font-size: 13px; }
+.compact .how-head { font-size: 14px; margin: 7px 0 5px 0; }
+.compact .how-card { width: 100%; padding: 5px; margin-bottom: 6px; }
+.compact .how-demo { width: 118px; height: 74px; margin-right: 8px; }
+.compact .how-title { font-size: 13px; margin-bottom: 1px; }
+.compact .how-body { font-size: 12px; }
+.compact .how-ctl { font-size: 11px; margin-top: 2px; }
+.compact .how-tip { margin-bottom: 4px; }
+.compact .how-dash { width: 13px; font-size: 12px; }
+.compact .how-tip-text { font-size: 12px; }
 .compact .set-row { margin-bottom: 8px; }
 .compact .set-name { font-size: 15px; width: 102px; }
 .compact .set-option { min-height: 42px; min-width: 64px; padding: 0 8px; margin: 0 5px 3px 0; }

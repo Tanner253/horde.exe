@@ -17,6 +17,8 @@ namespace Horde
         // Set by BuildTitle: which choices are RANKED and LEADERBOARD (-1 without the page's screens).
         int rankedItem = -1, boardItem = -1;
         Label playSub, prizeTime;
+        // The TOP 10 badge beside RANKED: put away while a page is open, which would cover half of it.
+        VisualElement prizeBadge;
         VisualElement prizeTable, glint;
         float glintT = 1.2f, frontFireT, frontBlastT = 6f, prizeTick;
         bool crowdDown, prizeHover, prizeHeld;
@@ -52,7 +54,7 @@ namespace Horde
             {
                 var r = titleMenu.items[rankedItem];
                 r.AddToClassList("t-ranked");
-                var badge = Ui.Box(r, "t-prize");
+                var badge = prizeBadge = Ui.Box(r, "t-prize");
                 badge.pickingMode = PickingMode.Ignore;
                 var tagL = Ui.Text(badge, L.T("TOP 10 DAILY") + "  ·  2.5 SOL", "t-prize-tag name");
                 Ui.Fit(tagL, 9f);
@@ -102,6 +104,7 @@ namespace Horde
             UpdatePrize(false);
             if (playSub != null) Ui.Set(playSub, Meta.BestWave > 0 ? L.F("BEST: WAVE {0}", Meta.BestWave) : L.T("START HERE"));
             if (prizeTable != null) Ui.Show(prizeTable, (prizeHover || prizeHeld) && !entryOn);
+            if (prizeBadge != null) prizeBadge.style.visibility = titleMenu.open >= 0 ? Visibility.Hidden : Visibility.Visible;
             // The glint: across PLAY every few seconds.
             if (glint != null && !entryOn)
             {

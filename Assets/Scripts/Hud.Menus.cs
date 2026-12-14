@@ -25,6 +25,46 @@ namespace Horde
             new[] { L.N("VIEW"), L.N("Drag"), L.N("move"), L.N("Two fingers"), L.N("zoom and turn"), L.N("The arrow on the map"), L.N("face north again"), L.N("Tap the map"), L.N("jump there"), L.N("CALL NOW"), L.N("the next wave, for supply") }
         };
 
+        // HOW TO PLAY's basics, in teaching order: a film, what to do and why, and the way to do it with a mouse or a finger.
+        struct Lesson
+        {
+            public HowDemo.Kind kind;
+            public string title, text, mouse, touch;
+            public Lesson(HowDemo.Kind k, string title, string text, string mouse, string touch) { kind = k; this.title = title; this.text = text; this.mouse = mouse; this.touch = touch; }
+        }
+
+        static readonly Lesson[] Lessons =
+        {
+            new Lesson(HowDemo.Kind.Goal, L.N("HOLD THE POST"), L.N("Keep the Command Post standing: the run ends when it falls, unless a Forward base takes over. Every wave is bigger and tougher."), L.N("H: back to the post"), L.N("Tap the small map to jump there")),
+            new Lesson(HowDemo.Kind.Move, L.N("PICK AND MOVE"), L.N("Pick a soldier's squad, or drag a box round many, then point where they should go. They shoot by themselves at anything in reach."), L.N("Click or drag a box, right-click the ground"), L.N("Tap a soldier (or ALL), then tap the ground")),
+            new Lesson(HowDemo.Kind.Train, L.N("RECRUIT TROOPS"), L.N("Your post trains Riflemen: 35 supply and 9 s each. A Barracks (150) trains more kinds, and each Depot (100) makes room for 8 more men."), L.N("R, then RIFLEMAN (key 1)"), L.N("RECRUIT, then RIFLEMAN")),
+            new Lesson(HowDemo.Kind.Roof, L.N("TAKE A ROOF"), L.N("Send foot soldiers into a building, up to 10 a roof. Up there they reach 30% further and shoot over rooftops. If the horde beats the door in, they are thrown out."), L.N("Pick troops, right-click a building"), L.N("Pick troops, tap a building")),
+            new Lesson(HowDemo.Kind.Wall, L.N("WALLS AND GUNS"), L.N("Sandbags cost 16 a piece: drag to draw a line. Your troops fire over them while the horde chews through. An MG nest (220) behind the wall fires by itself."), L.N("B, SANDBAGS, then drag a line"), L.N("BUILD, SANDBAGS, then drag a line")),
+            new Lesson(HowDemo.Kind.Wave, L.N("CALL IT EARLY"), L.N("Red pins show where the next wave comes from and how long until it does. Call it early to skip the wait: +1 supply for each second skipped, plus score."), L.N("Space, or CALL WAVE"), L.N("CALL NOW")),
+            new Lesson(HowDemo.Kind.Cards, L.N("PICK A CARD"), L.N("Clear a wave and you get three upgrade cards: take one. The fight waits while you choose. Rare and elite cards hit harder; bargains give and take."), L.N("Click a card, or 1 2 3"), L.N("Tap a card")),
+            new Lesson(HowDemo.Kind.Field, L.N("FIELD WORK"), L.N("Supply crates (+200) land in the streets: send anyone to touch one. Men inside a building search it for supply. One man reaching survivors brings them home."), L.N("Click the SUPPLY pin; right-click a building marked SEARCH"), L.N("Tap the SUPPLY pin; tap a building marked SEARCH")),
+        };
+
+        static readonly string[] Tips =
+        {
+            L.N("Killing a whole wave pays 450 + 130 x the wave in supply, and clearing it adds 60 + 15 x the wave."),
+            L.N("Call a wave with the full 30 s left: +30 supply and 300 x its number in score, as much as clearing a wave."),
+            L.N("Kills score points times your multiplier, up to x5. Losses drain it, and a hit on the post drops a whole step."),
+            L.N("Lose no men in a wave: +150 x the wave and half a multiplier step. Walls bitten but none lost: a full step."),
+            L.N("On a roof troops reach 30% further, see over rooftops and take only 40% of a spitter's stone."),
+            L.N("A held building's door has 1,400 health. If it breaks, everyone inside lands in the street with 30 damage."),
+            L.N("Brutes come from wave 4 and break a sandbag in 4 blows. Kill one before it touches anything for +75 score."),
+            L.N("The red BREAKERS pin marks the nearest brute in a wave. Snipers and grenadiers there save your wall."),
+            L.N("Stack higher doubles a sandbag to 600 health for 20. A barrier (45, needs an Armory) has 1,100."),
+            L.N("Armoured infected take only 35% from most guns. Sniper and Gun Truck rounds go straight through armour."),
+            L.N("The north opens at wave 1, the east at 2, the west at 3 and the south at 6. From wave 5 pushes come in pairs."),
+            L.N("Search far out: loot grows with distance, and 1 in 8 buildings past 70 m hides a cache with a free card."),
+            L.N("About 1 in 3 buildings past 60 m hide 5 to 14 infected, who burst out when a man gets near the door."),
+            L.N("After most waves survivors signal from a house. One man inside within 100 s brings 3 to 5 riflemen home."),
+            L.N("Sleepers in the streets pay only 1 supply per 5 kills and score nothing. Waking them is rarely worth it."),
+            L.N("Ranked: a fresh map each run, no perks or film, 10 minutes of pause in all."),
+        };
+
         // A screen of choices down the left and one page at a time on the right. The arrow keys and Enter work it.
         class Menu
         {
@@ -176,8 +216,30 @@ namespace Horde
             var s = new Slide(false, true);
             s.AddToClassList("page-slide");
             p.Add(s);
-            // The goal before the keys, scrolling with them: what ends the run and where the threat comes from.
+            // The goal before the rest, scrolling with it: what ends the run and where the threat comes from.
             Ui.Text(s.inner, L.T("Keep the Command Post standing: the run ends when it falls. Waves come from the red marks, bigger and tougher each time. Kills pay supply for troops, walls and buildings."), "page-note dim");
+            // The basics, each with a little film (HowDemo), and the way to do it for the mouse or the finger in use.
+            Ui.Text(s.inner, L.T("THE BASICS"), "how-head name amber");
+            var grid = Ui.Box(s.inner, "how-grid");
+            foreach (var l in Lessons)
+            {
+                var card = Ui.Plate(grid, "how-card");
+                card.Add(new HowDemo(l.kind));
+                var tx = Ui.Box(card, "how-text");
+                Ui.Text(tx, L.T(l.title), "how-title name");
+                Ui.Text(tx, L.T(l.text), "how-body");
+                var ctl = Ui.Text(tx, "", "how-ctl dim");
+                var lesson = l;
+                shown.Add(() => Ui.Set(ctl, L.T(Ui.Touch ? lesson.touch : lesson.mouse)));
+            }
+            Ui.Text(s.inner, L.T("TIPS AND TRICKS"), "how-head name amber");
+            foreach (var tip in Tips)
+            {
+                var row = Ui.Box(s.inner, "how-tip");
+                Ui.Text(row, "-", "how-dash amber");
+                Ui.Text(row, L.T(tip), "how-tip-text");
+            }
+            Ui.Text(s.inner, L.T("CONTROLS"), "how-head name amber");
             var box = Ui.Box(s.inner, "keys");
             keyLists.Add(box);
             // Filled at the next Refill: the title's page and the pause menu's each have a list (the second one was
@@ -242,7 +304,12 @@ namespace Horde
 
         VisualElement SettingsPage(bool title)
         {
-            var p = Page(L.T("SETTINGS"), out _);
+            var page = Page(L.T("SETTINGS"), out _);
+            // The rows scroll: on a phone on its side the title's list (with the languages) is taller than the screen.
+            var sl = new Slide(false, true);
+            sl.AddToClassList("page-slide");
+            page.Add(sl);
+            var p = sl.inner;
             // Each language in its own name. Picked on the title only: the scene is loaded again so every word is
             // built in it, which a run in progress would not survive.
             if (title)
@@ -272,7 +339,7 @@ namespace Horde
             var street = Choice(p, L.N("Street view"), new[] { L.N("OFF"), L.N("ON") }, () => game.rig.street ? 1 : 0, k => { if (game.rig.street != (k == 1)) game.rig.ToggleStreet(); });
             shown.Add(() => { Ui.Show(size, !Ui.Compact); Ui.Show(cut, Ui.Touch); Ui.Show(street, Ui.Touch); });
             if (Ui.CanFullscreen) Choice(p, L.N("Full screen"), new[] { L.N("TURN ON OR OFF") }, () => -1, k => Ui.Fullscreen());
-            return p;
+            return page;
         }
 
         bool keysTouch, keysDone;

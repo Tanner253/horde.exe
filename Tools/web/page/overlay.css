@@ -244,6 +244,11 @@
   .hx-panel { padding: 0.6em 0.9em 0.8em; }
   .hx-players li { min-height: 2.5em; margin-bottom: 0.3em; }
   .hx-rules li { padding-top: 0.16em; padding-bottom: 0.16em; }
+  /* A phone on its side: the board's table already shows each paid place's prize and the head the time left, so
+     the prize box goes; WHEN goes too, so the table fits without sliding; the side column scrolls if it must. */
+  .hx-board .hx-prize { display: none; }
+  .hx-board .hx-table td.when, .hx-board .hx-table th:last-child { display: none; }
+  .hx-board .hx-col + .hx-col { overflow-y: auto; }
 }
 @media (max-width: 640px) {
   .hx-cols, .hx-cols.even, .hx-cols.addr { grid-template-columns: minmax(0, 1fr); }
@@ -273,5 +278,8 @@
 .hx-prize-cut { margin-top: 0.5em; color: var(--dim); font-size: 0.88em; }
 .hx-table td.prize { color: var(--amber); font-weight: 700; }
 .hx-table tr.paid td.rank { box-shadow: inset 3px 0 0 rgba(232, 168, 56, 0.55); }
+.hx-table tr.open td { color: var(--dim); }
+.hx-table tr.open td.hx-open-slot { font-style: italic; }
+.hx-table tr.open td.prize { color: var(--amber); opacity: 0.85; }
 .hx-days { display: flex; gap: 0.4em; margin-bottom: 0.5em; }
 .hx-days .on { outline: 2px solid var(--amber); }

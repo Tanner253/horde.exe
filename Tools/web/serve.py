@@ -26,6 +26,31 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    # GET /api/... goes to the ranked server, as the host's rewrite does (vercel.json), so the board and the
+    # season read live. Only reads: tickets and runs need the page and the server on one site (the cookie).
+    def do_GET(self):
+        if API and self.path.startswith("/api/"):
+            import urllib.error
+            import urllib.request
+            try:
+                with urllib.request.urlopen(API + self.path, timeout=20) as r:
+                    body, code, kind = r.read(), r.status, r.headers.get("Content-Type", "application/json")
+            except urllib.error.HTTPError as e:
+                body, code, kind = e.read(), e.code, e.headers.get("Content-Type", "application/json")
+            except Exception:
+                body, code, kind = b'{"ok":false,"reason":"offline"}', 502, "application/json"
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        super().do_GET()
+
+
+# Where GET /api/... is sent: HORDE_API, else the live ranked server; HORDE_API= (empty) turns it off.
+API = os.environ.get("HORDE_API", "https://horde-exe-server.onrender.com").rstrip("/")
+
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
 print("serving", os.path.abspath(ROOT), "on", port, flush=True)
