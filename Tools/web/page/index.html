@@ -9,6 +9,10 @@
 <meta name="apple-mobile-web-app-title" content="SWARMED">
 <meta name="theme-color" content="#0B0C0B">
 <title>SWARMED</title>
+<!-- Let the browser fetch the engine while it parses the menu and language scripts.
+     Leave the much larger data file to Unity's own persistent cache. -->
+<link rel="preload" href="Build/Web.loader.js" as="script">
+<link rel="preload" href="Build/Web.wasm.br" as="fetch" type="application/wasm" crossorigin>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -100,7 +104,7 @@ window.hordeReady = function () {
   } else load.style.display = 'none';
   canvas.focus({preventScroll:true});
   away();
-  fullTip();
+  try { fullTip(); } catch (e) {}   // a tip must never stop the game from starting
   // The replay worker (?replay) waits for this hook; the game answers through its window.hordeReplayResult.
   if (/[?&]replay=/.test(location.search)) (function hook() {
     if (!window.game) { setTimeout(hook, 100); return; }
@@ -138,7 +142,7 @@ window.hordeFull = async function () {
 // Home Screen the game opens without the browser's bars (site.webmanifest, apple-mobile-web-app-capable).
 function fullTip() {
   var tip = document.querySelector('#fulltip');
-  if (!tip || /probe|replay|nopause/.test(location.search) || !/iPhone|iPod/.test(navigator.userAgent)) return;
+  if (!tip || typeof navigator === 'undefined' || /probe|replay|nopause/.test(location.search) || !/iPhone|iPod/.test(navigator.userAgent || '')) return;
   if (navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return;
   if (doc.requestFullscreen || doc.webkitRequestFullscreen) return;
   try { if (localStorage.getItem('hx-fulltip')) return; } catch (e) {}
